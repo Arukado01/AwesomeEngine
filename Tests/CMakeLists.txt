@@ -123,3 +123,37 @@ set_tests_properties(core.engine_config.minimal PROPERTIES
     ENVIRONMENT "AE_CONFIG_CASE=minimal"
     LABELS "core;headless;config"
 )
+
+##################################################################################################
+
+add_executable(ae_resource_manager_tests
+    Core/ResourceManagerTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/ResourceManager.cpp
+)
+
+target_include_directories(ae_resource_manager_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_resource_manager_tests PRIVATE cxx_std_20)
+target_compile_definitions(ae_resource_manager_tests PRIVATE
+    AE_TEST_FONT_PATH="${PROJECT_SOURCE_DIR}/Content/Fonts/Relidux.otf"
+)
+target_link_libraries(ae_resource_manager_tests PRIVATE
+    SFML::Graphics
+    SFML::Audio
+    spdlog::spdlog
+)
+
+if(MSVC)
+    target_compile_options(ae_resource_manager_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_resource_manager_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Usa OpenGL (texturas y glifos): es de integración, no headless.
+add_test(NAME core.resource_manager COMMAND ae_resource_manager_tests)
+set_tests_properties(core.resource_manager PROPERTIES
+    LABELS "core;integration;graphics;resources"
+)
