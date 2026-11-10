@@ -3,23 +3,59 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 #include <string>
+#include <string_view>
+
+namespace {
+  // Algún diagnóstico contiene todos los fragmentos: archivo, campo y causa.
+  bool HasIssue(std::initializer_list<std::string_view> parts) {
+    for (const std::string &issue : gConfig.issues) {
+      bool all = true;
+      for (const std::string_view part : parts) {
+        all = all && issue.find(part) != std::string::npos;
+      }
+      if (all) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Los valores por defecto son los de Content/Config.json.
+  void ExpectDefaults() {
+    EXPECT_TRUE(gConfig.windowTitle == "Awesome Engine");
+    EXPECT_NEAR(gConfig.windowSize.x, 800, 0.001);
+    EXPECT_NEAR(gConfig.windowSize.y, 800, 0.001);
+    EXPECT_TRUE(gConfig.frameRateLimit == 120);
+    EXPECT_TRUE(gConfig.disableSfmlLogs);
+    EXPECT_NEAR(gConfig.maximumDeltaTime.asSeconds(), 0.03, 0.0001);
+    EXPECT_NEAR(gConfig.globalVolume, 100, 0.001);
+    EXPECT_TRUE(gConfig.backgroundColor == sf::Color(100, 100, 100));
+    EXPECT_NEAR(gConfig.cursorSpeed, 800, 0.001);
+    EXPECT_NEAR(gConfig.joystickDeadzone, 0.1, 0.0001);
+  }
+} // namespace
 
 int main() {
   const char *raw = std::getenv("AE_CONFIG_CASE");
   const std::string mode = raw ? raw : "";
 
-  EXPECT_TRUE(gConfig.windowTitle == "Fixture");
-  EXPECT_NEAR(gConfig.windowSize.x, 800, 0.001);
-  EXPECT_NEAR(gConfig.windowSize.y, 600, 0.001);
-  EXPECT_TRUE(gConfig.disableSfmlLogs);
-  EXPECT_NEAR(gConfig.maximumDeltaTime.asSeconds(), 0.25, 0.001);
-  EXPECT_NEAR(gConfig.globalVolume, 0.5, 0.001);
-  EXPECT_TRUE(gConfig.backgroundColor.r == 10);
-  EXPECT_TRUE(gConfig.backgroundColor.g == 20);
-  EXPECT_TRUE(gConfig.backgroundColor.b == 30);
-  EXPECT_NEAR(gConfig.cursorSpeed, 500, 0.001);
-  EXPECT_NEAR(gConfig.joystickDeadzone, 0.2, 0.001);
+  if (mode == "valid" || mode == "minimal") {
+    // El formato histórico se sigue leyendo igual y sin diagnósticos.
+    EXPECT_TRUE(gConfig.issues.empty());
+    EXPECT_TRUE(gConfig.windowTitle == "Fixture");
+    EXPECT_NEAR(gConfig.windowSize.x, 800, 0.001);
+    EXPECT_NEAR(gConfig.windowSize.y, 600, 0.001);
+    EXPECT_TRUE(gConfig.disableSfmlLogs);
+    EXPECT_NEAR(gConfig.maximumDeltaTime.asSeconds(), 0.25, 0.001);
+    EXPECT_NEAR(gConfig.globalVolume, 0.5, 0.001);
+    EXPECT_TRUE(gConfig.backgroundColor.r == 10);
+    EXPECT_TRUE(gConfig.backgroundColor.g == 20);
+    EXPECT_TRUE(gConfig.backgroundColor.b == 30);
+    EXPECT_NEAR(gConfig.cursorSpeed, 500, 0.001);
+    EXPECT_NEAR(gConfig.joystickDeadzone, 0.2, 0.001);
+  }
 
   if (mode == "valid") {
     EXPECT_TRUE(gConfig.frameRateLimit == 60);
@@ -34,13 +70,46 @@ int main() {
       EXPECT_TRUE(gConfig.games[1].controls == "B controls");
     }
   } else if (mode == "minimal") {
+    // Las entradas opcionales ausentes no son un error.
     EXPECT_TRUE(gConfig.frameRateLimit == 120);
     EXPECT_NEAR(gConfig.cursorSize, 24, 0.001);
     EXPECT_TRUE(gConfig.games.empty());
+  } else if (mode == "missing") {
+    // Sin archivo: un diagnóstico con la ruta y el motor arranca con valores por defecto.
+    EXPECT_TRUE(gConfig.issues.size() == 1);
+    EXPECT_TRUE(HasIssue({"Content/Config.json", "cannot open"}));
+    ExpectDefaults();
+  } else if (mode == "invalid") {
+    // JSON cortado: el diagnóstico dice dónde se rompe y no hay excepción al arrancar.
+    EXPECT_TRUE(gConfig.issues.size() == 1);
+    EXPECT_TRUE(HasIssue({"Content/Config.json", "invalid JSON", "line"}));
+    ExpectDefaults();
+  } else if (mode == "types") {
+    // Un diagnóstico por campo con su nombre y su causa; lo válido se conserva.
+    EXPECT_TRUE(HasIssue({"Content/Config.json", "'windowTitle'", "string"}));
+    EXPECT_TRUE(HasIssue({"'windowSize'", "list of 2"}));
+    EXPECT_TRUE(HasIssue({"'frameRateLimit'", "whole number"}));
+    EXPECT_TRUE(HasIssue({"'disableSfmlLogs'", "true or false"}));
+    EXPECT_TRUE(HasIssue({"'maximumDeltaTime'", "between"}));
+    EXPECT_TRUE(HasIssue({"'globalVolume'", "between"}));
+    EXPECT_TRUE(HasIssue({"'backgroundColor[2]'"}));
+    EXPECT_TRUE(HasIssue({"'cursorSpeed'", "between"}));
+    EXPECT_TRUE(HasIssue({"'joystickDeadzone'", "is missing"})); // obligatorio y ausente
+    EXPECT_TRUE(HasIssue({"'games[1].name'", "skipped"}));
+    EXPECT_TRUE(HasIssue({"'games[2].name'", "skipped"}));
+    EXPECT_TRUE(gConfig.issues.size() == 11);
+    ExpectDefaults();
+    EXPECT_NEAR(gConfig.cursorSize, 64, 0.001);
+    EXPECT_TRUE(gConfig.games.size() == 1 && gConfig.games[0].name == "A");
   } else {
     std::fprintf(stderr, "AE_CONFIG_CASE no reconocido: %s\n", mode.c_str());
     ++TestSupport::failures;
   }
 
+  if (TestSupport::failures > 0) {
+    for (const std::string &issue : gConfig.issues) {
+      std::fprintf(stderr, "diagnóstico: %s\n", issue.c_str()); // ayuda a ver qué se leyó
+    }
+  }
   return TestSupport::Result();
 }

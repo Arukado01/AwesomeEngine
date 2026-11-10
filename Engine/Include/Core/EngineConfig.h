@@ -12,20 +12,22 @@ struct GameEntry {
   std::string controls; // controles mostrados en la pantalla de ayuda
 };
 
+// Los valores por defecto son los de Content/Config.json: se usan si un campo falta o no es válido.
 struct EngineConfig {
-  std::string windowTitle;
-  sf::Vector2f windowSize;
-  unsigned int frameRateLimit;
-  bool disableSfmlLogs;
-  sf::Time maximumDeltaTime;
-  float globalVolume;
-  sf::Color backgroundColor;
-  float cursorSize;
-  float cursorSpeed;
-  float joystickDeadzone;
+  std::string windowTitle = "Awesome Engine";
+  sf::Vector2f windowSize = {800.f, 800.f};
+  unsigned int frameRateLimit = 120;
+  bool disableSfmlLogs = true;
+  sf::Time maximumDeltaTime = sf::seconds(0.03f);
+  float globalVolume = 100.f;
+  sf::Color backgroundColor = {100, 100, 100};
+  float cursorSize = 24.f;
+  float cursorSpeed = 800.f;
+  float joystickDeadzone = 0.1f;
   std::vector<GameEntry> games;
+  std::vector<std::string> issues; // un mensaje por problema (archivo, campo y causa); el motor los registra al arrancar
 
-  EngineConfig();
+  EngineConfig(); // nunca lanza: un archivo dañado deja diagnóstico y valores por defecto
 };
 
 inline const EngineConfig gConfig;
