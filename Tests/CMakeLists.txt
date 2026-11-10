@@ -157,3 +157,31 @@ add_test(NAME core.resource_manager COMMAND ae_resource_manager_tests)
 set_tests_properties(core.resource_manager PROPERTIES
     LABELS "core;integration;graphics;resources"
 )
+
+##################################################################################################
+
+add_executable(ae_input_manager_tests
+    Core/InputManagerTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/InputManager.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Utils/InputBindings.cpp
+)
+
+target_include_directories(ae_input_manager_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_input_manager_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_input_manager_tests PRIVATE SFML::Window)
+
+if(MSVC)
+    target_compile_options(ae_input_manager_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_input_manager_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Sin ventana: el hardware lo simula un doble y SFML no actualiza los mandos.
+add_test(NAME core.input_manager COMMAND ae_input_manager_tests)
+set_tests_properties(core.input_manager PROPERTIES
+    LABELS "core;headless;input"
+)
