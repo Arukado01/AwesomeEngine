@@ -26,11 +26,10 @@ FetchContent_Declare(tgui URL https://github.com/texus/TGUI/archive/refs/tags/v1
 FetchContent_Declare(magic_enum URL https://github.com/Neargye/magic_enum/archive/refs/tags/v0.9.8.tar.gz)
 FetchContent_MakeAvailable(sfml json logs tgui magic_enum)
 
-# Biblioteca del motor: todo Engine/Source salvo el main y las dos fábricas de escenas, que pone cada ejecutable.
+# Biblioteca del motor: todo Engine/Source salvo el main y la fábrica de escenas, que enlaza cada ejecutable.
 file(GLOB_RECURSE AE_ENGINE_SOURCES CONFIGURE_DEPENDS Engine/Source/*.cpp)
 list(REMOVE_ITEM AE_ENGINE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Main.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Scene/SceneFactory.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Scene/ProjectSceneFactory.cpp"
 )
 if(NOT AE_ENABLE_LAN)
@@ -73,22 +72,9 @@ add_subdirectory(Tools/ProjectGenerator)
 include(cmake/AwesomeEngineProject.cmake)
 
 if(PROJECT_IS_TOP_LEVEL)
-  # Showcase de transición (F4): las nueve demos heredadas, enumeradas sin glob, hasta que F4B las mueva a "demos".
-  ae_add_project(AwesomeEngine
-    ROOT "${CMAKE_CURRENT_SOURCE_DIR}"
-    SHOWCASE
-    NO_CONTENT
-    SOURCES
-      Games/Source/Bounce.cpp
-      Games/Source/Breakout.cpp
-      Games/Source/Clicker.cpp
-      Games/Source/MemoryCard.cpp
-      Games/Source/MineSweeper.cpp
-      Games/Source/Pong.cpp
-      Games/Source/Runner.cpp
-      Games/Source/Tetris.cpp
-      Games/Source/TicTacToe.cpp
-  )
+  # Ejecutable mínimo del motor: solo el menú, que sin proyectos muestra «Sin juegos disponibles».
+  # Corre desde la raíz con el Content/ del motor; las demos viven en su propio proyecto (fase 4B).
+  ae_add_project(AwesomeEngine ROOT "${CMAKE_CURRENT_SOURCE_DIR}" NO_CONTENT)
 
   if(BUILD_TESTING)
     add_subdirectory(Tests)
