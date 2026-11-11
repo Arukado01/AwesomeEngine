@@ -1,0 +1,13 @@
+{
+  "id": "scene",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": [],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "Scene",
+  "summary": "Escena con ciclo Start/Update/Render, pausa y cambio por nombre.",
+  "example": "class Game : public Scene { void Start() override; ... };",
+  "acceptanceTest": "core.scene_manager"
+}

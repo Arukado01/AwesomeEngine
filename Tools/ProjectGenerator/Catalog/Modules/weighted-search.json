@@ -1,0 +1,13 @@
+{
+  "id": "weighted-search",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": ["hex-grid"],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "Navigation/WeightedSearch",
+  "summary": "Dijkstra determinista con costes del juego, presupuesto y ruta reconstruida.",
+  "example": "WeightedSearch::FindPath(start, goal, cost);",
+  "acceptanceTest": "navigation.weighted_search"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "minimal",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "context": "general",
+  "template": "scene-basic@1",
+  "required": ["scene", "input", "render-2d"],
+  "defaults": [],
+  "optional": ["save-json", "resources", "animation", "character-2d"],
+  "summary": "Escena 2D navegable: entra desde el menú, se pausa, se reinicia y vuelve.",
+  "example": "ae-project create --root <carpeta> --id IslaDemo --profile minimal@1",
+  "acceptanceTest": "GEN-01: el proyecto externo compila, entra, reinicia y vuelve al menú"
+}

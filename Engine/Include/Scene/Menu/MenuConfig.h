@@ -49,6 +49,11 @@ namespace Menu {
   constexpr float MENU_HEADER_HEIGHT_RATIO = 0.14f;
   constexpr float MENU_FOOTER_HEIGHT_RATIO = 0.06f;
 
+  // Proyecto sin juegos visibles: en lugar de la grilla se muestra este aviso
+  const std::string MENU_EMPTY_TEXT = "Sin juegos disponibles";
+  const sf::Color MENU_EMPTY_COLOR(150, 150, 225);
+  constexpr unsigned MENU_EMPTY_TEXT_SIZE = 28;
+
   const float MUSIC_VOLUME = 5;
   const float MUSIC_PITCH = 1;
 

@@ -35,6 +35,17 @@ namespace {
     EXPECT_NEAR(gConfig.cursorSpeed, 800, 0.001);
     EXPECT_NEAR(gConfig.joystickDeadzone, 0.1, 0.0001);
   }
+
+  // El registro generado (aquí, el doble de ProjectRegistryStub.cpp) añade su entrada al final, después de Config.json.
+  void ExpectGeneratedLast(std::size_t configured) {
+    EXPECT_TRUE(gConfig.configuredGames == configured);
+    EXPECT_TRUE(gConfig.games.size() == configured + 1);
+    if (gConfig.games.size() == configured + 1) {
+      EXPECT_TRUE(gConfig.games.back().name == "Generated");
+      EXPECT_TRUE(gConfig.games.back().title == "Generated title");
+      EXPECT_TRUE(gConfig.games.back().controls == "Generated controls");
+    }
+  }
 } // namespace
 
 int main() {
@@ -60,8 +71,8 @@ int main() {
   if (mode == "valid") {
     EXPECT_TRUE(gConfig.frameRateLimit == 60);
     EXPECT_NEAR(gConfig.cursorSize, 32, 0.001);
-    EXPECT_TRUE(gConfig.games.size() == 2);
-    if (gConfig.games.size() == 2) {
+    ExpectGeneratedLast(2);
+    if (gConfig.games.size() == 3) {
       EXPECT_TRUE(gConfig.games[0].name == "A");
       EXPECT_TRUE(gConfig.games[0].title == "Game A");
       EXPECT_TRUE(gConfig.games[0].controls == "A controls");
@@ -73,17 +84,19 @@ int main() {
     // Las entradas opcionales ausentes no son un error.
     EXPECT_TRUE(gConfig.frameRateLimit == 120);
     EXPECT_NEAR(gConfig.cursorSize, 24, 0.001);
-    EXPECT_TRUE(gConfig.games.empty());
+    ExpectGeneratedLast(0); // sin lista en Config.json el menú solo tiene lo generado
   } else if (mode == "missing") {
     // Sin archivo: un diagnóstico con la ruta y el motor arranca con valores por defecto.
     EXPECT_TRUE(gConfig.issues.size() == 1);
     EXPECT_TRUE(HasIssue({"Content/Config.json", "cannot open"}));
     ExpectDefaults();
+    ExpectGeneratedLast(0); // el registro generado se añade aunque falte el archivo
   } else if (mode == "invalid") {
     // JSON cortado: el diagnóstico dice dónde se rompe y no hay excepción al arrancar.
     EXPECT_TRUE(gConfig.issues.size() == 1);
     EXPECT_TRUE(HasIssue({"Content/Config.json", "invalid JSON", "line"}));
     ExpectDefaults();
+    ExpectGeneratedLast(0);
   } else if (mode == "types") {
     // Un diagnóstico por campo con su nombre y su causa; lo válido se conserva.
     EXPECT_TRUE(HasIssue({"Content/Config.json", "'windowTitle'", "string"}));
@@ -100,7 +113,8 @@ int main() {
     EXPECT_TRUE(gConfig.issues.size() == 11);
     ExpectDefaults();
     EXPECT_NEAR(gConfig.cursorSize, 64, 0.001);
-    EXPECT_TRUE(gConfig.games.size() == 1 && gConfig.games[0].name == "A");
+    ExpectGeneratedLast(1);
+    EXPECT_TRUE(!gConfig.games.empty() && gConfig.games[0].name == "A");
   } else {
     std::fprintf(stderr, "AE_CONFIG_CASE no reconocido: %s\n", mode.c_str());
     ++TestSupport::failures;

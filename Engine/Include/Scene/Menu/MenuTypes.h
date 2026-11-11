@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Config/MenuConfig.h"
-#include "Utils/RoundedRectangleShape.h"
+#include "Graphics/RoundedRectangleShape.h"
+#include "Scene/Menu/MenuConfig.h"
 
 namespace Menu {
   struct Button {

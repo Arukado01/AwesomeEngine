@@ -1,0 +1,130 @@
+#include "GeneratorSupport.h"
+#include "ProjectGenerator/Cli.h"
+#include "TempWorkspace.h"
+
+#include <cstdlib>
+#include <thread>
+
+#ifndef AE_PROJECT_EXE
+#error "AE_PROJECT_EXE debe apuntar al ejecutable ae-project"
+#endif
+
+using namespace AeProject;
+using namespace GeneratorSupport;
+
+namespace {
+  // Lanza el proceso sin tocar el entorno: así dos hilos pueden lanzar a la vez.
+  int Spawn(const fs::path &log, const std::string &arguments) {
+#ifdef _WIN32
+    // cmd.exe quita las comillas exteriores: el comando entero va entre un par extra.
+    const std::string command = "\"\"" + std::string(AE_PROJECT_EXE) + "\" " + arguments + " > \"" +
+                                Text::PathToUtf8(log) + "\" 2>&1\"";
+    return std::system(command.c_str());
+#else
+    const std::string command = "\"" + std::string(AE_PROJECT_EXE) + "\" " + arguments + " > \"" + log.string() + "\" 2>&1";
+    const int status = std::system(command.c_str());
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+#endif
+  }
+
+  // Ejecuta ae-project como proceso aparte; failAfter activa el corte en seco del gancho de pruebas.
+  int Run(const fs::path &log, const std::string &arguments, const std::string &failAfter = "") {
+#ifdef _WIN32
+    _putenv_s("AE_PROJECT_FAIL_AFTER_STEP", failAfter.c_str()); // vacío la borra
+#else
+    if (failAfter.empty()) {
+      unsetenv("AE_PROJECT_FAIL_AFTER_STEP");
+    } else {
+      setenv("AE_PROJECT_FAIL_AFTER_STEP", failAfter.c_str(), 1);
+    }
+#endif
+    return Spawn(log, arguments);
+  }
+
+  std::string Quote(const fs::path &path) { return "\"" + Text::PathToUtf8(path) + "\""; }
+
+  bool Contains(const fs::path &log, std::string_view text) {
+    const bool found = ReadText(log).find(text) != std::string::npos;
+    if (!found) {
+      std::fprintf(stderr, "  %s no contiene '%.*s':\n%s\n", Text::PathToUtf8(log).c_str(), static_cast<int>(text.size()),
+                   text.data(), ReadText(log).c_str());
+    }
+    return found;
+  }
+
+  bool LockIsFree(const fs::path &root) {
+    try {
+      Files::ExclusiveLock lock(root / "Games/Projects/.ae-authoring.lock", "authoring", std::chrono::milliseconds(0));
+      return true;
+    } catch (const Failure &) {
+      return false;
+    }
+  }
+} // namespace
+
+int main() {
+  TestSupport::TempWorkspace workspace("ae_project_cli");
+  const fs::path root = workspace.Root() / "isla";
+  const fs::path log = workspace.Root() / "salida.log";
+  const std::string create = "create --root " + Quote(root) +
+                             " --id IslaDemo --profile minimal@1 --enable save-json --part Rules --title \"Isla de prueba\"";
+
+  EXPECT_TRUE(Run(log, "list --all") == EXIT_OK);
+  EXPECT_TRUE(Contains(log, "minimal@1") && Contains(log, "planned (phase 5)"));
+  EXPECT_TRUE(Run(log, "describe --profile minimal@1") == EXIT_OK && Contains(log, "scene-basic@1"));
+  EXPECT_TRUE(Run(log, "plan --root " + Quote(root) + " --id IslaDemo --profile minimal@1") == EXIT_OK);
+  EXPECT_TRUE(Contains(log, "Games/Source/IslaDemo.cpp") && !fs::exists(root / "Games")); // plan no escribe
+
+  // Corte en seco del proceso tras publicar la cabecera Types (paso 4): sin descriptor, con diario y sin bloqueo retenido.
+  EXPECT_TRUE(Run(log, create, "4") == 99);
+  EXPECT_TRUE(Contains(log, "simulated interruption after step 4"));
+  EXPECT_TRUE(fs::exists(root / "Games/Include/Types/IslaDemoTypes.h") && !fs::exists(root / "Games/Projects/IslaDemo.json"));
+  EXPECT_TRUE(fs::exists(root / "Games/Projects/.ae-journal/IslaDemo.create.json"));
+  EXPECT_TRUE(LockIsFree(root)); // el sistema soltó el bloqueo al morir el proceso
+
+  EXPECT_TRUE(Run(log, create) == EXIT_OK && Contains(log, "recovered an interrupted run"));
+  EXPECT_TRUE(fs::exists(root / "Games/Projects/IslaDemo.json") && !fs::exists(root / "Games/Projects/.ae-journal"));
+
+  // El resultado coincide byte a byte con una creación sin cortes hecha desde la API.
+  const Catalog catalog = LoadCatalog(CATALOG);
+  const fs::path reference = workspace.Root() / "referencia";
+  CreateRequest request = IslaRequest(reference, catalog);
+  request.descriptor.menu.controls = LoadTemplate(CATALOG, "scene-basic@1").defaultControls; // la CLI usa la ayuda de la plantilla
+  Create(catalog, request);
+  EXPECT_TRUE(Snapshot(root) == Snapshot(reference));
+
+  EXPECT_TRUE(Run(log, create) == EXIT_OK && Contains(log, "already published, nothing changed"));
+  EXPECT_TRUE(Run(log, "add-part --root " + Quote(root) + " --id IslaDemo --part Extra") == EXIT_OK);
+  EXPECT_TRUE(Run(log, "validate --all --root " + Quote(root)) == EXIT_OK && Contains(log, "1 project(s) valid"));
+  const std::string registry = "registry --root " + Quote(root) + " --out " + Quote(workspace.Root() / "build/Generated") +
+                               " --option AE_ENABLE_LAN=OFF";
+  EXPECT_TRUE(Run(log, registry) == EXIT_OK && Contains(log, "1 project(s)"));
+  EXPECT_TRUE(Run(log, registry) == EXIT_OK && Contains(log, "written: (none)")); // bytes estables
+
+  // Códigos de salida: conflicto con archivos intactos, entrada inválida y perfil planificado.
+  const auto before = Snapshot(root);
+  EXPECT_TRUE(Run(log, "create --root " + Quote(root) + " --id IslaDemo --profile minimal@1 --title Otra") == EXIT_CONFLICT);
+  EXPECT_TRUE(Contains(log, "conflict:") && Snapshot(root) == before);
+  EXPECT_TRUE(Run(log, "create --root " + Quote(root) + " --id Menu --profile minimal@1") == EXIT_INVALID);
+  EXPECT_TRUE(Contains(log, "'Menu' collides with the engine name"));
+  EXPECT_TRUE(Run(log, "create --root " + Quote(workspace.Root() / "hex") + " --id Hexa --profile tactical-hex@1") == EXIT_INVALID);
+  EXPECT_TRUE(Contains(log, "planned for phase 6") && !fs::exists(workspace.Root() / "hex"));
+  EXPECT_TRUE(Run(log, "create --root " + Quote(root) + " --id IslaDemo --profile minimal@1 --option AE_ENABLE_WARP=ON") == EXIT_INVALID);
+  EXPECT_TRUE(Run(log, "teleport") == EXIT_INVALID && Contains(log, "unknown command"));
+
+  // Dos procesos crean el mismo ID a la vez: los dos terminan bien y queda un único proyecto completo.
+  const fs::path race = workspace.Root() / "carrera";
+  const std::string raceCreate = "create --root " + Quote(race) + " --id IslaDemo --profile minimal@1 --title Carrera";
+  int codes[2] = {-1, -1};
+  EXPECT_TRUE(Run(log, "list") == EXIT_OK); // deja el entorno sin el gancho de corte antes de lanzar los hilos
+  std::thread first([&] { codes[0] = Spawn(workspace.Root() / "carrera-1.log", raceCreate); });
+  std::thread second([&] { codes[1] = Spawn(workspace.Root() / "carrera-2.log", raceCreate); });
+  first.join();
+  second.join();
+  EXPECT_TRUE(codes[0] == EXIT_OK && codes[1] == EXIT_OK);
+  const std::string logs = ReadText(workspace.Root() / "carrera-1.log") + ReadText(workspace.Root() / "carrera-2.log");
+  EXPECT_TRUE(logs.find("IslaDemo done") != std::string::npos && logs.find("already published") != std::string::npos);
+  EXPECT_TRUE(fs::exists(race / "Games/Projects/IslaDemo.json") && LockIsFree(race));
+
+  return TestSupport::Result();
+}

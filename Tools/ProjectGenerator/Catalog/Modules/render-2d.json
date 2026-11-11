@@ -1,0 +1,13 @@
+{
+  "id": "render-2d",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": ["scene"],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "ctx.renderer",
+  "summary": "Dibujo 2D encajado en la ventana, política de efectos/filtro y escala entera por escena.",
+  "example": "ctx.renderer.Draw(shape);",
+  "acceptanceTest": "graphics.view_fit"
+}

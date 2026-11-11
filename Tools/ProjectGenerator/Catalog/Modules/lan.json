@@ -1,0 +1,13 @@
+{
+  "id": "lan",
+  "version": 1,
+  "status": "planned",
+  "phase": "7",
+  "requires": [],
+  "conflicts": [],
+  "buildOptions": ["AE_ENABLE_LAN"],
+  "binding": "Network/LanTransport",
+  "summary": "Transporte LAN opcional con límites de tamaño, cola y tiempo.",
+  "example": "Se publica en la fase 7; requiere AE_ENABLE_LAN=ON.",
+  "acceptanceTest": "pendiente: fase 7"
+}

@@ -131,6 +131,13 @@ namespace {
 } // namespace
 
 EngineConfig::EngineConfig() {
+  ReadFile();
+  configuredGames = games.size();
+  // Los juegos de los proyectos generados van detrás de los de Config.json, aunque el archivo falle.
+  GeneratedProjects::AppendMenuEntries(games);
+}
+
+void EngineConfig::ReadFile() {
   std::ifstream file{std::string(CONFIG_PATH)};
   if (!file) {
     issues.push_back(std::format("{}: cannot open the file; using default settings", CONFIG_PATH));
