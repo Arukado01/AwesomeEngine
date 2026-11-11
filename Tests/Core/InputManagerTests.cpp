@@ -374,7 +374,27 @@ int main() {
     EXPECT_FALSE(input.Pressed(Jump));
   }
 
-  // 18. El constructor por defecto lee el hardware real sin necesitar ventana.
+  // 18. El movimiento relativo del ratón se suma en el frame, vuelve a cero en el siguiente y es neutro en pausa.
+  {
+    FakeDevice device;
+    InputManager input(device);
+
+    Frame(input, {sf::Event::MouseMovedRaw{{3, -2}}, sf::Event::MouseMovedRaw{{4, 1}}});
+    EXPECT_NEAR(input.MouseDelta().x, 7.0, 0.0001);
+    EXPECT_NEAR(input.MouseDelta().y, -1.0, 0.0001);
+
+    Frame(input);
+    EXPECT_NEAR(input.MouseDelta().length(), 0.0, 0.0001);
+
+    input.SetPaused(true);
+    input.BeginFrame();
+    input.ProcessEvent(sf::Event::MouseMovedRaw{{50, 50}}); // llega con el menú de pausa abierto
+    input.SetPaused(false);
+    input.Update();
+    EXPECT_NEAR(input.MouseDelta().length(), 0.0, 0.0001);
+  }
+
+  // 19. El constructor por defecto lee el hardware real sin necesitar ventana.
   {
     InputManager input;
     input.Bind(Jump, Input::Gamepad{GamepadButton::South}); // sin ventana el mando está siempre en reposo

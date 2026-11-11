@@ -7,13 +7,14 @@
 #include "Graphics/Effects/EffectGlitch.h"
 
 #include "Core/EngineConfig.h"
+#include "Graphics/ViewFit.h"
 #include "Utils/Verify.h"
 
 RenderManager::RenderManager()
     : target_(sf::Vector2u(gConfig.windowSize)),
       backgroundTexture_("Content/Textures/Background.png"),
       background_(gConfig.windowSize) {
-  target_.setSmooth(true);
+  target_.setSmooth(policy_.smooth);
   backgroundTexture_.setSmooth(true); // El fondo se escala a la ventana completa: evita pixelado
 
   background_.setTexture(&backgroundTexture_);
@@ -37,33 +38,18 @@ void RenderManager::SetView(const sf::View &view) { target_.setView(view); }
 
 void RenderManager::ResetView() { SetView(target_.getDefaultView()); }
 
-/* Vista del área de contenido: el mundo es el rectángulo de diseño
-   (0,0,windowSize) y el viewport es el sub-rectángulo central de la ventana
-   con el mismo aspecto. Así el contenido se escala por igual en ambos ejes
-   sin deformarse nunca; el resto de la ventana lo cubre el fondo. */
+// El cálculo vive en ViewFit para probarlo sin ventana; aquí se aplica la escala que pidió la escena.
 sf::View RenderManager::GetFitView(sf::Vector2u windowSize) const {
-  sf::View view(sf::FloatRect({0.f, 0.f}, gConfig.windowSize));
-
-  const sf::Vector2f size(windowSize);
-  if (size.x <= 0.f || size.y <= 0.f) {
-    return view; // Ventana minimizada: sin área útil, viewport por defecto
-  }
-
-  const float windowAspect = size.x / size.y;
-  const float designAspect = gConfig.windowSize.x / gConfig.windowSize.y;
-
-  sf::FloatRect viewport({0.f, 0.f}, {1.f, 1.f});
-  if (windowAspect > designAspect) { // Ventana más ancha que el diseño: barras a los lados
-    viewport.size = {designAspect / windowAspect, 1.f};
-    viewport.position = {(1.f - viewport.size.x) / 2.f, 0.f};
-  } else { // Ventana más alta que el diseño: barras arriba y abajo
-    viewport.size = {1.f, windowAspect / designAspect};
-    viewport.position = {0.f, (1.f - viewport.size.y) / 2.f};
-  }
-
-  view.setViewport(viewport);
-  return view;
+  return FitDesignView(gConfig.windowSize, windowSize, policy_.integerScale);
 }
+
+void RenderManager::SetPolicy(const RenderPolicy &policy) {
+  policy_ = policy;
+  // Solo cambia el filtro del frame compuesto: las texturas compartidas de la caché no se tocan.
+  target_.setSmooth(policy_.smooth);
+}
+
+void RenderManager::ResetPolicy() { SetPolicy(RenderPolicy{}); }
 
 void RenderManager::BeginDrawing() {
   target_.clear();
@@ -81,7 +67,7 @@ void RenderManager::Resize(sf::Vector2u size) {
   }
 
   VERIFY(target_.resize(size));
-  target_.setSmooth(true); // resize() restablece el smoothing: se reaplica
+  target_.setSmooth(policy_.smooth); // resize() restablece el filtro: se reaplica el que pidió la escena
 
   if (!effects_.empty()) { // Los efectos post-proceso comparten el tamaño del render
     VERIFY(effectsTarget_.resize(size));
@@ -92,6 +78,10 @@ void RenderManager::Resize(sf::Vector2u size) {
 
 const sf::Texture &RenderManager::FinishDrawing() {
   target_.display();
+
+  if (!policy_.effects) {
+    return target_.getTexture(); // La escena pidió el frame sin posproceso
+  }
 
   sf::RenderTexture *input = &target_;
   sf::RenderTexture *output = &effectsTarget_;
