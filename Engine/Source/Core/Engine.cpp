@@ -3,6 +3,9 @@
 #include "Core/Overlay.h"
 #include "Utils/Log.h"
 
+#include <string>
+#include <vector>
+
 /** Constructor */
 Engine::Engine() : window_(sf::VideoMode(sf::Vector2u(gConfig.windowSize)),
                            gConfig.windowTitle),
@@ -10,7 +13,13 @@ Engine::Engine() : window_(sf::VideoMode(sf::Vector2u(gConfig.windowSize)),
                    scenes_(SceneFactory::CreateScenes(context_)),
                    currentScene_(nullptr),
                    overlay_(context_.gui),
+                   displayPrompt_(context_.gui),
                    cursorWasVisible_(true) {
+
+  // Config.json con problemas: se arranca con valores por defecto y el log dice archivo, campo y causa.
+  for (const std::string &issue : gConfig.issues) {
+    LOG_ERROR("{}", issue);
+  }
 
   /** Configuración inicial de la ventana */
   ApplyWindowSettings();
@@ -20,6 +29,9 @@ Engine::Engine() : window_(sf::VideoMode(sf::Vector2u(gConfig.windowSize)),
   }
 
   LOG_INFO("Window created");
+
+  RegisterScenes();
+  ApplySavedDisplayMode();
 
   context_.audio.SetGlobalVolume(gConfig.globalVolume); // Aplica el volumen global de audio definido en la configuración
   context_.scenes.ChangeScene("Menu"); // Elegir Escena inicial
@@ -31,11 +43,41 @@ void Engine::ApplyWindowSettings() {
   window_.setFramerateLimit(gConfig.frameRateLimit); // Evita saturar CPU/GPU con cuadros que la pantalla no puede mostrar
   window_.setKeyRepeatEnabled(false); // Evita repetición de teclas al mantener presionadas
   window_.setMouseCursorVisible(false); // Oculta el cursor del sistema (AwesomeEngine dibuja el suyo)
+  context_.cursor.ForgetCapture(); // La ventana recreada nace sin el ratón capturado
 
   if (fullscreen_) { // En pantalla completa el tamaño es el del monitor: sin límites
     window_.setMinimumSize(std::nullopt);
   } else {
     window_.setMinimumSize(sf::Vector2u(gConfig.windowSize) / 2u); // Mitad del tamaño de diseño como mínimo
+  }
+}
+
+/** Registra las escenas que existen y avisa de los botones del menú que apuntan a una que no existe */
+void Engine::RegisterScenes() {
+  std::vector<std::string> names;
+  for (const auto &entry : scenes_) {
+    names.push_back(entry.first);
+  }
+  context_.scenes.SetRegisteredScenes(names);
+
+  for (std::size_t i = 0; i < gConfig.games.size(); ++i) {
+    if (!scenes_.contains(gConfig.games[i].name)) {
+      LOG_ERROR("Content/Config.json: field 'games[{}].name' names an unknown scene '{}'; its button will do nothing",
+                i, gConfig.games[i].name);
+    }
+  }
+}
+
+/** Aplica el modo de pantalla que el jugador confirmó en una sesión anterior, sin volver a preguntar */
+void Engine::ApplySavedDisplayMode() {
+  const nlohmann::json saved = context_.save.Get(DISPLAY_SAVE_KEY, nlohmann::json());
+  if (saved.is_null()) {
+    return; // Nunca se confirmó un modo: se arranca en ventana, como siempre
+  }
+  if (const auto mode = DisplayModeFromJson(saved)) {
+    ApplyDisplayMode(*mode);
+  } else {
+    LOG_WARNING("Save.json: '{}' has an unknown format; starting windowed", DISPLAY_SAVE_KEY);
   }
 }
 
@@ -46,6 +88,9 @@ bool Engine::IsRunning() const { return window_.isOpen(); }
 bool Engine::HasFocus() const {
   return window_.hasFocus();
 }
+
+/** Hay una ventana modal abierta (pausa o confirmación de pantalla): la escena no recibe nada */
+bool Engine::IsModalOpen() const { return overlay_.IsVisible() || displayPrompt_.IsVisible(); }
 
 /** Procesa todos los eventos de la ventana pendientes en este frame */
 void Engine::ProcessEvent() {
@@ -60,7 +105,7 @@ void Engine::ProcessEvent() {
     event->visit(EngineVisitor{*this}); // El visitor maneja eventos globales del motor (cerrar, redimensionar, etc.)
     context_.gui.ProcessEvent(*event); // La GUI procesa el evento para sus propios widgets
 
-    if (!overlay_.IsVisible()) { // Reenviamos los eventos a la escena actual solo si el overlay está oculto (durante la pausa la GUI consume la interacción)
+    if (!IsModalOpen()) { // Reenviamos los eventos a la escena solo sin ventana modal (con la pausa o la confirmación abiertas la GUI consume la interacción)
       context_.input.ProcessEvent(*event); // La entrada solo anota lo que la escena va a recibir
       currentScene_->OnEvent(*event); // La escena actual reacciona al evento
     }
@@ -69,6 +114,9 @@ void Engine::ProcessEvent() {
   if (const auto selection = overlay_.FetchSelection()) { // Si el usuario seleccionó una opción del overlay de pausa, la consume y la procesa (FetchSelection devuelve vacío tras leerla)
     EventOverlaySelect(*selection);
   }
+  if (const auto choice = displayPrompt_.FetchChoice()) { // Botón pulsado en la confirmación de pantalla
+    choice == DisplayPromptChoice::Keep ? EventDisplayConfirm() : EventDisplayCancel();
+  }
   SyncScenePause();
 }
 
@@ -76,12 +124,13 @@ void Engine::ProcessEvent() {
 void Engine::Update() {
 
   context_.time.Update(); // Actualiza el tiempo con el delta time del frame
+  UpdateDisplayConfirmation(); // El plazo de la confirmación corre en tiempo real, también sin foco
   if (!window_.hasFocus()) { // Mantiene el reloj al día sin avanzar la simulación.
     return;
   }
   context_.cursor.Update(context_.time.GetDeltaTime()); // Actualiza el cursor con el delta time del frame
 
-  if (!overlay_.IsVisible()) { // Actualizamos la escena solo si el overlay está oculto (con la pausa abierta el juego se congela)
+  if (!IsModalOpen()) { // Actualizamos la escena solo sin ventana modal (con la pausa abierta el juego se congela)
     context_.input.Update(); // Calcula los flancos justo antes de que la escena los consulte
     currentScene_->Update(); // Actualiza la lógica de la escena actual
   }
@@ -143,6 +192,7 @@ void Engine::EventWindowFocusGained() {
 void Engine::SetScenePaused(bool paused) {
   context_.time.SetPaused(paused);
   context_.input.SetPaused(paused); // Sin foco o con la pausa abierta, la entrada responde en neutro
+  context_.cursor.ApplyCapture(!paused); // Sin foco o con una ventana modal se suelta el ratón
   if (currentScene_ && scenePaused_ != paused) {
     scenePaused_ = paused;
     // Cada escena pausa o reanuda sus propios sonidos.
@@ -150,9 +200,9 @@ void Engine::SetScenePaused(bool paused) {
   }
 }
 
-/* Mantiene la escena pausada si el menú está abierto o la ventana no tiene el foco. */
+/* Mantiene la escena pausada si hay una ventana modal abierta o la ventana no tiene el foco. */
 void Engine::SyncScenePause() {
-  SetScenePaused(overlay_.IsVisible() || !window_.hasFocus());
+  SetScenePaused(IsModalOpen() || !window_.hasFocus());
 }
 
 /** Evento: se conectó un gamepad */
@@ -183,9 +233,11 @@ void Engine::EventSceneChange(const std::string &name) {
   context_.particles.Clear(); // La escena nueva no hereda las partículas de la anterior.
   context_.animations.Clear(); // Invalida las animaciones de la escena anterior.
   context_.input.Clear(); // Reinicia el estado de entrada para que la nueva escena empiece limpia
+  context_.renderer.ResetPolicy(); // Efectos, filtro y escala vuelven a los valores por defecto
+  context_.cursor.SetCaptured(false); // El ratón vuelve libre: si la escena nueva lo quiere, lo pide en Start
 
   currentScene_ = nextScene; // Cambia a la nueva escena e inicializa su estado
-  context_.time.SetPaused(overlay_.IsVisible() || !window_.hasFocus());
+  context_.time.SetPaused(IsModalOpen() || !window_.hasFocus());
   currentScene_->Start();
   scenePaused_ = false;
   SyncScenePause();
@@ -210,6 +262,12 @@ void Engine::EventSceneMenuReturn() {
 
 /** Evento: alterna el estado de pausa (muestra/oculta el overlay de pausa) y pausa/reanuda la escena en consecuencia */
 void Engine::EventOverlayPauseToggle() {
+
+  // Con la confirmación de pantalla abierta, Esc (o Start) revierte el cambio en lugar de pausar.
+  if (displayConfirmation_.IsPending()) {
+    EventDisplayCancel();
+    return;
+  }
 
   // Desde el menú principal no se abre ningún menú de pausa: no hay nada que pausar.
   if (context_.scenes.CurrentScene() == "Menu") {
@@ -247,9 +305,76 @@ void Engine::EventOverlaySelect(OverlaySelection selection) {
   }
 }
 
-/** Evento: alternar pantalla completa (Control + Enter) */
+/** Evento: alternar pantalla completa (Alt + Enter); el modo nuevo queda a prueba hasta confirmarlo */
 void Engine::EventFullscreenToggle() {
-  fullscreen_ = !fullscreen_;
+  if (displayConfirmation_.IsPending()) { // Alt + Enter otra vez antes de confirmar: se deshace
+    EventDisplayCancel();
+    return;
+  }
+
+  const DisplayMode previous{fullscreen_};
+  const DisplayMode requested{!fullscreen_};
+  ApplyDisplayMode(requested);
+  displayConfirmation_.Request(previous, requested, context_.time.GetRealTime());
+  SetDisplayPromptVisible(true);
+}
+
+/** Evento: el jugador mantiene el modo nuevo (Enter o botón Mantener); solo ahora se guarda */
+void Engine::EventDisplayConfirm() {
+  const auto mode = displayConfirmation_.Confirm();
+  if (!mode) {
+    return; // Enter sin cambio pendiente: es una tecla más para la escena
+  }
+
+  context_.save.Set(DISPLAY_SAVE_KEY, ToJson(*mode));
+  if (const SaveResult saved = context_.save.Flush(); !saved) {
+    LOG_ERROR("Display mode kept but not saved: {}", saved.message);
+  }
+  LOG_INFO("Display mode confirmed: {}", mode->fullscreen ? "fullscreen" : "windowed");
+  SetDisplayPromptVisible(false);
+}
+
+/** Evento: el jugador revierte el cambio (Esc o botón Revertir) */
+void Engine::EventDisplayCancel() {
+  if (const auto previous = displayConfirmation_.Cancel()) {
+    LOG_INFO("Display change reverted");
+    ApplyDisplayMode(*previous);
+    SetDisplayPromptVisible(false);
+  }
+}
+
+/** Revierte el cambio de pantalla si venció el plazo y, si no, actualiza la cuenta atrás */
+void Engine::UpdateDisplayConfirmation() {
+  const sf::Time now = context_.time.GetRealTime();
+  if (const auto previous = displayConfirmation_.Expire(now)) {
+    LOG_INFO("Display change not confirmed in time: reverting");
+    ApplyDisplayMode(*previous);
+    SetDisplayPromptVisible(false);
+  } else if (displayConfirmation_.IsPending()) {
+    displayPrompt_.SetRemaining(displayConfirmation_.Remaining(now).asSeconds());
+  }
+}
+
+/** Muestra u oculta la pregunta de pantalla; mientras está abierta la escena queda en pausa */
+void Engine::SetDisplayPromptVisible(bool visible) {
+  if (visible == displayPrompt_.IsVisible()) {
+    return;
+  }
+  if (visible) {
+    promptCursorWasVisible_ = context_.cursor.IsVisible(); // Se recuerda para devolverlo al cerrar
+    displayPrompt_.SetRemaining(displayConfirmation_.Remaining(context_.time.GetRealTime()).asSeconds());
+  }
+  displayPrompt_.SetVisible(visible);
+  context_.cursor.SetVisible(visible || promptCursorWasVisible_); // Abierta, el cursor se ve para pulsar los botones
+  SyncScenePause();
+}
+
+/** Aplica un modo de pantalla recreando la ventana; no pregunta ni guarda */
+void Engine::ApplyDisplayMode(DisplayMode mode) {
+  if (mode.fullscreen == fullscreen_) {
+    return;
+  }
+  fullscreen_ = mode.fullscreen;
 
   if (fullscreen_) {
     lastWindowedSize_ = window_.getSize(); // Recuerda el tamaño para restaurarlo al volver
