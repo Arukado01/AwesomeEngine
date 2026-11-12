@@ -1,4 +1,4 @@
-# Herramienta de autoría ae-project: solo enlaza nlohmann_json. Nunca enlaza el motor, que depende de su salida.
+# Herramienta de autoría ae-project: solo enlaza nlohmann_json y el bloqueo de archivos. Nunca enlaza el motor, que depende de su salida.
 add_library(ae_project_core STATIC
     Source/Catalog.cpp
     Source/Cli.cpp
@@ -12,8 +12,6 @@ add_library(ae_project_core STATIC
     Source/Sha256.cpp
     Source/Templates.cpp
     Source/Text.cpp
-    # El bloqueo de archivos del motor se compila aquí como fuente suelta: no arrastra SFML ni la biblioteca.
-    ${AE_ENGINE_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp
 )
 
 target_include_directories(ae_project_core
@@ -21,11 +19,14 @@ target_include_directories(ae_project_core
         ${CMAKE_CURRENT_SOURCE_DIR}/Include
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Source
-        ${AE_ENGINE_SOURCE_DIR}/Engine/Include
 )
 
 target_compile_features(ae_project_core PUBLIC cxx_std_20)
-target_link_libraries(ae_project_core PUBLIC nlohmann_json::nlohmann_json)
+target_link_libraries(ae_project_core
+    PUBLIC nlohmann_json::nlohmann_json
+    # El bloqueo de archivos es una biblioteca mínima que también usa el motor: no arrastra SFML ni awesome_engine.
+    PRIVATE ae_file_lock
+)
 
 if(MSVC)
     target_compile_options(ae_project_core PRIVATE /W4 /utf-8)
