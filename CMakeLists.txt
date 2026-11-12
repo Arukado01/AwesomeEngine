@@ -18,13 +18,14 @@ set(SPDLOG_USE_STD_FORMAT ON)
 set(TGUI_BACKEND SFML_GRAPHICS)
 set(TGUI_BUILD_GUI_BUILDER OFF)
 
-include(FetchContent)
-FetchContent_Declare(sfml GIT_REPOSITORY https://github.com/SFML/SFML.git GIT_TAG 3.1.0)
-FetchContent_Declare(json URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz)
-FetchContent_Declare(logs URL https://github.com/gabime/spdlog/archive/refs/tags/v1.16.0.tar.gz)
-FetchContent_Declare(tgui URL https://github.com/texus/TGUI/archive/refs/tags/v1.13.0.tar.gz)
-FetchContent_Declare(magic_enum URL https://github.com/Neargye/magic_enum/archive/refs/tags/v0.9.8.tar.gz)
-FetchContent_MakeAvailable(sfml json logs tgui magic_enum)
+# Todas las dependencias bajan por git, con su etiqueta y el commit al que debe apuntar (R25).
+include(cmake/AwesomeEngineDependencies.cmake)
+ae_declare_dependency(sfml https://github.com/SFML/SFML.git 3.1.0 8835b6b955c96fa1ad1278a8dae6f05c4143effc)
+ae_declare_dependency(json https://github.com/nlohmann/json.git v3.12.0 55f93686c01528224f448c19128836e7df245f72)
+ae_declare_dependency(logs https://github.com/gabime/spdlog.git v1.16.0 486b55554f11c9cccc913e11a87085b2a91f706f)
+ae_declare_dependency(tgui https://github.com/texus/TGUI.git v1.13.0 f3c3fafd9c2c8a7e17565fa052ed8cdf4c8499e1)
+ae_declare_dependency(magic_enum https://github.com/Neargye/magic_enum.git v0.9.8 1384769c66bd16ec9bb1353f45fe8ec8ccc12dbd)
+ae_make_available(sfml json logs tgui magic_enum)
 
 # Biblioteca del motor: todo Engine/Source salvo el main y la fábrica de escenas, que enlaza cada ejecutable.
 file(GLOB_RECURSE AE_ENGINE_SOURCES CONFIGURE_DEPENDS Engine/Source/*.cpp)
