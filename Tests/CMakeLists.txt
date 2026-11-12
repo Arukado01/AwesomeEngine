@@ -494,3 +494,116 @@ add_test(NAME tools.project_cli COMMAND ae_project_cli_tests)
 set_tests_properties(tools.project_cli PROPERTIES
     LABELS "tools;integration;generator"
 )
+
+##################################################################################################
+
+# Editor (fase 4C): sus suites solo existen con AE_BUILD_EDITOR. Cada una compila los módulos que prueba, sin ventana.
+if(AE_BUILD_EDITOR)
+    set(AE_EDITOR_DIR ${PROJECT_SOURCE_DIR}/Tools/Editor)
+
+    # ae_editor_test(<tema> <Archivo>Tests.cpp [SOURCES <cpp del editor>...] [LIBS <bibliotecas>...] [LABELS <etiquetas>...])
+    function(ae_editor_test topic file)
+        cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "SOURCES;LIBS;LABELS")
+        list(TRANSFORM AE_SOURCES PREPEND ${AE_EDITOR_DIR}/Source/)
+        add_executable(ae_editor_${topic}_tests Editor/${file} ${AE_SOURCES})
+        target_include_directories(ae_editor_${topic}_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+            ${AE_EDITOR_DIR}/Include
+            ${AE_EDITOR_DIR}/Source
+        )
+        target_compile_features(ae_editor_${topic}_tests PRIVATE cxx_std_20)
+        target_link_libraries(ae_editor_${topic}_tests PRIVATE ${AE_LIBS})
+        if(MSVC)
+            target_compile_options(ae_editor_${topic}_tests PRIVATE /W4 /utf-8)
+        else()
+            target_compile_options(ae_editor_${topic}_tests PRIVATE -Wall -Wextra)
+        endif()
+        add_test(NAME editor.${topic} COMMAND ae_editor_${topic}_tests)
+        set_tests_properties(editor.${topic} PROPERTIES LABELS "editor;${AE_LABELS}")
+    endfunction()
+
+    ##################################################################################################
+
+    # Carpeta del editor y preferences.json: sustitución segura, archivo dañado y versión futura, sobre TempWorkspace.
+    ae_editor_test(preferences PreferencesTests.cpp
+        SOURCES Preferences.cpp Document.cpp Storage.cpp EditorHome.cpp Platform.cpp
+        LIBS ae_project_core ae_file_lock
+        LABELS headless persistence
+    )
+
+    ##################################################################################################
+
+    # Distribuciones: el almacén con nombre y de sesión, y la predeterminada sobre un Dear ImGui sin ventana ni OpenGL.
+    ae_editor_test(layout LayoutTests.cpp
+        SOURCES LayoutStore.cpp Document.cpp Storage.cpp DockLayout.cpp
+        LIBS ae_project_core ImGui-SFML::ImGui-SFML
+        LABELS headless persistence
+    )
+
+    add_test(NAME editor.layout.detects_failure COMMAND ae_editor_layout_tests)
+    set_tests_properties(editor.layout.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "editor;headless;negative"
+    )
+
+    ##################################################################################################
+
+    # Imagen del cursor del motor (R29): geometría y dibujo en CPU, con el icono real del motor leído en solo lectura.
+    ae_editor_test(cursor CursorTests.cpp
+        SOURCES CursorImage.cpp
+        LIBS SFML::Graphics
+        LABELS headless
+    )
+    target_compile_definitions(ae_editor_cursor_tests PRIVATE
+        AE_TEST_ICON_PATH="${PROJECT_SOURCE_DIR}/Content/Textures/Icon.png"
+    )
+
+    ##################################################################################################
+
+    # Traducción del ratón y del foco a Dear ImGui (R27), sin ventana: los eventos de SFML se construyen a mano.
+    ae_editor_test(input InputTests.cpp
+        SOURCES EditorInput.cpp
+        LIBS ImGui-SFML::ImGui-SFML
+        LABELS headless input
+    )
+
+    ##################################################################################################
+
+    # Modelo de la Consola y captura del registro del motor.
+    ae_editor_test(console ConsoleTests.cpp
+        SOURCES ConsoleLog.cpp
+        LIBS spdlog::spdlog
+        LABELS headless
+    )
+
+    ##################################################################################################
+
+    # Las dos fuentes del editor (R26) cubren todos los textos de su interfaz. El atlas se construye en CPU.
+    ae_editor_test(fonts FontsTests.cpp
+        LIBS ImGui-SFML::ImGui-SFML
+        LABELS headless
+    )
+    target_compile_definitions(ae_editor_fonts_tests PRIVATE
+        AE_TEST_TITLE_FONT_PATH="${PROJECT_SOURCE_DIR}/Content/Fonts/Relidux.otf"
+        AE_TEST_CONTENT_FONT_PATH="${AE_EDITOR_DIR}/Assets/Fonts/Roboto-Medium.ttf"
+    )
+
+    ##################################################################################################
+
+    # Marco de ventanas completo (ED-02). Abre la ventana del editor y la maneja con mensajes publicados en ella:
+    # no necesita el foco ni mueve el ratón de quien usa el equipo (H-12). Solo en Windows, que es donde existe esa vía.
+    if(WIN32)
+        ae_editor_test(frame FrameTests.cpp
+            LIBS awesome_engine_editor
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_frame_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+        )
+        set_tests_properties(editor.frame PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+    endif()
+endif()

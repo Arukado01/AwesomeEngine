@@ -1,0 +1,949 @@
+#include "Editor/EditorApp.h"
+
+#include "Editor/BuildInfo.h"
+#include "Editor/DockLayout.h"
+#include "Editor/Strings.h"
+#include "Platform.h"
+#include "ProjectGenerator/Text.h"
+#include "Utils/Log.h"
+
+#include <SFML/Graphics/Image.hpp>
+#include <SFML/System/Sleep.hpp>
+#include <SFML/System/String.hpp>
+#include <SFML/Window/VideoMode.hpp>
+
+#include <imgui-SFML.h>
+#include <misc/cpp/imgui_stdlib.h>
+
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <cstdio>
+#include <system_error>
+#include <utility>
+
+namespace AeEditor {
+  namespace {
+    constexpr sf::Vector2u MINIMUM_WINDOW{800, 500}; // por debajo la barra de menús y los paneles dejan de caber
+    constexpr float TITLE_FONT_SIZE = 16.f; // píxeles a escala 1
+    constexpr float CONTENT_FONT_SIZE = 16.f;
+    constexpr float SESSION_SAVE_SECONDS = 2.f; // la sesión se guarda como mucho una vez en este tiempo, y al salir
+    constexpr int BACKGROUND_FRAME_MS = 40; // pausa por frame mientras el editor no tiene el foco ni el ratón encima
+    constexpr std::uintptr_t MAIN_WINDOW = 1; // identifica a la ventana principal ante EditorInput
+
+    constexpr const char *TITLE_FONT = "Content/Fonts/Relidux.otf";
+    constexpr const char *CONTENT_FONT = "EditorAssets/Fonts/Roboto-Medium.ttf";
+    constexpr const char *ENGINE_ICON = "Content/Textures/Icon.png";
+    constexpr const char *PREFERENCES_PANEL = "preferences";
+    constexpr const char *SAVE_LAYOUT_DIALOG = "###ae-save-layout";
+    constexpr const char *ABOUT_DIALOG = "###ae-about";
+
+    const char *WorkspaceId(Workspace workspace) { return workspace == Workspace::Debug ? "debug" : "general"; }
+    Workspace WorkspaceFromId(std::string_view id) { return id == "debug" ? Workspace::Debug : Workspace::General; }
+
+    std::string Utf8(const std::filesystem::path &path) { return AeProject::Text::PathToUtf8(path); }
+
+    // HWND de la ventana en Windows; en los demás sistemas Platform no tiene nada que hacer con ella.
+    void *Native([[maybe_unused]] const sf::WindowBase &window) {
+#ifdef _WIN32
+      return window.getNativeHandle();
+#else
+      return nullptr;
+#endif
+    }
+
+    std::string Trimmed(std::string_view text) {
+      const std::size_t first = text.find_first_not_of(' ');
+      if (first == std::string_view::npos) {
+        return {};
+      }
+      return std::string(text.substr(first, text.find_last_not_of(' ') - first + 1));
+    }
+
+    ImVec4 Gray(int level, float alpha = 1.f) {
+      const float value = static_cast<float>(level) / 255.f;
+      return ImVec4(value, value, value, alpha);
+    }
+
+    // Tema oscuro de Dear ImGui con los grises del tema del motor (Content/Themes/Dark.txt) y el lila de su logo como acento.
+    ImGuiStyle BaseStyle() {
+      ImGuiStyle style;
+      ImGui::StyleColorsDark(&style);
+      style.WindowRounding = 0.f; // un panel acoplado, o en su propia ventana del sistema, no tiene esquinas redondas
+      style.FrameRounding = 3.f;
+      style.GrabRounding = 3.f;
+      style.PopupRounding = 3.f;
+      style.TabRounding = 3.f;
+      style.WindowMinSize = ImVec2(140.f, 90.f); // tamaño mínimo de un panel, también al mover los divisores
+      style.Colors[ImGuiCol_WindowBg] = Gray(34);
+      style.Colors[ImGuiCol_PopupBg] = Gray(28, 0.98f);
+      style.Colors[ImGuiCol_MenuBarBg] = Gray(22);
+      style.Colors[ImGuiCol_TitleBg] = Gray(15);
+      style.Colors[ImGuiCol_TitleBgActive] = Gray(26);
+      style.Colors[ImGuiCol_TitleBgCollapsed] = Gray(15);
+      style.Colors[ImGuiCol_Border] = Gray(75, 0.6f);
+      style.Colors[ImGuiCol_FrameBg] = Gray(50);
+      style.Colors[ImGuiCol_FrameBgHovered] = Gray(65);
+      style.Colors[ImGuiCol_FrameBgActive] = Gray(85);
+      style.Colors[ImGuiCol_Button] = Gray(58);
+      style.Colors[ImGuiCol_ButtonHovered] = Gray(75);
+      style.Colors[ImGuiCol_ButtonActive] = Gray(100);
+      style.Colors[ImGuiCol_Header] = Gray(62);
+      style.Colors[ImGuiCol_HeaderHovered] = Gray(78);
+      style.Colors[ImGuiCol_HeaderActive] = Gray(95);
+      style.Colors[ImGuiCol_Tab] = Gray(26);
+      style.Colors[ImGuiCol_TabHovered] = Gray(78);
+      style.Colors[ImGuiCol_TabSelected] = Gray(52);
+      style.Colors[ImGuiCol_TabDimmed] = Gray(22);
+      style.Colors[ImGuiCol_TabDimmedSelected] = Gray(40);
+      style.Colors[ImGuiCol_Separator] = Gray(75);
+      style.Colors[ImGuiCol_ScrollbarBg] = Gray(25);
+      style.Colors[ImGuiCol_ScrollbarGrab] = Gray(60);
+      style.Colors[ImGuiCol_ScrollbarGrabHovered] = Gray(75);
+      style.Colors[ImGuiCol_ScrollbarGrabActive] = Gray(95);
+      style.Colors[ImGuiCol_DockingEmptyBg] = Gray(20);
+      // El lila del triángulo de Icon.png señala lo que está activo: pestaña elegida, zona donde caerá un panel, divisor agarrado.
+      const auto accent = [](float alpha) { return ImVec4(194.f / 255.f, 178.f / 255.f, 1.f, alpha); };
+      style.Colors[ImGuiCol_CheckMark] = accent(1.f);
+      style.Colors[ImGuiCol_SliderGrab] = accent(0.85f);
+      style.Colors[ImGuiCol_SliderGrabActive] = accent(1.f);
+      style.Colors[ImGuiCol_TabSelectedOverline] = accent(1.f);
+      style.Colors[ImGuiCol_DockingPreview] = accent(0.55f);
+      style.Colors[ImGuiCol_SeparatorHovered] = accent(0.7f);
+      style.Colors[ImGuiCol_SeparatorActive] = accent(1.f);
+      style.Colors[ImGuiCol_ResizeGrip] = Gray(90, 0.4f);
+      style.Colors[ImGuiCol_ResizeGripHovered] = accent(0.7f);
+      style.Colors[ImGuiCol_ResizeGripActive] = accent(1.f);
+      style.Colors[ImGuiCol_TextSelectedBg] = accent(0.35f);
+      style.Colors[ImGuiCol_NavCursor] = accent(1.f);
+      style.Colors[ImGuiCol_DragDropTarget] = accent(0.9f);
+      return style;
+    }
+
+    // "1,3": el tiempo de frame con coma decimal, como se escribe en español.
+    std::string Milliseconds(float value) {
+      char text[32];
+      std::snprintf(text, sizeof(text), "%.1f", static_cast<double>(value));
+      std::string formatted(text);
+      std::ranges::replace(formatted, '.', ',');
+      return formatted;
+    }
+  } // namespace
+
+  EditorApp::EditorApp(EditorOptions options)
+      : options_(std::move(options)), console_(std::make_shared<ConsoleLog>()), preferencesStore_(options_.home), layouts_(options_.home) {
+    if (options_.runDirectory.empty()) {
+      // Junto al ejecutable están Content/ y EditorAssets/: el editor arranca igual desde cualquier directorio de trabajo.
+      options_.runDirectory = Platform::ExecutableDirectory();
+    }
+    if (options_.runDirectory.empty()) {
+      std::error_code ec;
+      options_.runDirectory = std::filesystem::current_path(ec);
+    }
+  }
+
+  EditorApp::~EditorApp() { Shutdown(); }
+
+  void EditorApp::AddPanel(std::unique_ptr<EditorPanel> panel) {
+    const PanelInfo &info = panel->Info();
+    if (FindPanel(info.id) != nullptr) {
+      LOG_ERROR("Editor panel '{}' is registered twice; the second one is ignored", info.id);
+      return;
+    }
+    PanelState state;
+    state.window = std::string(info.title) + "###" + info.id; // lo que sigue a ### es la identidad: el título puede cambiar
+    state.open = (info.workspaces & WorkspaceBit(workspace_)) != 0;
+    state.panel = std::move(panel);
+    panels_.push_back(std::move(state));
+  }
+
+  bool EditorApp::Start() {
+    if (started_) {
+      return true;
+    }
+    capture_.emplace(console_);
+    LOG_INFO("Awesome Engine editor: engine commit {}, {} build", BuildInfo::EngineCommit(), BuildInfo::Configuration());
+    PrepareHome();
+    LoadPreferences();
+    Session session;
+    const bool restored = LoadSession(session);
+    RefreshLayouts();
+
+    OpenWindow(session.window);
+    if (!window_.isOpen() || !InitInterface()) {
+      LOG_ERROR("The editor window could not be created");
+      Shutdown();
+      return false;
+    }
+    ApplyScale(preferences_.Value().textScale);
+    if (restored) {
+      ApplyLayout(session.layout);
+    } else {
+      resetLayout_ = true; // primer arranque, o sesión inservible: la distribución predeterminada
+    }
+    sessionDirty_ = false;
+    started_ = running_ = true;
+    frameClock_.restart();
+    sessionClock_.restart(); // el primer guardado automático no llega antes de SESSION_SAVE_SECONDS
+    return true;
+  }
+
+  int EditorApp::Run() {
+    if (!Start()) {
+      return 1;
+    }
+    while (Frame()) {
+    }
+    Shutdown();
+    return 0;
+  }
+
+  bool EditorApp::Frame() {
+    if (!started_ || !running_) {
+      return false;
+    }
+    PumpEvents();
+    if (!running_) {
+      return false;
+    }
+    ApplyPending();
+
+    ImGuiIO &io = ImGui::GetIO();
+    const sf::Vector2u size = window_.getSize();
+    const bool minimized = size.x == 0 || size.y == 0;
+    if (!minimized) {
+      io.DisplaySize = ImVec2(static_cast<float>(size.x), static_cast<float>(size.y)); // minimizada conserva el último tamaño
+    }
+    const float elapsed = frameClock_.restart().asSeconds();
+    io.DeltaTime = options_.fixedDelta > 0.f ? options_.fixedDelta : std::max(elapsed, 0.0001f);
+    frameMs_ += (elapsed * 1000.f - frameMs_) * 0.1f;
+    // Foco de la aplicación (R27): con una sola ventana, que esté en primer plano. No se usan sus eventos de foco.
+    const bool focused = options_.focus ? *options_.focus : window_.hasFocus();
+    input_.Focus(focused, io);
+
+    ImGui::NewFrame();
+    BuildInterface();
+    probe_.EndFrame();
+
+    if (minimized) {
+      ImGui::Render(); // cierra el frame sin dibujar: no hay nada que ver y presentar haría esperar al controlador de vídeo
+    } else {
+      window_.clear(sf::Color(20, 20, 20));
+      ImGui::SFML::Render(window_);
+      window_.display();
+    }
+
+    if (io.WantSaveIniSettings) { // Dear ImGui avisa de que cambió la posición, el tamaño o el acoplamiento de algo
+      io.WantSaveIniSettings = false;
+      sessionDirty_ = true;
+    }
+    if (sessionDirty_ && sessionClock_.getElapsedTime().asSeconds() >= SESSION_SAVE_SECONDS) {
+      SaveSession(); // sin esperar a salir: si el editor se cierra mal, la distribución no se pierde
+    }
+    if (minimized) {
+      sf::sleep(sf::milliseconds(20)); // sin nada que presentar, la sincronización vertical no frena el bucle
+    } else if (!focused && !input_.MouseOverEditor()) {
+      sf::sleep(sf::milliseconds(BACKGROUND_FRAME_MS)); // en segundo plano y sin el ratón encima no hace falta el ritmo de la pantalla
+    }
+    return running_;
+  }
+
+  void EditorApp::ResetLayout() {
+    resetLayout_ = true;
+    sessionDirty_ = true;
+  }
+
+  void EditorApp::SetWorkspace(Workspace workspace) {
+    workspace_ = workspace;
+    ResetLayout();
+  }
+
+  DocumentResult EditorApp::SaveLayoutAs(const std::string &name) {
+    if (!persistent_) {
+      return {DocumentStatus::IoError, "there is no editor folder to save layouts in"};
+    }
+    Layout layout = CaptureLayout();
+    layout.name = name;
+    DocumentResult result = layouts_.Save(layout);
+    Report(result, "layout");
+    if (result) {
+      LOG_INFO("Layout '{}' saved", name);
+    }
+    return result;
+  }
+
+  DocumentResult EditorApp::LoadLayout(const std::string &name) {
+    Layout layout;
+    DocumentResult result = layouts_.Load(name, layout);
+    Report(result, "layout");
+    if (result) {
+      pendingLayout_ = std::move(layout); // Dear ImGui solo admite cambiar de distribución entre dos frames
+      LOG_INFO("Layout '{}' loaded", name);
+    } else if (result.status == DocumentStatus::Missing) {
+      LOG_WARNING("{}", result.message);
+    }
+    return result;
+  }
+
+  void EditorApp::SetPanelOpen(std::string_view id, bool open) {
+    if (PanelState *state = FindPanel(id); state != nullptr && state->open != open) {
+      state->open = open; // al cerrarlo Dear ImGui conserva su nodo: vuelve al mismo sitio cuando se reabre
+      sessionDirty_ = true;
+    }
+  }
+
+  bool EditorApp::IsPanelOpen(std::string_view id) const {
+    const PanelState *state = FindPanel(id);
+    return state != nullptr && state->open;
+  }
+
+  std::string EditorApp::PanelWindow(std::string_view id) const {
+    const PanelState *state = FindPanel(id);
+    return state != nullptr ? state->window : std::string();
+  }
+
+  void EditorApp::PrepareHome() {
+    if (options_.home.empty()) {
+      LOG_WARNING("No editor folder: set AE_EDITOR_HOME; preferences and layouts are not saved in this session");
+      return;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(layouts_.Folder(), ec);
+    if (ec) {
+      LOG_ERROR("{}: cannot create the editor folder ({}); preferences and layouts are not saved in this session", Utf8(options_.home), ec.message());
+      return;
+    }
+    persistent_ = true;
+    LOG_INFO("Editor folder: {}", Utf8(options_.home));
+  }
+
+  void EditorApp::LoadPreferences() {
+    Preferences value;
+    if (persistent_) {
+      std::vector<std::string> problems;
+      Report(preferencesStore_.Load(value, problems), "preferences");
+      for (const std::string &problem : problems) {
+        LOG_WARNING("{}: {}", Utf8(preferencesStore_.File()), problem);
+      }
+    }
+    preferences_.Reset(value);
+  }
+
+  bool EditorApp::LoadSession(Session &session) {
+    if (!persistent_) {
+      return false;
+    }
+    const DocumentResult result = layouts_.LoadSession(session);
+    Report(result, "session");
+    if (!result && result.status != DocumentStatus::Missing) {
+      LOG_WARNING("The saved window layout cannot be used: the editor starts with the default one");
+    }
+    return static_cast<bool>(result);
+  }
+
+  void EditorApp::RefreshLayouts() {
+    layoutEntries_ = persistent_ ? layouts_.List() : std::vector<LayoutEntry>();
+    for (const LayoutEntry &entry : layoutEntries_) {
+      // Cada archivo ilegible se avisa una vez por sesión, no cada vez que se abre el menú.
+      if (entry.status != DocumentStatus::Ok && std::ranges::find(reportedLayouts_, entry.file) == reportedLayouts_.end()) {
+        reportedLayouts_.push_back(entry.file);
+        Report({entry.status, entry.message}, "layout");
+      }
+    }
+  }
+
+  void EditorApp::OpenWindow(const WindowState &saved) {
+    sf::Vector2u size = options_.windowSize;
+    if (saved.width >= MINIMUM_WINDOW.x && saved.height >= MINIMUM_WINDOW.y) {
+      size = {saved.width, saved.height};
+    }
+    const std::string_view title = Strings::WINDOW_TITLE;
+    window_.create(sf::VideoMode(size), sf::String::fromUtf8(title.begin(), title.end()), sf::Style::Default);
+    if (!window_.isOpen()) {
+      return;
+    }
+    window_.setMinimumSize(MINIMUM_WINDOW);
+    window_.setVerticalSyncEnabled(options_.verticalSync);
+    window_.setKeyRepeatEnabled(true); // los campos de texto del editor repiten al mantener una tecla
+    if (options_.windowPosition) {
+      window_.setPosition(*options_.windowPosition);
+    }
+    if (sf::Image icon; icon.loadFromFile(RunPath(ENGINE_ICON))) {
+      window_.setIcon(icon.getSize(), icon.getPixelsPtr());
+    }
+    normalSize_ = window_.getSize();
+    if (saved.maximized) {
+      Platform::Maximize(Native(window_));
+    }
+  }
+
+  bool EditorApp::InitInterface() {
+    if (!ImGui::SFML::Init(window_, false)) {
+      return false;
+    }
+    imgui_ = true;
+    ImGuiIO &io = ImGui::GetIO();
+    io.IniFilename = nullptr; // la distribución vive en la carpeta del editor, no en un imgui.ini junto al ejecutable
+    io.LogFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange; // el cursor del editor es siempre el del motor y no cambia de forma (R22)
+    io.ConfigWindowsMoveFromTitleBarOnly = true; // arrastrar dentro de un panel no lo mueve: solo su título o su pestaña
+    // La tabla de teclas de ImGui-SFML solo traduce si cree que su ventana tiene el foco; el foco real lo decide el editor.
+    ImGui::SFML::ProcessEvent(window_, sf::Event::FocusGained{});
+    baseStyle_ = BaseStyle();
+    probe_.Enable(options_.probeWidgets);
+    return true;
+  }
+
+  void EditorApp::ApplyScale(float scale) {
+    if (scale == scale_) {
+      return;
+    }
+    scale_ = scale;
+    ImGuiStyle &style = ImGui::GetStyle();
+    style = baseStyle_;
+    style.ScaleAllSizes(scale);
+    LoadFonts(scale);
+    BuildCursor(scale);
+  }
+
+  void EditorApp::LoadFonts(float scale) {
+    ImGuiIO &io = ImGui::GetIO();
+    io.Fonts->Clear();
+    io.FontDefault = nullptr;
+    // Latin-1: las vocales con tilde, la eñe y los signos de apertura. Los textos del editor no usan nada más.
+    const ImWchar *ranges = io.Fonts->GetGlyphRangesDefault();
+    const auto add = [&](const char *relative, float size) -> ImFont * {
+      const std::filesystem::path file = RunPath(relative);
+      std::error_code ec;
+      if (!std::filesystem::is_regular_file(file, ec)) {
+        LOG_ERROR("{}: editor font not found", Utf8(file));
+        return nullptr;
+      }
+      return io.Fonts->AddFontFromFileTTF(Utf8(file).c_str(), std::round(size * scale), nullptr, ranges);
+    };
+    ImFont *title = add(TITLE_FONT, TITLE_FONT_SIZE);
+    ImFont *content = add(CONTENT_FONT, CONTENT_FONT_SIZE);
+    if (title == nullptr && content == nullptr) {
+      title = io.Fonts->AddFontDefault(); // sin ninguna de las dos el editor sigue siendo utilizable
+    }
+    // R26: Relidux, la fuente del motor, en menús, pestañas y títulos; la de interfaz, en el contenido de los paneles.
+    io.FontDefault = title != nullptr ? title : content;
+    contentFont_ = content != nullptr ? content : title;
+    if (!ImGui::SFML::UpdateFontTexture()) {
+      LOG_ERROR("The editor font texture could not be created");
+    }
+  }
+
+  void EditorApp::BuildCursor(float scale) {
+    const std::filesystem::path file = RunPath(ENGINE_ICON);
+    sf::Image icon;
+    std::optional<CursorImage> image;
+    if (icon.loadFromFile(file)) {
+      image = BuildCursorImage(icon, std::round(ENGINE_CURSOR_SIZE * scale));
+    }
+    std::optional<sf::Cursor> cursor;
+    if (image) {
+      cursor = sf::Cursor::createFromPixels(image->pixels.data(), image->size, image->hotspot);
+    }
+    if (!cursor) {
+      LOG_ERROR("{}: the engine cursor could not be built; the system cursor is used", Utf8(file));
+      return; // se conserva el cursor que hubiera
+    }
+    window_.setMouseCursor(*cursor); // antes de soltar el anterior: la ventana nunca apunta a un cursor destruido
+    cursor_ = std::move(cursor);
+    cursorImage_ = std::move(image);
+    window_.setMouseCursor(*cursor_);
+  }
+
+  void EditorApp::OpenWorkspacePanels() {
+    for (PanelState &state : panels_) {
+      state.open = (state.panel->Info().workspaces & WorkspaceBit(workspace_)) != 0;
+    }
+  }
+
+  void EditorApp::PumpEvents() {
+    ImGuiIO &io = ImGui::GetIO();
+    while (const std::optional<sf::Event> event = window_.pollEvent()) {
+      if (event->is<sf::Event::Closed>()) {
+        running_ = false;
+        continue;
+      }
+      if (const auto *resized = event->getIf<sf::Event::Resized>()) {
+        if (!Platform::IsMaximized(Native(window_))) {
+          normalSize_ = resized->size;
+        }
+        sessionDirty_ = true;
+        continue;
+      }
+      if (options_.acceptEvent && !options_.acceptEvent(*event)) {
+        continue; // pruebas: el ratón y el teclado de quien usa el equipo no cuentan
+      }
+      if (event->is<sf::Event::FocusGained>() || event->is<sf::Event::FocusLost>()) {
+        continue; // el foco se decide una vez por frame, con todas las ventanas del editor a la vista
+      }
+      // Las coordenadas de Dear ImGui parten del viewport principal: (0, 0) hoy, la pantalla cuando los paneles salgan (R27).
+      if (input_.Mouse(*event, MAIN_WINDOW, ImGui::GetMainViewport()->Pos, io)) {
+        continue;
+      }
+      if (event->is<sf::Event::KeyPressed>() || event->is<sf::Event::KeyReleased>() || event->is<sf::Event::TextEntered>()) {
+        ImGui::SFML::ProcessEvent(window_, *event); // de ImGui-SFML solo se usa la tabla de teclas
+      }
+    }
+  }
+
+  void EditorApp::ApplyPending() {
+    if (preferences_.TakeChanged()) {
+      ApplyScale(preferences_.Value().textScale);
+      SavePreferences();
+    }
+    if (pendingLayout_) {
+      ApplyLayout(*pendingLayout_);
+      pendingLayout_.reset();
+    }
+  }
+
+  void EditorApp::BuildInterface() {
+    DrawMenuBar();
+    const float statusHeight = ImGui::GetFrameHeight();
+    DrawDockSpace(statusHeight);
+    DrawPanels();
+    DrawStatusBar(statusHeight);
+    DrawSaveLayoutDialog();
+    DrawAboutDialog();
+  }
+
+  bool EditorApp::BeginMenu(const char *label, const char *probeId) {
+    // El título de un menú de la barra empieza media separación después del cursor (así lo coloca Dear ImGui).
+    const ImVec2 position = ImGui::GetCursorScreenPos();
+    const ImVec2 size = ImGui::CalcTextSize(label, nullptr, true);
+    const float offset = std::trunc(ImGui::GetStyle().ItemSpacing.x * 0.5f);
+    probe_.Mark(probeId, ImVec2(position.x + offset, position.y), ImVec2(position.x + offset + size.x, position.y + size.y));
+    return ImGui::BeginMenu(label);
+  }
+
+  void EditorApp::DrawMenuBar() {
+    menuBarHeight_ = 0.f;
+    if (!ImGui::BeginMainMenuBar()) {
+      return;
+    }
+    menuBarHeight_ = ImGui::GetWindowSize().y; // medida aquí: el área de trabajo del viewport no la descuenta hasta el frame siguiente
+    // Lo que todavía no existe se ve desactivado: la barra tiene desde el principio su forma definitiva (Docs 12 §6).
+    const auto soon = [](const char *label) { ImGui::MenuItem(label, Strings::SOON, false, false); };
+
+    if (BeginMenu(Strings::MENU_FILE, "menu.file")) {
+      soon(Strings::FILE_PROJECTS);
+      soon(Strings::FILE_NEW_PROJECT);
+      soon(Strings::FILE_OPEN_GAME);
+      ImGui::Separator();
+      if (ImGui::MenuItem(Strings::FILE_EXIT)) {
+        running_ = false;
+      }
+      probe_.MarkLastItem("menu.file.exit");
+      ImGui::EndMenu();
+    }
+
+    if (BeginMenu(Strings::MENU_EDIT, "menu.edit")) {
+      const PanelState *preferences = FindPanel(PREFERENCES_PANEL);
+      if (ImGui::MenuItem(Strings::EDIT_PREFERENCES, nullptr, preferences != nullptr && preferences->open, preferences != nullptr)) {
+        SetPanelOpen(PREFERENCES_PANEL, !preferences->open);
+      }
+      probe_.MarkLastItem("menu.edit.preferences");
+      ImGui::EndMenu();
+    }
+
+    if (BeginMenu(Strings::MENU_WINDOW, "menu.window")) {
+      for (PanelState &state : panels_) {
+        const PanelInfo &info = state.panel->Info();
+        if (ImGui::MenuItem(info.title, nullptr, state.open)) {
+          SetPanelOpen(info.id, !state.open);
+        }
+        probe_.MarkLastItem(std::string("menu.window.panel.") + info.id);
+      }
+      ImGui::Separator();
+      if (ImGui::MenuItem(Strings::WINDOW_SAVE_LAYOUT, nullptr, false, persistent_)) {
+        openSaveLayout_ = true;
+      }
+      probe_.MarkLastItem("menu.window.save");
+      const ImVec2 loadPosition = ImGui::GetCursorScreenPos();
+      probe_.Mark("menu.window.load", loadPosition, ImVec2(loadPosition.x + ImGui::CalcTextSize(Strings::WINDOW_LOAD_LAYOUT).x, loadPosition.y + ImGui::GetTextLineHeight()));
+      if (ImGui::BeginMenu(Strings::WINDOW_LOAD_LAYOUT, persistent_)) {
+        if (ImGui::IsWindowAppearing()) {
+          RefreshLayouts(); // se lee el disco al abrir el submenú, no en cada frame
+        }
+        if (layoutEntries_.empty()) {
+          ImGui::MenuItem(Strings::WINDOW_NO_LAYOUTS, nullptr, false, false);
+        }
+        for (const LayoutEntry &entry : layoutEntries_) {
+          if (entry.status == DocumentStatus::Ok) {
+            if (ImGui::MenuItem(entry.name.c_str())) {
+              LoadLayout(entry.name);
+            }
+            probe_.MarkLastItem("menu.window.load." + entry.name);
+          } else {
+            // Una distribución ilegible se ve, pero no se puede cargar ni se sobrescribe: su diagnóstico está en la consola.
+            char label[160];
+            std::snprintf(label, sizeof(label), Strings::LAYOUT_DAMAGED, Utf8(entry.file.filename()).c_str());
+            ImGui::MenuItem(label, nullptr, false, false);
+          }
+        }
+        ImGui::EndMenu();
+      }
+      if (ImGui::MenuItem(Strings::WINDOW_RESET_LAYOUT)) {
+        ResetLayout();
+      }
+      probe_.MarkLastItem("menu.window.reset");
+      // Los espacios de trabajo se ofrecen cuando algún panel los distingue: si todos abren lo mismo, elegir no cambiaría nada.
+      const bool distinct = std::ranges::any_of(panels_, [](const PanelState &state) {
+        const unsigned workspaces = state.panel->Info().workspaces;
+        return workspaces != NO_WORKSPACE && workspaces != EVERY_WORKSPACE;
+      });
+      if (distinct) {
+        ImGui::Separator();
+        const ImVec2 workspacePosition = ImGui::GetCursorScreenPos();
+        probe_.Mark("menu.window.workspace", workspacePosition,
+                    ImVec2(workspacePosition.x + ImGui::CalcTextSize(Strings::WINDOW_WORKSPACE).x, workspacePosition.y + ImGui::GetTextLineHeight()));
+        if (ImGui::BeginMenu(Strings::WINDOW_WORKSPACE)) {
+          if (ImGui::MenuItem(Strings::WORKSPACE_GENERAL, nullptr, workspace_ == Workspace::General)) {
+            SetWorkspace(Workspace::General);
+          }
+          probe_.MarkLastItem("menu.window.workspace.general");
+          if (ImGui::MenuItem(Strings::WORKSPACE_DEBUG, nullptr, workspace_ == Workspace::Debug)) {
+            SetWorkspace(Workspace::Debug);
+          }
+          probe_.MarkLastItem("menu.window.workspace.debug");
+          ImGui::EndMenu();
+        }
+      }
+      ImGui::EndMenu();
+    }
+
+    if (BeginMenu(Strings::MENU_PROJECT, "menu.project")) {
+      soon(Strings::PROJECT_SHOW_IN_FOLDER);
+      soon(Strings::PROJECT_SETTINGS);
+      ImGui::EndMenu();
+    }
+
+    if (BeginMenu(Strings::MENU_BUILD, "menu.build")) {
+      soon(Strings::BUILD_BUILD);
+      soon(Strings::BUILD_REOPEN);
+      soon(Strings::BUILD_PLAY_SEPARATE);
+      ImGui::EndMenu();
+    }
+
+    if (BeginMenu(Strings::MENU_TOOLS, "menu.tools")) {
+      soon(Strings::TOOLS_CATALOG);
+      if (ImGui::MenuItem(Strings::TOOLS_OPEN_HOME, nullptr, false, persistent_) && !Platform::OpenFolder(options_.home)) {
+        LOG_WARNING("{}: the folder could not be opened in the file explorer", Utf8(options_.home));
+      }
+      ImGui::EndMenu();
+    }
+
+    if (BeginMenu(Strings::MENU_HELP, "menu.help")) {
+      if (ImGui::MenuItem(Strings::HELP_ABOUT)) {
+        openAbout_ = true;
+      }
+      probe_.MarkLastItem("menu.help.about");
+      ImGui::EndMenu();
+    }
+    ImGui::EndMainMenuBar();
+  }
+
+  void EditorApp::DrawDockSpace(float statusHeight) {
+    // Anfitrión del área de acoplamiento: el viewport principal menos la barra de menús y la de estado.
+    // Se mide desde la posición del viewport y con alturas propias: la predeterminada sale igual en el primer frame que después.
+    const ImGuiViewport *viewport = ImGui::GetMainViewport();
+    const ImVec2 size(viewport->Size.x, std::max(1.f, viewport->Size.y - menuBarHeight_ - statusHeight));
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + menuBarHeight_));
+    ImGui::SetNextWindowSize(size);
+    ImGui::SetNextWindowViewport(viewport->ID);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
+    ImGui::Begin("##AeDockHost", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus |
+                     ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::PopStyleVar(3);
+
+    dockspace_ = ImGui::GetID("AeDockSpace");
+    if (resetLayout_ || !DockLayout::Exists(dockspace_)) {
+      if (resetLayout_) {
+        OpenWorkspacePanels(); // restablecer también devuelve cada panel a abierto o cerrado
+      }
+      std::vector<DockLayout::Assignment> assignments;
+      for (PanelState &state : panels_) {
+        const DockSlot slot = state.panel->Info().slot;
+        assignments.push_back({state.window.c_str(), slot});
+        state.place = slot == DockSlot::Floating;
+      }
+      DockLayout::BuildDefault(dockspace_, size, assignments);
+      resetLayout_ = false;
+    }
+    ImGui::DockSpace(dockspace_, ImVec2(0.f, 0.f), ImGuiDockNodeFlags_None);
+    // Donde se verá el juego: mientras no haya nada acoplado ahí, el área lo dice.
+    ImGui::PushFont(contentFont_);
+    DockLayout::DrawCentralHint(dockspace_, Strings::STATUS_NO_PROJECT);
+    ImGui::PopFont();
+    ImGui::End();
+  }
+
+  void EditorApp::DrawPanels() {
+    PanelContext context{probe_, scale_};
+    const ImGuiViewport *viewport = ImGui::GetMainViewport();
+    int floating = 0;
+    for (PanelState &state : panels_) {
+      const PanelInfo &info = state.panel->Info();
+      const bool floats = info.slot == DockSlot::Floating;
+      const int cascade = floats ? floating++ : 0;
+      if (!state.open) {
+        continue;
+      }
+      const ImVec2 minimum(info.minimumSize.x * scale_, info.minimumSize.y * scale_);
+      ImGui::SetNextWindowSizeConstraints(minimum, ImVec2(FLT_MAX, FLT_MAX));
+      // Sitio inicial de un panel suelto: se mide desde el viewport principal, nunca desde el punto (0, 0) (R27).
+      const ImGuiCond when = state.place ? ImGuiCond_Always : ImGuiCond_FirstUseEver;
+      const ImVec2 firstSize(std::max(minimum.x, 420.f * scale_), std::max(minimum.y, 300.f * scale_));
+      const float step = ImGui::GetFrameHeight() * static_cast<float>(cascade);
+      ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + (viewport->WorkSize.x - firstSize.x) * 0.5f + step,
+                                     viewport->WorkPos.y + (viewport->WorkSize.y - firstSize.y) * 0.4f + step),
+                              when);
+      ImGui::SetNextWindowSize(firstSize, when);
+      state.place = false;
+
+      bool open = true;
+      if (ImGui::Begin(state.window.c_str(), &open)) {
+        ImGui::PushFont(contentFont_);
+        state.panel->Draw(context);
+        ImGui::PopFont();
+      }
+      ImGui::End();
+      if (!open) {
+        SetPanelOpen(info.id, false);
+      }
+    }
+  }
+
+  void EditorApp::DrawStatusBar(float height) {
+    const ImGuiViewport *viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + viewport->Size.y - height));
+    ImGui::SetNextWindowSize(ImVec2(viewport->Size.x, height));
+    ImGui::SetNextWindowViewport(viewport->ID);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.f, 1.f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ImGui::GetStyle().FramePadding.x * 2.f, ImGui::GetStyle().FramePadding.y));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
+    ImGui::Begin("##AeStatusBar", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(4);
+    ImGui::PushFont(contentFont_);
+
+    // A la izquierda, la raíz abierta; a la derecha, el motor, la configuración y el tiempo de frame (Docs 12 §6).
+    ImGui::TextUnformatted(Strings::STATUS_NO_PROJECT);
+    char engine[64], frame[32];
+    std::snprintf(engine, sizeof(engine), Strings::STATUS_ENGINE, BuildInfo::EngineCommit());
+    std::snprintf(frame, sizeof(frame), Strings::STATUS_FRAME, Milliseconds(frameMs_).c_str());
+    const std::string right = std::string(engine) + "   " + BuildInfo::Configuration() + "   " + frame;
+    ImGui::SameLine(std::max(0.f, ImGui::GetWindowSize().x - ImGui::CalcTextSize(right.c_str()).x - ImGui::GetStyle().FramePadding.x * 2.f));
+    ImGui::TextDisabled("%s", right.c_str());
+
+    ImGui::PopFont();
+    ImGui::End();
+  }
+
+  void EditorApp::DrawSaveLayoutDialog() {
+    const std::string title = std::string(Strings::LAYOUT_SAVE_TITLE) + SAVE_LAYOUT_DIALOG;
+    if (openSaveLayout_) {
+      openSaveLayout_ = false;
+      layoutName_.clear();
+      layoutSaveFailed_ = false;
+      layoutChecked_.clear();
+      layoutExists_ = false;
+      ImGui::OpenPopup(title.c_str());
+    }
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+      return;
+    }
+    ImGui::PushFont(contentFont_);
+    ImGui::TextUnformatted(Strings::LAYOUT_NAME);
+    if (ImGui::IsWindowAppearing()) {
+      ImGui::SetKeyboardFocusHere(); // se puede escribir el nombre sin tocar el ratón
+    }
+    ImGui::SetNextItemWidth(360.f * scale_);
+    const bool entered = ImGui::InputText("##layout-name", &layoutName_, ImGuiInputTextFlags_EnterReturnsTrue);
+    probe_.MarkLastItem("layout.name");
+
+    const std::string name = Trimmed(layoutName_);
+    const LayoutNameProblem problem = CheckLayoutName(name);
+    if (name != layoutChecked_) { // el disco solo se consulta cuando cambia lo escrito
+      layoutChecked_ = name;
+      layoutExists_ = problem == LayoutNameProblem::None && layouts_.Exists(name);
+      layoutSaveFailed_ = false;
+    }
+    const char *message = "";
+    if (layoutSaveFailed_) {
+      message = Strings::LAYOUT_NOT_SAVED;
+    } else if (problem == LayoutNameProblem::TooLong) {
+      message = Strings::LAYOUT_NAME_TOO_LONG;
+    } else if (problem == LayoutNameProblem::InvalidCharacter) {
+      message = Strings::LAYOUT_NAME_INVALID;
+    } else if (problem == LayoutNameProblem::Empty) {
+      message = Strings::LAYOUT_NAME_EMPTY;
+    } else if (layoutExists_) {
+      message = Strings::LAYOUT_EXISTS;
+    }
+    ImGui::TextDisabled("%s", message); // siempre ocupa una línea: el diálogo no cambia de tamaño al escribir
+
+    ImGui::BeginDisabled(problem != LayoutNameProblem::None);
+    const bool pressed = ImGui::Button(layoutExists_ ? Strings::LAYOUT_REPLACE : Strings::LAYOUT_SAVE);
+    probe_.MarkLastItem("layout.save");
+    ImGui::EndDisabled();
+    if ((pressed || entered) && problem == LayoutNameProblem::None) {
+      if (SaveLayoutAs(name)) {
+        ImGui::CloseCurrentPopup();
+      } else {
+        layoutSaveFailed_ = true;
+      }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::CANCEL)) {
+      ImGui::CloseCurrentPopup();
+    }
+    probe_.MarkLastItem("layout.cancel");
+    ImGui::PopFont();
+    ImGui::EndPopup();
+  }
+
+  void EditorApp::DrawAboutDialog() {
+    const std::string title = std::string(Strings::ABOUT_TITLE) + ABOUT_DIALOG;
+    if (openAbout_) {
+      openAbout_ = false;
+      ImGui::OpenPopup(title.c_str());
+    }
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+      return;
+    }
+    ImGui::TextUnformatted(Strings::ABOUT_PRODUCT); // con la fuente de títulos
+    ImGui::PushFont(contentFont_);
+    ImGui::Text(Strings::ABOUT_COMMIT, BuildInfo::EngineCommit());
+    ImGui::Text(Strings::ABOUT_CONFIGURATION, BuildInfo::Configuration());
+    ImGui::SeparatorText(Strings::ABOUT_LIBRARIES);
+    for (const std::string &library : BuildInfo::Libraries()) {
+      ImGui::BulletText("%s", library.c_str());
+    }
+    ImGui::SeparatorText(Strings::ABOUT_FONTS);
+    ImGui::BulletText("%s", Strings::ABOUT_FONT_TITLES);
+    ImGui::BulletText("%s", Strings::ABOUT_FONT_CONTENT);
+    ImGui::Spacing();
+    if (ImGui::Button(Strings::CLOSE)) {
+      ImGui::CloseCurrentPopup();
+    }
+    probe_.MarkLastItem("about.close");
+    ImGui::PopFont();
+    ImGui::EndPopup();
+  }
+
+  Layout EditorApp::CaptureLayout() const {
+    Layout layout;
+    layout.workspace = WorkspaceId(workspace_);
+    for (const PanelState &state : panels_) {
+      layout.panels[state.panel->Info().id] = state.open;
+    }
+    std::size_t size = 0;
+    const char *settings = ImGui::SaveIniSettingsToMemory(&size);
+    layout.imgui.assign(settings, size);
+    return layout;
+  }
+
+  void EditorApp::ApplyLayout(const Layout &layout) {
+    workspace_ = WorkspaceFromId(layout.workspace);
+    OpenWorkspacePanels(); // un panel que la distribución no conoce queda como en su espacio de trabajo
+    for (PanelState &state : panels_) {
+      if (const auto saved = layout.panels.find(state.panel->Info().id); saved != layout.panels.end()) {
+        state.open = saved->second;
+      }
+    }
+    // Sustituye los nodos de acoplamiento y recoloca las ventanas.
+    // Si el texto no trae el área de acoplamiento, DrawDockSpace construye la predeterminada: el editor nunca queda vacío.
+    ImGui::LoadIniSettingsFromMemory(layout.imgui.c_str(), layout.imgui.size());
+    resetLayout_ = false;
+    sessionDirty_ = true;
+  }
+
+  void EditorApp::SaveSession() {
+    sessionDirty_ = false;
+    sessionClock_.restart();
+    if (!persistent_ || !sessionWritable_ || !imgui_) {
+      return;
+    }
+    Session session;
+    session.layout = CaptureLayout();
+    session.window = {normalSize_.x, normalSize_.y, Platform::IsMaximized(Native(window_))};
+    const DocumentResult result = layouts_.SaveSession(session);
+    Report(result, "session");
+    if (!result) {
+      sessionWritable_ = false; // un solo aviso: no se reintenta en cada frame
+      LOG_WARNING("The window layout of this session will not be saved");
+    }
+  }
+
+  void EditorApp::SavePreferences() {
+    if (persistent_) {
+      Report(preferencesStore_.Save(preferences_.Value()), "preferences");
+    }
+  }
+
+  void EditorApp::Report(const DocumentResult &result, const char *what) {
+    switch (result.status) {
+    case DocumentStatus::Ok:
+      if (!result.message.empty()) {
+        LOG_WARNING("{}", result.message); // por ejemplo, dónde quedó el archivo que no se entendía
+      }
+      break;
+    case DocumentStatus::Missing:
+      break; // lo normal en el primer arranque
+    case DocumentStatus::Damaged:
+      LOG_WARNING("Damaged {} file, kept as it is: {}", what, result.message);
+      break;
+    case DocumentStatus::FutureVersion:
+      LOG_WARNING("Newer {} file, kept as it is: {}", what, result.message);
+      break;
+    case DocumentStatus::IoError:
+    case DocumentStatus::Invalid:
+      LOG_ERROR("The {} could not be read or saved: {}", what, result.message);
+      break;
+    }
+  }
+
+  EditorApp::PanelState *EditorApp::FindPanel(std::string_view id) {
+    const auto found = std::ranges::find_if(panels_, [id](const PanelState &state) { return id == state.panel->Info().id; });
+    return found != panels_.end() ? &*found : nullptr;
+  }
+
+  const EditorApp::PanelState *EditorApp::FindPanel(std::string_view id) const {
+    const auto found = std::ranges::find_if(panels_, [id](const PanelState &state) { return id == state.panel->Info().id; });
+    return found != panels_.end() ? &*found : nullptr;
+  }
+
+  std::filesystem::path EditorApp::RunPath(const char *relative) const { return options_.runDirectory / relative; }
+
+  void EditorApp::Shutdown() {
+    if (imgui_) {
+      if (started_) {
+        SaveSession(); // con Dear ImGui todavía vivo: la distribución sale de él
+      }
+      ImGui::SFML::Shutdown();
+      imgui_ = false;
+    }
+    if (window_.isOpen()) {
+      window_.close();
+    }
+    cursor_.reset(); // después de cerrar la ventana que lo usaba
+    capture_.reset();
+    started_ = running_ = false;
+  }
+} // namespace AeEditor
