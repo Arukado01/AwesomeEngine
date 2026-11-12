@@ -15,7 +15,7 @@
 
 **Un motor de videojuegos 2D en C++20, construido sobre SFML, con escenas, renderizado, audio y servicios compartidos que puedes estudiar desde el código.**
 
-Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la biblioteca `awesome_engine`, el runner reutilizable, la herramienta `ae-project` y sus pruebas. Los juegos son proyectos propios que consumen el motor, como **AwesomeDemos**, que reúne las nueve demos. La [web oficial](https://awesomeengine.tech/) conecta la documentación con las fuentes, muestra la evolución del proyecto y presenta capturas y videos de juegos ejecutándose realmente.
+Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la biblioteca `awesome_engine`, el runner reutilizable, el editor, la herramienta `ae-project` y sus pruebas. Los juegos son proyectos propios que consumen el motor, como **[AwesomeDemos](https://github.com/Arukado01/AwesomeDemos)**, que reúne las nueve demos. La [web oficial](https://awesomeengine.tech/) conecta la documentación con las fuentes, muestra la evolución del proyecto y presenta capturas y videos de juegos ejecutándose realmente.
 
 **[Empezar](#compilar-y-ejecutar)** · **[Documentación](https://awesomeengine.tech/docs/)** · **[Capturas](#capturas-de-pantalla)** · **[Showcase y videos](https://awesomeengine.tech/showcase/)** · **[Evolución](https://awesomeengine.tech/evolucion/)**
 
@@ -32,7 +32,9 @@ Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la bibl
 | **Persistencia** | Configuración y guardado local en JSON. |
 | **Herramientas** | Capturas PNG con F12, tiempo, temporizadores, azar, portapapeles y logs. |
 
-La arquitectura organiza estos servicios en **13 gestores dentro de `EngineContext`**. Las colisiones y reglas de juego se implementan en las escenas y sus utilidades. El alcance actual es 2D: no se presenta un editor visual, un ECS, un sistema físico general ni un backend de red.
+La arquitectura organiza estos servicios en **15 gestores dentro de `EngineContext`**. Las colisiones y reglas de juego se implementan en las escenas y sus utilidades. El alcance actual es 2D: no hay un ECS, un sistema físico general ni un backend de red.
+
+El **editor** está en desarrollo. Hoy ofrece su marco de ventanas: paneles acoplables, distribuciones guardadas, consola y preferencias, con el cursor del motor. El gestor de proyectos, la vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
 
 ## Capturas de pantalla
 
@@ -67,7 +69,7 @@ El showcase completo contiene **10 capturas y cuatro videos H.264 a 30 FPS**: do
 
 ## 🎮 Demos
 
-Las nueve demos forman el proyecto **AwesomeDemos**, generado con `ae-project` y compilado contra este motor como dependencia fijada. Cada demo tiene su descriptor en `Games/Projects/`; el menú muestra ocho en este orden y Bounce queda registrada sin botón.
+Las nueve demos forman el proyecto **[AwesomeDemos](https://github.com/Arukado01/AwesomeDemos)**, generado con `ae-project` y compilado contra este motor como dependencia fijada. Cada demo tiene su descriptor en `Games/Projects/`; el menú muestra ocho en este orden y Bounce queda registrada sin botón.
 
 | Demo | Qué demuestra |
 | --- | --- |
@@ -88,7 +90,7 @@ Las nueve demos forman el proyecto **AwesomeDemos**, generado con `ae-project` y
 ### Requisitos
 
 - Compilador con C++20 y una biblioteca estándar compatible con `std::format`.
-- **CMake 3.28 o posterior**, Git y conexión para la primera descarga de dependencias.
+- **CMake 3.28 o posterior**, **Git** y conexión para la primera descarga de dependencias, que se bajan por git.
 - **Ninja** si utilizas los comandos siguientes.
 - En Windows, una terminal con el compilador y sus herramientas disponibles en `PATH`. La configuración del editor usa MinGW/GCC y GDB; CMake también contempla MSVC.
 
@@ -101,7 +103,11 @@ cmake -S . -B Build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build Build --parallel
 ```
 
-El build del motor produce la biblioteca `awesome_engine`, la herramienta `ae-project` (`Build/ae-project.exe`), las pruebas (`ctest --test-dir Build`) y un ejecutable mínimo. Ejecútalo desde la **raíz del repositorio**, junto a la carpeta `Content`:
+El build del motor produce la biblioteca `awesome_engine`, el editor (`Build/Editor/AwesomeEditor.exe`), la herramienta `ae-project` (`Build/ae-project.exe`), las pruebas (`ctest --test-dir Build`) y un ejecutable mínimo. Con `-DAE_BUILD_EDITOR=OFF` el editor y sus dependencias no se descargan ni se compilan.
+
+El editor arranca desde cualquier carpeta: sus recursos viajan junto al ejecutable. Guarda sus preferencias y distribuciones en `%APPDATA%/AwesomeEngine/Editor/`, o en la carpeta que indique la variable `AE_EDITOR_HOME`.
+
+El ejecutable mínimo se ejecuta desde la **raíz del repositorio**, junto a la carpeta `Content`:
 
 ```powershell
 .\Build\AwesomeEngine.exe
@@ -109,12 +115,15 @@ El build del motor produce la biblioteca `awesome_engine`, la herramienta `ae-pr
 
 Sin proyectos, su menú muestra «Sin juegos disponibles»: sirve para comprobar ventana, menú, pausa, capturas y pantalla completa. No cambies antes al directorio `Build`: la configuración y los recursos utilizan rutas relativas.
 
-Para jugar las demos, compila el proyecto AwesomeDemos contra este checkout y ejecuta `demos.exe` desde su carpeta `Build`, donde el build deja su `Content/`:
+Para jugar las demos, clona AwesomeDemos, compílalo contra este checkout y ejecuta `demos.exe` desde su carpeta `Build`, donde el build deja su `Content/`:
 
 ```powershell
-cmake -S <AwesomeDemos> -B <AwesomeDemos>/Build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAE_ENGINE_DIR=<este repositorio>
-cmake --build <AwesomeDemos>/Build
+git clone https://github.com/Arukado01/AwesomeDemos.git
+cmake -S AwesomeDemos -B AwesomeDemos/Build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAE_ENGINE_DIR=<este repositorio>
+cmake --build AwesomeDemos/Build
 ```
+
+Sin el motor en disco, AwesomeDemos también lo descarga en un commit fijo: su README explica cómo.
 
 Para otra configuración puedes emplear un directorio separado, por ejemplo `-B BuildRelease -DCMAKE_BUILD_TYPE=Release`. No mezcles generadores ni compiladores en la misma caché. Las rutas absolutas que puedan aparecer en `.vscode` deben adaptarse al equipo.
 
@@ -126,7 +135,7 @@ El motor arranca siempre en la escena `Menu`. Cada proyecto añade sus escenas y
 
 | Plataforma | Estado verificado |
 | --- | --- |
-| **Windows** | Runner y Plaguefront se recompilaron y ejecutaron para las demostraciones, utilizando copias aisladas y dependencias ya disponibles. Esto no sustituye una prueba de instalación limpia en cada equipo. |
+| **Windows** | El motor, el editor y las demos se compilan y pasan sus pruebas con GCC 15 y Ninja, también desde una configuración limpia que baja todas las dependencias. Runner y Plaguefront se ejecutaron para las demostraciones. Esto no sustituye una prueba de instalación en cada equipo. |
 | **macOS** | Sin compilación ni ejecución validadas en esta entrega. |
 | **Linux** | Sin compilación ni ejecución validadas en esta entrega. Hay discrepancias `utils` / `Utils` que deben revisarse en sistemas sensibles a mayúsculas. |
 
@@ -138,9 +147,11 @@ El uso de bibliotecas multiplataforma no equivale a una matriz de compatibilidad
 | --- | --- |
 | **Escape** | Abrir o cerrar el overlay de pausa. |
 | **R** | Reiniciar la escena actual. |
+| **M** | Volver al menú. |
 | **F12** | Guardar una captura en `Content/Screenshots`. |
+| **Alt+Enter** | Alternar pantalla completa, con confirmación. |
 
-La opción **Menu**, la tecla **M** y **Select** del mando solicitan una escena `Menu` que no está registrada en la revisión documentada. Evítalas hasta completar esa integración; pueden provocar un error. Los controles propios de cada juego se encuentran en sus fuentes y en la documentación.
+El menú vive en el motor y cada proyecto añade sus botones. Los controles propios de cada juego se encuentran en sus fuentes y en la documentación.
 
 ## ⚙️ Arquitectura y configuración
 
@@ -162,17 +173,19 @@ El límite configurado de 120 FPS es un objetivo de la ventana, **no un resultad
 
 ### Dependencias
 
-Las versiones están declaradas en [CMakeLists.txt](CMakeLists.txt) y se obtienen con `FetchContent`:
+Las versiones están declaradas en [CMakeLists.txt](CMakeLists.txt) y en [Tools/Editor/CMakeLists.txt](Tools/Editor/CMakeLists.txt). `FetchContent` las baja por git con su etiqueta y comprueba que la etiqueta apunte al commit fijado: si alguien la moviera, la configuración se detiene.
 
 | Dependencia | Versión | Uso |
 | --- | --- | --- |
 | SFML | 3.1.0 | Ventana, eventos, gráficos y audio. |
-| TGUI | 1.13.0 | Interfaz sobre el backend SFML Graphics. |
+| TGUI | 1.13.0 | Interfaz del juego sobre el backend SFML Graphics. |
 | nlohmann/json | 3.12.0 | Configuración y guardado. |
 | spdlog | 1.16.0 | Logs y diagnóstico. |
 | magic_enum | 0.9.8 | Utilidades para enumeraciones. |
+| Dear ImGui | 1.91.9b (rama docking) | Interfaz del editor. Solo con `AE_BUILD_EDITOR`. |
+| ImGui-SFML | 3.0 | Puente entre Dear ImGui y SFML. Solo con `AE_BUILD_EDITOR`. |
 
-SFML Network y TGUI GUI Builder están deshabilitados en esta configuración.
+SFML Network y TGUI GUI Builder están deshabilitados en esta configuración. Los juegos no enlazan Dear ImGui ni el editor.
 
 ### Organización
 
@@ -182,8 +195,9 @@ AwesomeEngine/
 │   ├── Include/         Contratos, contexto, gestores y utilidades
 │   └── Source/          Bucle, escenas, menú, renderizado y servicios
 ├── Tools/
+│   ├── Editor/          Editor: marco de ventanas, paneles y sus recursos
 │   └── ProjectGenerator/  ae-project: catálogo, plantillas y generador de proyectos
-├── cmake/               ae_add_project para los proyectos que consumen el motor
+├── cmake/               ae_add_project para los proyectos y la descarga fijada de dependencias
 ├── Tests/               Pruebas CTest del motor y del generador
 ├── Content/             Base del motor: configuración, fuente, tema, shaders, icono, fondo y audio del menú
 │   └── Media/           Portada y capturas reales de este README
@@ -205,6 +219,6 @@ Para proponer una mejora, trabaja en una rama, limita el cambio a un problema co
 
 ## 📄 Licencia y recursos
 
-El código del proyecto se distribuye bajo [MIT](LICENSE.md), copyright © 2026 Carlos Cortina. Conserva también los avisos específicos presentes en las fuentes, incluido el de `Games/Include/Tetris.h` en AwesomeDemos.
+El código del proyecto se distribuye bajo [MIT](LICENSE.md), copyright © 2026 Carlos Cortina. [AwesomeDemos](https://github.com/Arukado01/AwesomeDemos) publica su código, sus texturas, sus sonidos y sus músicas bajo la misma licencia; conserva también los avisos específicos presentes en sus fuentes, incluido el de `Games/Include/Tetris.h`. La fuente de interfaz del editor, Roboto Medium, viaja con su licencia Apache 2.0 en `Tools/Editor/Assets/Fonts/`.
 
 Las capturas muestran recursos de los videojuegos; no conceden una licencia adicional sobre cada textura, fuente, música o material de terceros. Consulta el [registro de procedencia y atribuciones](https://github.com/Arukado01/awesome-engine-website/blob/main/docs/ASSETS.md) y el [registro de captura](https://github.com/Arukado01/awesome-engine-website/blob/main/docs/CAPTURE.md). La portada reutiliza el logo A y el diseño aprobados para la web oficial.
