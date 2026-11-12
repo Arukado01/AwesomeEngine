@@ -25,8 +25,11 @@ namespace AeProject {
   plan --id <ID> --profile <id@version> [create options]
                                       resolve and show the exact paths without writing anything
   create --id <ID> --profile <id@version> [--enable <module>]... [--disable <module>]...
-         [--part <Name>]... [--title <text>] [--controls <text>] [--hidden] [--root <dir>]
-                                      publish the four author files, the parts and the descriptor
+         [--part <Name>]... [--title <text>] [--controls <text>] [--hidden] [--order <n>]
+         [--project <name>] [--root <dir>]
+                                      publish the four author files, the parts and the descriptor;
+                                      --order fixes the menu position, --project names the CMake
+                                      project and executable of a new root (default: the ID)
   add-part --id <ID> --part <Name> [--root <dir>]
                                       add a Games/{Include,Source}/<ID>/<Name> pair to a project
   validate [--all | --id <ID>] [--root <dir>]
@@ -51,11 +54,11 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
           {"list", {"--catalog"}, {}, {"--all"}},
           {"describe", {"--catalog", "--profile", "--module"}, {}, {}},
           {"plan",
-           {"--catalog", "--root", "--id", "--profile", "--title", "--controls"},
+           {"--catalog", "--root", "--id", "--profile", "--title", "--controls", "--order", "--project"},
            {"--enable", "--disable", "--part", "--option"},
            {"--hidden"}},
           {"create",
-           {"--catalog", "--root", "--id", "--profile", "--title", "--controls"},
+           {"--catalog", "--root", "--id", "--profile", "--title", "--controls", "--order", "--project"},
            {"--enable", "--disable", "--part", "--option"},
            {"--hidden"}},
           {"add-part", {"--catalog", "--root", "--id", "--part"}, {}, {}},
@@ -182,6 +185,15 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
       descriptor.disable = Sorted(args.Values("--disable"), "--disable");
       descriptor.parts = Sorted(args.Values("--part"), "--part");
       descriptor.menu.visible = !args.flags.contains("--hidden");
+      if (args.Has("--order")) {
+        // Solo dígitos: "3", no "3.5" ni "+3"; el rango lo comprueba la validación del descriptor.
+        const std::string order = args.Value("--order");
+        if (order.empty() || order.size() > 6 || !std::ranges::all_of(order, [](char c) { return c >= '0' && c <= '9'; })) {
+          throw Failure(FailureKind::Invalid, {{"(command line)", "--order", "'" + order + "' must be a whole number between 1 and " +
+                                                                                 std::to_string(MAX_MENU_ORDER)}});
+        }
+        descriptor.menu.order = std::stoi(order);
+      }
       descriptor.menu.title = args.Value("--title", descriptor.id); // sin --title, el botón muestra el ID
       if (args.Has("--controls")) {
         descriptor.menu.controls = args.Value("--controls");
@@ -301,9 +313,13 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
       return "";
     }
 
+    CreateRequest RequestFromArguments(const Arguments &args, const CliDefaults &defaults, const Catalog &catalog) {
+      return {Root(args), DescriptorFromArguments(args, catalog), BuildOptions(args, defaults, catalog), args.Value("--project")};
+    }
+
     int Plan(const Arguments &args, const CliDefaults &defaults, std::ostream &out) {
       const Catalog catalog = OpenCatalog(args, defaults);
-      const CreateRequest request{Root(args), DescriptorFromArguments(args, catalog), BuildOptions(args, defaults, catalog)};
+      const CreateRequest request = RequestFromArguments(args, defaults, catalog);
       const CreatePlan plan = PlanCreate(catalog, request);
       const Descriptor &descriptor = request.descriptor;
 
@@ -317,8 +333,11 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
         out << "pending: this build must be configured with " << Join(plan.resolution.pendingOptions) << " set to ON before create\n";
       }
       out << "\nmenu\n  visible   " << (descriptor.menu.visible ? "yes" : "no (registered by name only)") << "\n"
+          << "  order     " << (descriptor.menu.order ? std::to_string(*descriptor.menu.order) : std::string("after the ordered entries, by ID")) << "\n"
           << "  title     " << Quoted(descriptor.menu.title) << "\n"
           << "  controls  " << Quoted(descriptor.menu.controls) << "\n";
+      out << "\nproject " << (request.projectName.empty() ? descriptor.id : request.projectName)
+          << " (CMake project and executable; only used when the root has no CMakeLists.txt yet)\n";
       out << "\nfiles under " << Text::PathToUtf8(request.root) << "\n";
       for (const FilePlan &entry : plan.files) {
         out << "  " << Pad(StatusLabel(entry.status), 11) << entry.file.path
@@ -350,7 +369,7 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
 
     int CommandCreate(const Arguments &args, const CliDefaults &defaults, std::ostream &out, const StepHook &hook) {
       const Catalog catalog = OpenCatalog(args, defaults);
-      const CreateRequest request{Root(args), DescriptorFromArguments(args, catalog), BuildOptions(args, defaults, catalog)};
+      const CreateRequest request = RequestFromArguments(args, defaults, catalog);
       PrintReport(out, "create", request.descriptor.id, Create(catalog, request, hook));
       return EXIT_OK;
     }

@@ -2,7 +2,7 @@
   "catalogVersion": 1,
   "summary": "Primer catálogo publicado del generador (fase 4): perfil minimal@1 y capacidades con prueba propia.",
   "buildOptions": ["AE_ENABLE_LAN"],
-  "legacyScenes": ["Bounce", "Breakout", "Clicker", "MemoryCard", "MineSweeper", "Pong", "Runner", "Tetris", "TicTacToe"],
+  "legacyScenes": [],
   "reservedIds": [
     "AnimationGroup", "AnimationHandle", "AnimationManager", "AudioChannel", "AudioGroup", "AudioManager",
     "Axonometric2D", "ClipboardManager", "Collision", "CollisionManager", "Cooldown", "CursorManager",

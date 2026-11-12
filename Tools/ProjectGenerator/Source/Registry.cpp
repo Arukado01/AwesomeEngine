@@ -57,18 +57,25 @@ namespace AeProject {
       }
 
       // Menú: solo los proyectos públicos, sin tocar nada más (corre mientras se construye gConfig).
-      text += "  // Solo los proyectos con menu.visible=true tienen boton; corre mientras se construye gConfig.\n";
-      const auto visible = std::ranges::count_if(projects, [](const LoadedProject &project) { return project.descriptor.menu.visible; });
-      if (visible == 0) {
+      std::vector<const LoadedProject *> visible;
+      for (const LoadedProject &project : projects) {
+        if (project.descriptor.menu.visible) {
+          visible.push_back(&project);
+        }
+      }
+      // Primero los que fijan menu.order, de menor a mayor; los demás detrás, en el orden ordinal de su ID.
+      std::ranges::stable_sort(visible, {}, [](const LoadedProject *project) {
+        return project->descriptor.menu.order.value_or(MAX_MENU_ORDER + 1);
+      });
+      text += "  // Solo los proyectos con menu.visible=true tienen boton, en el orden de menu.order; corre mientras se construye gConfig.\n";
+      if (visible.empty()) {
         text += "  void AppendMenuEntries(std::vector<GameEntry> &) {}\n\n";
       } else {
         text += "  void AppendMenuEntries(std::vector<GameEntry> &games) {\n";
-        for (const LoadedProject &project : projects) {
-          const MenuEntry &menu = project.descriptor.menu;
-          if (menu.visible) {
-            text += "    games.push_back({" + Text::CppLiteral(project.descriptor.id) + ", " + Text::CppLiteral(menu.title) +
-                    ", " + Text::CppLiteral(menu.controls) + "});\n";
-          }
+        for (const LoadedProject *project : visible) {
+          const MenuEntry &menu = project->descriptor.menu;
+          text += "    games.push_back({" + Text::CppLiteral(project->descriptor.id) + ", " + Text::CppLiteral(menu.title) +
+                  ", " + Text::CppLiteral(menu.controls) + "});\n";
         }
         text += "  }\n\n";
       }

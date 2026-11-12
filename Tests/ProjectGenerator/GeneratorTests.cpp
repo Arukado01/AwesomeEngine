@@ -98,6 +98,12 @@ namespace {
     EXPECT_FALSE(Text::IsModuleId("a--b"));
     EXPECT_FALSE(Text::IsModuleId("a-"));
     EXPECT_FALSE(Text::IsModuleId("-a"));
+    EXPECT_TRUE(Text::IsTargetName("demos"));
+    EXPECT_TRUE(Text::IsTargetName("Awesome-Demos_2"));
+    EXPECT_FALSE(Text::IsTargetName("2demos"));
+    EXPECT_FALSE(Text::IsTargetName("demos!"));
+    EXPECT_FALSE(Text::IsTargetName(""));
+    EXPECT_FALSE(Text::IsTargetName(std::string(49, 'd')));
     EXPECT_TRUE(Text::MacroName("render-2d") == "RENDER_2D");
     EXPECT_TRUE(Text::IsCppKeyword("class"));
     EXPECT_FALSE(Text::IsCppKeyword("Class"));
@@ -136,8 +142,11 @@ namespace {
     EXPECT_TRUE(lan && !lan->available && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
     EXPECT_TRUE(catalog.fingerprint.size() == 64);
     EXPECT_TRUE(LoadCatalog(CATALOG).fingerprint == catalog.fingerprint); // misma fuente, misma huella
-    EXPECT_FALSE(catalog.ReservedReason("Bounce").empty());
-    EXPECT_FALSE(catalog.ReservedReason("BOUNCE").empty()); // en Windows sería el mismo archivo
+    // F4B: las demos viven en su propio proyecto; el motor ya no registra escenas heredadas que proteger.
+    EXPECT_TRUE(catalog.legacyScenes.empty());
+    EXPECT_TRUE(catalog.ReservedReason("Bounce").empty());
+    EXPECT_FALSE(catalog.ReservedReason("Menu").empty());
+    EXPECT_FALSE(catalog.ReservedReason("MENU").empty()); // en Windows sería el mismo archivo
     EXPECT_TRUE(catalog.ReservedReason("IslaDemo").empty());
   }
 
@@ -169,6 +178,9 @@ namespace {
                            {"Catalog/Profiles/fixture@1.json", "template", "nope@1"}));
     EXPECT_TRUE(HasProblem(problemsFor("overlap", {{"a", ModuleJson("a")}}, {{"fixture@1", ProfileJson("fixture", 1, {"a"}, {"a"})}}),
                            {"defaults[0]", "already listed in 'required'"}));
+    // El mecanismo de escenas heredadas sigue disponible para un catálogo que las declare.
+    const Catalog legacy = LoadCatalog(FixtureCatalog(workspace.Root() / "legacy", {{"a", ModuleJson("a")}}, {}));
+    EXPECT_TRUE(legacy.ReservedReason("BOUNCE").find("legacy scene 'Bounce'") != std::string::npos);
     // Un perfil planificado puede mencionar fichas planificadas.
     EXPECT_TRUE(problemsFor("planned-profile", {{"a", ModuleJson("a")}, {"p", ModuleJson("p", "planned")}},
                             {{"fixture@1", ProfileJson("fixture", 1, {"a"})}, {"future@1", ProfileJson("future", 1, {"p"}, {}, {}, "planned", "future@1")}})
@@ -321,7 +333,7 @@ namespace {
     EXPECT_TRUE(HasProblem(validate(ISLA_DESCRIPTOR.substr(0, 40)), {"Games/Projects/IslaDemo.json", "invalid JSON"}));
 
     // ID reservado, de dispositivo, con otra capitalización o que no coincide con su archivo.
-    for (const char *id : {"Menu", "Bounce", "BOUNCE", "Scene", "Con", "Com1", "IslaCapabilities"}) {
+    for (const char *id : {"Menu", "MENU", "Scene", "Con", "Com1", "IslaCapabilities"}) {
       const std::string file = std::string("Games/Projects/") + id + ".json";
       EXPECT_TRUE(HasProblem(validate(withField("id", id), file), {file, "field 'id'"}));
     }
@@ -337,6 +349,22 @@ namespace {
     EXPECT_TRUE(HasProblem(validate(menu(std::string(65, 'a'), "")), {"menu.title", "found 65"}));
     EXPECT_TRUE(HasProblem(validate(menu("   ", "")), {"menu.title", "visible text"}));
     EXPECT_TRUE(HasProblem(validate(menu(std::string("a\0b", 3), "")), {"menu.title", "NUL"}));
+
+    // menu.order: posición opcional entre 1 y 999, escrita entre visible y title.
+    EXPECT_TRUE(validate(withField("menu", {{"visible", true}, {"order", 3}, {"title", "Isla"}, {"controls", ""}})).empty());
+    for (const nlohmann::json &bad : {nlohmann::json(0), nlohmann::json(1000), nlohmann::json(2.5), nlohmann::json("1")}) {
+      EXPECT_TRUE(HasProblem(validate(withField("menu", {{"visible", true}, {"order", bad}, {"title", "Isla"}, {"controls", ""}})),
+                             {"menu.order", "between 1 and 999"}));
+    }
+    if (example) {
+      Descriptor positioned = *example;
+      positioned.menu.order = 4;
+      const std::string bytes = SerializeDescriptor(positioned);
+      EXPECT_TRUE(bytes.find("\"visible\": true,\n    \"order\": 4,\n    \"title\"") != std::string::npos);
+      problems.clear();
+      const auto reread = ParseDescriptor(bytes, "Games/Projects/IslaDemo.json", problems);
+      EXPECT_TRUE(problems.empty() && reread && reread->menu.order == 4);
+    }
 
     // Pares auxiliares y rutas de assets.
     EXPECT_TRUE(HasProblem(validate(withField("parts", {"Rules", "RULES"})), {"parts[1]", "same file on Windows"}));
@@ -415,6 +443,24 @@ namespace {
     }
     const std::vector<RegistryFile> again = RenderRegistry(catalog, projects);
     EXPECT_TRUE(again.size() == files.size() && std::ranges::equal(again, files, {}, &RegistryFile::bytes, &RegistryFile::bytes));
+
+    // menu.order manda sobre el ID: primero los ordenados, después el resto por ID; un oculto no ocupa posición.
+    const auto named = [&](const std::string &id, bool visible, std::optional<int> order) {
+      Descriptor descriptor = IslaDescriptor(catalog);
+      descriptor.id = id;
+      descriptor.file = DescriptorPath(id);
+      descriptor.parts.clear();
+      descriptor.menu = {visible, id, "", order};
+      return load(descriptor);
+    };
+    const std::string menu = RenderRegistry(catalog, {named("Alfa", true, 2), named("Beta", true, std::nullopt),
+                                                      named("Delta", false, 1), named("Gamma", true, 1)})[4]
+                                 .bytes;
+    const std::size_t gamma = menu.find("games.push_back({\"Gamma\"");
+    const std::size_t alfa = menu.find("games.push_back({\"Alfa\"");
+    const std::size_t beta = menu.find("games.push_back({\"Beta\"");
+    EXPECT_TRUE(gamma != std::string::npos && alfa != std::string::npos && beta != std::string::npos);
+    EXPECT_TRUE(gamma < alfa && alfa < beta && menu.find("games.push_back({\"Delta\"") == std::string::npos);
   }
 } // namespace
 

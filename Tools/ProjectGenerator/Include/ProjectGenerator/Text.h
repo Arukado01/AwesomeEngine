@@ -16,6 +16,7 @@ namespace AeProject::Text {
 
   bool IsIdentifier(std::string_view id); // mayúscula inicial, letras ASCII y dígitos, longitud acotada
   bool IsModuleId(std::string_view id); // minúsculas y dígitos separados por guiones, como "render-2d"
+  bool IsTargetName(std::string_view name); // letra ASCII inicial y luego letras, dígitos, '_' o '-', como "demos"
   bool IsWindowsDeviceName(std::string_view name); // CON, NUL, COM1...: Windows no deja crear esos archivos
   bool IsCppKeyword(std::string_view name); // palabra reservada o token alternativo de C++20
   std::string MacroName(std::string_view moduleId); // "render-2d" -> "RENDER_2D"

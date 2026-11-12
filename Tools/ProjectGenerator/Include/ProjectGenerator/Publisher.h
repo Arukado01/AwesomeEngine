@@ -25,7 +25,11 @@ namespace AeProject {
     std::filesystem::path root; // carpeta del proyecto externo (--root)
     Descriptor descriptor; // descriptor completo que se publicará
     Options options; // opciones de CMake contra las que se resuelve
+    std::string projectName = {}; // proyecto CMake y ejecutable si la raíz es nueva (--project); vacío: el ID
   };
+
+  // Un nombre de proyecto sirve de target de CMake y de nombre del ejecutable.
+  void ValidateProjectName(std::string_view name, std::vector<Problem> &problems);
 
   // Estado de cada destino antes de publicar.
   enum class FileStatus {

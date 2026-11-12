@@ -74,6 +74,9 @@ int main() {
   EXPECT_TRUE(Run(log, "describe --profile minimal@1") == EXIT_OK && Contains(log, "scene-basic@1"));
   EXPECT_TRUE(Run(log, "plan --root " + Quote(root) + " --id IslaDemo --profile minimal@1") == EXIT_OK);
   EXPECT_TRUE(Contains(log, "Games/Source/IslaDemo.cpp") && !fs::exists(root / "Games")); // plan no escribe
+  EXPECT_TRUE(Run(log, "plan --root " + Quote(root) + " --id IslaDemo --profile minimal@1 --order 2 --project demos") == EXIT_OK);
+  EXPECT_TRUE(Contains(log, "order     2") && Contains(log, "project demos") && Contains(log, "\"order\": 2"));
+  EXPECT_TRUE(Run(log, "plan --root " + Quote(root) + " --id IslaDemo --profile minimal@1 --order dos") == EXIT_INVALID);
 
   // Corte en seco del proceso tras publicar la cabecera Types (paso 4): sin descriptor, con diario y sin bloqueo retenido.
   EXPECT_TRUE(Run(log, create, "4") == 99);

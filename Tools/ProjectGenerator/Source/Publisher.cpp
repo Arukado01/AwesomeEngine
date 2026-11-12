@@ -8,6 +8,7 @@
 #include "ProjectGenerator/Text.h"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -127,7 +128,8 @@ namespace AeProject {
       CreatePlan plan;
       plan.descriptorBytes = SerializeDescriptor(descriptor);
 
-      std::vector<PlannedFile> files = RenderProject(plate, descriptor, descriptor.id);
+      const std::string project = request.projectName.empty() ? descriptor.id : request.projectName;
+      std::vector<PlannedFile> files = RenderProject(plate, descriptor, project);
       files.push_back({DescriptorPath(descriptor.id), plan.descriptorBytes, FileRole::Descriptor});
 
       for (const auto &path : DescriptorFiles(root)) {
@@ -135,6 +137,15 @@ namespace AeProject {
         if (stem != descriptor.id && Text::Lower(stem) == Text::Lower(descriptor.id)) {
           plan.conflicts.push_back({DescriptorPath(stem), "", "already uses the name '" + stem + "', which is the same file as '" +
                                                                  descriptor.id + "' on Windows; choose another ID"});
+        }
+        // Una posición de menú ocupada por otro botón visible se avisa antes de escribir, no en el build.
+        if (stem != descriptor.id && descriptor.menu.visible && descriptor.menu.order) {
+          std::vector<Problem> ignored;
+          const auto other = ParseDescriptor(Files::Read(path).value_or(""), DescriptorPath(stem), ignored);
+          if (other && other->menu.visible && other->menu.order == descriptor.menu.order) {
+            plan.conflicts.push_back({DescriptorPath(stem), "menu.order", "already uses position " + std::to_string(*descriptor.menu.order) +
+                                                                              "; choose another --order"});
+          }
         }
       }
 
@@ -193,11 +204,31 @@ namespace AeProject {
     Template CheckRequest(const Catalog &catalog, const CreateRequest &request, ResolveMode mode, Resolution &resolution) {
       std::vector<Problem> problems;
       ValidateDescriptor(request.descriptor, catalog, problems);
+      if (!request.projectName.empty()) {
+        ValidateProjectName(request.projectName, problems);
+      }
       resolution = Resolve(request.descriptor, catalog, request.options, mode, problems);
       ThrowIfAny(problems);
       return LoadTemplate(catalog.root, catalog.FindProfile(request.descriptor.profile)->templateId);
     }
   } // namespace
+
+  void ValidateProjectName(std::string_view name, std::vector<Problem> &problems) {
+    // Targets que CMake reserva y los del propio motor: un proyecto con ese nombre no configuraría.
+    static constexpr std::string_view RESERVED[] = {
+        "all", "clean", "help", "install", "package", "test", "edit_cache", "rebuild_cache", "list_install_components",
+        "all_build", "zero_check", "run_tests", "awesome_engine", "awesome_engine_runner",
+        "awesome_engine_project_factory", "ae-project", "ae_project_core"};
+    const std::string quoted = "'" + std::string(name) + "'";
+    if (!Text::IsTargetName(name)) {
+      problems.push_back({"(command line)", "--project", quoted + " must start with an ASCII letter and contain only letters, digits, '_' or '-' (at most " +
+                                                             std::to_string(Text::MAX_ID_LENGTH) + ")"});
+    } else if (std::ranges::find(RESERVED, Text::Lower(name)) != std::end(RESERVED)) {
+      problems.push_back({"(command line)", "--project", quoted + " is a target that CMake or the engine already uses"});
+    } else if (Text::IsWindowsDeviceName(name)) {
+      problems.push_back({"(command line)", "--project", quoted + " is a reserved device name on Windows"});
+    }
+  }
 
   CreatePlan PlanCreate(const Catalog &catalog, const CreateRequest &request) {
     Resolution resolution;
