@@ -89,6 +89,7 @@ namespace AeEditor::DockLayout {
     placement.min = window->Pos;
     placement.max = ImVec2(window->Pos.x + window->Size.x, window->Pos.y + window->Size.y);
     placement.inMainViewport = window->Viewport == nullptr || window->Viewport == ImGui::GetMainViewport();
+    placement.viewport = window->Viewport != nullptr ? window->Viewport->ID : 0;
 
     ImRect handle = window->TitleBarRect();
     if (window->DockIsActive && window->DockNode != nullptr) {

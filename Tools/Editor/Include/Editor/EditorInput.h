@@ -16,8 +16,14 @@ namespace AeEditor {
     unsigned buttons_ = 0; // máscara de botones pulsados: mientras haya alguno, el ratón sigue capturado
     bool focusKnown_ = false; // ya se le dijo a Dear ImGui si la aplicación está activa
     bool focused_ = false;
+    ImVec2 last_; // última posición entregada a Dear ImGui; -FLT_MAX si no hay ratón
+
+    void Position(sf::Vector2i client, ImVec2 origin, ImGuiIO &io);
+    void NoPosition(ImGuiIO &io);
 
   public:
+    EditorInput();
+
     // Evento de una ventana del editor; window la identifica. Devuelve true si era de ratón: el teclado sigue por ImGui-SFML.
     // origin es la esquina de su área cliente en coordenadas de Dear ImGui: (0, 0) con una ventana, la pantalla con varias.
     bool Mouse(const sf::Event &event, std::uintptr_t window, ImVec2 origin, ImGuiIO &io);
@@ -28,5 +34,6 @@ namespace AeEditor {
     void WindowClosed(std::uintptr_t window, ImGuiIO &io); // la ventana desaparece: ya no tiene el ratón encima
 
     bool MouseOverEditor() const { return !inside_.empty(); }
+    ImVec2 LastPosition() const { return last_; } // -FLT_MAX en x e y si el ratón no está sobre el editor
   };
 } // namespace AeEditor

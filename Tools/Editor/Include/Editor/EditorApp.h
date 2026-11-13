@@ -15,6 +15,7 @@
 
 #include <imgui.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -30,12 +31,15 @@ namespace AeEditor {
     sf::Vector2u windowSize{1280, 720}; // tamaño inicial cuando no hay una sesión guardada
     std::optional<sf::Vector2i> windowPosition; // esquina de la ventana; sin valor la coloca el sistema
     bool verticalSync = true; // la ventana principal espera a la pantalla
+    bool viewports = true; // los paneles pueden salir de la ventana principal, si el build lo admite (AE_EDITOR_MULTIVIEWPORT)
 
     // Para las pruebas de integración, que no pueden depender del foco ni del ratón de quien usa el equipo (H-12):
-    std::optional<bool> focus; // fija si la aplicación tiene el foco; sin valor, lo decide su ventana
+    std::optional<bool> focus; // fija si la aplicación tiene el foco; sin valor, lo deciden sus ventanas
     float fixedDelta = 0.f; // segundos que avanza Dear ImGui por frame; 0 usa el reloj real
     bool probeWidgets = false; // guarda dónde queda cada control marcado
-    std::function<bool(const sf::Event &)> acceptEvent; // si existe, decide qué eventos de la ventana cuentan
+    bool realMouse = true; // false: la ventana bajo el ratón sale de los eventos entregados, no del ratón del sistema
+    bool activateWindows = true; // false: las ventanas de los paneles nunca piden el foco
+    std::function<bool(std::uintptr_t window, const sf::Event &)> acceptEvent; // si existe, decide qué eventos cuentan
   };
 
   // Ventana del editor: barra de menús, área de acoplamiento con sus paneles, distribuciones y barra de estado.
@@ -94,6 +98,7 @@ namespace AeEditor {
     sf::Clock sessionClock_; // tiempo desde el último guardado de la sesión
     bool sessionDirty_ = false; // algo de la sesión cambió y todavía no se guardó
     bool sessionWritable_ = true; // false tras un fallo: no se reintenta ni se repite el aviso
+    std::vector<std::function<void()>> deferred_; // tareas para el próximo frame, dentro de él
 
   public:
     explicit EditorApp(EditorOptions options);
@@ -107,6 +112,7 @@ namespace AeEditor {
     bool Frame(); // un frame completo: eventos, interfaz y dibujo; false cuando hay que salir
     int Run(); // Start y el bucle hasta que se cierra la ventana; devuelve el código de salida del proceso
     void RequestClose() { running_ = false; }
+    void Defer(std::function<void()> task); // se ejecuta una vez en el próximo frame, después de ImGui::NewFrame
 
     // Distribuciones. Los cambios se aplican al empezar el frame siguiente.
     void ResetLayout(); // la predeterminada del espacio de trabajo actual
@@ -129,6 +135,7 @@ namespace AeEditor {
     const std::filesystem::path &Home() const { return options_.home; }
     bool Persistent() const { return persistent_; }
     float Scale() const { return scale_; }
+    bool ViewportsActive() const; // los paneles pueden salir de la ventana principal en esta sesión
 
   private:
     void PrepareHome();
@@ -143,6 +150,7 @@ namespace AeEditor {
     void OpenWorkspacePanels(); // abre los paneles del espacio de trabajo y cierra los demás
 
     void PumpEvents();
+    void HandleEvent(std::uintptr_t window, const sf::Event &event); // un evento de cualquier ventana del editor
     void ApplyPending(); // preferencias cambiadas y distribuciones por cargar, antes de NewFrame
     void BuildInterface();
     void DrawMenuBar();
