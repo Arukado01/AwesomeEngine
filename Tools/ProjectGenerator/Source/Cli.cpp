@@ -176,15 +176,14 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
       if (!args.Has("--id") || !args.Has("--profile")) {
         throw UsageError(args.command + " needs --id <ID> and --profile <id@version> (see ae-project list)");
       }
-      Descriptor descriptor;
-      descriptor.catalogVersion = catalog.catalogVersion;
-      descriptor.id = args.Value("--id");
-      descriptor.profile = args.Value("--profile");
-      descriptor.file = DescriptorPath(descriptor.id);
-      descriptor.enable = Sorted(args.Values("--enable"), "--enable");
-      descriptor.disable = Sorted(args.Values("--disable"), "--disable");
-      descriptor.parts = Sorted(args.Values("--part"), "--part");
-      descriptor.menu.visible = !args.flags.contains("--hidden");
+      // Los repetidos se avisan aquí con el nombre de la opción; el descriptor lo construye la misma función que usa el editor.
+      AuthorRequest request;
+      request.id = args.Value("--id");
+      request.profile = args.Value("--profile");
+      request.enable = Sorted(args.Values("--enable"), "--enable");
+      request.disable = Sorted(args.Values("--disable"), "--disable");
+      request.parts = Sorted(args.Values("--part"), "--part");
+      request.hidden = args.flags.contains("--hidden");
       if (args.Has("--order")) {
         // Solo dígitos: "3", no "3.5" ni "+3"; el rango lo comprueba la validación del descriptor.
         const std::string order = args.Value("--order");
@@ -192,15 +191,15 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
           throw Failure(FailureKind::Invalid, {{"(command line)", "--order", "'" + order + "' must be a whole number between 1 and " +
                                                                                  std::to_string(MAX_MENU_ORDER)}});
         }
-        descriptor.menu.order = std::stoi(order);
+        request.order = std::stoi(order);
       }
-      descriptor.menu.title = args.Value("--title", descriptor.id); // sin --title, el botón muestra el ID
+      if (args.Has("--title")) {
+        request.title = args.Value("--title");
+      }
       if (args.Has("--controls")) {
-        descriptor.menu.controls = args.Value("--controls");
-      } else if (const Profile *profile = catalog.FindProfile(descriptor.profile); profile && profile->available) {
-        descriptor.menu.controls = LoadTemplate(catalog.root, profile->templateId).defaultControls;
+        request.controls = args.Value("--controls");
       }
-      return descriptor;
+      return DescriptorFromRequest(request, catalog);
     }
 
     int List(const Arguments &args, const CliDefaults &defaults, std::ostream &out) {
@@ -297,22 +296,6 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
       return EXIT_OK;
     }
 
-    std::string StatusLabel(FileStatus status) {
-      switch (status) {
-      case FileStatus::New:
-        return "new";
-      case FileStatus::Kept:
-        return "kept";
-      case FileStatus::Published:
-        return "published";
-      case FileStatus::Unchanged:
-        return "unchanged";
-      case FileStatus::Conflict:
-        return "CONFLICT";
-      }
-      return "";
-    }
-
     CreateRequest RequestFromArguments(const Arguments &args, const CliDefaults &defaults, const Catalog &catalog) {
       return {Root(args), DescriptorFromArguments(args, catalog), BuildOptions(args, defaults, catalog), args.Value("--project")};
     }
@@ -340,7 +323,7 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
           << " (CMake project and executable; only used when the root has no CMakeLists.txt yet)\n";
       out << "\nfiles under " << Text::PathToUtf8(request.root) << "\n";
       for (const FilePlan &entry : plan.files) {
-        out << "  " << Pad(StatusLabel(entry.status), 11) << entry.file.path
+        out << "  " << Pad(FileStatusLabel(entry.status), 11) << entry.file.path
             << (entry.file.role == FileRole::Descriptor ? "  (published last: marks the project complete)" : "") << "\n";
       }
       if (plan.complete) {
