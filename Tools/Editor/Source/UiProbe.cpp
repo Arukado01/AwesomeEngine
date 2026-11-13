@@ -10,7 +10,8 @@ namespace AeEditor {
   }
 
   void UiProbe::MarkLastItem(std::string_view id) {
-    if (enabled_) {
+    // Solo lo que se ve: una fila desplazada fuera de su lista tiene rectángulo, pero pulsar en él cae en otro control.
+    if (enabled_ && ImGui::IsItemVisible()) {
       Mark(id, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
     }
   }

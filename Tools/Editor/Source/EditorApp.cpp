@@ -154,7 +154,7 @@ namespace AeEditor {
     }
     PanelState state;
     state.window = std::string(info.title) + "###" + info.id; // lo que sigue a ### es la identidad: el título puede cambiar
-    state.open = (info.workspaces & WorkspaceBit(workspace_)) != 0;
+    state.open = (info.workspaces & WorkspaceBit(workspace_)) != 0 && !info.needsRoot; // al registrarse no hay raíz abierta
     state.panel = std::move(panel);
     panels_.push_back(std::move(state));
   }
@@ -185,6 +185,9 @@ namespace AeEditor {
     }
     projectWindow_ = std::make_unique<ProjectWindow>();
     projectsOpen_ = options_.showProjects;
+    // La raíz abierta se mira con el mismo catálogo; la base de Content/ del motor se lista en solo lectura.
+    view_.Configure(projects_->Catalog(), projects_->BuildOptions(),
+                    options_.engine.engineDir.empty() ? std::filesystem::path() : options_.engine.engineDir / "Content");
 
     OpenWindow(session.window);
     if (!window_.isOpen() || !InitInterface()) {
@@ -514,7 +517,8 @@ namespace AeEditor {
 
   void EditorApp::OpenWorkspacePanels() {
     for (PanelState &state : panels_) {
-      state.open = (state.panel->Info().workspaces & WorkspaceBit(workspace_)) != 0;
+      const PanelInfo &info = state.panel->Info();
+      state.open = (info.workspaces & WorkspaceBit(workspace_)) != 0 && (!info.needsRoot || view_.IsOpen());
     }
   }
 
@@ -570,6 +574,15 @@ namespace AeEditor {
   }
 
   void EditorApp::BuildInterface() {
+    // Lo que un panel cambió en el frame anterior (asignar, importar, guardar el menú) se vuelve a leer antes de dibujar.
+    (void)view_.RefreshIfRequested();
+    // Cada dos segundos de reloj de Dear ImGui se mira si cambió algún archivo de la raíz, también desde fuera del editor.
+    if (view_.IsOpen() && ImGui::GetTime() - lastScan_ >= 2.0) {
+      lastScan_ = ImGui::GetTime();
+      if (view_.RefreshIfChanged()) {
+        LOG_INFO("{}: files changed; the project views were refreshed", Utf8(view_.Root()));
+      }
+    }
     DrawMenuBar();
     const float statusHeight = ImGui::GetFrameHeight();
     DrawDockSpace(statusHeight);
@@ -577,6 +590,7 @@ namespace AeEditor {
     DrawStatusBar(statusHeight);
     DrawSaveLayoutDialog();
     DrawAboutDialog();
+    DrawOpenGameDialog();
     DrawProjects();
   }
 
@@ -604,7 +618,87 @@ namespace AeEditor {
     std::snprintf(title, sizeof(title), Strings::WINDOW_TITLE_PROJECT, currentRoot_->name.c_str());
     window_.setTitle(sf::String::fromUtf8(title, title + std::char_traits<char>::length(title)));
     LOG_INFO("Project root opened: {}", Utf8(currentRoot_->path));
+    if (!view_.Open(currentRoot_->path, currentRoot_->name)) {
+      LOG_WARNING("{}: {}", Utf8(currentRoot_->path), view_.Problem());
+    }
+    lastScan_ = ImGui::GetTime();
+    OpenRootPanels();
     ShowEditor();
+  }
+
+  void EditorApp::CloseRoot() {
+    if (!currentRoot_) {
+      return;
+    }
+    LOG_INFO("Project root closed: {}", Utf8(currentRoot_->path));
+    currentRoot_.reset();
+    view_.Close();
+    for (PanelState &state : panels_) {
+      if (state.panel->Info().needsRoot) {
+        state.open = false; // sin raíz no hay nada que mostrar
+      }
+    }
+    const std::string_view title = Strings::WINDOW_TITLE;
+    window_.setTitle(sf::String::fromUtf8(title.begin(), title.end()));
+  }
+
+  void EditorApp::OpenRootPanels() {
+    for (PanelState &state : panels_) {
+      const PanelInfo &info = state.panel->Info();
+      if (info.needsRoot && (info.workspaces & WorkspaceBit(workspace_)) != 0) {
+        state.open = true;
+        state.front = true; // al abrir la raíz se ven sus paneles, no la pestaña que compartan en su zona
+      }
+    }
+  }
+
+  bool EditorApp::OpenInCodeEditor(const std::filesystem::path &file, int line) {
+    if (options_.openFile) {
+      return options_.openFile(file, line); // pruebas: no se lanza ningún programa
+    }
+    const bool opened = Platform::OpenInEditor(preferences_.Value().codeEditor, file, line);
+    if (!opened) {
+      LOG_WARNING("{}: it could not be opened in the code editor (Preferences: code editor)", Utf8(file));
+    }
+    return opened;
+  }
+
+  std::optional<std::filesystem::path> EditorApp::PickFile(void *owner, const std::string &title) {
+    if (options_.pickFile) {
+      return options_.pickFile(title); // pruebas: no se abre ningún diálogo del sistema
+    }
+    return Platform::PickFile(owner, title);
+  }
+
+  void EditorApp::DrawOpenGameDialog() {
+    const std::string title = std::string(Strings::OPEN_GAME_TITLE) + "###AeOpenGame";
+    if (openGame_) {
+      openGame_ = false;
+      ImGui::OpenPopup(title.c_str());
+    }
+    const ImGuiViewport *viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + viewport->WorkSize.y * 0.4f), ImGuiCond_Appearing,
+                            ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+      return;
+    }
+    ImGui::PushFont(contentFont_);
+    // Todos los juegos de la raíz, también los que no tienen botón en el menú, con su título (Docs 12 §8).
+    for (const AeProject::Descriptor &game : view_.Games()) {
+      const std::string label = game.menu.title + "  (" + game.id + ")" + (game.menu.visible ? "" : std::string("  ") + Strings::PROJECTS_HIDDEN_GAME);
+      if (ImGui::Selectable(label.c_str(), view_.CurrentGame() == game.id, 0, ImVec2(420.f * scale_, 0.f))) {
+        (void)view_.SelectGame(game.id);
+        ImGui::CloseCurrentPopup();
+      }
+      probe_.MarkLastItem("opengame." + game.id);
+    }
+    ImGui::Separator();
+    if (ImGui::Button(Strings::CANCEL)) {
+      ImGui::CloseCurrentPopup();
+    }
+    probe_.MarkLastItem("opengame.cancel");
+    ImGui::PopFont();
+    ImGui::EndPopup();
   }
 
   void EditorApp::ShowEditor() {
@@ -630,6 +724,7 @@ namespace AeEditor {
     if (result.open) {
       OpenRoot(*result.open);
     } else if (result.openEmpty) {
+      CloseRoot(); // «sin proyecto» deja el editor vacío también si había una raíz abierta
       ShowEditor();
     } else if (result.closed) {
       projectsOpen_ = false;
@@ -666,7 +761,10 @@ namespace AeEditor {
         OpenProjects(true);
       }
       probe_.MarkLastItem("menu.file.new_project");
-      soon(Strings::FILE_OPEN_GAME);
+      if (ImGui::MenuItem(Strings::FILE_OPEN_GAME, nullptr, false, view_.IsOpen() && !view_.Games().empty())) {
+        openGame_ = true;
+      }
+      probe_.MarkLastItem("menu.file.open_game");
       ImGui::Separator();
       if (ImGui::MenuItem(Strings::FILE_EXIT)) {
         running_ = false;
@@ -850,6 +948,7 @@ namespace AeEditor {
                               when);
       ImGui::SetNextWindowSize(firstSize, when);
       state.place = false;
+      const bool front = std::exchange(state.front, false);
 
       bool open = true;
       if (ImGui::Begin(state.window.c_str(), &open)) {
@@ -861,6 +960,9 @@ namespace AeEditor {
         ImGui::PopFont();
       }
       ImGui::End();
+      if (front) {
+        DockLayout::SelectTab(state.window.c_str()); // en una zona con pestañas, la suya pasa a ser la elegida
+      }
       if (!open) {
         SetPanelOpen(info.id, false);
       }
@@ -887,6 +989,10 @@ namespace AeEditor {
     // A la izquierda, la raíz abierta; a la derecha, el motor, la configuración y el tiempo de frame (Docs 12 §6).
     if (currentRoot_) {
       ImGui::Text(Strings::STATUS_PROJECT, currentRoot_->name.c_str());
+      if (!view_.CurrentGame().empty()) {
+        ImGui::SameLine();
+        ImGui::TextDisabled(Strings::STATUS_GAME, view_.CurrentGame().c_str());
+      }
     } else {
       ImGui::TextUnformatted(Strings::STATUS_NO_PROJECT);
     }
@@ -1012,7 +1118,7 @@ namespace AeEditor {
     OpenWorkspacePanels(); // un panel que la distribución no conoce queda como en su espacio de trabajo
     for (PanelState &state : panels_) {
       if (const auto saved = layout.panels.find(state.panel->Info().id); saved != layout.panels.end()) {
-        state.open = saved->second;
+        state.open = saved->second && (!state.panel->Info().needsRoot || view_.IsOpen()); // sin raíz no hay nada que mostrar
       }
     }
     // Sustituye los nodos de acoplamiento y recoloca las ventanas.

@@ -55,6 +55,7 @@ add_library(awesome_engine_editor STATIC
     Source/Panels/CatalogPanel.cpp
     Source/Panels/ConsolePanel.cpp
     Source/Panels/PreferencesPanel.cpp
+    Source/Panels/RootPanels.cpp
 )
 add_library(AwesomeEngine::Editor ALIAS awesome_engine_editor)
 
