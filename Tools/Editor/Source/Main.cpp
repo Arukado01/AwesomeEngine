@@ -14,6 +14,7 @@ int main() {
   try {
     AeEditor::EditorOptions options;
     options.home = AeEditor::ResolveEditorHome();
+    options.showProjects = true; // se abre con el gestor de proyectos, en su propia ventana (Docs 12 §8)
     AeEditor::EditorApp app(std::move(options));
     AeEditor::AddBuiltinPanels(app);
     return app.Run();
