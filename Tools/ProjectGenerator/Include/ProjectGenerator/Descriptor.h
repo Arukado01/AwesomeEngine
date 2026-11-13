@@ -61,4 +61,6 @@ namespace AeProject {
 
   std::string SerializeDescriptor(const Descriptor &descriptor); // bytes canónicos que publica create
   std::string AddPartToDescriptor(std::string_view bytes, std::string_view part); // solo toca "parts"
+  std::string SetAssetsInDescriptor(std::string_view bytes, const std::vector<std::string> &assets); // solo toca "assets"
+  std::string SetMenuInDescriptor(std::string_view bytes, const MenuEntry &menu); // solo toca "menu"
 } // namespace AeProject

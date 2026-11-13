@@ -5,6 +5,7 @@
 #include "ProjectGenerator/Resolver.h"
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,8 @@ namespace AeProject {
   std::vector<std::filesystem::path> DescriptorFiles(const std::filesystem::path &root); // *.json publicados, ordenados
 
   // Valida todo lo que validate --all promete: esquema, IDs, colisiones, fuentes, assets, catálogos y resolución.
+  // Con replaced, esos descriptores ("Games/Projects/<ID>.json") se leen con sus bytes en lugar de los del disco: así se
+  // valida una edición antes de escribirla.
   ProjectSet LoadProjects(const Catalog &catalog, const std::filesystem::path &root, const Options &options,
-                          ResolveMode mode, std::vector<Problem> &problems);
+                          ResolveMode mode, std::vector<Problem> &problems, const std::map<std::string, std::string> &replaced = {});
 } // namespace AeProject

@@ -318,6 +318,85 @@ namespace {
     EXPECT_TRUE(AuthorHashes(root) == authored && CompleteProjects(catalog, root) == 1);
   }
 
+  // Editar un campo del descriptor (05 §6; lo usa el editor desde 4C.2B): solo cambia ese campo, no deja la raíz con un
+  // problema nuevo y no pisa a otro escritor.
+  void TestDescriptorEdit() {
+    TestSupport::TempWorkspace workspace("ae_publish_edit");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const fs::path root = workspace.Root() / "isla";
+    Create(catalog, IslaRequest(root, catalog));
+    Descriptor faro = IslaDescriptor(catalog);
+    faro.id = "FaroDemo";
+    faro.file = DescriptorPath(faro.id);
+    faro.parts.clear();
+    faro.menu.order = 5;
+    Create(catalog, {root, faro, OFF});
+    const fs::path file = root / "Games/Projects/IslaDemo.json";
+    const auto readDescriptor = [&] { return nlohmann::ordered_json::parse(ReadText(file)); };
+    const nlohmann::ordered_json original = readDescriptor();
+    WriteText(root / "Content/Textures/Isla/Palmera.png", "png");
+    const auto setAssets = [](std::vector<std::string> assets) {
+      return [assets](std::string_view bytes) { return SetAssetsInDescriptor(bytes, assets); };
+    };
+
+    // assets entra antes de menu, como lo escribiría create, y el resto queda igual y en su orden.
+    EXPECT_TRUE(CommitDescriptorEdit(PrepareDescriptorEdit(catalog, root, "IslaDemo", setAssets({"Textures/Isla/Palmera.png"}))).outcome == Outcome::Created);
+    nlohmann::ordered_json edited = readDescriptor();
+    EXPECT_TRUE(edited["assets"] == nlohmann::ordered_json({"Textures/Isla/Palmera.png"}));
+    std::vector<std::string> keys;
+    for (auto it = edited.begin(); it != edited.end(); ++it) {
+      keys.push_back(it.key());
+    }
+    EXPECT_TRUE(keys == (std::vector<std::string>{"schemaVersion", "catalogVersion", "id", "profile", "enable", "disable", "parts", "assets", "menu"}));
+    edited.erase("assets");
+    EXPECT_TRUE(edited.dump() == original.dump() && Clean(root));
+    const auto withAsset = Snapshot(root);
+    const PreparedEdit same = PrepareDescriptorEdit(catalog, root, "IslaDemo", setAssets({"Textures/Isla/Palmera.png"}));
+    EXPECT_TRUE(!same.changed && CommitDescriptorEdit(same).outcome == Outcome::Unchanged && Snapshot(root) == withAsset);
+
+    // Un resultado que validate rechazaría no se escribe: un asset que no existe, otra posición ya ocupada, otro ID.
+    FailureKind kind = FailureKind::Conflict;
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { PrepareDescriptorEdit(catalog, root, "IslaDemo", setAssets({"Textures/Falta.png"})); }, &kind),
+                           {"Games/Projects/IslaDemo.json", "assets[0]", "does not exist under Content/"}));
+    EXPECT_TRUE(kind == FailureKind::Invalid && Snapshot(root) == withAsset);
+    MenuEntry menu = IslaDescriptor(catalog).menu;
+    menu.order = 5;
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { PrepareDescriptorEdit(catalog, root, "IslaDemo", [&menu](std::string_view bytes) { return SetMenuInDescriptor(bytes, menu); }); }, &kind),
+                           {"position 5 is already used"}));
+    EXPECT_TRUE(kind == FailureKind::Invalid && Snapshot(root) == withAsset);
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] {
+                             PrepareDescriptorEdit(catalog, root, "IslaDemo", [](std::string_view bytes) {
+                               nlohmann::ordered_json json = nlohmann::ordered_json::parse(bytes);
+                               json["id"] = "OtraIsla";
+                               return json.dump(2) + "\n";
+                             });
+                           }, &kind),
+                           {"cannot change the ID"}));
+    EXPECT_TRUE(Snapshot(root) == withAsset);
+
+    // Solo cambia menu; un problema que ya tenía otro juego de la raíz no impide editar este.
+    WriteText(root / "Games/Projects/FaroDemo.json", SetAssetsInDescriptor(ReadText(root / "Games/Projects/FaroDemo.json"), {"Textures/Borrado.png"}));
+    menu.order = 2;
+    menu.title = "Isla de prueba II";
+    EXPECT_TRUE(CommitDescriptorEdit(PrepareDescriptorEdit(catalog, root, "IslaDemo", [&menu](std::string_view bytes) { return SetMenuInDescriptor(bytes, menu); })).outcome ==
+                Outcome::Created);
+    nlohmann::ordered_json renamed = readDescriptor();
+    EXPECT_TRUE(renamed["menu"]["title"] == "Isla de prueba II" && renamed["menu"]["order"] == 2);
+    renamed["menu"] = original["menu"];
+    renamed.erase("assets");
+    EXPECT_TRUE(renamed.dump() == original.dump());
+
+    // Otro escritor cambia el descriptor entre la preparación y la publicación: conflicto, y sus bytes se conservan.
+    const PreparedEdit late = PrepareDescriptorEdit(catalog, root, "IslaDemo", setAssets({}));
+    const std::string other = ReadText(file) + "\n";
+    WriteText(file, other);
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { CommitDescriptorEdit(late); }, &kind), {"Games/Projects/IslaDemo.json", "changed since the editor read it"}));
+    EXPECT_TRUE(kind == FailureKind::Conflict && ReadText(file) == other && Clean(root));
+    // Preparada de nuevo sobre lo vigente, entra: assets vacío desaparece del archivo, como en create.
+    EXPECT_TRUE(CommitDescriptorEdit(PrepareDescriptorEdit(catalog, root, "IslaDemo", setAssets({}))).outcome == Outcome::Created);
+    EXPECT_TRUE(!readDescriptor().contains("assets"));
+  }
+
   // add-part interrumpido antes y después de publicar el par y durante el cambio del descriptor.
   void TestAddPartInterruption() {
     TestSupport::TempWorkspace workspace("ae_publish_part_steps");
@@ -484,6 +563,7 @@ int main() {
   TestInterruptionAtEachStep();
   TestConcurrentCreate();
   TestAddPart();
+  TestDescriptorEdit();
   TestAddPartInterruption();
   TestRegistry();
   TestCharacterCatalogRule();
