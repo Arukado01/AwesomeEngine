@@ -210,7 +210,8 @@ namespace AeEditor {
 
     ImGuiIO &io = ImGui::GetIO();
     const sf::Vector2u size = window_.getSize();
-    const bool minimized = size.x == 0 || size.y == 0;
+    // SFML conserva el último tamaño al minimizar: el estado se pregunta a la ventana.
+    const bool minimized = Platform::IsMinimized(Native(window_)) || size.x == 0 || size.y == 0;
     if (!minimized) {
       io.DisplaySize = ImVec2(static_cast<float>(size.x), static_cast<float>(size.y)); // minimizada conserva el último tamaño
     }

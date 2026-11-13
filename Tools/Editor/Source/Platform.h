@@ -11,5 +11,6 @@ namespace AeEditor::Platform {
 
   // nativeWindow es el HWND de la ventana en Windows. En los demás sistemas no hay equivalente: no hacen nada.
   bool IsMaximized(void *nativeWindow);
+  bool IsMinimized(void *nativeWindow); // en la barra de tareas: SFML conserva el último tamaño y no lo dice
   void Maximize(void *nativeWindow);
 } // namespace AeEditor::Platform
