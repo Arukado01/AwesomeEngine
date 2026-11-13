@@ -591,6 +591,29 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Gestor de proyectos sin ventana (ED-03): projects.json, estado de cada raíz y alta de una existente, con el catálogo real.
+    ae_editor_test(project_store ProjectStoreTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless persistence
+    )
+    target_compile_definitions(ae_editor_project_store_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
+    )
+
+    ##################################################################################################
+
+    # Asistente «Nuevo proyecto» (ED-03): mismos bytes y mismo plan que ae-project, y los conflictos antes de escribir.
+    ae_editor_test(create_wizard CreateWizardTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless persistence
+    )
+    target_compile_definitions(ae_editor_create_wizard_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+    )
+
+    ##################################################################################################
+
     # Marco de ventanas completo (ED-02). Abre la ventana del editor y la maneja con mensajes publicados en ella:
     # no necesita el foco ni mueve el ratón de quien usa el equipo (H-12). Solo en Windows, que es donde existe esa vía.
     if(WIN32)
