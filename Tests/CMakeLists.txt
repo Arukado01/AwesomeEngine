@@ -614,6 +614,30 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Explorador sin ventana (ED-14): el árbol de una raíz por juego, completo frente al disco y sin seguir enlaces.
+    ae_editor_test(file_tree FileTreeTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless
+    )
+    target_compile_definitions(ae_editor_file_tree_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
+    )
+
+    ##################################################################################################
+
+    # Contenido y Detalles sin ventana (ED-14): origen de los assets, filtros, vista previa, importar, asignar y menú.
+    ae_editor_test(asset_index AssetIndexTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless persistence
+    )
+    target_compile_definitions(ae_editor_asset_index_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
+    )
+
+    ##################################################################################################
+
     # Marco de ventanas completo (ED-02). Abre la ventana del editor y la maneja con mensajes publicados en ella:
     # no necesita el foco ni mueve el ratón de quien usa el equipo (H-12). Solo en Windows, que es donde existe esa vía.
     if(WIN32)

@@ -12,6 +12,7 @@ namespace AeEditor {
     constexpr const char *FILE_NAME = "preferences.json";
     constexpr const char *TEXT_SCALE_FIELD = "textScale";
     constexpr const char *PROJECTS_FOLDER_FIELD = "projectsFolder";
+    constexpr const char *CODE_EDITOR_FIELD = "codeEditor";
   } // namespace
 
   float ClampTextScale(float scale) {
@@ -28,6 +29,11 @@ namespace AeEditor {
     document[TEXT_SCALE_FIELD] = ClampTextScale(value.textScale);
     if (!value.projectsFolder.empty()) {
       document[PROJECTS_FOLDER_FIELD] = AeProject::Text::PathToUtf8(value.projectsFolder);
+    }
+    if (value.codeEditor.empty()) {
+      document.erase(CODE_EDITOR_FIELD); // vacía es la predeterminada: no se guarda
+    } else {
+      document[CODE_EDITOR_FIELD] = value.codeEditor;
     }
   }
 
@@ -50,6 +56,13 @@ namespace AeEditor {
         value.projectsFolder = AeProject::Text::PathFromUtf8(folder->get<std::string>());
       } else {
         problems.push_back(std::format("field '{}': expected the path of a folder; it is chosen again", PROJECTS_FOLDER_FIELD));
+      }
+    }
+    if (const auto editor = document.find(CODE_EDITOR_FIELD); editor != document.end()) {
+      if (editor->is_string()) {
+        value.codeEditor = editor->get<std::string>();
+      } else {
+        problems.push_back(std::format("field '{}': expected a command; the associated application is used", CODE_EDITOR_FIELD));
       }
     }
     return value;
@@ -89,6 +102,13 @@ namespace AeEditor {
   void PreferencesModel::SetProjectsFolder(const std::filesystem::path &folder) {
     if (folder != value_.projectsFolder) {
       value_.projectsFolder = folder;
+      changed_ = true;
+    }
+  }
+
+  void PreferencesModel::SetCodeEditor(const std::string &command) {
+    if (command != value_.codeEditor) {
+      value_.codeEditor = command;
       changed_ = true;
     }
   }

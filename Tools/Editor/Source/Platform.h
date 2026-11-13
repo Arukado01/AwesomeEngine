@@ -14,6 +14,12 @@ namespace AeEditor::Platform {
   bool IsMaximized(void *nativeWindow);
   bool IsMinimized(void *nativeWindow); // en la barra de tareas: SFML conserva el último tamaño y no lo dice
   std::filesystem::path DocumentsFolder(); // Documentos del usuario; vacía si el sistema no la da
+  bool IsLink(const std::filesystem::path &path); // enlace simbólico o punto de montaje (unión de Windows): no se sigue
+  // Abre un archivo en el editor de código. command vacío: la aplicación que el sistema asocia al archivo. Si no, se
+  // sustituyen {file} y {line} (sin {file}, la ruta va al final, entre comillas). false si no se pudo lanzar.
+  bool OpenInEditor(const std::string &command, const std::filesystem::path &file, int line);
+  // Diálogo del sistema para elegir un archivo, modal sobre owner. Vacío si se canceló.
+  std::optional<std::filesystem::path> PickFile(void *owner, const std::string &title);
   // Diálogo del sistema para elegir una carpeta, modal sobre owner. Vacío si se canceló o no se pudo abrir.
   std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start);
   void Maximize(void *nativeWindow);

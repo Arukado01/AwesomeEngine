@@ -103,6 +103,74 @@ namespace AeEditor::Platform {
     return chosen;
   }
 
+  bool IsLink(const std::filesystem::path &path) {
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0; // enlaces y uniones
+  }
+
+  bool OpenInEditor(const std::string &command, const std::filesystem::path &file, int line) {
+    if (command.empty()) {
+      return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", file.c_str(), nullptr, file.parent_path().c_str(), SW_SHOWNORMAL)) > 32;
+    }
+    // {file} y {line} se sustituyen en la orden configurada, por ejemplo: code -g "{file}:{line}".
+    const int length = MultiByteToWideChar(CP_UTF8, 0, command.c_str(), -1, nullptr, 0);
+    std::wstring line16(static_cast<std::size_t>(length > 0 ? length : 1), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, command.c_str(), -1, line16.data(), length);
+    line16.resize(static_cast<std::size_t>(length > 0 ? length - 1 : 0));
+    const auto replace = [&line16](const std::wstring &marker, const std::wstring &value) {
+      for (std::size_t at = line16.find(marker); at != std::wstring::npos; at = line16.find(marker, at + value.size())) {
+        line16.replace(at, marker.size(), value);
+      }
+    };
+    if (line16.find(L"{file}") == std::wstring::npos) {
+      line16 += L" \"{file}\"";
+    }
+    replace(L"{file}", file.wstring());
+    replace(L"{line}", std::to_wstring(line > 0 ? line : 1));
+    // A través de cmd: así «code» encuentra code.cmd como en una terminal. /s quita solo las comillas de fuera.
+    std::wstring launch = L"cmd.exe /d /s /c \"" + line16 + L"\"";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(nullptr, launch.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
+      return false;
+    }
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return true;
+  }
+
+  std::optional<std::filesystem::path> PickFile(void *owner, const std::string &title) {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    std::optional<std::filesystem::path> chosen;
+    IFileOpenDialog *dialog = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+      DWORD options = 0;
+      dialog->GetOptions(&options);
+      dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+      const int length = MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, nullptr, 0);
+      std::wstring wide(static_cast<std::size_t>(length > 0 ? length : 1), L'\0');
+      MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, wide.data(), length);
+      dialog->SetTitle(wide.c_str());
+      if (SUCCEEDED(dialog->Show(static_cast<HWND>(owner)))) {
+        IShellItem *result = nullptr;
+        if (SUCCEEDED(dialog->GetResult(&result))) {
+          PWSTR path = nullptr;
+          if (SUCCEEDED(result->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path != nullptr) {
+            chosen = std::filesystem::path(path);
+          }
+          CoTaskMemFree(path);
+          result->Release();
+        }
+      }
+      dialog->Release();
+    }
+    if (SUCCEEDED(com)) {
+      CoUninitialize();
+    }
+    return chosen;
+  }
+
   void Maximize(void *nativeWindow) {
     if (nativeWindow != nullptr) {
       ShowWindow(static_cast<HWND>(nativeWindow), SW_MAXIMIZE);
@@ -142,6 +210,15 @@ namespace AeEditor::Platform {
   }
 
   std::optional<std::filesystem::path> PickFolder(void *, const std::string &, const std::filesystem::path &) { return std::nullopt; } // sin diálogo: se escribe la ruta
+
+  bool IsLink(const std::filesystem::path &path) {
+    std::error_code error;
+    return std::filesystem::is_symlink(path, error);
+  }
+
+  bool OpenInEditor(const std::string &, const std::filesystem::path &, int) { return false; } // sin validar fuera de Windows (H-08)
+
+  std::optional<std::filesystem::path> PickFile(void *, const std::string &) { return std::nullopt; }
 
   void Maximize(void *) {}
 } // namespace AeEditor::Platform
