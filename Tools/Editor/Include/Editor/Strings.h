@@ -97,6 +97,45 @@
   X(PROJECTS_OPEN, "Abrir")                                                                           \
   X(PROJECTS_SHOW_FOLDER, "Mostrar en carpeta")                                                       \
   X(PROJECTS_ADD_GAME, "Añadir un juego...")                                                          \
+  /* Eliminar sin perder nada (4C.3, Docs 12 §9) */                                                    \
+  X(PROJECTS_REMOVE, "Quitar de la lista")                                                            \
+  X(PROJECTS_CLEAN, "Limpiar la compilación...")                                                      \
+  X(PROJECTS_DELETE, "Eliminar del disco...")                                                         \
+  X(REMOVE_TITLE, "Quitar de la lista")                                                               \
+  X(REMOVE_TEXT, "«%s» sale de la lista del gestor. Su carpeta no se toca: puedes volver a añadirla con «Añadir».") \
+  X(REMOVE_CONFIRM, "Quitar")                                                                         \
+  X(REMOVE_DONE, "«%s» ya no está en la lista; su carpeta sigue en el disco.")                         \
+  X(CLEAN_TITLE, "Limpiar la compilación")                                                            \
+  X(CLEAN_TEXT, "Se borra la carpeta de compilación de «%s». Se vuelve a crear al compilar.")           \
+  X(CLEAN_KEEP, "Se conservan los archivos del jugador (%d):")                                        \
+  X(CLEAN_KEEP_NONE, "No hay archivos del jugador que conservar (Save.json, slots ni capturas).")       \
+  X(CLEAN_CONFIRM, "Limpiar")                                                                         \
+  X(CLEAN_DONE, "Compilación limpiada; se conservaron %d archivos del jugador.")                       \
+  X(CLEAN_NOTHING, "La raíz no tiene carpeta de compilación: no hay nada que limpiar.")                \
+  X(CLEAN_IN_USE, "La compilación está en uso (un juego o un editor abierto desde ella): ciérralo y vuelve a intentarlo. No se borró nada.") \
+  X(CLEAN_FAILED, "No se pudo limpiar del todo:")                                                     \
+  X(DELETE_TITLE, "Eliminar del disco")                                                               \
+  X(DELETE_REFUSED, "No se puede eliminar «%s»:")                                                     \
+  X(DELETE_TEXT, "La carpeta entera va a la papelera de Windows, de donde se puede restaurar:")       \
+  X(DELETE_TYPE, "Para confirmar, escribe el nombre del proyecto: %s")                                \
+  X(DELETE_CONFIRM, "Eliminar")                                                                       \
+  X(DELETE_DONE, "«%s» está en la papelera de Windows y ya no está en la lista.")                       \
+  X(DELETE_FAILED, "No se eliminó:")                                                                  \
+  X(GIT_CHANGES, "Es un repositorio Git con %d cambios sin confirmar.")                               \
+  X(GIT_NO_REMOTE, "Es un repositorio Git sin remoto: lo que no esté copiado en otro sitio se perderá al vaciar la papelera.") \
+  X(GUARD_NOT_LISTED, "No está en la lista del gestor.")                                              \
+  X(GUARD_MISSING, "La carpeta no existe.")                                                           \
+  X(GUARD_NOT_ROOT, "No es una raíz de proyecto: le falta CMakeLists.txt o un descriptor en Games/Projects/.") \
+  X(GUARD_ENGINE, "Es, contiene o está dentro del motor en uso: %s")                                  \
+  X(GUARD_EDITOR_HOME, "Es, contiene o está dentro de la carpeta del editor: %s")                     \
+  X(GUARD_PROJECTS, "Es o contiene la carpeta de proyectos: %s")                                      \
+  X(GUARD_USER, "Es o contiene la carpeta del usuario: %s")                                           \
+  X(GUARD_DRIVE, "Es la raíz de una unidad.")                                                         \
+  X(GUARD_OTHER_ROOT, "Contiene otra raíz de la lista: %s")                                           \
+  X(GUARD_LINK, "Es un enlace o un punto de montaje.")                                                \
+  X(GUARD_LINK_INSIDE, "Contiene un enlace o un punto de montaje (%s): quítalo antes; el editor no los sigue.") \
+  X(GUARD_OPEN, "La tiene abierta un editor: ciérrala antes.")                                        \
+  X(GUARD_NO_BIN, "Su unidad no tiene papelera: bórrala a mano desde «Mostrar en carpeta».")           \
   X(PROJECTS_REFRESH, "Actualizar")                                                                   \
   X(PROJECTS_ADD_EXISTING, "Añadir una raíz existente")                                               \
   X(PROJECTS_ADD_FOLDER_HINT, "Carpeta de la raíz")                                                   \
@@ -173,6 +212,11 @@
   X(EXPLORER_COMMON, "Comunes de la raíz")                                                            \
   X(EXPLORER_LINKS, "Enlaces (no se siguen)")                                                         \
   X(EXPLORER_ENGINE, "Base del motor (solo lectura)")                                                 \
+  X(EXPLORER_TRASH, "Juegos retirados")                                                               \
+  X(EXPLORER_TRASH_INTERRUPTED, "(retirada a medias)")                                                \
+  X(TRASH_RESTORE, "Restaurar")                                                                       \
+  X(TRASH_FINISH, "Terminar de retirar")                                                              \
+  X(TRASH_RESTORED, "«%s» volvió a la raíz.")                                                         \
   X(FILE_DESCRIPTOR, "[descriptor]")                                                                  \
   X(FILE_SOURCE, "[fuente]")                                                                          \
   X(FILE_PART, "[par]")                                                                               \
@@ -214,6 +258,12 @@
   X(DETAILS_DISABLE, "Desactivadas")                                                                  \
   X(DETAILS_PARTS, "Partes")                                                                          \
   X(DETAILS_ASSETS, "Assets declarados")                                                              \
+  X(DETAILS_REMOVE, "Retirar de la raíz...")                                                          \
+  X(REMOVE_GAME_TITLE, "Retirar un juego")                                                            \
+  X(REMOVE_GAME_TEXT, "Estos archivos de «%s» van a Games/Projects/.ae-trash/; nada se borra y se puede restaurar desde el Explorador:") \
+  X(REMOVE_GAME_KEEP, "Sus assets se quedan en Content/: otro juego puede usarlos.")                   \
+  X(REMOVE_GAME_CONFIRM, "Retirar")                                                                   \
+  X(REMOVE_GAME_DONE, "«%s» se retiró; está en Juegos retirados del Explorador.")                       \
   X(PREFERENCES_CODE_EDITOR, "Editor de código")                                                      \
   X(PREFERENCES_CODE_EDITOR_HELP, "Vacío: la aplicación asociada al archivo. Ejemplo: code -g \"{file}:{line}\"") \
   /* Catálogo */                                                                                      \

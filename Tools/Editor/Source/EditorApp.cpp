@@ -618,6 +618,8 @@ namespace AeEditor {
     std::snprintf(title, sizeof(title), Strings::WINDOW_TITLE_PROJECT, currentRoot_->name.c_str());
     window_.setTitle(sf::String::fromUtf8(title, title + std::char_traits<char>::length(title)));
     LOG_INFO("Project root opened: {}", Utf8(currentRoot_->path));
+    rootLock_.reset();
+    rootLock_.emplace(options_.home, currentRoot_->path);
     if (!view_.Open(currentRoot_->path, currentRoot_->name)) {
       LOG_WARNING("{}: {}", Utf8(currentRoot_->path), view_.Problem());
     }
@@ -632,6 +634,7 @@ namespace AeEditor {
     }
     LOG_INFO("Project root closed: {}", Utf8(currentRoot_->path));
     currentRoot_.reset();
+    rootLock_.reset();
     view_.Close();
     for (PanelState &state : panels_) {
       if (state.panel->Info().needsRoot) {
@@ -640,6 +643,26 @@ namespace AeEditor {
     }
     const std::string_view title = Strings::WINDOW_TITLE;
     window_.setTitle(sf::String::fromUtf8(title.begin(), title.end()));
+  }
+
+  DeleteContext EditorApp::BuildDeleteContext() const {
+    DeleteContext context;
+    if (projects_) {
+      for (const ManagedRoot &root : projects_->Roots()) {
+        context.registered.push_back(root.entry.path);
+      }
+    }
+    context.engine = options_.engine.engineDir;
+    context.editorHome = options_.home;
+    context.projectsFolder = preferences_.Value().projectsFolder.empty() ? DefaultProjectsFolder() : preferences_.Value().projectsFolder;
+    context.userFolder = Platform::UserFolder();
+    // Abierta aquí o en otro editor que comparta esta carpeta del editor (sus bloqueos en locks/).
+    context.isOpen = [this](const std::filesystem::path &root) {
+      return (currentRoot_ && SameRoot(currentRoot_->path, root)) || OpenInSomeEditor(options_.home, root);
+    };
+    context.hasRecycleBin = Platform::HasRecycleBin;
+    context.git = ReadGitState;
+    return context;
   }
 
   void EditorApp::OpenRootPanels() {
@@ -716,8 +739,8 @@ namespace AeEditor {
     if (!projectsOpen_ || !projects_ || !projectWindow_) {
       return;
     }
-    const ProjectWindowResult result =
-        projectWindow_->Draw(*projects_, probe_, scale_, Viewports::Active(), contentFont_, preferences_.Value().projectsFolder);
+    const ProjectWindowResult result = projectWindow_->Draw(*projects_, probe_, scale_, Viewports::Active(), contentFont_,
+                                                            preferences_.Value().projectsFolder, BuildDeleteContext());
     if (result.projectsFolder) {
       preferences_.SetProjectsFolder(*result.projectsFolder); // se guarda al empezar el frame siguiente, con las demás
     }

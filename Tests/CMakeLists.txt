@@ -731,5 +731,22 @@ if(AE_BUILD_EDITOR)
             TIMEOUT 300
             RUN_SERIAL TRUE
         )
+
+        ##################################################################################################
+
+        # Eliminar sin perder nada con ventana (ED-04): limpiar, eliminar con sus guardas, quitar de la lista, y retirar y
+        # restaurar un juego desde Detalles y el Explorador. Con AE_TEST_RECYCLE_BIN=1, también la papelera de Windows.
+        ae_editor_test(root_actions RootActionsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics persistence
+        )
+        target_compile_definitions(ae_editor_root_actions_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        )
+        set_tests_properties(editor.root_actions PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
     endif()
 endif()

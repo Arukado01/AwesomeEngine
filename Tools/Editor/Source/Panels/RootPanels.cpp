@@ -175,6 +175,55 @@ namespace AeEditor {
       }
       ImGui::TreePop();
     }
+    // Juegos retirados (4C.3): siguen en Games/Projects/.ae-trash y vuelven con «Restaurar». Una retirada cortada se termina
+    // o se deshace aquí mismo, como con ae-project remove y restore.
+    const std::vector<AeProject::TrashEntry> &trash = view.Trash();
+    if (!trash.empty() && ImGui::TreeNodeEx("##trash", ImGuiTreeNodeFlags_DefaultOpen, "%s (%d)", Strings::EXPLORER_TRASH, static_cast<int>(trash.size()))) {
+      for (const AeProject::TrashEntry &entry : trash) {
+        ImGui::PushID(entry.name.c_str());
+        // «Faro · 2026-11-30 08:29 UTC» a partir de Faro-20261130T082913Z; otro nombre se enseña tal cual.
+        const std::string stamp = entry.name.substr(std::min(entry.name.size(), entry.id.size() + 1));
+        const std::string when = stamp.size() >= 15 && stamp[8] == 'T'
+                                     ? stamp.substr(0, 4) + "-" + stamp.substr(4, 2) + "-" + stamp.substr(6, 2) + " " + stamp.substr(9, 2) + ":" + stamp.substr(11, 2) + " UTC"
+                                     : stamp;
+        ImGui::TextUnformatted((entry.id + " · " + when).c_str());
+        if (entry.interrupted) {
+          ImGui::TextDisabled("%s", Strings::EXPLORER_TRASH_INTERRUPTED);
+        }
+        ImGui::Indent(); // las acciones debajo del nombre: el Explorador suele ser estrecho
+        const auto act = [&](bool finish) {
+          try {
+            const AeProject::PublishReport report =
+                finish ? AeProject::Remove(view.Root(), entry.id) : AeProject::Restore(view.Root(), entry.id, entry.interrupted ? std::string() : entry.name);
+            message_ = finish ? Printf(Strings::REMOVE_GAME_DONE, entry.id) : Printf(Strings::TRASH_RESTORED, entry.id);
+            messageIsError_ = false;
+            LOG_INFO("{}: '{}' {} ({} files)", Utf8(view.Root()), entry.id, finish ? "removed" : "restored", report.published.size() + report.kept.size());
+          } catch (const AeProject::Failure &failure) {
+            message_ = failure.Problems().empty() ? std::string(failure.what()) : AeProject::Format(failure.Problems().front());
+            messageIsError_ = true;
+            LOG_WARNING("{}: '{}' could not be {}: {}", Utf8(view.Root()), entry.id, finish ? "removed" : "restored", message_);
+          }
+          view.RequestRefresh(); // entry apunta a lo leído hasta el siguiente frame
+        };
+        if (ImGui::SmallButton(Strings::TRASH_RESTORE)) {
+          act(false);
+        }
+        context.probe.MarkLastItem("explorer.trash." + entry.name + ".restore");
+        if (entry.interrupted) {
+          ImGui::SameLine();
+          if (ImGui::SmallButton(Strings::TRASH_FINISH)) {
+            act(true);
+          }
+          context.probe.MarkLastItem("explorer.trash." + entry.name + ".finish");
+        }
+        ImGui::Unindent();
+        ImGui::PopID();
+      }
+      ImGui::TreePop();
+    }
+    if (!message_.empty()) {
+      (messageIsError_ ? Widgets::Error : Widgets::Hint)(message_);
+    }
     if (ImGui::TreeNode("##engine", "%s (%d)", Strings::EXPLORER_ENGINE, static_cast<int>(tree.engineBase.size()))) {
       for (const std::string &file : tree.engineBase) {
         ImGui::TextDisabled("%s", file.c_str());
@@ -537,5 +586,52 @@ namespace AeEditor {
     list(Strings::DETAILS_DISABLE, game->disable);
     list(Strings::DETAILS_PARTS, game->parts);
     list(Strings::DETAILS_ASSETS, game->assets);
+
+    // Retirar el juego de la raíz (4C.3): antes se ve la lista de archivos que irán a .ae-trash; nada se borra.
+    ImGui::Separator();
+    if (ImGui::Button(Strings::DETAILS_REMOVE)) {
+      try {
+        const AeProject::RemovePlan plan = AeProject::PlanRemove(view.Root(), game->id);
+        removeId_ = game->id;
+        removeFiles_ = plan.files;
+        ImGui::OpenPopup("###AeRemoveGame");
+      } catch (const AeProject::Failure &failure) {
+        message_ = failure.Problems().empty() ? std::string(failure.what()) : AeProject::Format(failure.Problems().front());
+        messageIsError_ = true;
+      }
+    }
+    context.probe.MarkLastItem("details.remove");
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal((std::string(Strings::REMOVE_GAME_TITLE) + "###AeRemoveGame").c_str(), nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+      ImGui::PushTextWrapPos(ImGui::GetFontSize() * 32.f);
+      ImGui::TextUnformatted(Printf(Strings::REMOVE_GAME_TEXT, removeId_).c_str());
+      for (const std::string &file : removeFiles_) {
+        ImGui::BulletText("%s", file.c_str());
+      }
+      ImGui::TextDisabled("%s", Strings::REMOVE_GAME_KEEP);
+      ImGui::PopTextWrapPos();
+      if (ImGui::Button(Strings::REMOVE_GAME_CONFIRM)) {
+        try {
+          const AeProject::PublishReport removed = AeProject::Remove(view.Root(), removeId_);
+          message_ = Printf(Strings::REMOVE_GAME_DONE, removeId_);
+          messageIsError_ = false;
+          LOG_INFO("{}: '{}' removed to Games/Projects/.ae-trash/{} ({} files)", Utf8(view.Root()), removeId_, removed.trash, removed.published.size());
+        } catch (const AeProject::Failure &failure) {
+          message_ = failure.Problems().empty() ? std::string(failure.what()) : AeProject::Format(failure.Problems().front());
+          messageIsError_ = true;
+          LOG_WARNING("{}: '{}' was not removed: {}", Utf8(view.Root()), removeId_, message_);
+        }
+        view.RequestRefresh(); // game sigue apuntando a lo leído hasta el siguiente frame
+        ImGui::CloseCurrentPopup();
+      }
+      context.probe.MarkLastItem("remove_game.confirm");
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::CANCEL)) {
+        ImGui::CloseCurrentPopup();
+      }
+      context.probe.MarkLastItem("remove_game.cancel");
+      ImGui::EndPopup();
+    }
   }
 } // namespace AeEditor
