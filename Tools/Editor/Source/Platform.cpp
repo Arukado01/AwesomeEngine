@@ -14,6 +14,7 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 
+#include <cstdio>
 #include <string>
 
 namespace AeEditor::Platform {
@@ -176,6 +177,177 @@ namespace AeEditor::Platform {
       ShowWindow(static_cast<HWND>(nativeWindow), SW_MAXIMIZE);
     }
   }
+
+  std::filesystem::path UserFolder() {
+    PWSTR path = nullptr;
+    std::filesystem::path folder;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &path)) && path != nullptr) {
+      folder = std::filesystem::path(path);
+    }
+    CoTaskMemFree(path);
+    return folder;
+  }
+
+  bool HasRecycleBin(const std::filesystem::path &path) {
+    SHQUERYRBINFO info{};
+    info.cbSize = sizeof(info);
+    return SUCCEEDED(SHQueryRecycleBinW(path.root_path().c_str(), &info)); // una unidad de red o sin papelera lo rechaza
+  }
+
+  namespace {
+    // Vigila cada borrado de la operación: si Windows fuera a destruir algo en lugar de llevarlo a la papelera (no cabe, o
+    // la papelera está desactivada), se cancela antes de tocarlo. Vive en la pila mientras dura la operación.
+    class RecycleOnly final : public IFileOperationProgressSink {
+    private:
+      LONG references_ = 1;
+
+    public:
+      bool refused = false;
+
+      IFACEMETHODIMP QueryInterface(REFIID riid, void **object) override {
+        if (riid == IID_IUnknown || riid == IID_IFileOperationProgressSink) {
+          *object = static_cast<IFileOperationProgressSink *>(this);
+          AddRef();
+          return S_OK;
+        }
+        *object = nullptr;
+        return E_NOINTERFACE;
+      }
+      IFACEMETHODIMP_(ULONG) AddRef() override { return static_cast<ULONG>(InterlockedIncrement(&references_)); }
+      IFACEMETHODIMP_(ULONG) Release() override { return static_cast<ULONG>(InterlockedDecrement(&references_)); }
+      IFACEMETHODIMP StartOperations() override { return S_OK; }
+      IFACEMETHODIMP FinishOperations(HRESULT) override { return S_OK; }
+      IFACEMETHODIMP PreRenameItem(DWORD, IShellItem *, LPCWSTR) override { return S_OK; }
+      IFACEMETHODIMP PostRenameItem(DWORD, IShellItem *, LPCWSTR, HRESULT, IShellItem *) override { return S_OK; }
+      IFACEMETHODIMP PreMoveItem(DWORD, IShellItem *, IShellItem *, LPCWSTR) override { return S_OK; }
+      IFACEMETHODIMP PostMoveItem(DWORD, IShellItem *, IShellItem *, LPCWSTR, HRESULT, IShellItem *) override { return S_OK; }
+      IFACEMETHODIMP PreCopyItem(DWORD, IShellItem *, IShellItem *, LPCWSTR) override { return S_OK; }
+      IFACEMETHODIMP PostCopyItem(DWORD, IShellItem *, IShellItem *, LPCWSTR, HRESULT, IShellItem *) override { return S_OK; }
+      IFACEMETHODIMP PreDeleteItem(DWORD flags, IShellItem *) override {
+        if ((flags & TSF_DELETE_RECYCLE_IF_POSSIBLE) == 0) {
+          refused = true;
+          return E_ABORT; // iría fuera de la papelera: no se borra
+        }
+        return S_OK;
+      }
+      IFACEMETHODIMP PostDeleteItem(DWORD, IShellItem *, HRESULT, IShellItem *) override { return S_OK; }
+      IFACEMETHODIMP PreNewItem(DWORD, IShellItem *, LPCWSTR) override { return S_OK; }
+      IFACEMETHODIMP PostNewItem(DWORD, IShellItem *, LPCWSTR, LPCWSTR, DWORD, HRESULT, IShellItem *) override { return S_OK; }
+      IFACEMETHODIMP UpdateProgress(UINT, UINT) override { return S_OK; }
+      IFACEMETHODIMP ResetTimer() override { return S_OK; }
+      IFACEMETHODIMP PauseTimer() override { return S_OK; }
+      IFACEMETHODIMP ResumeTimer() override { return S_OK; }
+    };
+  } // namespace
+
+  std::string SendToRecycleBin(const std::filesystem::path &folder) {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    std::string error;
+    IFileOperation *operation = nullptr;
+    IShellItem *item = nullptr;
+    RecycleOnly sink;
+    DWORD cookie = 0;
+    if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&operation)))) {
+      error = "the Windows file operation is not available";
+    } else if (FAILED(operation->SetOperationFlags(FOF_NO_UI | FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOFX_EARLYFAILURE))) {
+      error = "the recycle bin options were not accepted";
+    } else if (FAILED(SHCreateItemFromParsingName(folder.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+      error = "it cannot be found";
+    } else if (FAILED(operation->Advise(&sink, &cookie))) {
+      error = "the operation cannot be watched";
+    } else {
+      HRESULT done = operation->DeleteItem(item, nullptr);
+      if (SUCCEEDED(done)) {
+        done = operation->PerformOperations();
+      }
+      BOOL aborted = FALSE;
+      (void)operation->GetAnyOperationsAborted(&aborted);
+      (void)operation->Unadvise(cookie);
+      char code[16];
+      std::snprintf(code, sizeof(code), "0x%08lX", static_cast<unsigned long>(done));
+      if (sink.refused) {
+        error = "the recycle bin would not take it (too large, or the bin is turned off for that drive); nothing was deleted";
+      } else if (FAILED(done) || aborted) {
+        error = std::string("Windows stopped before finishing (") + code + "); what it moved is in the recycle bin";
+      }
+    }
+    if (item != nullptr) {
+      item->Release();
+    }
+    if (operation != nullptr) {
+      operation->Release();
+    }
+    if (SUCCEEDED(com)) {
+      CoUninitialize();
+    }
+    std::error_code exists;
+    if (error.empty() && std::filesystem::exists(folder, exists)) {
+      error = "it is still there after the operation";
+    }
+    return error;
+  }
+
+  std::optional<std::string> RunAndRead(const std::wstring &commandLine, const std::filesystem::path &workingDirectory, unsigned timeoutMs) {
+    SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+    HANDLE readEnd = nullptr;
+    HANDLE writeEnd = nullptr;
+    if (!CreatePipe(&readEnd, &writeEnd, &inherit, 0)) {
+      return std::nullopt;
+    }
+    SetHandleInformation(readEnd, HANDLE_FLAG_INHERIT, 0); // solo el hijo hereda el extremo de escritura
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdOutput = writeEnd;
+    startup.hStdError = writeEnd;
+    startup.hStdInput = nullptr;
+    PROCESS_INFORMATION process{};
+    std::wstring line = commandLine; // CreateProcessW puede escribir en la línea
+    const bool started = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
+                                        workingDirectory.empty() ? nullptr : workingDirectory.c_str(), &startup, &process) != 0;
+    CloseHandle(writeEnd);
+    if (!started) {
+      CloseHandle(readEnd);
+      return std::nullopt;
+    }
+    std::string output;
+    const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    bool finished = false;
+    while (true) {
+      DWORD available = 0;
+      if (PeekNamedPipe(readEnd, nullptr, 0, nullptr, &available, nullptr) && available > 0) {
+        char buffer[4096];
+        DWORD read = 0;
+        if (ReadFile(readEnd, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
+          output.append(buffer, read);
+          continue;
+        }
+      }
+      if (WaitForSingleObject(process.hProcess, 10) == WAIT_OBJECT_0) {
+        // Lo que quedara en la tubería tras salir.
+        char buffer[4096];
+        DWORD read = 0;
+        while (PeekNamedPipe(readEnd, nullptr, 0, nullptr, &available, nullptr) && available > 0 && ReadFile(readEnd, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
+          output.append(buffer, read);
+        }
+        finished = true;
+        break;
+      }
+      if (GetTickCount64() >= deadline) {
+        TerminateProcess(process.hProcess, 1);
+        break;
+      }
+    }
+    DWORD code = 1;
+    GetExitCodeProcess(process.hProcess, &code);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    CloseHandle(readEnd);
+    if (!finished || code != 0) {
+      return std::nullopt;
+    }
+    return output;
+  }
 } // namespace AeEditor::Platform
 
 #else
@@ -221,6 +393,17 @@ namespace AeEditor::Platform {
   std::optional<std::filesystem::path> PickFile(void *, const std::string &) { return std::nullopt; }
 
   void Maximize(void *) {}
+
+  std::filesystem::path UserFolder() {
+    const char *home = std::getenv("HOME");
+    return home != nullptr ? std::filesystem::path(home) : std::filesystem::path();
+  }
+
+  bool HasRecycleBin(const std::filesystem::path &) { return false; } // «Eliminar del disco» solo en Windows (Docs 12 §9)
+
+  std::string SendToRecycleBin(const std::filesystem::path &) { return "the recycle bin is only used on Windows"; }
+
+  std::optional<std::string> RunAndRead(const std::wstring &, const std::filesystem::path &, unsigned) { return std::nullopt; }
 } // namespace AeEditor::Platform
 
 #endif

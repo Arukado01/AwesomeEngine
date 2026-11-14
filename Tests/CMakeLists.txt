@@ -646,6 +646,18 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Eliminar sin perder nada (ED-04): las guardas de «Eliminar del disco», limpiar la compilación conservando lo del
+    # jugador, quitar de la lista y la raíz abierta en un editor. Con AE_TEST_RECYCLE_BIN=1, también la papelera de Windows.
+    ae_editor_test(delete_guards DeleteGuardsTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless persistence
+    )
+    target_compile_definitions(ae_editor_delete_guards_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+    )
+
+    ##################################################################################################
+
     # Marco de ventanas completo (ED-02). Abre la ventana del editor y la maneja con mensajes publicados en ella:
     # no necesita el foco ni mueve el ratón de quien usa el equipo (H-12). Solo en Windows, que es donde existe esa vía.
     if(WIN32)

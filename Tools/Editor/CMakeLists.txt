@@ -47,6 +47,7 @@ add_library(awesome_engine_editor STATIC
     Source/ProjectManager.cpp
     Source/ProjectStore.cpp
     Source/ProjectView.cpp
+    Source/RootActions.cpp
     Source/ProjectWindow.cpp
     Source/RootStatus.cpp
     Source/Storage.cpp
