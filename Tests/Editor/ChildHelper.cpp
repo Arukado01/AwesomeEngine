@@ -116,6 +116,33 @@ namespace {
     return 0;
   }
 
+  // Una descarga de muestra (4C.5): «corte» deja archivos a medias y falla como git sin red; «lento» los deja y espera.
+  int Sample(const std::vector<std::string> &arguments) {
+    std::string url;
+    std::string destination;
+    for (const std::string &argument : arguments) {
+      if (argument.rfind("-DAE_SAMPLE_URL=", 0) == 0) {
+        url = argument.substr(std::string("-DAE_SAMPLE_URL=").size());
+      }
+      if (argument.rfind("-DAE_SAMPLE_DESTINATION=", 0) == 0) {
+        destination = argument.substr(std::string("-DAE_SAMPLE_DESTINATION=").size());
+      }
+    }
+    const fs::path folder(destination);
+    fs::create_directories(folder / "Games" / "Projects");
+    std::ofstream(folder / "Games" / "Projects" / "Isla.json", std::ios::binary) << "{\"schemaVersion\": 1, \"id\": \"Is";
+    Line("Cloning into '" + destination + "'...");
+    if (url.find("lento") != std::string::npos) {
+      Sleep(60);
+      return 0;
+    }
+    Line("fatal: the remote end hung up unexpectedly");
+    Line("CMake Error at FetchSample.cmake:63 (message):");
+    Line("  AE_SAMPLE_ERROR: download: git clone ended with 128");
+    Line("");
+    return 1;
+  }
+
   // Un nieto: el mismo programa durmiendo. Cancelar debe terminarlo también.
   int Tree(const fs::path &self) {
     std::wstring line = L"\"" + self.wstring() + L"\" sleep";
@@ -134,7 +161,7 @@ namespace {
   }
 } // namespace
 
-// Modos: print <n>, exit <código>, tree, sleep, cmake (configurar o --build) y ctest; copiado como <proyecto>.exe, el juego.
+// Modos: print <n>, exit <código>, tree, sleep, cmake (configurar o --build), ctest y sample; como <proyecto>.exe, el juego.
 int main(int argc, char **argv) {
   wchar_t module[MAX_PATH];
   GetModuleFileNameW(nullptr, module, MAX_PATH);
@@ -167,6 +194,9 @@ int main(int argc, char **argv) {
   if (mode == "cmake") {
     const std::string build = After(arguments, "--build");
     return build.empty() ? Configure(arguments) : Build(fs::path(build), self);
+  }
+  if (mode == "sample") {
+    return Sample(arguments);
   }
   if (mode == "ctest") {
     const std::string folder = After(arguments, "--test-dir");

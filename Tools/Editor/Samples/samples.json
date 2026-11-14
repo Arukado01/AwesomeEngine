@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "samples": [
+    {
+      "id": "demos",
+      "title": "Demos de Awesome Engine",
+      "summary": "Clicker, Memory Card, Tic-Tac-Toe, Minesweeper, Runner, Tetris, Pong, Breakout y Bounce",
+      "project": "demos",
+      "bytes": 6509191,
+      "source": {
+        "type": "git",
+        "url": "https://github.com/Arukado01/AwesomeDemos.git",
+        "ref": "v1.0.0",
+        "commit": "e1371e5081fd950fe493603b5a2a8fb26296c05f"
+      },
+      "engine": "f3063a36551bde85ecbccbde6abd5c4a19ba794c"
+    }
+  ]
+}
