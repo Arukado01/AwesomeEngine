@@ -405,6 +405,19 @@ namespace AeEditor {
     ImGui::EndDisabled();
     probe.MarkLastItem("projects.open");
     ImGui::SameLine();
+    // Compilar y jugar sin terminal (4C.4): la raíz se abre y el panel Compilación enseña su salida.
+    ImGui::BeginDisabled(!CanOpen(root.report.state));
+    if (ImGui::Button(Strings::PROJECTS_BUILD)) {
+      result.build = root.entry.path;
+    }
+    probe.MarkLastItem("projects.build");
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::PROJECTS_PLAY)) {
+      result.play = root.entry.path;
+    }
+    probe.MarkLastItem("projects.play");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
     ImGui::BeginDisabled(root.report.state == RootState::Missing);
     if (ImGui::Button(Strings::PROJECTS_SHOW_FOLDER)) {
       (void)Platform::OpenFolder(root.entry.path);

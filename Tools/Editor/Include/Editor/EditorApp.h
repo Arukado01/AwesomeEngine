@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Editor/BuildRunner.h"
 #include "Editor/ConsoleLog.h"
 #include "Editor/CursorImage.h"
 #include "Editor/EditorInput.h"
@@ -49,6 +50,7 @@ namespace AeEditor {
     std::function<bool(std::uintptr_t window, const sf::Event &)> acceptEvent; // si existe, decide qué eventos cuentan
     std::function<bool(const std::filesystem::path &file, int line)> openFile; // si existe, sustituye al editor de código
     std::function<std::optional<std::filesystem::path>(const std::string &title)> pickFile; // si existe, sustituye al selector del sistema
+    std::function<void(BuildSettings &)> adjustBuild; // si existe, retoca cada compilación (simulador, PATH, dependencias sin red)
   };
 
   // Ventana del editor: barra de menús, área de acoplamiento con sus paneles, distribuciones y barra de estado.
@@ -118,6 +120,9 @@ namespace AeEditor {
     std::optional<RootEntry> currentRoot_;
     ProjectView view_; // la raíz abierta vista desde sus archivos (4C.2B)
     std::optional<RootLock> rootLock_; // otro editor sabe que esta raíz está abierta y no deja eliminarla (4C.3)
+    BuildRunner build_; // compilar, probar y jugar sin terminal (4C.4)
+    std::string buildConfiguration_ = "Debug"; // la elegida en el panel Compilación; el menú y el gestor usan la misma
+    std::vector<std::string> missingTools_; // lo que faltaba en PATH al arrancar
     double lastScan_ = 0.0; // tiempo de Dear ImGui de la última vez que se miró si cambiaron sus archivos
     bool openGame_ = false; // Archivo → Abrir juego pidió su ventana
 
@@ -171,6 +176,13 @@ namespace AeEditor {
     bool OpenInCodeEditor(const std::filesystem::path &file, int line = 1); // el editor de código de las preferencias
     std::optional<std::filesystem::path> PickFile(void *owner, const std::string &title); // selector de archivos sobre owner
     void OpenGameDialog() { openGame_ = true; } // la ventana «Abrir juego», con los juegos de la raíz
+    BuildRunner &Build() { return build_; }
+    const std::string &BuildConfiguration() const { return buildConfiguration_; } // «Debug» o «Release»
+    void SetBuildConfiguration(const std::string &configuration) { buildConfiguration_ = configuration; }
+    const std::vector<std::string> &MissingToolsAtStart() const { return missingTools_; }
+    // Configurar, compilar, probar o jugar la raíz abierta; false si no empezó (Build().Refusal() dice por qué).
+    bool StartBuild(BuildAction action, const std::string &configuration);
+    void ShowPanel(const std::string &id); // lo abre y lo pone al frente de su zona
 
   private:
     void PrepareHome();

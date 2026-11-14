@@ -19,6 +19,8 @@ namespace AeEditor {
   struct ProjectWindowResult {
     bool closed = false; // cerró la ventana
     std::optional<std::filesystem::path> open; // abrir esta raíz en el editor
+    std::optional<std::filesystem::path> build; // abrirla y compilarla (4C.4)
+    std::optional<std::filesystem::path> play; // abrirla y jugar en ventana aparte (4C.4)
     bool openEmpty = false; // abrir el editor sin proyecto
     std::optional<std::filesystem::path> projectsFolder; // carpeta de proyectos elegida o confirmada
   };
