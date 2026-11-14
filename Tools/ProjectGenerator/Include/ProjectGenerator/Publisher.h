@@ -84,6 +84,7 @@ namespace AeProject {
     Outcome outcome = Outcome::Unchanged; // resultado global
     std::vector<std::string> published; // rutas escritas en este intento
     std::vector<std::string> kept; // rutas existentes que se respetaron
+    std::string trash; // remove y restore: la carpeta de Games/Projects/.ae-trash/ con los archivos del juego
   };
 
   CreatePlan PlanCreate(const Catalog &catalog, const CreateRequest &request); // no escribe; lanza Failure(Invalid)

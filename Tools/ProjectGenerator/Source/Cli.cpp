@@ -6,6 +6,7 @@
 #include "ProjectGenerator/Project.h"
 #include "ProjectGenerator/Registry.h"
 #include "ProjectGenerator/Text.h"
+#include "ProjectGenerator/Trash.h"
 
 #include <nlohmann/json.hpp>
 
@@ -32,6 +33,12 @@ namespace AeProject {
                                       project and executable of a new root (default: the ID)
   add-part --id <ID> --part <Name> [--root <dir>]
                                       add a Games/{Include,Source}/<ID>/<Name> pair to a project
+  remove --id <ID> [--root <dir>]
+                                      retire a project from its root: its descriptor and sources move to
+                                      Games/Projects/.ae-trash/<ID>-<time>/; nothing is deleted
+  restore --id <ID> [--from <name>] [--root <dir>]
+                                      bring a removed project back (the newest copy, or --from <name>);
+                                      after an interrupted remove, undo it
   validate [--all | --id <ID>] [--root <dir>]
                                       check descriptors, files, collisions and capabilities
   registry [--root <dir>] [--out <dir>]
@@ -62,6 +69,8 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
            {"--enable", "--disable", "--part", "--option"},
            {"--hidden"}},
           {"add-part", {"--catalog", "--root", "--id", "--part"}, {}, {}},
+          {"remove", {"--catalog", "--root", "--id"}, {}, {}},
+          {"restore", {"--catalog", "--root", "--id", "--from"}, {}, {}},
           {"validate", {"--catalog", "--root", "--id"}, {"--option"}, {"--all"}},
           {"registry", {"--catalog", "--root", "--out"}, {"--option"}, {}},
       };
@@ -367,6 +376,36 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
       return EXIT_OK;
     }
 
+    // remove y restore mueven archivos sin borrar ninguno: se dice cuáles y en qué carpeta de .ae-trash quedan o estaban.
+    void PrintMoves(std::ostream &out, const std::string &command, const std::string &id, const PublishReport &report) {
+      const std::map<Outcome, std::string> outcomes = {
+          {Outcome::Created, "done"}, {Outcome::Recovered, command == "remove" ? "finished an interrupted remove" : "undid or finished an interrupted run"},
+          {Outcome::Unchanged, "nothing to do"}};
+      out << "ae-project " << command << ": " << id << " " << outcomes.at(report.outcome) << " (Games/Projects/.ae-trash/" << report.trash << ")\n";
+      for (const std::string &path : report.published) {
+        out << "  moved      " << path << "\n";
+      }
+      for (const std::string &path : report.kept) {
+        out << "  in place   " << path << "\n";
+      }
+    }
+
+    int CommandRemove(const Arguments &args, std::ostream &out, const StepHook &hook) {
+      if (!args.Has("--id")) {
+        throw UsageError("remove needs --id <ID>");
+      }
+      PrintMoves(out, "remove", args.Value("--id"), Remove(Root(args), args.Value("--id"), hook));
+      return EXIT_OK;
+    }
+
+    int CommandRestore(const Arguments &args, std::ostream &out, const StepHook &hook) {
+      if (!args.Has("--id")) {
+        throw UsageError("restore needs --id <ID>");
+      }
+      PrintMoves(out, "restore", args.Value("--id"), Restore(Root(args), args.Value("--id"), args.Has("--from") ? args.Value("--from") : std::string(), hook));
+      return EXIT_OK;
+    }
+
     int Validate(const Arguments &args, const CliDefaults &defaults, std::ostream &out) {
       if (args.Has("--id") && args.flags.contains("--all")) {
         throw UsageError("validate takes either --all or --id <ID>");
@@ -435,6 +474,12 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
       }
       if (args.command == "validate") {
         return Validate(args, defaults, out);
+      }
+      if (args.command == "remove") {
+        return CommandRemove(args, out, hook);
+      }
+      if (args.command == "restore") {
+        return CommandRestore(args, out, hook);
       }
       return Registry(args, defaults, out, hook);
     } catch (const UsageError &error) {

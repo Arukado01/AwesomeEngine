@@ -164,6 +164,16 @@ namespace AeProject::Files {
     std::filesystem::remove_all(path, ec); // carpeta de trabajo propia: si no se puede borrar, el siguiente intento la limpia
   }
 
+  bool IsLink(const std::filesystem::path &path) {
+#ifdef _WIN32
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0; // enlaces y uniones
+#else
+    std::error_code ec;
+    return std::filesystem::is_symlink(path, ec);
+#endif
+  }
+
   ExclusiveLock::ExclusiveLock(const std::filesystem::path &path, std::string_view label,
                                std::chrono::milliseconds wait) {
     CreateParent(path);

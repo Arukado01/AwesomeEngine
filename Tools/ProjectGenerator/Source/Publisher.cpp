@@ -23,9 +23,7 @@ namespace AeProject {
       std::map<std::string, std::string> files; // ruta -> SHA-256 esperado
     };
 
-    std::filesystem::path LockPath(const std::filesystem::path &root) {
-      return ProjectsFolder(root) / ".ae-authoring.lock"; // común a create, add-part y CharacterLab
-    }
+    std::filesystem::path LockPath(const std::filesystem::path &root) { return AuthoringLockPath(root); }
     std::filesystem::path JournalPath(const std::filesystem::path &root, const std::string &name) {
       return ProjectsFolder(root) / ".ae-journal" / Text::PathFromUtf8(name + ".json");
     }
@@ -146,6 +144,18 @@ namespace AeProject {
             plan.conflicts.push_back({DescriptorPath(stem), "menu.order", "already uses position " + std::to_string(*descriptor.menu.order) +
                                                                               "; choose another --order"});
           }
+        }
+      }
+
+      // Una retirada o una restauración de este ID a medias se termina antes: create no mezcla sus archivos con los suyos.
+      const std::pair<const char *, const char *> interrupted[] = {
+          {"remove", "run ae-project remove to finish it or ae-project restore to undo it"},
+          {"restore", "run ae-project restore to finish it"}};
+      for (const auto &[operation, advice] : interrupted) {
+        const auto pending = JournalPath(root, descriptor.id + "." + operation);
+        if (std::filesystem::exists(pending)) {
+          plan.conflicts.push_back({Relative(root, pending), "", "an interrupted " + std::string(operation) + " of '" + descriptor.id +
+                                                                     "' is pending; " + advice});
         }
       }
 
