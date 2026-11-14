@@ -91,26 +91,8 @@ namespace AeEditor {
       }
     }
 
-    // Borra una carpeta sin seguir enlaces: un enlace se quita él solo, nunca lo que hay detrás.
-    void RemoveTreeNoFollow(const fs::path &path) {
-      std::error_code ec;
-      if (Platform::IsLink(path)) {
-        fs::remove(path, ec);
-        return;
-      }
-      if (fs::is_directory(path, ec)) {
-        std::vector<fs::path> children;
-        for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
-          children.push_back(it->path());
-        }
-        for (const fs::path &child : children) {
-          RemoveTreeNoFollow(child);
-        }
-      } else {
-        fs::permissions(path, fs::perms::owner_write, fs::perm_options::add, ec); // un archivo de solo lectura también se borra
-      }
-      fs::remove(path, ec);
-    }
+    // Sin seguir enlaces y con rutas de más de 260 caracteres, que en .ae-staging dejan los datos de prueba de _deps.
+    void RemoveTreeNoFollow(const fs::path &path) { (void)AeProject::Files::RemoveTree(path); }
 
     // Devuelve a Build lo que se apartó; lo que ya estuviera en su sitio no se pisa.
     void PutBack(const fs::path &keep, const fs::path &build) {
@@ -198,6 +180,7 @@ namespace AeEditor {
       }
     }
     // 2. Build entera se aparta de una vez: si un programa la tiene abierta, Windows lo rechaza y nada se ha borrado.
+    fs::create_directories(holding, ec); // sin archivos del jugador, el paso 1 no la creó
     fs::rename(build, holding / "old", ec);
     if (ec) {
       result.outcome = CleanOutcome::InUse;

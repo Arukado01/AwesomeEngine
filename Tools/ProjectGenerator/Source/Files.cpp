@@ -4,6 +4,7 @@
 #include "ProjectGenerator/Text.h"
 #include "Utils/FileLock.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -46,6 +47,50 @@ namespace AeProject::Files {
 #ifdef _WIN32
     // Un indexador o antivirus puede tener el destino abierto un instante: se reintenta un poco.
     bool IsTransient(DWORD code) { return code == ERROR_SHARING_VIOLATION || code == ERROR_ACCESS_DENIED; }
+
+    // La ruta con el prefijo \\?\: así el sistema la acepta aunque pase de 260 caracteres.
+    std::wstring ExtendedPath(const std::filesystem::path &path) {
+      std::error_code ec;
+      std::wstring full = std::filesystem::absolute(path, ec).wstring();
+      if (ec) {
+        full = path.wstring();
+      }
+      std::replace(full.begin(), full.end(), L'/', L'\\');
+      if (full.starts_with(L"\\\\?\\")) {
+        return full;
+      }
+      if (full.starts_with(L"\\\\")) {
+        return L"\\\\?\\UNC\\" + full.substr(2); // \\servidor\recurso
+      }
+      return L"\\\\?\\" + full;
+    }
+
+    // Borra sin seguir enlaces ni uniones (se quitan ellos solos, nunca lo que hay detrás). true si ya no existe.
+    bool RemoveExtended(const std::wstring &path) {
+      const DWORD attributes = GetFileAttributesW(path.c_str());
+      if (attributes == INVALID_FILE_ATTRIBUTES) {
+        const DWORD code = GetLastError();
+        return code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND;
+      }
+      if ((attributes & FILE_ATTRIBUTE_READONLY) != 0) {
+        SetFileAttributesW(path.c_str(), attributes & ~static_cast<DWORD>(FILE_ATTRIBUTE_READONLY)); // git deja así sus objetos
+      }
+      const bool folder = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+      if (folder && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+        WIN32_FIND_DATAW entry;
+        const HANDLE find = FindFirstFileExW((path + L"\\*").c_str(), FindExInfoBasic, &entry, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+        if (find != INVALID_HANDLE_VALUE) {
+          do {
+            const std::wstring name = entry.cFileName;
+            if (name != L"." && name != L"..") {
+              (void)RemoveExtended(path + L"\\" + name);
+            }
+          } while (FindNextFileW(find, &entry));
+          FindClose(find);
+        }
+      }
+      return folder ? RemoveDirectoryW(path.c_str()) != 0 : DeleteFileW(path.c_str()) != 0;
+    }
 #endif
   } // namespace
 
@@ -159,9 +204,15 @@ namespace AeProject::Files {
     return true;
   }
 
-  void RemoveTree(const std::filesystem::path &path) {
+  bool RemoveTree(const std::filesystem::path &path) {
+#ifdef _WIN32
+    // Sin std::filesystem::remove_all: en Windows no llega a más de 260 caracteres y, si algo no se deja borrar, no vuelve.
+    return RemoveExtended(ExtendedPath(path));
+#else
     std::error_code ec;
-    std::filesystem::remove_all(path, ec); // carpeta de trabajo propia: si no se puede borrar, el siguiente intento la limpia
+    std::filesystem::remove_all(path, ec); // no sigue enlaces simbólicos
+    return !std::filesystem::exists(std::filesystem::symlink_status(path, ec));
+#endif
   }
 
   bool IsLink(const std::filesystem::path &path) {
