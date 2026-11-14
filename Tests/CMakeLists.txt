@@ -658,6 +658,27 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Proceso hijo de las pruebas de compilación (ED-05): imprime, duerme, lanza un nieto y hace de CMake, CTest y del juego.
+    # Solo en Windows, como los objetos de trabajo con los que el editor termina el árbol entero.
+    if(WIN32)
+        add_executable(ae_test_child Editor/ChildHelper.cpp)
+        target_compile_features(ae_test_child PRIVATE cxx_std_20)
+        if(NOT MSVC)
+            target_compile_options(ae_test_child PRIVATE -Wall -Wextra)
+        endif()
+
+        # Ejecutor de compilación sin ventana (ED-05): salida, cancelar el árbol entero, errores por archivo y línea,
+        # herramientas que faltan y una sola compilación por carpeta. Con el simulador: nada se compila de verdad.
+        ae_editor_test(process_runner ProcessRunnerTests.cpp
+            LIBS awesome_engine_editor
+            LABELS headless
+        )
+        target_compile_definitions(ae_editor_process_runner_tests PRIVATE AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>")
+        add_dependencies(ae_editor_process_runner_tests ae_test_child)
+    endif()
+
+    ##################################################################################################
+
     # Marco de ventanas completo (ED-02). Abre la ventana del editor y la maneja con mensajes publicados en ella:
     # no necesita el foco ni mueve el ratón de quien usa el equipo (H-12). Solo en Windows, que es donde existe esa vía.
     if(WIN32)
