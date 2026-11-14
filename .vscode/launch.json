@@ -3,12 +3,12 @@
     "configurations": [
 
         {
-            "name": "Run AwesomeEngine (Debug)",
+            "name": "Run AwesomeEditor (Debug)",
             "type": "cppdbg",
             "MIMode": "gdb",
             "request": "launch",
-            "program": "${workspaceFolder}/Build/AwesomeEngine.exe",
-            "cwd": "${workspaceFolder}",
+            "program": "${workspaceFolder}/Build/Editor/AwesomeEditor.exe",
+            "cwd": "${workspaceFolder}/Build/Editor",
             "preLaunchTask": "${defaultBuildTask}"
         }
     ]
