@@ -17,6 +17,8 @@ ScreenshotManager::ScreenshotManager(const sf::RenderWindow &window)
       soundBuffer_("Content/Sounds/screenshot.mp3"),
       sound_(MakeSound(soundBuffer_)) {}
 
+void ScreenshotManager::SetSource(const sf::Texture *source) { source_ = source; }
+
 sf::Sound ScreenshotManager::MakeSound(sf::SoundBuffer &buffer) {
   sf::Sound sound(buffer);
   sound.setVolume(gConfig.globalVolume);
@@ -35,13 +37,20 @@ void ScreenshotManager::Take() const {
                   local->tm_year + 1900, local->tm_mon + 1, local->tm_mday,
                   local->tm_hour, local->tm_min, local->tm_sec, ms.count());
 
-  sf::Texture screenshot(window_.getSize());
-  screenshot.update(window_);
+  // Con un anfitrión que muestra el juego en un panel se captura solo su textura, sin la interfaz del anfitrión.
+  sf::Image image;
+  if (source_ != nullptr) {
+    image = source_->copyToImage();
+  } else {
+    sf::Texture screenshot(window_.getSize());
+    screenshot.update(window_);
+    image = screenshot.copyToImage();
+  }
 
   std::error_code ec;
   std::filesystem::create_directories("Content/Screenshots", ec);
 
-  if (screenshot.copyToImage().saveToFile("Content/Screenshots/" + filename)) {
+  if (image.saveToFile("Content/Screenshots/" + filename)) {
     LOG_INFO("Screenshot saved as {}", filename);
     sound_.play();
   } else {

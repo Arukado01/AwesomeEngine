@@ -43,6 +43,15 @@ sf::View RenderManager::GetFitView(sf::Vector2u windowSize) const {
   return FitDesignView(gConfig.windowSize, windowSize, policy_.integerScale);
 }
 
+sf::View RenderManager::GetPresentationView(sf::Vector2u windowSize) const {
+  if (!surface_) {
+    return GetFitView(windowSize); // toda la ventana: el encaje de siempre, sin pasar por otra cuenta
+  }
+  return PlaceInWindow(GetFitView(surface_->size), *surface_, windowSize);
+}
+
+void RenderManager::SetSurface(const std::optional<PresentationSurface> &surface) { surface_ = surface; }
+
 void RenderManager::SetPolicy(const RenderPolicy &policy) {
   policy_ = policy;
   // Solo cambia el filtro del frame compuesto: las texturas compartidas de la caché no se tocan.

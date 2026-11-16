@@ -46,9 +46,9 @@ void CursorManager::Update(float deltaTime) {
   }
 }
 
-void CursorManager::Render() const {
+void CursorManager::Render(sf::RenderTarget &target) const {
   if (visible_) {
-    window_.draw(shape_);
+    target.draw(shape_);
   }
 }
 
@@ -60,13 +60,14 @@ void CursorManager::SetVisible(bool visible) { visible_ = visible; }
 
 bool CursorManager::IsVisible() const { return visible_; }
 
+// El ratón se convierte con el encaje de la superficie: con el juego en un panel, su rectángulo dentro de la ventana.
 void CursorManager::SetPosition(sf::Vector2f position) {
   sf::Mouse::setPosition(
-      window_.mapCoordsToPixel(position, renderer_.GetFitView(window_.getSize())), window_);
+      window_.mapCoordsToPixel(position, renderer_.GetPresentationView(window_.getSize())), window_);
 }
 
 sf::Vector2f CursorManager::GetPosition() const {
-  return GetPosition(renderer_.GetFitView(window_.getSize()));
+  return GetPosition(renderer_.GetPresentationView(window_.getSize()));
 }
 
 sf::Vector2f CursorManager::GetPosition(const sf::View &view) const {

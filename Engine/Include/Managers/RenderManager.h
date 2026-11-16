@@ -3,8 +3,10 @@
 
 #include <vector>
 #include <memory>
+#include <optional>
 
 #include "Graphics/Effect.h"
+#include "Graphics/PresentationSurface.h"
 
 // Ajustes de render de una escena; el motor vuelve a estos valores por defecto en cada cambio de escena.
 struct RenderPolicy {
@@ -24,6 +26,7 @@ private:
   std::vector<std::unique_ptr<Effect>> effects_;
   sf::RenderTexture effectsTarget_;
   RenderPolicy policy_; // ajustes que pidió la escena actual
+  std::optional<PresentationSurface> surface_; // dónde se presenta el frame en la ventana; vacía: la ventana entera
 
 public:
   RenderManager();
@@ -35,6 +38,7 @@ public:
   /** Vista que encaja el área de diseño en la ventana conservando el aspecto
       (escala uniforme, centrada, con bandas negras en el sobrante). */
   sf::View GetFitView(sf::Vector2u windowSize) const;
+  sf::View GetPresentationView(sf::Vector2u windowSize) const; // el encaje dentro de la superficie, con el viewport relativo a la ventana: ratón, GUI y cursor
 
   void SetPolicy(const RenderPolicy &policy); // la escena elige efectos, filtro y escala; no toca texturas de recursos
   const RenderPolicy &GetPolicy() const { return policy_; }
@@ -46,6 +50,8 @@ private:
   /** Ajusta el render al tamaño de la ventana: el fondo cubre toda la ventana
       y el contenido de diseño se encaja dentro sin deformar. */
   void Resize(sf::Vector2u size);
+  void SetSurface(const std::optional<PresentationSurface> &surface); // la fija el motor cada frame con lo que diga el anfitrión
+  const std::optional<PresentationSurface> &Surface() const { return surface_; }
 
   void BeginDrawing();
   const sf::Texture &FinishDrawing();
