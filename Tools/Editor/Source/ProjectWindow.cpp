@@ -141,6 +141,55 @@ namespace AeEditor {
     }
 
     bool Contains(const std::vector<std::string> &list, const std::string &value) { return std::ranges::find(list, value) != list.end(); }
+
+    int Megabytes(std::uint64_t bytes) { return static_cast<int>(std::max<std::uint64_t>(1, (bytes + 512 * 1024) / (1024 * 1024))); }
+
+    // De dónde sale una muestra, con la huella que la fija.
+    std::string SourceText(const SampleInfo &sample) {
+      switch (sample.source.type) {
+      case SampleSource::Type::Git:
+        return Printf(Strings::SAMPLES_SOURCE_GIT, sample.source.url.c_str(), sample.source.ref.c_str(), sample.source.commit.c_str());
+      case SampleSource::Type::Archive:
+        return Printf(Strings::SAMPLES_SOURCE_ARCHIVE, sample.source.url.c_str(), sample.source.sha256.c_str());
+      case SampleSource::Type::Path:
+        return Printf(Strings::SAMPLES_SOURCE_PATH, Utf8(sample.source.path).c_str());
+      }
+      return {};
+    }
+
+    // Por qué no se instaló, como lo lee el usuario: la causa va detrás, tal como la dieron la red o la comprobación.
+    std::string SampleFailureText(const SampleInstaller &installer) {
+      const char *detail = installer.Detail().c_str();
+      switch (installer.Failure()) {
+      case SampleFailure::None:
+        return {};
+      case SampleFailure::Busy:
+        return Strings::SAMPLES_RUNNING;
+      case SampleFailure::Occupied:
+        return Printf(Strings::SAMPLES_FAILED_OCCUPIED, detail);
+      case SampleFailure::MissingTools:
+        return Printf(Strings::SAMPLES_FAILED_TOOLS, detail);
+      case SampleFailure::CannotStart:
+        return Printf(Strings::SAMPLES_FAILED_START, detail);
+      case SampleFailure::Download:
+        return Printf(Strings::SAMPLES_FAILED_DOWNLOAD, detail);
+      case SampleFailure::Verification:
+        return Printf(Strings::SAMPLES_FAILED_VERIFY, detail);
+      case SampleFailure::Invalid:
+        return Printf(Strings::SAMPLES_FAILED_INVALID, detail);
+      case SampleFailure::Register:
+        return Printf(Strings::SAMPLES_FAILED_REGISTER, detail);
+      }
+      return {};
+    }
+
+    // La raíz registrada como esta muestra: marcada como muestra y con su ID por nombre de carpeta.
+    const ManagedRoot *InstalledSample(const ProjectManager &manager, const SampleInfo &sample) {
+      const auto &roots = manager.Roots();
+      const auto found = std::ranges::find_if(
+          roots, [&sample](const ManagedRoot &root) { return root.entry.sample && Utf8(root.entry.path.filename()) == sample.id; });
+      return found != roots.end() ? &*found : nullptr;
+    }
   } // namespace
 
   void ProjectWindow::Show(ProjectTab tab) {
@@ -154,7 +203,7 @@ namespace AeEditor {
   }
 
   ProjectWindowResult ProjectWindow::Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
-                                          const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext) {
+                                          const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext, const SamplesView &samples) {
     ProjectWindowResult result;
     if (appearing_) {
       // Al abrirse: centrada en el área de trabajo del monitor principal, o en la ventana principal si no hay varias ventanas.
@@ -211,6 +260,10 @@ namespace AeEditor {
       if (!manager.Ready()) {
         Widgets::Error(Printf(Strings::PROJECTS_NO_CATALOG, manager.CatalogError().c_str()));
       }
+      if (samples.offer && !offerDismissed_ && samples.manifest != nullptr && !samples.manifest->samples.empty()) {
+        DrawSamplesOffer(probe, samples, result);
+        ImGui::Separator();
+      }
       if (projectsFolder.empty()) {
         DrawFolderChoice(probe, DefaultProjectsFolder(), false, result);
         ImGui::Separator();
@@ -223,9 +276,10 @@ namespace AeEditor {
         DrawNew(manager, probe, scale, projectsFolder.empty() ? DefaultProjectsFolder() : projectsFolder, result);
         break;
       case ProjectTab::Samples:
-        DrawSamples();
+        DrawSamples(manager, probe, samples, deleteContext, result);
         break;
       }
+      DrawRootPopups(manager, probe, deleteContext);
       ImGui::EndChild();
 
       // Pie: el resultado de la última acción y la salida al editor sin proyecto.
@@ -363,7 +417,8 @@ namespace AeEditor {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::PushID(index);
-        if (ImGui::Selectable(root.entry.name.c_str(), selected_ == index, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+        const std::string label = root.entry.sample ? root.entry.name + " " + Strings::PROJECTS_SAMPLE_TAG : root.entry.name;
+        if (ImGui::Selectable(label.c_str(), selected_ == index, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
           selected_ = index;
           if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && CanOpen(root.report.state)) {
             result.open = root.entry.path;
@@ -432,10 +487,10 @@ namespace AeEditor {
     }
     ImGui::EndDisabled();
     probe.MarkLastItem("projects.add_game");
-    DrawRootActions(manager, probe, root, deleteContext); // root deja de valer si la lista cambia: no se usa después
+    DrawRootActions(probe, root, deleteContext); // root deja de valer si la lista cambia: no se usa después
   }
 
-  void ProjectWindow::DrawRootActions(ProjectManager &manager, UiProbe &probe, const ManagedRoot &root, const DeleteContext &deleteContext) {
+  void ProjectWindow::DrawRootActions(UiProbe &probe, const ManagedRoot &root, const DeleteContext &deleteContext) {
     // Las tres formas de «eliminar» del gestor, con nombres distintos porque hacen cosas distintas (Docs 12 §9).
     const auto choose = [this, &root] {
       actionRoot_ = root.entry.path;
@@ -463,7 +518,13 @@ namespace AeEditor {
     }
     ImGui::EndDisabled();
     probe.MarkLastItem("projects.delete");
+  }
 
+  void ProjectWindow::DrawRootPopups(ProjectManager &manager, UiProbe &probe, const DeleteContext &deleteContext) {
+    if (confirmDelete_) {
+      ImGui::OpenPopup("###AeDeleteRoot"); // pedido por «Quitar...» de una muestra, fuera de su identificador
+      confirmDelete_ = false;
+    }
     const ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings;
     const float wrap = ImGui::GetFontSize() * 32.f;
     const auto place = [] { ImGui::SetNextWindowPos(ImGui::GetWindowViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f)); };
@@ -879,5 +940,110 @@ namespace AeEditor {
     }
   }
 
-  void ProjectWindow::DrawSamples() { Widgets::Hint(Strings::PROJECTS_SAMPLES_SOON); }
+  void ProjectWindow::DrawSamplesOffer(UiProbe &probe, const SamplesView &samples, ProjectWindowResult &result) {
+    // Docs 12 §11: hasta pulsar «Descargar» no se abre ninguna conexión, no se lanza nada y no se escribe más que la preferencia.
+    const SampleInfo &sample = samples.manifest->samples.front();
+    ImGui::SeparatorText(sample.title.c_str());
+    ImGui::PushTextWrapPos(0.f);
+    ImGui::TextUnformatted(Printf(Strings::SAMPLES_OFFER_TEXT, Megabytes(sample.bytes)).c_str());
+    ImGui::PopTextWrapPos();
+    probe.MarkLastItem("samples.offer");
+    if (ImGui::Button(Strings::SAMPLES_DOWNLOAD)) {
+      result.downloadSample = sample.id;
+      offerDismissed_ = true;
+      tab_ = ProjectTab::Samples; // allí se ve cómo va
+    }
+    probe.MarkLastItem("samples.offer.download");
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::SAMPLES_LATER)) {
+      offerDismissed_ = true;
+      result.neverOfferSamples = neverOffer_;
+    }
+    probe.MarkLastItem("samples.offer.later");
+    ImGui::SameLine();
+    ImGui::Checkbox(Strings::SAMPLES_NEVER, &neverOffer_);
+    probe.MarkLastItem("samples.offer.never");
+  }
+
+  void ProjectWindow::DrawSamples(ProjectManager &manager, UiProbe &probe, const SamplesView &samples, const DeleteContext &deleteContext,
+                                  ProjectWindowResult &result) {
+    ImGui::PushTextWrapPos(0.f);
+    Widgets::Hint(Strings::SAMPLES_INTRO);
+    if (samples.manifest == nullptr) {
+      Widgets::Error(Printf(Strings::SAMPLES_NO_MANIFEST, samples.manifestError.c_str()));
+      ImGui::PopTextWrapPos();
+      return;
+    }
+    if (samples.manifest->samples.empty()) {
+      Widgets::Hint(Strings::SAMPLES_NONE);
+    }
+    const SampleInstaller *installer = samples.installer;
+    const bool busy = installer != nullptr && installer->Busy();
+    for (const SampleInfo &sample : samples.manifest->samples) {
+      ImGui::PushID(sample.id.c_str());
+      ImGui::SeparatorText(sample.title.c_str());
+      ImGui::TextUnformatted(sample.summary.c_str());
+      ImGui::TextDisabled("%s %s", Printf(Strings::SAMPLES_SIZE, Megabytes(sample.bytes)).c_str(), SourceText(sample).c_str());
+      const ManagedRoot *installed = InstalledSample(manager, sample);
+      const bool mine = installer != nullptr && installer->SampleId() == sample.id;
+      if (mine && busy) {
+        // En curso: lo último que dijeron git o CMake, y la forma de pararlo sin dejar nada a medias.
+        ImGui::TextUnformatted(Strings::SAMPLES_RUNNING);
+        const std::vector<std::string> &output = installer->Output();
+        for (std::size_t line = output.size() > 3 ? output.size() - 3 : 0; line < output.size(); ++line) {
+          ImGui::TextDisabled("%s", output[line].c_str());
+        }
+        if (ImGui::Button(Strings::SAMPLES_CANCEL)) {
+          result.cancelSample = true;
+        }
+        probe.MarkLastItem("samples.cancel." + sample.id);
+      } else if (installed != nullptr) {
+        ImGui::TextUnformatted(Printf(Strings::SAMPLES_INSTALLED, Utf8(installed->entry.path).c_str()).c_str());
+        ImGui::BeginDisabled(!CanOpen(installed->report.state));
+        if (ImGui::Button(Strings::SAMPLES_OPEN)) {
+          result.open = installed->entry.path;
+        }
+        ImGui::EndDisabled();
+        probe.MarkLastItem("samples.open." + sample.id);
+        ImGui::SameLine();
+        if (ImGui::Button(Strings::SAMPLES_REMOVE)) {
+          // «Quitar» es «Eliminar del disco» con sus guardas y su confirmación: la muestra va a la papelera.
+          actionRoot_ = installed->entry.path;
+          actionName_ = installed->entry.name;
+          deleteCheck_ = CheckDelete(installed->entry.path, deleteContext);
+          typedName_.clear();
+          confirmDelete_ = true;
+        }
+        probe.MarkLastItem("samples.remove." + sample.id);
+      } else {
+        ImGui::TextUnformatted(Printf(Strings::SAMPLES_TARGET, Utf8(SampleDestination(samples.projectsFolder, sample)).c_str()).c_str());
+        ImGui::BeginDisabled(busy);
+        if (ImGui::Button(Strings::SAMPLES_DOWNLOAD)) {
+          result.downloadSample = sample.id;
+        }
+        ImGui::EndDisabled();
+        probe.MarkLastItem("samples.download." + sample.id);
+      }
+      // Cómo terminó la última vez: instalada, cancelada o la causa del fallo.
+      if (mine && !busy) {
+        switch (installer->State()) {
+        case SampleState::Installed:
+          Widgets::Hint(Strings::SAMPLES_DONE);
+          break;
+        case SampleState::Cancelled:
+          Widgets::Warning(Strings::SAMPLES_CANCELLED);
+          break;
+        case SampleState::Failed:
+          Widgets::Error(SampleFailureText(*installer));
+          break;
+        case SampleState::Idle:
+        case SampleState::Running:
+          break;
+        }
+        probe.MarkLastItem("samples.status." + sample.id);
+      }
+      ImGui::PopID();
+    }
+    ImGui::PopTextWrapPos();
+  }
 } // namespace AeEditor

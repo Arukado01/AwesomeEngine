@@ -13,6 +13,7 @@ namespace AeEditor {
     constexpr const char *TEXT_SCALE_FIELD = "textScale";
     constexpr const char *PROJECTS_FOLDER_FIELD = "projectsFolder";
     constexpr const char *CODE_EDITOR_FIELD = "codeEditor";
+    constexpr const char *SAMPLES_PROMPT_FIELD = "samplesPrompt";
   } // namespace
 
   float ClampTextScale(float scale) {
@@ -34,6 +35,11 @@ namespace AeEditor {
       document.erase(CODE_EDITOR_FIELD); // vacía es la predeterminada: no se guarda
     } else {
       document[CODE_EDITOR_FIELD] = value.codeEditor;
+    }
+    if (value.samplesPrompt) {
+      document.erase(SAMPLES_PROMPT_FIELD); // preguntar es lo predeterminado: no se guarda
+    } else {
+      document[SAMPLES_PROMPT_FIELD] = false;
     }
   }
 
@@ -63,6 +69,13 @@ namespace AeEditor {
         value.codeEditor = editor->get<std::string>();
       } else {
         problems.push_back(std::format("field '{}': expected a command; the associated application is used", CODE_EDITOR_FIELD));
+      }
+    }
+    if (const auto prompt = document.find(SAMPLES_PROMPT_FIELD); prompt != document.end()) {
+      if (prompt->is_boolean()) {
+        value.samplesPrompt = prompt->get<bool>();
+      } else {
+        problems.push_back(std::format("field '{}': expected true or false; the samples are offered again", SAMPLES_PROMPT_FIELD));
       }
     }
     return value;
@@ -109,6 +122,13 @@ namespace AeEditor {
   void PreferencesModel::SetCodeEditor(const std::string &command) {
     if (command != value_.codeEditor) {
       value_.codeEditor = command;
+      changed_ = true;
+    }
+  }
+
+  void PreferencesModel::SetSamplesPrompt(bool ask) {
+    if (ask != value_.samplesPrompt) {
+      value_.samplesPrompt = ask;
       changed_ = true;
     }
   }
