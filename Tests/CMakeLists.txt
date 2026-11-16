@@ -322,6 +322,33 @@ set_tests_properties(graphics.presentation_surface PROPERTIES
 
 ##################################################################################################
 
+add_executable(ae_engine_host_tests
+    Core/EngineHostTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/EngineHost.cpp
+)
+
+target_include_directories(ae_engine_host_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_engine_host_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_engine_host_tests PRIVATE SFML::Graphics)
+
+if(MSVC)
+    target_compile_options(ae_engine_host_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_engine_host_tests PRIVATE -Wall -Wextra)
+endif()
+
+# El contrato del anfitrión y sus reglas (pausa, reproducción y eventos) son lógica pura: sin ventana ni motor en marcha.
+add_test(NAME core.engine_host COMMAND ae_engine_host_tests)
+set_tests_properties(core.engine_host PROPERTIES
+    LABELS "core;headless;host"
+)
+
+##################################################################################################
+
 add_executable(ae_hex_grid_tests
     Navigation/HexGridTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Navigation/HexGrid.cpp
