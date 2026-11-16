@@ -294,6 +294,34 @@ set_tests_properties(graphics.view_fit PROPERTIES
 
 ##################################################################################################
 
+add_executable(ae_presentation_surface_tests
+    Graphics/PresentationSurfaceTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/PresentationSurface.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/ViewFit.cpp
+)
+
+target_include_directories(ae_presentation_surface_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_presentation_surface_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_presentation_surface_tests PRIVATE SFML::Graphics)
+
+if(MSVC)
+    target_compile_options(ae_presentation_surface_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_presentation_surface_tests PRIVATE -Wall -Wextra)
+endif()
+
+# La conversión de SFML entre píxeles y coordenadas solo usa el tamaño del destino: se prueba con uno falso, sin ventana.
+add_test(NAME graphics.presentation_surface COMMAND ae_presentation_surface_tests)
+set_tests_properties(graphics.presentation_surface PROPERTIES
+    LABELS "graphics;headless;display;host"
+)
+
+##################################################################################################
+
 add_executable(ae_hex_grid_tests
     Navigation/HexGridTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Navigation/HexGrid.cpp
