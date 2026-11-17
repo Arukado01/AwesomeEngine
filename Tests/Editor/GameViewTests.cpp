@@ -69,7 +69,7 @@ int main() {
       return TestSupport::Result();
     }
 
-    // 1. Sin sesión arranca en el juego activo de la raíz, jugando, con la vista en su panel y la barra de reproducción.
+    // 1. Sin sesión, una raíz con un solo juego arranca en él, jugando, con la vista en su panel y la barra de reproducción.
     session.Frames(4);
     EXPECT_TRUE(game->Scene() == "Probe");
     EXPECT_TRUE(game->Playback() == PlaybackState::Playing);
