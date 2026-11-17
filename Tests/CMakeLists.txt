@@ -636,6 +636,15 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Destino de los eventos con un juego alojado (4C.7): foco de juego, teclado, ratón, mando y repeticiones, sin ventana.
+    ae_editor_test(game_input GameInputTests.cpp
+        SOURCES GameInput.cpp
+        LIBS awesome_engine
+        LABELS headless input
+    )
+
+    ##################################################################################################
+
     # Modelo de la Consola y captura del registro del motor.
     ae_editor_test(console ConsoleTests.cpp
         SOURCES ConsoleLog.cpp
