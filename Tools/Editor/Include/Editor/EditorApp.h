@@ -13,6 +13,7 @@
 #include "Editor/ProjectManager.h"
 #include "Editor/ProjectView.h"
 #include "Editor/RootActions.h"
+#include "Editor/RootEditors.h"
 #include "Editor/UiProbe.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -44,6 +45,8 @@ namespace AeEditor {
     bool showProjects = false; // al arrancar se ve solo el gestor de proyectos, como en AwesomeEditor (Docs 12 §8)
     std::filesystem::path root; // editor de una raíz (<proyecto>_editor): la abre al arrancar y guarda su sesión aparte
     GameViewFactory game; // en el editor de una raíz: crea el motor con sus escenas y el panel «Vista de juego» (4C.7)
+    std::string project; // en el editor de una raíz, su proyecto de CMake: «Compilar» solo compila ese target, no el editor
+    unsigned long manager = 0; // el proceso del gestor que lanzó a este editor de una raíz; vivo, permite «Compilar y reabrir»
     EngineInfo engine = EngineInfo::FromBuild(); // motor y catálogo contra los que trabaja el gestor
 
     // Para las pruebas de integración, que no pueden depender del foco ni del ratón de quien usa el equipo (H-12):
@@ -153,6 +156,11 @@ namespace AeEditor {
     std::string lastViewGame_; // juego activo de ProjectView en el frame anterior: si cambia, lo eligió la interfaz
     std::string lastScene_; // escena del motor en el frame anterior: si cambia, la cambió el juego
 
+    // Editores de raíz en su propio proceso (4C.7, Docs 12 §4).
+    RootEditors rootEditors_; // en el gestor: los que lanzó, para reabrirlos tras «Compilar y reabrir»
+    bool serving_ = false; // el gestor cerró sus ventanas, pero sigue vivo mientras tenga editores de raíz que reabrir
+    int exitCode_ = 0; // lo que devuelve Run: REOPEN_EXIT_CODE tras «Compilar y reabrir»
+
   public:
     explicit EditorApp(EditorOptions options);
     ~EditorApp();
@@ -219,6 +227,13 @@ namespace AeEditor {
     void ChooseScene(const std::string &scene); // selector de juego: un juego de la raíz o «Menu»
     // El panel dice dónde dibujó la imagen (coordenadas de Dear ImGui) y si tiene el ratón encima; de ahí sale la superficie.
     void ReportViewArea(const ImGuiViewport &viewport, ImVec2 min, ImVec2 size, bool hovered);
+    // Editores de raíz en su propio proceso (4C.7).
+    void OpenRootEditor(const std::filesystem::path &root); // gestor: compila el editor de esa raíz si hace falta y lo abre
+    RootEditors &Editors() { return rootEditors_; }
+    bool Serving() const { return serving_; } // el gestor sigue vivo sin ventanas por sus editores de raíz
+    bool CanReopen() const; // editor de una raíz lanzado por un gestor que sigue vivo
+    void RequestReopen(); // sale con REOPEN_EXIT_CODE tras guardar la sesión: su gestor lo compila y lo vuelve a abrir
+    int ExitCode() const { return exitCode_; }
     SampleInstaller &Samples() { return samples_; }
     const std::optional<SamplesManifest> &SamplesManifestRead() const { return samplesManifest_; }
     std::filesystem::path SamplesProjectsFolder() const; // donde se instalan: la de las preferencias o la propuesta
@@ -245,6 +260,8 @@ namespace AeEditor {
     void DrawMaximizedView(float top, float statusHeight); // la vista ocupando todo el área de acoplamiento
     void DrawDockSpace(float top, float statusHeight);
     void StartGame(); // crea el motor de la raíz y su vista; un fallo se dice en la Consola y el editor sigue
+    BuildSettings MakeBuildSettings(const std::string &configuration) const; // motor, configuración y lo que retoquen las pruebas
+    void ServeEditors(); // el gestor oculta sus ventanas y espera a sus editores de raíz para poder reabrirlos
     bool RouteToGame(std::uintptr_t window, const sf::Event &event); // reparte un evento con GameInput; true si también es del editor
     bool OverView(std::uintptr_t window, const sf::Event &event) const; // el evento cae sobre la imagen visible de la vista
     void SyncGameSelection(); // el selector de juego y la escena del motor se siguen en los dos sentidos

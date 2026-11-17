@@ -757,6 +757,16 @@ if(AE_BUILD_EDITOR)
         )
         add_dependencies(ae_editor_samples_tests ae_test_child)
         set_tests_properties(editor.samples PROPERTIES TIMEOUT 300)
+
+        # Editores de raíz desde el gestor (ED-08): compilar solo <proyecto>_editor, abrirlo en su propio proceso, traerlo al
+        # frente y reabrirlo tras «Compilar y reabrir». El simulador hace de CMake y del editor de la raíz.
+        ae_editor_test(root_editors RootEditorsTests.cpp
+            LIBS awesome_engine_editor ae_file_lock
+            LABELS headless
+        )
+        target_compile_definitions(ae_editor_root_editors_tests PRIVATE AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>")
+        add_dependencies(ae_editor_root_editors_tests ae_test_child)
+        set_tests_properties(editor.root_editors PROPERTIES TIMEOUT 300)
     endif()
 
     ##################################################################################################
@@ -804,7 +814,8 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Gestor de proyectos con ventana (ED-03): arranca solo con el gestor, añade raíces, crea con el asistente y abre.
+        # Gestor de proyectos con ventana (ED-03): arranca solo con el gestor, añade raíces, crea con el asistente y abre
+        # el editor de la raíz creada (4C.7), con el simulador como CMake y como ese editor.
         ae_editor_test(projects ProjectsTests.cpp
             LIBS awesome_engine_editor psapi
             LABELS integration graphics
@@ -812,7 +823,9 @@ if(AE_BUILD_EDITOR)
         target_compile_definitions(ae_editor_projects_tests PRIVATE
             AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
             AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
         )
+        add_dependencies(ae_editor_projects_tests ae_test_child)
         set_tests_properties(editor.projects PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
@@ -905,8 +918,9 @@ if(AE_BUILD_EDITOR)
             AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
             AE_TEST_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/GameRoot"
             AE_TEST_GAME_ROOT_EDITOR="$<TARGET_FILE:ae_game_root_editor>"
+            AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
         )
-        add_dependencies(ae_editor_root_editor_tests ae_game_root_editor)
+        add_dependencies(ae_editor_root_editor_tests ae_game_root_editor ae_test_child)
         set_tests_properties(editor.root_editor PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE

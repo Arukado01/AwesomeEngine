@@ -256,7 +256,7 @@ namespace AeEditor {
     while (Frame()) {
     }
     Shutdown();
-    return 0;
+    return exitCode_;
   }
 
   bool EditorApp::Frame() {
@@ -590,7 +590,11 @@ namespace AeEditor {
     // La principal bombea los mensajes de todas las ventanas del hilo; después se vacía la cola de cada panel.
     while (const std::optional<sf::Event> event = window_.pollEvent()) {
       if (event->is<sf::Event::Closed>()) {
-        running_ = false;
+        if (!IsRootEditor() && (rootEditors_.AnyOpen() || rootEditors_.Busy())) {
+          ServeEditors(); // sin el gestor, sus editores de raíz no podrían reabrirse
+        } else {
+          running_ = false;
+        }
         continue;
       }
       if (const auto *resized = event->getIf<sf::Event::Resized>()) {
@@ -647,6 +651,21 @@ namespace AeEditor {
       LOG_INFO("{}: build step finished with code {}", Utf8(build_.Root()), build_.ExitCode());
       if (build_.State() == BuildState::Succeeded) {
         view_.RequestRefresh(); // la configuración y la compilación crean archivos en la raíz
+      }
+    }
+    // Los editores de raíz del gestor (4C.7): su compilación, su lanzamiento y los que pidieron «Compilar y reabrir».
+    if (!IsRootEditor()) {
+      rootEditors_.Update();
+      if (rootEditors_.TakeReopenStarted() && !projectsOpen_) {
+        serving_ = false;
+        OpenProjects(false); // la reapertura se ve compilar en la ventana del gestor
+        if (mainHidden_ && !Viewports::Active()) {
+          window_.setVisible(true); // sin varias ventanas, el gestor se dibuja dentro de la principal
+          mainHidden_ = false;
+        }
+      }
+      if (serving_ && !rootEditors_.AnyOpen() && !rootEditors_.Busy()) {
+        running_ = false; // ya no queda ningún editor de raíz que reabrir
       }
     }
     // La descarga de una muestra, igual: al terminar ya se comprobó, se validó y, si salió bien, está registrada.
@@ -739,15 +758,28 @@ namespace AeEditor {
     window_.setTitle(sf::String::fromUtf8(title.begin(), title.end()));
   }
 
-  bool EditorApp::StartBuild(BuildAction action, const std::string &configuration) {
-    if (!view_.IsOpen()) {
-      return false;
-    }
+  BuildSettings EditorApp::MakeBuildSettings(const std::string &configuration) const {
     BuildSettings settings;
     settings.engine = options_.engine.engineDir;
     settings.configuration = configuration;
     if (options_.adjustBuild) {
       options_.adjustBuild(settings); // pruebas: el simulador de CMake, otro PATH o dependencias sin red
+    }
+    return settings;
+  }
+
+  bool EditorApp::StartBuild(BuildAction action, const std::string &configuration) {
+    if (!view_.IsOpen()) {
+      return false;
+    }
+    BuildSettings settings = MakeBuildSettings(configuration);
+    // Un ejecutable abierto no se puede reenlazar (Docs 12 §4): con el editor de la raíz abierto, solo el target del juego.
+    if (action == BuildAction::Build && IsRootEditor() && !options_.project.empty()) {
+      settings.targets = {options_.project};
+    } else if (action == BuildAction::Build && rootEditors_.IsOpen(view_.Root())) {
+      if (const std::filesystem::path game = GameExecutable(view_.Root()); !game.empty()) {
+        settings.targets = {Utf8(game.stem())};
+      }
     }
     const bool playing = build_.GameRunning();
     const bool started = build_.Start(view_.Root(), action, settings);
@@ -908,8 +940,22 @@ namespace AeEditor {
     samples.projectsFolder = SamplesProjectsFolder();
     samples.offer = preferences_.Value().samplesPrompt && !samples_.Busy() &&
                     std::ranges::none_of(projects_->Roots(), [](const ManagedRoot &root) { return root.entry.sample; });
+    // El editor de raíz que se prepara o se acaba de abrir (4C.7), con el nombre que tiene en Recientes.
+    LaunchView launch;
+    launch.editors = &rootEditors_;
+    if (const ManagedRoot *managed = projects_->Find(rootEditors_.Root()); managed != nullptr) {
+      launch.name = managed->entry.name;
+    } else if (!rootEditors_.Root().empty()) {
+      launch.name = DefaultRootName(rootEditors_.Root());
+    }
     const ProjectWindowResult result = projectWindow_->Draw(*projects_, probe_, scale_, Viewports::Active(), contentFont_,
-                                                            preferences_.Value().projectsFolder, BuildDeleteContext(), samples);
+                                                            preferences_.Value().projectsFolder, BuildDeleteContext(), samples, launch);
+    if (result.cancelLaunch) {
+      rootEditors_.Cancel();
+    }
+    if (result.dismissLaunch) {
+      rootEditors_.Dismiss();
+    }
     if (result.projectsFolder) {
       preferences_.SetProjectsFolder(*result.projectsFolder); // se guarda al empezar el frame siguiente, con las demás
     }
@@ -924,7 +970,7 @@ namespace AeEditor {
       LOG_INFO("Sample '{}': download cancelled", samples_.SampleId());
     }
     if (result.open) {
-      OpenRoot(*result.open);
+      OpenRootEditor(*result.open); // Docs 12 §8: «Abrir» lanza el editor de esa raíz en su propio proceso
     } else if (result.build || result.play) {
       // Desde el gestor: la raíz se abre y su panel Compilación enseña lo que pasa.
       OpenRoot(result.build ? *result.build : *result.play);
@@ -934,10 +980,43 @@ namespace AeEditor {
       ShowEditor();
     } else if (result.closed) {
       projectsOpen_ = false;
-      if (mainHidden_) {
+      if (mainHidden_ && (rootEditors_.AnyOpen() || rootEditors_.Busy())) {
+        ServeEditors(); // solo se veía el gestor, pero sus editores de raíz lo necesitan para reabrirse
+      } else if (mainHidden_) {
         running_ = false; // solo se veía el gestor: cerrarlo es salir, como cerrar la ventana del editor
       }
     }
+  }
+
+  void EditorApp::OpenRootEditor(const std::filesystem::path &root) {
+    if (!rootEditors_.Open(root, MakeBuildSettings(buildConfiguration_))) {
+      return; // la ventana del gestor dice por qué; si se prepara otra raíz, esta espera
+    }
+    if (projects_) {
+      // Recientes la pone primera ya, aunque su editor aún compile.
+      if (const DocumentResult marked = projects_->MarkOpened(root); !marked) {
+        LOG_WARNING("{}", marked.message);
+      }
+    }
+  }
+
+  void EditorApp::ServeEditors() {
+    window_.setVisible(false);
+    mainHidden_ = true;
+    projectsOpen_ = false;
+    serving_ = true;
+    LOG_INFO("The project manager keeps running without windows while its root editors are open");
+  }
+
+  bool EditorApp::CanReopen() const { return IsRootEditor() && options_.manager != 0 && Platform::ProcessRunning(options_.manager); }
+
+  void EditorApp::RequestReopen() {
+    if (!CanReopen()) {
+      return;
+    }
+    LOG_INFO("Build and reopen: this editor closes and its project manager builds and reopens it");
+    exitCode_ = REOPEN_EXIT_CODE; // la sesión, con la distribución y la escena, se guarda al cerrar
+    running_ = false;
   }
 
   bool EditorApp::BeginMenu(const char *label, const char *probeId) {
@@ -1069,7 +1148,16 @@ namespace AeEditor {
         (void)StartBuild(BuildAction::Build, buildConfiguration_);
       }
       probe_.MarkLastItem("menu.build.build");
-      soon(Strings::BUILD_REOPEN);
+      if (IsRootEditor()) {
+        const bool canReopen = CanReopen();
+        if (ImGui::MenuItem(Strings::BUILD_REOPEN, nullptr, false, canReopen)) {
+          RequestReopen();
+        }
+        probe_.MarkLastItem("menu.build.reopen");
+        if (!canReopen && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+          ImGui::SetTooltip("%s", Strings::BUILD_REOPEN_NEEDS_MANAGER); // sin su gestor nadie lo compilaría ni lo volvería a abrir
+        }
+      }
       if (ImGui::MenuItem(Strings::BUILD_PLAY_SEPARATE, nullptr, false, view_.IsOpen() && build_.CanPlay())) {
         (void)StartBuild(BuildAction::Play, buildConfiguration_);
       }

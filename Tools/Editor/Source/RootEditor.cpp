@@ -4,6 +4,8 @@
 #include "Editor/RootActions.h"
 #include "ProjectGenerator/Text.h"
 
+#include <charconv>
+#include <string_view>
 #include <system_error>
 
 namespace AeEditor {
@@ -42,5 +44,17 @@ namespace AeEditor {
 
   std::filesystem::path RootSessionFile(const std::filesystem::path &home, const std::filesystem::path &root) {
     return home / "sessions" / (RootFileStem(root) + ".json");
+  }
+
+  unsigned long ManagerFromArguments(int argc, const char *const *argv) {
+    for (int index = 1; index + 1 < argc; ++index) {
+      if (std::string_view(argv[index]) == MANAGER_ARGUMENT) {
+        const std::string_view text(argv[index + 1]);
+        unsigned long id = 0;
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), id);
+        return error == std::errc() && end == text.data() + text.size() ? id : 0; // algo que no es un número: como si no estuviera
+      }
+    }
+    return 0;
   }
 } // namespace AeEditor

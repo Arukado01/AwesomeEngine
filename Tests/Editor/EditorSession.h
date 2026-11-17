@@ -154,6 +154,8 @@ namespace EditorTest {
     bool showProjects = false; // arranca como AwesomeEditor: solo con el gestor de proyectos
     fs::path root; // arranca como el editor de esa raíz (<proyecto>_editor): abierta, sin el gestor y con su sesión aparte
     AeEditor::GameViewFactory game; // con root: el motor de la vista de juego, con las escenas que enlace la prueba
+    std::string project; // con root: su proyecto de CMake, el único target que compila «Compilar»
+    unsigned long manager = 0; // con root: el proceso del gestor que lo lanzó; vivo, permite «Compilar y reabrir»
     std::function<bool(const fs::path &file, int line)> openFile; // en lugar del editor de código: la prueba anota lo que se abriría
     std::function<std::optional<fs::path>(const std::string &title)> pickFile; // en lugar del selector del sistema: la prueba elige
     std::function<void(AeEditor::BuildSettings &)> adjustBuild; // retoca cada compilación: el simulador, otro PATH o dependencias
@@ -263,6 +265,8 @@ namespace EditorTest {
       editor.showProjects = options_.showProjects;
       editor.root = options_.root;
       editor.game = options_.game;
+      editor.project = options_.project;
+      editor.manager = options_.manager;
       editor.openFile = options_.openFile;
       editor.pickFile = options_.pickFile;
       editor.adjustBuild = options_.adjustBuild;

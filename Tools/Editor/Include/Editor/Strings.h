@@ -162,6 +162,7 @@
   X(BUILD_ACTION_CONFIGURE, "Configurar")                                                             \
   X(BUILD_ACTION_BUILD, "Compilar")                                                                   \
   X(BUILD_ACTION_TEST, "Pruebas")                                                                     \
+  X(BUILD_ACTION_EDITOR, "Preparar el editor")                                                        \
   X(PROJECTS_REFRESH, "Actualizar")                                                                   \
   X(PROJECTS_ADD_EXISTING, "Añadir una raíz existente")                                               \
   X(PROJECTS_ADD_FOLDER_HINT, "Carpeta de la raíz")                                                   \
@@ -339,6 +340,17 @@
   X(PLAY_FOCUS_EDITOR, "Un clic en la vista da el teclado al juego")                                  \
   X(PREFERENCES_PAUSE_GAME, "Pausar el juego sin foco de juego")                                      \
   X(PREFERENCES_PAUSE_GAME_HELP, "Sin marcar, la escena sigue avanzando con la entrada en neutro mientras se trabaja en los paneles. Si Windows le quita el foco al editor, el juego se pausa siempre.") \
+  /* Editores de raíz desde el gestor y «Compilar y reabrir» (4C.7) */                                \
+  X(LAUNCH_BUILDING, "Preparando el editor de «%s»...")                                               \
+  X(LAUNCH_REOPENING, "Compilando y reabriendo el editor de «%s»...")                                 \
+  X(LAUNCH_OPENED, "El editor de «%s» está abierto en su propia ventana.")                            \
+  X(LAUNCH_CANCELLED, "Se canceló la preparación del editor de «%s».")                                \
+  X(LAUNCH_NOT_STARTED, "El editor de «%s» no se pudo preparar: %s")                                  \
+  X(LAUNCH_BUILD_FAILED, "La compilación del editor de «%s» falló (código %d).")                      \
+  X(LAUNCH_NO_EXECUTABLE, "La compilación terminó, pero el editor de «%s» no está en Build/Editor.")  \
+  X(LAUNCH_CANNOT_START, "El sistema no pudo abrir el editor de «%s».")                               \
+  X(LAUNCH_OUTPUT, "Salida de la compilación")                                                        \
+  X(BUILD_REOPEN_NEEDS_MANAGER, "Solo si este editor se abrió desde el gestor de proyectos y el gestor sigue abierto.") \
   /* Catálogo */                                                                                      \
   X(PANEL_CATALOG, "Catálogo")                                                                        \
   X(CATALOG_HEADER, "Catálogo v%d: %s")                                                               \

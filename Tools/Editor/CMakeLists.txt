@@ -53,6 +53,7 @@ add_library(awesome_engine_editor STATIC
     Source/ProjectView.cpp
     Source/RootActions.cpp
     Source/RootEditor.cpp
+    Source/RootEditors.cpp
     Source/ProjectWindow.cpp
     Source/RootStatus.cpp
     Source/Samples.cpp

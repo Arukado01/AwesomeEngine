@@ -1,14 +1,21 @@
 // Editor de una raíz (ED-08, 4C.7): su archivo junto a <proyecto>_editor, su sesión aparte y el arranque sin el gestor.
+#include "Editor/BuildRunner.h"
 #include "Editor/RootActions.h"
 #include "Editor/RootEditor.h"
 #include "EditorSession.h"
+#include "Platform.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 namespace {
   using namespace EditorTest;
+
+  bool HasLine(const std::vector<std::string> &lines, const std::string &part) {
+    return std::ranges::any_of(lines, [&part](const std::string &line) { return line.find(part) != std::string::npos; });
+  }
 
   std::wstring Title(HWND window) {
     wchar_t text[256] = {};
@@ -140,6 +147,57 @@ int main() {
   EXPECT_TRUE(fs::is_regular_file(home / "session.json"));
   EXPECT_TRUE(ReadBytes(rootSession) == rootBeforeManager);
   EXPECT_FALSE(savedRoot.empty());
+
+  // 9. «Compilar» desde el editor de una raíz solo compila el juego: su propio ejecutable está abierto y no se enlazaría.
+  const fs::path child = AeProject::Text::PathFromUtf8(AE_TEST_CHILD_EXE);
+  {
+    SessionOptions options;
+    options.home = home;
+    options.root = root;
+    options.project = "ae_game_root";
+    options.adjustBuild = [&child](AeEditor::BuildSettings &settings) { settings.cmake = L"\"" + child.wstring() + L"\" cmake"; };
+    Session session(std::move(options));
+    EXPECT_TRUE(session.Start());
+    AeEditor::EditorApp &app = session.App();
+    EXPECT_TRUE(app.StartBuild(AeEditor::BuildAction::Build, "Debug"));
+    for (int wait = 0; wait < 600 && app.Build().Busy(); ++wait) {
+      session.Frames(5);
+    }
+    EXPECT_TRUE(app.Build().State() == AeEditor::BuildState::Succeeded);
+    EXPECT_TRUE(HasLine(app.Build().Output(), "simulator: targets: ae_game_root"));
+
+    // 10. Sin un gestor que lo lanzara, «Compilar y reabrir» está apagado: nadie lo volvería a abrir.
+    EXPECT_FALSE(app.CanReopen());
+    EXPECT_TRUE(session.Click("menu.build") && session.Click("menu.build.reopen"));
+    EXPECT_TRUE(session.Frames(4) && app.ExitCode() == 0);
+  }
+
+  // 11. Lanzado por un gestor vivo (aquí, la propia prueba), guarda la sesión y sale con el código acordado.
+  {
+    SessionOptions options;
+    options.home = home;
+    options.root = root;
+    options.project = "ae_game_root";
+    options.manager = AeEditor::Platform::CurrentProcessId();
+    Session session(std::move(options));
+    EXPECT_TRUE(session.Start());
+    AeEditor::EditorApp &app = session.App();
+    EXPECT_TRUE(app.CanReopen());
+    session.Run([&app] { app.SetPanelOpen("details", false); }, 4);
+    EXPECT_TRUE(session.Click("menu.build") && session.Click("menu.build.reopen"));
+    EXPECT_TRUE(app.ExitCode() == AeEditor::REOPEN_EXIT_CODE);
+    EXPECT_FALSE(session.Frames(1)); // ya no corre: el gestor lo compilará y lo volverá a lanzar
+  }
+
+  // 12. Lo que se reabre recupera la distribución que tenía al salir: Detalles sigue cerrado.
+  {
+    SessionOptions options;
+    options.home = home;
+    options.root = root;
+    Session session(std::move(options));
+    EXPECT_TRUE(session.Start());
+    EXPECT_FALSE(session.App().IsPanelOpen("details"));
+  }
 
   return TestSupport::Result();
 }

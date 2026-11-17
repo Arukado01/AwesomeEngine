@@ -30,31 +30,33 @@ namespace AeEditor {
         return Strings::BUILD_ACTION_BUILD;
       case BuildAction::Test:
         return Strings::BUILD_ACTION_TEST;
+      case BuildAction::Editor:
+        return Strings::BUILD_ACTION_EDITOR;
       case BuildAction::Play:
         break;
       }
       return Strings::BUILD_PLAY_SEPARATE;
     }
-
-    // Por qué no empezó: la causa con lo que falta o la carpeta ocupada.
-    std::string RefusalText(const BuildRunner &runner) {
-      switch (runner.Refusal()) {
-      case BuildRefusal::None:
-        return {};
-      case BuildRefusal::Busy:
-        return Strings::BUILD_BUSY;
-      case BuildRefusal::Locked:
-        return Printf(Strings::BUILD_LOCKED, runner.Detail().c_str());
-      case BuildRefusal::MissingTools:
-        return Printf(Strings::BUILD_MISSING_TOOLS, runner.Detail().c_str());
-      case BuildRefusal::NothingToPlay:
-        return Printf(Strings::BUILD_NOTHING_TO_PLAY, runner.Detail().c_str());
-      case BuildRefusal::CannotStart:
-        return Strings::BUILD_CANNOT_START;
-      }
-      return {};
-    }
   } // namespace
+
+  // La causa con lo que falta o la carpeta ocupada; también la usa la ventana del gestor (4C.7).
+  std::string BuildRefusalText(const BuildRunner &runner) {
+    switch (runner.Refusal()) {
+    case BuildRefusal::None:
+      return {};
+    case BuildRefusal::Busy:
+      return Strings::BUILD_BUSY;
+    case BuildRefusal::Locked:
+      return Printf(Strings::BUILD_LOCKED, runner.Detail().c_str());
+    case BuildRefusal::MissingTools:
+      return Printf(Strings::BUILD_MISSING_TOOLS, runner.Detail().c_str());
+    case BuildRefusal::NothingToPlay:
+      return Printf(Strings::BUILD_NOTHING_TO_PLAY, runner.Detail().c_str());
+    case BuildRefusal::CannotStart:
+      return Strings::BUILD_CANNOT_START;
+    }
+    return {};
+  }
 
   const PanelInfo &BuildPanel::Info() const {
     static const PanelInfo info{"build", Strings::PANEL_BUILD, DockSlot::Bottom, EVERY_WORKSPACE, ImVec2(320.f, 160.f), true};
@@ -123,7 +125,7 @@ namespace AeEditor {
       Widgets::Warning(Printf(Strings::BUILD_MISSING_TOOLS, tools.c_str()));
     }
     if (runner.Refusal() != BuildRefusal::None) {
-      Widgets::Error(RefusalText(runner));
+      Widgets::Error(BuildRefusalText(runner));
     }
     context.probe.MarkLastItem("build.status");
     switch (runner.State()) {

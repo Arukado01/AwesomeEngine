@@ -1,5 +1,6 @@
 #include "ProjectWindow.h"
 
+#include "Editor/Panels/BuildPanel.h"
 #include "Editor/Strings.h"
 #include "Editor/Widgets.h"
 #include "Platform.h"
@@ -203,7 +204,8 @@ namespace AeEditor {
   }
 
   ProjectWindowResult ProjectWindow::Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
-                                          const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext, const SamplesView &samples) {
+                                          const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext, const SamplesView &samples,
+                                          const LaunchView &launch) {
     ProjectWindowResult result;
     if (appearing_) {
       // Al abrirse: centrada en el área de trabajo del monitor principal, o en la ventana principal si no hay varias ventanas.
@@ -260,6 +262,10 @@ namespace AeEditor {
       if (!manager.Ready()) {
         Widgets::Error(Printf(Strings::PROJECTS_NO_CATALOG, manager.CatalogError().c_str()));
       }
+      if (launch.editors != nullptr && launch.editors->State() != LaunchState::Idle) {
+        DrawLaunch(probe, scale, launch, result);
+        ImGui::Separator();
+      }
       if (samples.offer && !offerDismissed_ && samples.manifest != nullptr && !samples.manifest->samples.empty()) {
         DrawSamplesOffer(probe, samples, result);
         ImGui::Separator();
@@ -305,6 +311,77 @@ namespace AeEditor {
       appearing_ = true;
     }
     return result;
+  }
+
+  void ProjectWindow::DrawLaunch(UiProbe &probe, float scale, const LaunchView &launch, ProjectWindowResult &result) {
+    const RootEditors &editors = *launch.editors;
+    const BuildRunner &build = editors.Build();
+    const char *name = launch.name.c_str();
+    if (editors.State() == LaunchState::Building) {
+      // Mientras compila: qué raíz, cuánto falta según Ninja y cómo pararlo.
+      ImGui::AlignTextToFramePadding();
+      ImGui::TextUnformatted(Printf(editors.Reopening() ? Strings::LAUNCH_REOPENING : Strings::LAUNCH_BUILDING, name).c_str());
+      if (const auto &progress = build.Progress(); progress && progress->second > 0) {
+        ImGui::SameLine();
+        ImGui::ProgressBar(static_cast<float>(progress->first) / static_cast<float>(progress->second), ImVec2(180.f * scale, 0.f),
+                           (std::to_string(progress->first) + " / " + std::to_string(progress->second)).c_str());
+      }
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::BUILD_CANCEL)) {
+        result.cancelLaunch = true;
+      }
+      probe.MarkLastItem("launch.cancel");
+      return;
+    }
+    // Lo último que pasó, con un botón para dejar de verlo.
+    if (ImGui::SmallButton(Strings::CLOSE)) {
+      result.dismissLaunch = true;
+    }
+    probe.MarkLastItem("launch.dismiss");
+    ImGui::SameLine();
+    switch (editors.State()) {
+    case LaunchState::Launched:
+      ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.f), "%s", Printf(Strings::LAUNCH_OPENED, name).c_str());
+      break;
+    case LaunchState::Cancelled:
+      ImGui::TextColored(ImVec4(1.f, 0.8f, 0.35f, 1.f), "%s", Printf(Strings::LAUNCH_CANCELLED, name).c_str());
+      break;
+    case LaunchState::Failed:
+      switch (editors.Problem()) {
+      case LaunchProblem::NotStarted:
+        Widgets::Error(Printf(Strings::LAUNCH_NOT_STARTED, name, BuildRefusalText(build).c_str()));
+        break;
+      case LaunchProblem::BuildFailed:
+        Widgets::Error(Printf(Strings::LAUNCH_BUILD_FAILED, name, build.ExitCode()));
+        break;
+      case LaunchProblem::NoExecutable:
+        Widgets::Error(Printf(Strings::LAUNCH_NO_EXECUTABLE, name));
+        break;
+      case LaunchProblem::CannotLaunch:
+      case LaunchProblem::None:
+        Widgets::Error(Printf(Strings::LAUNCH_CANNOT_START, name));
+        break;
+      }
+      break;
+    case LaunchState::Idle:
+    case LaunchState::Building:
+      break;
+    }
+    // La salida, para ver qué falló sin abrir la raíz: los errores con su archivo y su línea, y las últimas líneas.
+    if (editors.State() == LaunchState::Failed && editors.Problem() == LaunchProblem::BuildFailed && ImGui::TreeNode(Strings::LAUNCH_OUTPUT)) {
+      for (const BuildDiagnostic &diagnostic : build.Diagnostics()) {
+        ImGui::TextColored(diagnostic.error ? ImVec4(1.f, 0.45f, 0.4f, 1.f) : ImVec4(1.f, 0.8f, 0.35f, 1.f), "%s:%d  %s",
+                           Utf8(diagnostic.file.filename()).c_str(), diagnostic.line, diagnostic.message.c_str());
+      }
+      ImGui::BeginChild("##launch-output", ImVec2(0.f, ImGui::GetTextLineHeightWithSpacing() * 8.f), ImGuiChildFlags_Borders,
+                        ImGuiWindowFlags_HorizontalScrollbar);
+      const std::vector<std::string> &output = build.Output();
+      for (std::size_t line = output.size() > 200 ? output.size() - 200 : 0; line < output.size(); ++line) {
+        ImGui::TextUnformatted(output[line].c_str());
+      }
+      ImGui::EndChild();
+      ImGui::TreePop();
+    }
   }
 
   void ProjectWindow::DrawFolderChoice(UiProbe &probe, const std::filesystem::path &proposed, bool, ProjectWindowResult &result) {

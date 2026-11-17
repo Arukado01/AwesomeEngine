@@ -13,7 +13,7 @@
 // Como el runner del motor: con dos tarjetas gráficas se pide la dedicada.
 SFML_DEFINE_DISCRETE_GPU_PREFERENCE
 
-int main() {
+int main(int argc, char **argv) {
   try {
     AeEditor::EditorOptions options;
     options.home = AeEditor::ResolveEditorHome();
@@ -26,7 +26,9 @@ int main() {
     }
     if (project) {
       options.root = project->root;
+      options.project = project->project;
       options.game = AeEditor::MakeEngineGameView; // el motor con las escenas de la raíz, enlazadas en este ejecutable
+      options.manager = AeEditor::ManagerFromArguments(argc, argv); // lo lanzó un gestor: «Compilar y reabrir» pasa por él
     } else {
       options.showProjects = true; // se abre con el gestor de proyectos, en su propia ventana (Docs 12 §8)
     }
