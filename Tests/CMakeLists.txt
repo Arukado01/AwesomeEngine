@@ -932,7 +932,7 @@ if(AE_BUILD_EDITOR)
         # de juego, el cursor, Alt+Enter, el selector y la escena de la sesión. Corre en la carpeta de ae_game_root_editor,
         # con su Content/: el motor lee Content/Config.json del directorio de trabajo antes de main.
         ae_editor_test(game_view GameViewTests.cpp
-            LIBS awesome_engine_editor ae_game_root_scenes awesome_engine_project_factory psapi
+            LIBS awesome_engine_editor ae_game_root_scenes ae_game_root_editor_panels awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_game_view_tests PRIVATE

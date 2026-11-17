@@ -139,9 +139,15 @@ endfunction()
 if(PROJECT_IS_TOP_LEVEL)
   # Editor sin escenas de proyecto. Corre desde su directorio, con la base de Content/ copiada: nunca usa el del repositorio.
   set(AE_EDITOR_RUN_DIR "${CMAKE_BINARY_DIR}/Editor" CACHE INTERNAL "Run directory of AwesomeEditor")
-  add_executable(AwesomeEditor)
+  # Sin proyecto: ningún panel de proyecto que añadir (R31).
+  add_executable(AwesomeEditor Source/NoProjectPanels.cpp)
   # El runner es el mismo que el del editor de una raíz y nombra la vista de juego: enlaza el motor con un registro vacío.
   target_link_libraries(AwesomeEditor PRIVATE awesome_engine_editor_runner awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory)
+  if(MSVC)
+    target_compile_options(AwesomeEditor PRIVATE /W4 /utf-8)
+  else()
+    target_compile_options(AwesomeEditor PRIVATE -Wall -Wextra)
+  endif()
   set_target_properties(AwesomeEditor PROPERTIES
       RUNTIME_OUTPUT_DIRECTORY "${AE_EDITOR_RUN_DIR}"
       VS_DEBUGGER_WORKING_DIRECTORY "${AE_EDITOR_RUN_DIR}")
