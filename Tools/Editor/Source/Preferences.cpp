@@ -14,6 +14,7 @@ namespace AeEditor {
     constexpr const char *PROJECTS_FOLDER_FIELD = "projectsFolder";
     constexpr const char *CODE_EDITOR_FIELD = "codeEditor";
     constexpr const char *SAMPLES_PROMPT_FIELD = "samplesPrompt";
+    constexpr const char *PAUSE_GAME_FIELD = "pauseWithoutGameFocus";
   } // namespace
 
   float ClampTextScale(float scale) {
@@ -40,6 +41,11 @@ namespace AeEditor {
       document.erase(SAMPLES_PROMPT_FIELD); // preguntar es lo predeterminado: no se guarda
     } else {
       document[SAMPLES_PROMPT_FIELD] = false;
+    }
+    if (value.pauseWithoutGameFocus) {
+      document[PAUSE_GAME_FIELD] = true;
+    } else {
+      document.erase(PAUSE_GAME_FIELD); // seguir avanzando es lo predeterminado: no se guarda
     }
   }
 
@@ -76,6 +82,13 @@ namespace AeEditor {
         value.samplesPrompt = prompt->get<bool>();
       } else {
         problems.push_back(std::format("field '{}': expected true or false; the samples are offered again", SAMPLES_PROMPT_FIELD));
+      }
+    }
+    if (const auto pause = document.find(PAUSE_GAME_FIELD); pause != document.end()) {
+      if (pause->is_boolean()) {
+        value.pauseWithoutGameFocus = pause->get<bool>();
+      } else {
+        problems.push_back(std::format("field '{}': expected true or false; the game keeps running without game focus", PAUSE_GAME_FIELD));
       }
     }
     return value;
@@ -129,6 +142,13 @@ namespace AeEditor {
   void PreferencesModel::SetSamplesPrompt(bool ask) {
     if (ask != value_.samplesPrompt) {
       value_.samplesPrompt = ask;
+      changed_ = true;
+    }
+  }
+
+  void PreferencesModel::SetPauseWithoutGameFocus(bool pause) {
+    if (pause != value_.pauseWithoutGameFocus) {
+      value_.pauseWithoutGameFocus = pause;
       changed_ = true;
     }
   }

@@ -1,5 +1,4 @@
-// Editor de una raíz (ED-08, 4C.7): el archivo que ae_add_project deja junto a <proyecto>_editor, la sesión aparte de la
-// del gestor y el arranque con la raíz ya abierta y sin el gestor, manejado con mensajes publicados (EditorSession.h).
+// Editor de una raíz (ED-08, 4C.7): su archivo junto a <proyecto>_editor, su sesión aparte y el arranque sin el gestor.
 #include "Editor/RootActions.h"
 #include "Editor/RootEditor.h"
 #include "EditorSession.h"

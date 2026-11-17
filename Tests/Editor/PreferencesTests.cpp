@@ -181,6 +181,30 @@ int main() {
     EXPECT_TRUE(problems.size() == 1 && problems.front().find("codeEditor") != std::string::npos);
   }
 
+  // Pausar la vista de juego sin foco de juego (4C.7): por defecto no se escribe; marcada se guarda y vuelve; otro tipo se avisa.
+  {
+    const TestSupport::TempWorkspace workspace("ae_editor_preferences");
+    const fs::path home = workspace.Root() / "home";
+    AeEditor::PreferencesModel model;
+    model.Reset({});
+    EXPECT_FALSE(model.Value().pauseWithoutGameFocus);
+    model.SetPauseWithoutGameFocus(false);
+    EXPECT_FALSE(model.TakeChanged()); // el mismo valor no es un cambio
+    AeEditor::PreferencesStore store(home);
+    EXPECT_TRUE(static_cast<bool>(store.Save(model.Value())));
+    EXPECT_FALSE(nlohmann::json::parse(ReadBytes(home / "preferences.json")).contains("pauseWithoutGameFocus"));
+    model.SetPauseWithoutGameFocus(true);
+    EXPECT_TRUE(model.TakeChanged() && !model.TakeChanged());
+    EXPECT_TRUE(static_cast<bool>(store.Save(model.Value())));
+    EXPECT_TRUE(nlohmann::json::parse(ReadBytes(home / "preferences.json")).at("pauseWithoutGameFocus") == true);
+    AeEditor::Preferences read;
+    std::vector<std::string> problems;
+    EXPECT_TRUE(static_cast<bool>(AeEditor::PreferencesStore(home).Load(read, problems)) && problems.empty() && read.pauseWithoutGameFocus);
+    WriteBytes(home / "preferences.json", R"({"schemaVersion": 1, "pauseWithoutGameFocus": "sí"})");
+    EXPECT_TRUE(static_cast<bool>(AeEditor::PreferencesStore(home).Load(read, problems)) && !read.pauseWithoutGameFocus);
+    EXPECT_TRUE(problems.size() == 1 && problems.front().find("pauseWithoutGameFocus") != std::string::npos);
+  }
+
   // Un campo con otro tipo o fuera de rango no invalida el archivo: se usa el valor por defecto y se dice cuál falló.
   {
     const TestSupport::TempWorkspace workspace("ae_editor_preferences");

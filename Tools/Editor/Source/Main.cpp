@@ -26,6 +26,7 @@ int main() {
     }
     if (project) {
       options.root = project->root;
+      options.game = AeEditor::MakeEngineGameView; // el motor con las escenas de la raíz, enlazadas en este ejecutable
     } else {
       options.showProjects = true; // se abre con el gestor de proyectos, en su propia ventana (Docs 12 §8)
     }

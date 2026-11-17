@@ -44,6 +44,7 @@ add_library(awesome_engine_editor STATIC
     Source/EditorHome.cpp
     Source/EditorInput.cpp
     Source/GameInput.cpp
+    Source/GameSession.cpp
     Source/LayoutStore.cpp
     Source/Platform.cpp
     Source/Preferences.cpp
@@ -61,6 +62,7 @@ add_library(awesome_engine_editor STATIC
     Source/Panels/BuildPanel.cpp
     Source/Panels/CatalogPanel.cpp
     Source/Panels/ConsolePanel.cpp
+    Source/Panels/GamePanel.cpp
     Source/Panels/PreferencesPanel.cpp
     Source/Panels/RootPanels.cpp
 )
@@ -137,7 +139,8 @@ if(PROJECT_IS_TOP_LEVEL)
   # Editor sin escenas de proyecto. Corre desde su directorio, con la base de Content/ copiada: nunca usa el del repositorio.
   set(AE_EDITOR_RUN_DIR "${CMAKE_BINARY_DIR}/Editor" CACHE INTERNAL "Run directory of AwesomeEditor")
   add_executable(AwesomeEditor)
-  target_link_libraries(AwesomeEditor PRIVATE awesome_engine_editor_runner awesome_engine_editor)
+  # El runner es el mismo que el del editor de una raíz y nombra la vista de juego: enlaza el motor con un registro vacío.
+  target_link_libraries(AwesomeEditor PRIVATE awesome_engine_editor_runner awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory)
   set_target_properties(AwesomeEditor PROPERTIES
       RUNTIME_OUTPUT_DIRECTORY "${AE_EDITOR_RUN_DIR}"
       VS_DEBUGGER_WORKING_DIRECTORY "${AE_EDITOR_RUN_DIR}")

@@ -33,6 +33,7 @@ namespace AeEditor {
   struct Session {
     Layout layout;
     WindowState window;
+    std::string scene; // el editor de una raíz: la escena que se veía en su vista de juego; vacía en el gestor
   };
 
   enum class LayoutNameProblem { None, Empty, TooLong, InvalidCharacter };

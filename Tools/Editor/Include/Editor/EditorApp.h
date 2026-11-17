@@ -6,6 +6,8 @@
 #include "Editor/CursorImage.h"
 #include "Editor/EditorInput.h"
 #include "Editor/EditorPanel.h"
+#include "Editor/GameInput.h"
+#include "Editor/GameView.h"
 #include "Editor/LayoutStore.h"
 #include "Editor/Preferences.h"
 #include "Editor/ProjectManager.h"
@@ -41,6 +43,7 @@ namespace AeEditor {
     bool viewports = true; // los paneles pueden salir de la ventana principal, si el build lo admite (AE_EDITOR_MULTIVIEWPORT)
     bool showProjects = false; // al arrancar se ve solo el gestor de proyectos, como en AwesomeEditor (Docs 12 §8)
     std::filesystem::path root; // editor de una raíz (<proyecto>_editor): la abre al arrancar y guarda su sesión aparte
+    GameViewFactory game; // en el editor de una raíz: crea el motor con sus escenas y el panel «Vista de juego» (4C.7)
     EngineInfo engine = EngineInfo::FromBuild(); // motor y catálogo contra los que trabaja el gestor
 
     // Para las pruebas de integración, que no pueden depender del foco ni del ratón de quien usa el equipo (H-12):
@@ -133,6 +136,23 @@ namespace AeEditor {
     double lastScan_ = 0.0; // tiempo de Dear ImGui de la última vez que se miró si cambiaron sus archivos
     bool openGame_ = false; // Archivo → Abrir juego pidió su ventana
 
+    // El juego de la raíz (4C.7): el motor alojado, a quién van los eventos y dónde se ve.
+    std::unique_ptr<GameView> game_; // solo en el editor de una raíz; vacío si no se pudo crear
+    GameInput gameInput_; // foco de juego y destino de cada evento (Docs 12 §10)
+    std::vector<sf::Event> gameEvents_; // los de este frame que van al juego, ya en el área cliente de la principal
+    std::string savedScene_; // la escena de la sesión guardada: la primera del juego
+    struct ViewArea {
+      std::uintptr_t window = 0; // ventana del sistema que muestra la imagen; 0 si no se dibujó en este frame
+      ImVec2 min, max; // la imagen, en el área cliente de la principal
+      bool hovered = false; // Dear ImGui la tenía bajo el ratón, sin nada encima
+    };
+    ViewArea viewArea_; // donde se vio la imagen en el frame anterior: decide si el ratón está sobre la vista
+    ViewArea drawnArea_; // la que el panel anota en este frame
+    bool viewMaximized_ = false; // Alt+Enter en el juego: la vista ocupa todo el área de acoplamiento
+    bool cursorHidden_ = false; // el cursor del sistema está oculto porque la escena oculta el suyo o captura el ratón
+    std::string lastViewGame_; // juego activo de ProjectView en el frame anterior: si cambia, lo eligió la interfaz
+    std::string lastScene_; // escena del motor en el frame anterior: si cambia, la cambió el juego
+
   public:
     explicit EditorApp(EditorOptions options);
     ~EditorApp();
@@ -191,6 +211,14 @@ namespace AeEditor {
     // Configurar, compilar, probar o jugar la raíz abierta; false si no empezó (Build().Refusal() dice por qué).
     bool StartBuild(BuildAction action, const std::string &configuration);
     void ShowPanel(const std::string &id); // lo abre y lo pone al frente de su zona
+    // Juego de la raíz (4C.7). Game() es nullptr fuera del editor de una raíz o si el motor no arrancó.
+    bool HostsGame() const { return options_.game && IsRootEditor(); } // tiene vista de juego, aunque su motor no arrancara
+    GameView *Game() { return game_.get(); }
+    bool GameFocused() const { return gameInput_.Focused(); }
+    bool ViewMaximized() const { return viewMaximized_; }
+    void ChooseScene(const std::string &scene); // selector de juego: un juego de la raíz o «Menu»
+    // El panel dice dónde dibujó la imagen (coordenadas de Dear ImGui) y si tiene el ratón encima; de ahí sale la superficie.
+    void ReportViewArea(const ImGuiViewport &viewport, ImVec2 min, ImVec2 size, bool hovered);
     SampleInstaller &Samples() { return samples_; }
     const std::optional<SamplesManifest> &SamplesManifestRead() const { return samplesManifest_; }
     std::filesystem::path SamplesProjectsFolder() const; // donde se instalan: la de las preferencias o la propuesta
@@ -213,7 +241,14 @@ namespace AeEditor {
     void ApplyPending(); // preferencias cambiadas y distribuciones por cargar, antes de NewFrame
     void BuildInterface();
     void DrawMenuBar();
-    void DrawDockSpace(float statusHeight);
+    float DrawPlayBar(); // Jugar, Pausa, Paso, Detener y el selector de juego, bajo la barra de menús; devuelve su alto
+    void DrawMaximizedView(float top, float statusHeight); // la vista ocupando todo el área de acoplamiento
+    void DrawDockSpace(float top, float statusHeight);
+    void StartGame(); // crea el motor de la raíz y su vista; un fallo se dice en la Consola y el editor sigue
+    bool RouteToGame(std::uintptr_t window, const sf::Event &event); // reparte un evento con GameInput; true si también es del editor
+    bool OverView(std::uintptr_t window, const sf::Event &event) const; // el evento cae sobre la imagen visible de la vista
+    void SyncGameSelection(); // el selector de juego y la escena del motor se siguen en los dos sentidos
+    void UpdateGameCursor(); // R29: dentro de la vista con foco de juego manda la escena
     void DrawPanels();
     void DrawStatusBar(float height);
     void DrawSaveLayoutDialog();

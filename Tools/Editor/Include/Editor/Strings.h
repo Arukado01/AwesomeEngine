@@ -319,6 +319,26 @@
   X(REMOVE_GAME_DONE, "«%s» se retiró; está en Juegos retirados del Explorador.")                       \
   X(PREFERENCES_CODE_EDITOR, "Editor de código")                                                      \
   X(PREFERENCES_CODE_EDITOR_HELP, "Vacío: la aplicación asociada al archivo. Ejemplo: code -g \"{file}:{line}\"") \
+  /* Vista de juego y barra de reproducción (4C.7) */                                                 \
+  X(PANEL_GAME, "Vista de juego")                                                                     \
+  X(GAME_NOT_STARTED, "El juego de esta raíz no arrancó: la Consola dice por qué.")                   \
+  X(PLAY_PLAY, "Jugar")                                                                               \
+  X(PLAY_PAUSE, "Pausa")                                                                              \
+  X(PLAY_STEP, "Paso")                                                                                \
+  X(PLAY_STOP, "Detener")                                                                             \
+  X(PLAY_STATE_PLAYING, "Jugando")                                                                    \
+  X(PLAY_STATE_PAUSED, "En pausa")                                                                    \
+  X(PLAY_STATE_STOPPED, "Detenido")                                                                   \
+  X(PLAY_GAME, "Juego")                                                                               \
+  X(PLAY_MENU, "Menú")                                                                                \
+  X(PLAY_MAXIMIZE, "Maximizar la vista")                                                              \
+  X(PLAY_RESTORE, "Restaurar la vista")                                                               \
+  X(PLAY_BUILD_RUNNING, "Compilando...")                                                              \
+  X(PLAY_BUILD_FAILED, "La compilación falló: el panel Compilación dice dónde")                       \
+  X(PLAY_FOCUS_GAME, "El juego tiene el teclado · Mayús+F1 lo devuelve")                              \
+  X(PLAY_FOCUS_EDITOR, "Un clic en la vista da el teclado al juego")                                  \
+  X(PREFERENCES_PAUSE_GAME, "Pausar el juego sin foco de juego")                                      \
+  X(PREFERENCES_PAUSE_GAME_HELP, "Sin marcar, la escena sigue avanzando con la entrada en neutro mientras se trabaja en los paneles. Si Windows le quita el foco al editor, el juego se pausa siempre.") \
   /* Catálogo */                                                                                      \
   X(PANEL_CATALOG, "Catálogo")                                                                        \
   X(CATALOG_HEADER, "Catálogo v%d: %s")                                                               \

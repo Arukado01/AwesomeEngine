@@ -279,6 +279,25 @@ int main() {
     EXPECT_TRUE(read.window.width == 1600 && read.window.height == 900 && read.window.maximized);
   }
 
+  // Escena de la vista de juego (4C.7): vuelve con la sesión del editor de una raíz; vacía no se escribe y otro tipo se ignora.
+  {
+    const TestSupport::TempWorkspace workspace("ae_editor_layout");
+    const fs::path home = workspace.Root() / "home";
+    AeEditor::LayoutStore store(home);
+    AeEditor::Session session;
+    session.layout = SampleLayout("");
+    EXPECT_TRUE(static_cast<bool>(store.SaveSession(session)));
+    EXPECT_TRUE(ReadBytes(home / "session.json").find("\"scene\"") == std::string::npos); // el gestor no tiene juego
+    session.scene = "Pong";
+    EXPECT_TRUE(static_cast<bool>(store.SaveSession(session)));
+    AeEditor::Session read;
+    EXPECT_TRUE(static_cast<bool>(AeEditor::LayoutStore(home).LoadSession(read)) && read.scene == "Pong");
+    WriteBytes(home / "session.json", R"({"schemaVersion": 1, "scene": 7, "layout": {"panels": {}, "imgui": ""}})");
+    AeEditor::Session wrong;
+    wrong.scene = "previa";
+    EXPECT_TRUE(static_cast<bool>(AeEditor::LayoutStore(home).LoadSession(wrong)) && wrong.scene.empty()); // arranca en el juego activo
+  }
+
   // Sesión dañada, o con otra forma: se diagnostica, leerla no la toca y el siguiente guardado la aparta entera.
   {
     const std::string cases[] = {"\x01\x02 basura", R"({"schemaVersion": 1, "window": {"width": 800}})", R"({"schemaVersion": 1, "layout": {"panels": [], "imgui": ""}})"};
