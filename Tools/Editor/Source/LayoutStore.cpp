@@ -131,7 +131,8 @@ namespace AeEditor {
     return stem;
   }
 
-  LayoutStore::LayoutStore(std::filesystem::path home) : home_(std::move(home)), session_(home_ / SESSION_FILE, SESSION_SCHEMA_VERSION) {}
+  LayoutStore::LayoutStore(std::filesystem::path home, std::filesystem::path sessionFile)
+      : home_(std::move(home)), session_(sessionFile.empty() ? home_ / SESSION_FILE : std::move(sessionFile), SESSION_SCHEMA_VERSION) {}
 
   std::vector<LayoutEntry> LayoutStore::List() const {
     std::vector<LayoutEntry> entries;

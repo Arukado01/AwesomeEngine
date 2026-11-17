@@ -175,6 +175,24 @@ function(ae_add_project target)
       VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     _ae_copy_content("${engine}" "${root}" "${CMAKE_CURRENT_BINARY_DIR}")
   endif()
+
+  # Editor de la raíz (Docs 12 §4): solo si el motor se configuró con AE_BUILD_EDITOR, que el gestor activa al abrirla.
+  if(NOT AE_NO_CONTENT AND TARGET awesome_engine_editor_runner)
+    set(editor "${CMAKE_CURRENT_BINARY_DIR}/Editor")
+    add_executable(${target}_editor)
+    target_link_libraries(${target}_editor PRIVATE ${target}_scenes awesome_engine_project_factory awesome_engine_editor_runner awesome_engine_editor awesome_engine)
+    # Su propia carpeta de ejecución: el Save.json de lo que se juega en el editor no es el del juego independiente.
+    set_target_properties(${target}_editor PROPERTIES
+      RUNTIME_OUTPUT_DIRECTORY "${editor}"
+      VS_DEBUGGER_WORKING_DIRECTORY "${editor}")
+    _ae_copy_content("${engine}" "${root}" "${editor}")
+    _ae_copy_editor_assets("${editor}")
+    # El runner del editor lee aquí qué raíz abre; sin este archivo es el gestor de proyectos (AwesomeEditor).
+    string(REPLACE "\\" "\\\\" root_json "${root}")
+    string(REPLACE "\"" "\\\"" root_json "${root_json}")
+    file(GENERATE OUTPUT "${editor}/EditorAssets/project.json"
+      CONTENT "{\n  \"schemaVersion\": 1,\n  \"root\": \"${root_json}\",\n  \"project\": \"${target}\"\n}\n")
+  endif()
 endfunction()
 
 # ae_add_project_test(<name> PROJECT <target> SOURCES <cpp>... [LABELS <label>...])

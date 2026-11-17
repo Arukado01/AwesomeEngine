@@ -121,10 +121,10 @@ namespace AeEditor {
       fs::remove(holding.parent_path(), ec); // .ae-staging, si quedó vacía
     }
 
-    fs::path LockFile(const fs::path &home, const fs::path &root) {
-      return home / "locks" / (AeProject::Sha256Hex(Utf8(fs::path(Key(root)))).substr(0, 32) + ".lock");
-    }
+    fs::path LockFile(const fs::path &home, const fs::path &root) { return home / "locks" / (RootFileStem(root) + ".lock"); }
   } // namespace
+
+  std::string RootFileStem(const std::filesystem::path &root) { return AeProject::Sha256Hex(Utf8(fs::path(Key(root)))).substr(0, 32); }
 
   std::vector<std::string> PlayerFiles(const std::filesystem::path &root) {
     std::vector<std::string> files;
