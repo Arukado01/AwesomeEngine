@@ -120,6 +120,25 @@ namespace EditorTest {
     int hotspotX = 0, hotspotY = 0, width = 0, height = 0;
   };
 
+  // Marca de los mensajes de ratón que publica la prueba; los del ratón real de quien usa el equipo no la llevan (H-33).
+  inline constexpr WPARAM TEST_MOUSE_MARK = 0x00010000;
+
+  // Gancho de la cola del hilo de la prueba: anula los mensajes de ratón sin la marca antes de que SFML los vea (H-33).
+  // Durante un arrastre, Windows manda a la ventana con la captura cualquier movimiento del ratón real, esté donde esté.
+  // SFML suelta la captura al ver uno sin botón, y los movimientos siguientes de la prueba se perdían fuera de las ventanas.
+  inline LRESULT CALLBACK DropRealMouse(int code, WPARAM removal, LPARAM data) {
+    if (code == HC_ACTION) {
+      MSG *message = reinterpret_cast<MSG *>(data);
+      const UINT id = message->message;
+      const bool mouse = (id >= WM_MOUSEFIRST && id <= WM_MOUSELAST) || (id >= WM_NCMOUSEMOVE && id <= WM_NCXBUTTONDBLCLK) ||
+                         (id >= WM_NCMOUSEHOVER && id <= WM_MOUSELEAVE);
+      if (mouse && (message->wParam & TEST_MOUSE_MARK) == 0) {
+        message->message = WM_NULL;
+      }
+    }
+    return CallNextHookEx(nullptr, code, removal, data);
+  }
+
   inline CursorProbe ProbeCursor(HWND window, WORD hitTest = HTCLIENT) {
     CursorProbe probe;
     SendMessageW(window, WM_SETCURSOR, reinterpret_cast<WPARAM>(window), MAKELPARAM(hitTest, WM_MOUSEMOVE));
@@ -183,6 +202,7 @@ namespace EditorTest {
     bool held_ = false; // la prueba mantiene pulsado el botón izquierdo
     int lost_ = 0; // mensajes que no llegaron a ninguna ventana del editor
     HWND userWindow_ = nullptr; // la ventana que tenía el foco antes de abrir el editor
+    HHOOK realMouse_ = nullptr; // el gancho que deja fuera el ratón real mientras dura la sesión
 
     static std::uintptr_t Id(HWND window) { return reinterpret_cast<std::uintptr_t>(window); }
 
@@ -249,12 +269,13 @@ namespace EditorTest {
       expect_ = expect;
       expectWindow_ = target;
       expectAt_ = {static_cast<int>(std::lround(at.x - origin.x)), static_cast<int>(std::lround(at.y - origin.y))};
-      const WPARAM keys = (held_ || expect == Expect::Press) ? MK_LBUTTON : 0;
+      const WPARAM keys = ((held_ || expect == Expect::Press) ? MK_LBUTTON : 0) | TEST_MOUSE_MARK;
       PostMessageW(target, message, keys, MAKELPARAM(static_cast<WORD>(static_cast<short>(expectAt_.x)), static_cast<WORD>(static_cast<short>(expectAt_.y))));
     }
 
   public:
     explicit Session(SessionOptions options) : options_(std::move(options)) {
+      realMouse_ = SetWindowsHookExW(WH_GETMESSAGE, DropRealMouse, nullptr, GetCurrentThreadId()); // antes de crear ninguna ventana
       AeEditor::EditorOptions editor;
       editor.home = options_.home;
       editor.runDirectory = AE_TEST_EDITOR_RUN_DIR;
@@ -294,6 +315,15 @@ namespace EditorTest {
         app_->AddPanel(std::make_unique<SamplePanel>("gamma", "Gamma", DockSlot::Left, AeEditor::WorkspaceBit(AeEditor::Workspace::Debug)));
       }
     }
+
+    ~Session() {
+      app_.reset(); // el editor se cierra con el gancho todavía puesto: su último bombeo tampoco ve el ratón real
+      if (realMouse_ != nullptr) {
+        UnhookWindowsHookEx(realMouse_);
+      }
+    }
+    Session(const Session &) = delete;
+    Session &operator=(const Session &) = delete;
 
     bool Start() {
       userWindow_ = GetForegroundWindow();
