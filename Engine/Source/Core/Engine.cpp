@@ -40,6 +40,7 @@ Engine::Engine(EngineHost *host)
   if (ownWindow_) {
     ApplyWindowSettings();
   }
+  context_.cursor.SetConfine([this](bool confine) { return host_->ConfineMouse(confine); }); // el anfitrión por defecto deja hacer a la ventana
 
   if (gConfig.disableSfmlLogs) { // Si disableSfmlLogs es true, silencia los logs propios de SFML (redirige el stream de errores a null para usar el sistema propio de logs)
     sf::err().rdbuf(nullptr);

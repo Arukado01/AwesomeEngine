@@ -19,6 +19,7 @@ namespace {
     bool focus = false;
     int closeRequests = 0;
     int displayRequests = 0;
+    std::optional<bool> confined; // lo último que pidió el motor: encerrar el ratón o soltarlo
 
     std::string FirstScene() const override { return "Runner"; }
     PresentTarget Target() const override { return PresentTarget::Texture; }
@@ -28,6 +29,10 @@ namespace {
     bool DrawEngineCursor() const override { return false; }
     void OnCloseRequest() override { ++closeRequests; }
     void OnDisplayModeRequest() override { ++displayRequests; }
+    bool ConfineMouse(bool confine) override {
+      confined = confine;
+      return true; // lo encierra él, en la imagen de su vista
+    }
   };
 } // namespace
 
@@ -43,6 +48,8 @@ int main() {
     EXPECT_FALSE(host.GameHasFocus(false));
     EXPECT_TRUE(host.PauseWithoutFocus());
     EXPECT_TRUE(host.DrawEngineCursor());
+    EXPECT_FALSE(host.ConfineMouse(true)); // el ratón lo encierra la ventana del motor, como siempre (4E.4)
+    EXPECT_FALSE(host.ConfineMouse(false));
   }
 
   // 2. Un anfitrión redefine cada costura y el motor la consulta a través de la base.
@@ -58,6 +65,8 @@ int main() {
     host.OnCloseRequest();
     host.OnDisplayModeRequest();
     EXPECT_TRUE(editor.closeRequests == 1 && editor.displayRequests == 1);
+    EXPECT_TRUE(host.ConfineMouse(true) && editor.confined == true);
+    EXPECT_TRUE(host.ConfineMouse(false) && editor.confined == false);
   }
 
   // 3. Con los valores por defecto la pausa es la de siempre: escena y entrada se paran juntas con ventana modal o sin foco.
