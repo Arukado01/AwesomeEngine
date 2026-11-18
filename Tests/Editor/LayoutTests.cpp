@@ -298,6 +298,30 @@ int main() {
     EXPECT_TRUE(static_cast<bool>(AeEditor::LayoutStore(home).LoadSession(wrong)) && wrong.scene.empty()); // arranca en el juego activo
   }
 
+  // Monitores de los paneles fuera de la principal (4E.4): vuelven con la distribución; sin ellos no se escribe el campo.
+  {
+    const TestSupport::TempWorkspace workspace("ae_editor_layout");
+    const fs::path home = workspace.Root() / "home";
+    AeEditor::LayoutStore store(home);
+    AeEditor::Layout layout = SampleLayout("Dos monitores");
+    EXPECT_TRUE(static_cast<bool>(store.Save(layout)));
+    EXPECT_TRUE(ReadBytes(store.Folder() / "dos-monitores.json").find("\"monitors\"") == std::string::npos);
+    layout.monitors = {{"[Window][###console]", "\\\\.\\DISPLAY2", 560, 200}, {"DockNode 0x0000000A", "\\\\.\\DISPLAY2", -40, 0}};
+    EXPECT_TRUE(static_cast<bool>(store.Save(layout)));
+    AeEditor::Layout read;
+    EXPECT_TRUE(static_cast<bool>(store.Load("Dos monitores", read)) && read.monitors == layout.monitors);
+    AeEditor::Session session;
+    session.layout = layout;
+    EXPECT_TRUE(static_cast<bool>(store.SaveSession(session)));
+    AeEditor::Session reread;
+    EXPECT_TRUE(static_cast<bool>(AeEditor::LayoutStore(home).LoadSession(reread)) && reread.layout.monitors == layout.monitors);
+    // Un campo con otra forma deja la sesión sin usar, con la causa, como cualquier otro campo dañado.
+    WriteBytes(home / "session.json", R"({"schemaVersion": 1, "layout": {"panels": {}, "imgui": "", "monitors": [{"panel": "x", "monitor": 2}]}})");
+    AeEditor::Session wrong;
+    const AeEditor::DocumentResult damaged = AeEditor::LayoutStore(home).LoadSession(wrong);
+    EXPECT_TRUE(damaged.status == DocumentStatus::Damaged && damaged.message.find("monitors[0]") != std::string::npos);
+  }
+
   // Sesión dañada, o con otra forma: se diagnostica, leerla no la toca y el siguiente guardado la aparta entera.
   {
     const std::string cases[] = {"\x01\x02 basura", R"({"schemaVersion": 1, "window": {"width": 800}})", R"({"schemaVersion": 1, "layout": {"panels": [], "imgui": ""}})"};

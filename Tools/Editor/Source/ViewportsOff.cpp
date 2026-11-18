@@ -28,6 +28,7 @@ namespace AeEditor::Viewports {
   void RenderSecondary() {}
   void SetCursor(const sf::Cursor *) {}
   bool AppFocused() { return false; }
+  std::vector<MonitorArea> Monitors() { return {}; }
 
   const Stats &GetStats() {
     static const Stats none;

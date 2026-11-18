@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Editor/MonitorLayout.h"
+
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -13,6 +15,7 @@ namespace AeEditor::Platform {
   // nativeWindow es el HWND de la ventana en Windows. En los demás sistemas no hay equivalente: no hacen nada.
   bool IsMaximized(void *nativeWindow);
   bool IsMinimized(void *nativeWindow); // en la barra de tareas: SFML conserva el último tamaño y no lo dice
+  ScreenRect ClientArea(void *nativeWindow); // su área cliente en la pantalla; vacía si el sistema no la da
   std::filesystem::path DocumentsFolder(); // Documentos del usuario; vacía si el sistema no la da
   bool IsLink(const std::filesystem::path &path); // enlace simbólico o punto de montaje (unión de Windows): no se sigue
   // Abre un archivo en el editor de código. command vacío: la aplicación que el sistema asocia al archivo. Si no, se

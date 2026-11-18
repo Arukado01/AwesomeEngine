@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstring>
+#include <cwchar>
 #include <memory>
 #include <optional>
 #include <string>
@@ -694,6 +695,30 @@ namespace AeEditor::Viewports {
   }
 
   bool AppFocused() { return backend != nullptr && IsOurs(GetForegroundWindow()); }
+
+  std::vector<MonitorArea> Monitors() {
+    std::vector<MonitorArea> monitors;
+    if (backend == nullptr || ImGui::GetCurrentContext() == nullptr) {
+      return monitors;
+    }
+    for (const ImGuiPlatformMonitor &entry : ImGui::GetPlatformIO().Monitors) {
+      MONITORINFOEXW info{};
+      info.cbSize = sizeof(info);
+      if (!GetMonitorInfoW(static_cast<HMONITOR>(entry.PlatformHandle), &info)) {
+        continue; // se desconectó entre dos consultas: la próxima lista ya no lo trae
+      }
+      // El nombre del sistema (\\.\DISPLAY2) identifica la salida de vídeo: sigue igual aunque el monitor cambie de sitio.
+      const int wide = static_cast<int>(wcsnlen(info.szDevice, CCHDEVICENAME));
+      const int length = WideCharToMultiByte(CP_UTF8, 0, info.szDevice, wide, nullptr, 0, nullptr, nullptr);
+      std::string id(static_cast<std::size_t>(std::max(length, 0)), '\0');
+      if (length > 0) {
+        WideCharToMultiByte(CP_UTF8, 0, info.szDevice, wide, id.data(), length, nullptr, nullptr);
+      }
+      monitors.push_back({std::move(id), {static_cast<int>(entry.WorkPos.x), static_cast<int>(entry.WorkPos.y), static_cast<int>(entry.WorkSize.x),
+                                          static_cast<int>(entry.WorkSize.y)}});
+    }
+    return monitors;
+  }
 
   const Stats &GetStats() {
     static const Stats none;
