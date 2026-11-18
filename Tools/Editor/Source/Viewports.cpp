@@ -694,6 +694,16 @@ namespace AeEditor::Viewports {
     }
   }
 
+  void SetCursorVisible(std::uintptr_t window, bool visible) {
+    if (backend == nullptr) {
+      return;
+    }
+    // Solo las de los paneles: la principal es de la aplicación y la gobierna ella.
+    if (ViewportData *data = Data(FindViewport(reinterpret_cast<HWND>(window))); data != nullptr && data->owned && data->window) {
+      data->window->setMouseCursorVisible(visible);
+    }
+  }
+
   bool AppFocused() { return backend != nullptr && IsOurs(GetForegroundWindow()); }
 
   std::vector<MonitorArea> Monitors() {

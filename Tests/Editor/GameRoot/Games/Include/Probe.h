@@ -13,6 +13,12 @@ namespace Probe {
   };
   inline ProbeCounters counters; // del proceso: lo comparten la escena y la prueba que enlaza las escenas
 
+  // Lo que la prueba pide a la escena desde fuera.
+  struct ProbeControl {
+    bool capture = false; // encerrar el ratón, como haría un juego de puntería (4E.4)
+  };
+  inline ProbeControl control;
+
   class Game : public Scene {
   private:
     sf::RectangleShape board; // muestra estática dibujada con ctx.renderer

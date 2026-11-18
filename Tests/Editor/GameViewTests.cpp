@@ -33,6 +33,30 @@ namespace {
 
   // El cursor que pone la ventana principal está oculto: la escena manda dentro de la vista (R29).
   bool CursorHidden(Session &session) { return ProbeCursor(session.Window()).handle == nullptr; }
+
+  // Donde el editor encerraría el ratón (4E.4) es la imagen de la vista, en coordenadas de pantalla.
+  bool ConfinedToView(Session &session) {
+    const std::optional<AeEditor::UiRect> view = ViewRect(session);
+    const std::optional<AeEditor::ScreenRect> &area = session.Confined();
+    if (!view || !area) {
+      return false;
+    }
+    POINT origin{0, 0};
+    ClientToScreen(session.Window(), &origin);
+    return Near(static_cast<float>(area->x), static_cast<float>(origin.x) + view->min.x) &&
+           Near(static_cast<float>(area->y), static_cast<float>(origin.y) + view->min.y) &&
+           Near(static_cast<float>(area->width), view->max.x - view->min.x) && Near(static_cast<float>(area->height), view->max.y - view->min.y);
+  }
+
+  // El clic llegó al juego en las coordenadas de su textura: el centro de la imagen menos la esquina de la superficie.
+  bool ClickAtCenter(const std::optional<AeEditor::UiRect> &view, const std::optional<PresentationSurface> &surface) {
+    if (!view || !surface) {
+      return false;
+    }
+    const ImVec2 center((view->min.x + view->max.x) * 0.5f, (view->min.y + view->max.y) * 0.5f);
+    return Near(static_cast<float>(Probe::counters.lastClick.x), center.x - static_cast<float>(surface->position.x), 1.5f) &&
+           Near(static_cast<float>(Probe::counters.lastClick.y), center.y - static_cast<float>(surface->position.y), 1.5f);
+  }
 } // namespace
 
 int main() {
@@ -59,6 +83,7 @@ int main() {
     AeEditor::AddBuiltinPanels(app);
     AeEditor::AddProjectPanels(app); // el que aporta Probe (R31), como en ae_game_root_editor
   };
+  std::optional<Placement> floating; // la vista suelta al cerrar la primera sesión (4E.4), si el build admite varias ventanas
   {
     Session session(options);
     EXPECT_TRUE(session.Start());
@@ -204,14 +229,85 @@ int main() {
     session.Run([&app] { app.PreferencesState().SetPauseWithoutGameFocus(false); }, 2);
     EXPECT_TRUE(UpdatesIn(session, 10) == 10);
 
-    // 15. «Archivo → Abrir juego» también lleva el juego a la vista desde el menú.
+    // 15. 4E.4: si la escena encierra el ratón, el editor lo encierra en la imagen de la vista, y solo con foco de juego.
+    Probe::control.capture = true;
+    session.Frames(4);
+    EXPECT_FALSE(session.Confined().has_value()); // sin foco de juego el motor lo suelta
+    EXPECT_TRUE(session.Click("game.view"));
+    session.Frames(2);
+    EXPECT_TRUE(ConfinedToView(session));
+    // La pausa del propio juego (Esc) lo suelta para poder usarla; al cerrarla lo vuelve a encerrar.
+    session.Key(VK_ESCAPE, sf::Keyboard::Scan::Escape);
+    session.Frames(2);
+    EXPECT_FALSE(session.Confined().has_value());
+    session.Key(VK_ESCAPE, sf::Keyboard::Scan::Escape);
+    session.Frames(2);
+    EXPECT_TRUE(ConfinedToView(session));
+    // Mayús+F1 lo suelta siempre: con el ratón encerrado, es la salida.
+    session.Key(VK_F1, sf::Keyboard::Scan::F1, true);
+    session.Frames(2);
+    EXPECT_FALSE(session.Confined().has_value());
+    Probe::control.capture = false;
+    session.Frames(2);
+
+    // 16. 4E.4: la vista en un panel fuera de la principal, en su propia ventana: las mismas reglas de imagen, foco, cursor y ratón.
+    if (app.ViewportsActive()) {
+      const Placement docked = session.Where("game");
+      const std::optional<ImVec2> spot = OutsideSpot(session.Window(), ImVec2(docked.max.x - docked.min.x, docked.max.y - docked.min.y));
+      EXPECT_TRUE(spot.has_value());
+      if (spot) {
+        session.Drag(Handle(docked), [spot] { return *spot; });
+        session.Frames(4);
+        const Placement out = session.Where("game");
+        const HWND panel = session.WindowOf(out);
+        EXPECT_TRUE(out.shown && !out.inMainViewport && panel != nullptr && panel != session.Window());
+        // La imagen sigue 1:1 y la superficie apunta a ella, aunque quede fuera del área cliente de la principal.
+        const std::optional<AeEditor::UiRect> view = ViewRect(session);
+        const std::optional<PresentationSurface> now = game->Surface();
+        EXPECT_TRUE(view && now && game->Texture().getSize() == now->size);
+        if (view && now) {
+          EXPECT_TRUE(Near(view->min.x, static_cast<float>(now->position.x), 1.f) && Near(view->min.y, static_cast<float>(now->position.y), 1.f));
+          EXPECT_TRUE(view->min.x >= session.Display().x || view->max.x <= 0.f || view->min.y >= session.Display().y || view->max.y <= 0.f);
+        }
+        // Un clic en la vista suelta da el foco y llega al juego en las coordenadas de su textura.
+        const int clicks = Probe::counters.clicks;
+        EXPECT_TRUE(session.Click("game.view"));
+        EXPECT_TRUE(app.GameFocused() && Probe::counters.clicks == clicks + 1);
+        EXPECT_TRUE(ClickAtCenter(view, now));
+        // R29 en la ventana del panel: sobre la vista no se ve el cursor del sistema; en la principal, sí.
+        EXPECT_TRUE(ProbeCursor(panel).handle == nullptr);
+        EXPECT_FALSE(CursorHidden(session));
+        const int keys = Probe::counters.keys;
+        session.Key('A', sf::Keyboard::Scan::A);
+        EXPECT_TRUE(Probe::counters.keys == keys + 1);
+        // El ratón que pide la escena queda en la imagen, dentro de la ventana del panel.
+        Probe::control.capture = true;
+        session.Frames(4);
+        EXPECT_TRUE(ConfinedToView(session));
+        // En el borde de la imagen Dear ImGui ve el borde del panel y no la imagen: encerrado, el cursor tampoco se ve ahí.
+        if (const std::optional<AeEditor::UiRect> image = session.App().Probe().Find("game.view")) {
+          session.Move(ImVec2(image->max.x - 1.f, std::round((image->min.y + image->max.y) * 0.5f)), 2);
+          EXPECT_TRUE(ProbeCursor(panel).handle == nullptr);
+        }
+        Probe::control.capture = false;
+        session.Frames(4);
+        EXPECT_FALSE(session.Confined().has_value());
+        // Mayús+F1 devuelve el foco y el cursor vuelve a verse en el panel.
+        session.Key(VK_F1, sf::Keyboard::Scan::F1, true);
+        EXPECT_FALSE(app.GameFocused());
+        EXPECT_TRUE(ProbeCursor(panel).handle != nullptr);
+        floating = session.Where("game");
+      }
+    }
+
+    // 17. «Archivo → Abrir juego» también lleva el juego a la vista desde el menú.
     EXPECT_TRUE(session.Click("play.stop"));
     EXPECT_TRUE(game->Scene() == "Menu");
     session.Run([&app] { app.OpenGameDialog(); }, 4);
     EXPECT_TRUE(session.Click("opengame.Probe"));
     EXPECT_TRUE(game->Scene() == "Probe");
 
-    // 16. Se deja en el menú, elegido en el selector, y se cierra el editor: la sesión de la raíz guarda la escena.
+    // 18. Se deja en el menú, elegido en el selector, y se cierra el editor: la sesión de la raíz guarda la escena.
     EXPECT_TRUE(session.Click("play.game"));
     EXPECT_TRUE(session.Click("play.game.Menu"));
     EXPECT_TRUE(game->Scene() == "Menu");
@@ -223,13 +319,19 @@ int main() {
     EXPECT_TRUE(saved.scene == "Menu");
   }
 
-  // 17. Al reabrir arranca en la escena guardada, aunque el juego activo de la raíz sea otro.
+  // 19. Al reabrir arranca en la escena guardada, aunque el juego activo de la raíz sea otro.
   {
     Session session(options);
     EXPECT_TRUE(session.Start());
     AeEditor::GameView *game = session.App().Game();
     EXPECT_TRUE(game != nullptr && game->Scene() == "Menu");
     EXPECT_TRUE(session.App().View().CurrentGame() == "Probe");
+    // 4E.4: la vista que quedó suelta vuelve a su monitor, en su propia ventana y en el mismo sitio.
+    if (floating) {
+      session.Frames(4);
+      const Placement back = session.Where("game");
+      EXPECT_TRUE(back.shown && !back.inMainViewport && SameRect(back, *floating, 2.f) && Reachable(session, back));
+    }
   }
 
   // La prueba no deja archivos del jugador en la carpeta del editor de la raíz de prueba.

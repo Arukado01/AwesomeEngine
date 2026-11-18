@@ -315,6 +315,7 @@ namespace AeEditor {
       }
       viewArea_ = drawnArea_;
       UpdateGameCursor();
+      UpdateMouseConfinement();
     }
     probe_.EndFrame();
 
@@ -1419,11 +1420,48 @@ namespace AeEditor {
 
   void EditorApp::UpdateGameCursor() {
     // R29: sobre la vista y con foco de juego manda la escena; si oculta su cursor o captura el ratón, no se ve ninguno.
-    const bool overMain = viewArea_.hovered && viewArea_.window == Viewports::WindowId(window_); // la vista en otra ventana es de 4E.4
-    const bool hide = gameInput_.Focused() && overMain && game_->CursorHidden();
-    if (hide != cursorHidden_) {
-      window_.setMouseCursorVisible(!hide);
-      cursorHidden_ = hide;
+    // La vista puede estar en un panel fuera de la principal (4E.4): el cursor se oculta en la ventana que la muestra.
+    // Con el ratón encerrado en la imagen también en sus bordes, donde Dear ImGui ve el borde del panel y no la imagen.
+    const bool over = viewArea_.hovered || confinedTo_.has_value();
+    const std::uintptr_t hideIn = gameInput_.Focused() && over && game_->CursorHidden() ? viewArea_.window : 0;
+    if (hideIn != cursorHiddenIn_) {
+      SetCursorVisible(cursorHiddenIn_, true);
+      SetCursorVisible(hideIn, false);
+      cursorHiddenIn_ = hideIn;
+    }
+  }
+
+  void EditorApp::SetCursorVisible(std::uintptr_t window, bool visible) {
+    if (window == 0) {
+      return;
+    }
+    if (window == Viewports::WindowId(window_)) {
+      window_.setMouseCursorVisible(visible);
+    } else {
+      Viewports::SetCursorVisible(window, visible); // si el panel ya no existe, no queda cursor que mostrar
+    }
+  }
+
+  void EditorApp::UpdateMouseConfinement() {
+    // 4E.4: el ratón que encierra la escena queda dentro de la imagen de la vista, esté en la principal o en un panel suelto.
+    std::optional<ScreenRect> area;
+    if (game_->MouseConfined() && gameInput_.Focused() && viewArea_.window != 0) {
+      const ScreenRect main = Platform::ClientArea(Native(window_));
+      area = ScreenRect{main.x + static_cast<int>(std::lround(viewArea_.min.x)), main.y + static_cast<int>(std::lround(viewArea_.min.y)),
+                        static_cast<int>(std::lround(viewArea_.max.x - viewArea_.min.x)),
+                        static_cast<int>(std::lround(viewArea_.max.y - viewArea_.min.y))};
+    }
+    if (area != confinedTo_) {
+      ConfineCursor(area);
+    }
+  }
+
+  void EditorApp::ConfineCursor(const std::optional<ScreenRect> &area) {
+    confinedTo_ = area;
+    if (options_.confineCursor) {
+      options_.confineCursor(area); // la prueba anota el rectángulo: el ratón de quien usa el equipo no se encierra
+    } else {
+      Platform::ConfineCursor(area);
     }
   }
 
@@ -1769,6 +1807,9 @@ namespace AeEditor {
     if (imgui_) {
       if (started_) {
         SaveSession(); // con Dear ImGui todavía vivo: la distribución sale de él
+      }
+      if (confinedTo_) {
+        ConfineCursor(std::nullopt); // el ratón no se queda encerrado donde estaba la vista
       }
       game_.reset(); // el motor antes que la ventana que le prestó el editor
       Viewports::Shutdown(); // primero las ventanas de los paneles, que tienen por dueña a la principal
