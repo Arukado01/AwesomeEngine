@@ -269,24 +269,33 @@ int main() {
   }
   // Tras cinco ciclos, lo que Dear ImGui y el controlador de vídeo reservan una sola vez ya está reservado.
   const Resources &warm = samples[4], &last = samples.back();
-  // Los handles del proceso cambian con hilos ajenos al editor (hasta +9 en cualquier momento, también tras 190 ciclos planos):
-  // se compara el mínimo de cinco ciclos al principio y al final, con margen solo para atrapar una fuga grosera.
-  const auto lowest = [&samples](std::size_t from, std::size_t to) {
-    DWORD value = samples[from].handles;
-    for (std::size_t i = from; i < to; ++i) {
-      value = std::min(value, samples[i].handles);
+  // Objetos USER, GDI y handles suben y bajan con lo que el sistema hace por su cuenta, como cursores o hilos ajenos al editor.
+  // El mínimo de cinco ciclos, al principio, en medio y al final, quita los picos de un momento (H-33).
+  const auto lowest = [&samples](std::size_t from, DWORD Resources::*field) {
+    DWORD value = samples[from].*field;
+    for (std::size_t i = from; i < from + 5; ++i) {
+      value = std::min(value, samples[i].*field);
     }
     return value;
   };
-  const DWORD earlyHandles = lowest(4, 9), lateHandles = lowest(CYCLES - 5, CYCLES);
+  const std::size_t middle = static_cast<std::size_t>(CYCLES) / 2 - 2, end = static_cast<std::size_t>(CYCLES) - 5;
+  // Una fuga crece en las dos mitades; un salto del sistema que se reserva una vez (4C.5 y 4C.7, H-33), solo en una.
+  const auto leaks = [&](const char *name, DWORD Resources::*field, DWORD perHalf, DWORD total) {
+    const DWORD early = lowest(4, field), mid = lowest(middle, field), late = lowest(end, field);
+    std::printf("%s, mínimo de cinco ciclos al principio, en medio y al final: %lu, %lu y %lu\n", name, static_cast<unsigned long>(early),
+                static_cast<unsigned long>(mid), static_cast<unsigned long>(late));
+    const bool steady = mid > early + perHalf && late > mid + perHalf;
+    return steady || late > early + total;
+  };
   Report("tras 5 ciclos", warm);
   Report(("tras " + std::to_string(CYCLES) + " ciclos").c_str(), last);
-  std::printf("handles, mínimo de los ciclos 5 a 9: %lu; de los cinco últimos: %lu\n", static_cast<unsigned long>(earlyHandles),
-              static_cast<unsigned long>(lateHandles));
   std::printf("ventanas creadas %d y destruidas %d; creación más lenta %.1f ms\n", stats.created, stats.destroyed, stats.maxCreateMs);
   EXPECT_TRUE(cycleFailures == 0);
   EXPECT_TRUE(last.panelWindows == 0 && last.threadWindows == warm.threadWindows && last.textures == warm.textures);
-  EXPECT_TRUE(last.userObjects <= warm.userObjects + 2 && last.gdiObjects <= warm.gdiObjects + 2 && lateHandles <= earlyHandles + 24);
+  // Cada cifra en su comprobación, para que el registro diga cuál falló.
+  EXPECT_FALSE(leaks("objetos USER", &Resources::userObjects, 1, 8));
+  EXPECT_FALSE(leaks("objetos GDI", &Resources::gdiObjects, 1, 8));
+  EXPECT_FALSE(leaks("handles", &Resources::handles, 12, 60));
   EXPECT_TRUE(last.privateBytes <= warm.privateBytes + 3u * 1024u * 1024u);
   EXPECT_TRUE(stats.created == stats.destroyed && stats.activationChanges == 0);
   // Ninguna ventana del editor se quedó con el primer plano: el usuario lo conserva.
