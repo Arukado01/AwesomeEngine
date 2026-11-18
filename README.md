@@ -49,7 +49,12 @@ Sin terminal, desde el gestor o desde el panel **Compilación**, una raíz se co
 
 Las [demos](https://github.com/Arukado01/AwesomeDemos) no vienen con el motor. El gestor ofrece descargarlas en su primer arranque y siempre desde la pestaña **Muestras**. Hasta que se pulsa «Descargar», no se conecta a nada. Se bajan por git en la etiqueta fijada, se comprueba el commit y solo entonces se instalan en `Samples/demos` de la carpeta de proyectos. Para quitarlas, van a la papelera.
 
-La vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
+Cada raíz tiene **su propio editor**, porque las escenas son C++ compilado. «Abrir» en el gestor lo compila y lo abre en otra ventana. Ahí el juego se ve en la **Vista de juego**, un panel más que se puede acoplar donde quieras, sacar o maximizar (Alt+Enter dentro del juego):
+- La barra de reproducción tiene Jugar, Pausa, Paso (un solo fotograma de lógica) y Detener, y el selector de juego con el menú y todos los juegos de la raíz.
+- Un clic en la vista le da el teclado y el ratón al juego; Mayús+F1 o un clic fuera se los devuelven al editor. Sin ellos, los atajos del juego (Esc, M, R, F12) no se disparan.
+- Al cambiar el código, **Compilar → Compilar y reabrir**: el editor se cierra, el gestor lo vuelve a compilar y lo abre con la misma distribución y la misma escena.
+
+Un proyecto puede añadir paneles propios a su editor sin tocar el motor (más abajo, en «Arquitectura y configuración»). Los paneles de cada sistema del motor llegan en la siguiente entrega.
 
 ## Capturas de pantalla
 
@@ -120,7 +125,7 @@ cmake --build Build --parallel
 
 El build del motor produce la biblioteca `awesome_engine`, el editor (`Build/Editor/AwesomeEditor.exe`), la herramienta `ae-project` (`Build/ae-project.exe`), las pruebas (`ctest --test-dir Build`) y un ejecutable mínimo. Con `-DAE_BUILD_EDITOR=OFF` el editor y sus dependencias no se descargan ni se compilan.
 
-El editor arranca desde cualquier carpeta: sus recursos viajan junto al ejecutable. Guarda sus preferencias y distribuciones en `%APPDATA%/AwesomeEngine/Editor/`, o en la carpeta que indique la variable `AE_EDITOR_HOME`.
+El editor arranca desde cualquier carpeta: sus recursos viajan junto al ejecutable. Guarda sus preferencias y distribuciones en `%APPDATA%/AwesomeEngine/Editor/`, o en la carpeta que indique la variable `AE_EDITOR_HOME`. El editor de cada raíz (`<proyecto>_editor`) lo compila y lo abre el gestor, desde la carpeta `Build/Editor/` de la raíz, donde está su `Content/`; para compilarlo a mano, configura la raíz con `-DAE_BUILD_EDITOR=ON`.
 
 El ejecutable mínimo se ejecuta desde la **raíz del repositorio**, junto a la carpeta `Content`:
 
@@ -172,7 +177,16 @@ El menú vive en el motor y cada proyecto añade sus botones. Los controles prop
 
 El bucle principal llama a `ProcessEvent()`, `Update()` y `Render()`. Cada juego implementa [Scene](Engine/Include/Scene/Scene.h) y recibe acceso al [EngineContext](Engine/Include/Core/EngineContext.h). La fábrica conserva las escenas y `SceneManager` solicita sus transiciones.
 
-Un programa puede alojar el motor en su propia ventana a través de [EngineHost](Engine/Include/Core/EngineHost.h): decide el rectángulo donde se ve el juego (o una textura), qué eventos le llegan, cuándo tiene el foco y si avanza, se pausa, da un paso o se detiene. Es lo que usará el editor. Sin anfitrión, como en el ejecutable de cada proyecto, el motor se comporta igual que siempre.
+Un programa puede alojar el motor en su propia ventana a través de [EngineHost](Engine/Include/Core/EngineHost.h): decide el rectángulo donde se ve el juego (o una textura), qué eventos le llegan, cuándo tiene el foco y si avanza, se pausa, da un paso o se detiene. Es lo que hace la Vista de juego del editor. Sin anfitrión, como en el ejecutable de cada proyecto, el motor se comporta igual que siempre.
+
+Un proyecto añade paneles propios a su editor desde su `CMakeLists.txt`. Cada panel deriva de [EditorPanel](Tools/Editor/Include/Editor/EditorPanel.h), y una función del proyecto los registra con `app.AddPanel(...)`. El juego no enlaza esas fuentes:
+
+```cmake
+ae_add_project(MiJuego
+  EDITOR_SOURCES Editor/MiPanel.cpp
+  EDITOR_REGISTER RegistrarMisPaneles   # void RegistrarMisPaneles(AeEditor::EditorApp &app)
+)
+```
 
 ```mermaid
 flowchart LR
