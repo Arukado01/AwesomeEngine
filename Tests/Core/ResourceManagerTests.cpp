@@ -138,5 +138,34 @@ int main() {
     EXPECT_TRUE(resources.FetchSound("click.wav") == buffer.get());
   }
 
+  // 5. Lo cargado, para las herramientas (4C.8): solo lo que entró en la caché, ordenado y sin cargar nada al consultar.
+  {
+    TestSupport::TempWorkspace workspace("ae_resource_tests");
+    const fs::path content = workspace.Content();
+    fs::create_directories(content / "Textures" / "Isla");
+    fs::create_directories(content / "Sounds");
+    fs::create_directories(content / "Fonts");
+    ResourceManager resources;
+    EXPECT_TRUE(resources.Loaded().textures.empty() && resources.Loaded().sounds.empty() && resources.Loaded().fonts.empty());
+
+    WriteValidPng(content / "Textures" / "zeta.png", {1, 1});
+    WriteValidPng(content / "Textures" / "Isla" / "mar.png", {1, 1});
+    WriteGarbage(content / "Textures" / "rota.png");
+    WriteValidWav(content / "Sounds" / "click.wav");
+    CopyTestFont(content / "Fonts" / "ui.otf");
+    EXPECT_TRUE(resources.FetchTexture("zeta.png") != nullptr);
+    EXPECT_TRUE(resources.FetchTexture("Isla/mar.png") != nullptr);
+    EXPECT_TRUE(resources.FetchTexture("rota.png") == nullptr); // un fallo no entra en la lista
+    EXPECT_TRUE(resources.FetchTexture("falta.png") == nullptr);
+    EXPECT_TRUE(resources.AcquireSound("click.wav") != nullptr);
+    EXPECT_TRUE(resources.FetchFont("ui.otf") != nullptr);
+    EXPECT_FALSE(resources.FetchMusic("tema.ogg").has_value()); // las músicas no se guardan, tampoco las que fallan
+
+    const LoadedResources loaded = resources.Loaded();
+    EXPECT_TRUE(loaded.textures == std::vector<std::string>({"Isla/mar.png", "zeta.png"}));
+    EXPECT_TRUE(loaded.sounds == std::vector<std::string>({"click.wav"}));
+    EXPECT_TRUE(loaded.fonts == std::vector<std::string>({"ui.otf"}));
+  }
+
   return TestSupport::Result();
 }

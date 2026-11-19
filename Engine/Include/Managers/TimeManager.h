@@ -20,6 +20,7 @@ public:
   /* Devuelve el tiempo transcurrido desde la creación del gestor, incluso durante la pausa. */
   sf::Time GetRealTime() const;
   void SetPaused(bool paused);
+  bool IsPaused() const; // el reloj de juego está parado: pausa, foco o reproducción del anfitrión (para las herramientas)
   /* El temporizador debe dejar de usarse antes de destruir este gestor. */
   Cooldown CreateCooldown(float duration, TimeDomain domain = TimeDomain::Game) const;
 

@@ -1,5 +1,6 @@
 #include "Managers/AnimationManager.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -189,4 +190,23 @@ void AnimationManager::Clear() {
 /* Cuenta los animadores que todavía están registrados. */
 std::size_t AnimationManager::Count() const {
   return clearPending_ ? 0 : animators_.size() - pendingRemovals_.size();
+}
+
+// Los mismos que cuenta Count: un retiro aplazado por un evento ya no se muestra.
+std::vector<AnimationInfo> AnimationManager::Snapshot() const {
+  std::vector<AnimationInfo> list;
+  if (clearPending_) {
+    return list;
+  }
+  list.reserve(animators_.size());
+  for (const auto &[handle, entry] : animators_) {
+    if (pendingRemovals_.contains(handle)) {
+      continue;
+    }
+    const SpriteAnimator &animator = entry.animator;
+    list.push_back({handle, entry.group, entry.clip, animator.CurrentFrame(entry.clip.frameCount), entry.speed, animator.GetMode(),
+                    animator.IsPlaying(), animator.IsFinished(), pausedGroups_.contains(entry.group)});
+  }
+  std::ranges::sort(list, {}, &AnimationInfo::handle); // el mapa no tiene orden: así la lista no salta entre frames
+  return list;
 }

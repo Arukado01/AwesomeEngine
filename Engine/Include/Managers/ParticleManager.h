@@ -45,4 +45,5 @@ public:
   void Render(RenderManager &renderer) const;
   void Clear();
   std::size_t Count() const;
+  std::size_t Capacity() const { return maximumParticles_; } // cupo: Emit y EmitBurst no pasan de aquí
 };

@@ -3,14 +3,16 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <initializer_list>
+#include <iterator>
 #include <string>
 #include <string_view>
 
 namespace {
-  // Algún diagnóstico contiene todos los fragmentos: archivo, campo y causa.
-  bool HasIssue(std::initializer_list<std::string_view> parts) {
-    for (const std::string &issue : gConfig.issues) {
+  // Algún diagnóstico de config contiene todos los fragmentos: archivo, campo y causa.
+  bool HasIssue(const EngineConfig &config, std::initializer_list<std::string_view> parts) {
+    for (const std::string &issue : config.issues) {
       bool all = true;
       for (const std::string_view part : parts) {
         all = all && issue.find(part) != std::string::npos;
@@ -20,6 +22,15 @@ namespace {
       }
     }
     return false;
+  }
+
+  // Lo mismo sobre la configuración que leyó el motor al arrancar.
+  bool HasIssue(std::initializer_list<std::string_view> parts) { return HasIssue(gConfig, parts); }
+
+  // El archivo entero, tal cual: lo que una herramienta le pasaría a EngineConfig::Parse.
+  std::string ReadText(const char *path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
   }
 
   // Los valores por defecto son los de Content/Config.json.
@@ -80,6 +91,29 @@ int main() {
       EXPECT_TRUE(gConfig.games[1].title == "Game B");
       EXPECT_TRUE(gConfig.games[1].controls == "B controls");
     }
+
+    // Parse (4C.8): el mismo archivo da lo mismo que leyó el motor, sin los juegos generados y sin tocar gConfig.
+    const EngineConfig same = EngineConfig::Parse(ReadText("Content/Config.json"));
+    EXPECT_TRUE(same.issues.empty());
+    EXPECT_TRUE(same.windowTitle == gConfig.windowTitle && same.windowSize == gConfig.windowSize);
+    EXPECT_TRUE(same.frameRateLimit == gConfig.frameRateLimit && same.backgroundColor == gConfig.backgroundColor);
+    EXPECT_TRUE(same.games.size() == 2 && same.configuredGames == 2);
+
+    // Un valor inválido escrito por una herramienta: archivo, campo y causa, y el resto se lee igual.
+    const EngineConfig volume = EngineConfig::Parse(R"({"windowTitle": "Otro", "windowSize": [640, 480], "disableSfmlLogs": true,
+      "maximumDeltaTime": 0.03, "globalVolume": 150, "backgroundColor": [1, 2, 3], "cursorSpeed": 800, "joystickDeadzone": 0.1})");
+    EXPECT_TRUE(volume.issues.size() == 1);
+    EXPECT_TRUE(HasIssue(volume, {"Content/Config.json", "'globalVolume'", "between 0 and 100", "150"}));
+    EXPECT_NEAR(volume.globalVolume, 100, 0.001);
+    EXPECT_TRUE(volume.windowTitle == "Otro" && volume.windowSize == sf::Vector2f(640.f, 480.f));
+    EXPECT_TRUE(volume.games.empty() && volume.configuredGames == 0);
+
+    // Texto cortado y campos que faltan: los mismos diagnósticos que al arrancar.
+    const EngineConfig broken = EngineConfig::Parse("{\"windowTitle\": ");
+    EXPECT_TRUE(broken.issues.size() == 1 && HasIssue(broken, {"Content/Config.json", "invalid JSON"}));
+    const EngineConfig empty = EngineConfig::Parse("{}");
+    EXPECT_TRUE(HasIssue(empty, {"'joystickDeadzone'", "is missing"}) && HasIssue(empty, {"'windowTitle'", "is missing"}));
+    EXPECT_TRUE(gConfig.issues.empty() && gConfig.windowTitle == "Fixture"); // gConfig sigue siendo el del arranque
   } else if (mode == "minimal") {
     // Las entradas opcionales ausentes no son un error.
     EXPECT_TRUE(gConfig.frameRateLimit == 120);

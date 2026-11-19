@@ -5,6 +5,28 @@
 /* Crea un grupo que la escena puede usar para controlar sus fuentes de audio. */
 AudioGroup AudioManager::CreateGroup() const { return AudioGroup(mixer_); }
 
+// Los grupos cerrados se saltan sin retirarlos de la lista: una consulta no cambia nada.
+AudioStats AudioManager::Stats() const {
+  AudioStats stats;
+  for (const auto &weakGroup : mixer_->groups) {
+    const auto group = weakGroup.lock();
+    if (!group) {
+      continue;
+    }
+    ++stats.groups;
+    for (const auto &entry : group->sources) {
+      ++stats.sources;
+      const sf::SoundSource::Status status = entry.source->getStatus();
+      if (status == sf::SoundSource::Status::Playing) {
+        ++stats.playing;
+      } else if (status == sf::SoundSource::Status::Paused) {
+        ++stats.paused;
+      }
+    }
+  }
+  return stats;
+}
+
 /* Ajusta una categoría en todos los grupos, respetando el volumen propio de cada sonido. */
 void AudioManager::SetChannelVolume(AudioChannel channel, float volume) {
   const float clamped = std::clamp(volume, 0.f, 100.f);

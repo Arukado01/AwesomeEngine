@@ -150,6 +150,13 @@ void InputManager::SetPaused(bool paused) {
   }
 }
 
+// Copia ordenada por acción: el mapa no tiene orden y la lista de una herramienta no debe saltar entre frames.
+std::vector<std::pair<int, Input::Binding>> InputManager::Bindings() const {
+  std::vector<std::pair<int, Input::Binding>> list(bindings_.begin(), bindings_.end());
+  std::ranges::stable_sort(list, {}, &std::pair<int, Input::Binding>::first);
+  return list;
+}
+
 // Una acción está pulsada si cualquiera de sus bindings lo está.
 bool InputManager::IsDown(int action) const {
   const auto [first, last] = bindings_.equal_range(action);
