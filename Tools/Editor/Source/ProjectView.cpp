@@ -466,6 +466,7 @@ namespace AeEditor {
       result.ok = true;
     } catch (const AeProject::Failure &failure) {
       result.message = Describe(failure);
+      result.retry = failure.Kind() == AeProject::FailureKind::Conflict;
     } catch (const std::exception &cause) {
       result.message = cause.what();
     }

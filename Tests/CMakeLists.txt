@@ -915,6 +915,23 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
+        # Detalles mientras otro escritor cambia la raíz (ED-09, 4C.8): lo escrito sin guardar sobrevive y se guardan los dos cambios.
+        # El conflicto de 05 §6 se provoca con add-part en otro hilo, parado con el bloqueo de autoría tomado.
+        ae_editor_test(details DetailsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_details_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        )
+        set_tests_properties(editor.details PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
         # Eliminar sin perder nada con ventana (ED-04): limpiar, eliminar con sus guardas, quitar de la lista, y retirar y
         # restaurar un juego desde Detalles y el Explorador. Con AE_TEST_RECYCLE_BIN=1, también la papelera de Windows.
         ae_editor_test(root_actions RootActionsTests.cpp
