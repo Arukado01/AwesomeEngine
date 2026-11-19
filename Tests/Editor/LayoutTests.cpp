@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <string>
 #include <utility>
@@ -68,6 +69,7 @@ namespace {
     ImVec2 hostSize;
     bool reset = false;
     int defaultsBuilt = 0; // veces que hizo falta construir la distribución predeterminada
+    std::function<void()> afterPanels; // se ejecuta una vez en el próximo frame, tras los paneles, como lo que EditorApp hace al dibujarlos
 
     explicit HeadlessEditor(ImVec2 display = ImVec2(1280.f, 720.f)) {
       ImGui::CreateContext();
@@ -128,6 +130,9 @@ namespace {
           ImGui::Begin(panel.window);
           ImGui::TextUnformatted("contenido");
           ImGui::End();
+        }
+        if (afterPanels) {
+          std::exchange(afterPanels, nullptr)();
         }
         ImGui::Render(); // cierra el frame; nadie dibuja el resultado
       }
@@ -487,6 +492,21 @@ int main() {
     editor.Frames(4);
     const Placement loose = editor.Where("loose");
     EXPECT_TRUE(loose.handleMin.x < 200.f && loose.handleMin.y < 150.f && loose.handleMax.x > 0.f && loose.handleMax.y > 0.f); // su título se puede agarrar
+  }
+
+  // Poner un panel al frente de su zona funciona aunque el foco lo tenga otro de la misma zona (4C.8).
+  // Dear ImGui vuelve a elegir la pestaña de la ventana con el foco, así que el foco pasa al panel pedido.
+  {
+    HeadlessEditor editor;
+    editor.panels.push_back({"Tiempo###time", DockSlot::Right});
+    editor.Frames(4);
+    EXPECT_TRUE(editor.Where("time").node == editor.Where("details").node && editor.Where("details").node != 0);
+    editor.afterPanels = [] { ImGui::SetWindowFocus("Detalles###details"); }; // un clic dentro de Detalles
+    editor.Frames(3);
+    EXPECT_TRUE(AeEditor::DockLayout::TabSelected("Detalles###details"));
+    editor.afterPanels = [] { AeEditor::DockLayout::SelectTab("Tiempo###time"); };
+    editor.Frames(3);
+    EXPECT_TRUE(AeEditor::DockLayout::TabSelected("Tiempo###time") && !AeEditor::DockLayout::TabSelected("Detalles###details"));
   }
 
   // Una ventana que Dear ImGui no conoce no tiene sitio que describir.
