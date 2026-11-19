@@ -14,6 +14,7 @@
 #include "Editor/ProjectView.h"
 #include "Editor/RootActions.h"
 #include "Editor/RootEditors.h"
+#include "Editor/SystemViews.h"
 #include "Editor/UiProbe.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -62,6 +63,7 @@ namespace AeEditor {
     std::filesystem::path samplesManifest; // si no está vacío, sustituye al manifiesto de muestras del motor (pruebas)
     std::function<void(SampleSettings &)> adjustSamples; // si existe, retoca cada descarga de muestras (simulador, PATH)
     std::function<void(const std::optional<ScreenRect> &)> confineCursor; // si existe, sustituye a encerrar el ratón del sistema
+    std::function<void(const std::string &)> copyText; // si existe, sustituye al portapapeles del sistema: el del usuario no se toca
   };
 
   // Ventana del editor: barra de menús, área de acoplamiento con sus paneles, distribuciones y barra de estado.
@@ -117,6 +119,9 @@ namespace AeEditor {
 
     sf::Clock frameClock_;
     float frameMs_ = 0.f; // tiempo de frame suavizado, para la barra de estado
+    FrameStats editorFrames_; // cada frame del editor, para el panel Rendimiento (4C.8)
+    FrameStats gameCost_; // lo que tardan Update y Compose del juego en cada frame
+    bool frameMeasured_ = false; // el primer frame incluye el arranque: no cuenta
     sf::Vector2u normalSize_; // último tamaño de la ventana sin maximizar: el que se guarda en la sesión
     sf::Clock sessionClock_; // tiempo desde el último guardado de la sesión
     bool sessionDirty_ = false; // algo de la sesión cambió y todavía no se guardó
@@ -227,6 +232,10 @@ namespace AeEditor {
     bool GameFocused() const { return gameInput_.Focused(); }
     bool ViewMaximized() const { return viewMaximized_; }
     void ChooseScene(const std::string &scene); // selector de juego: un juego de la raíz o «Menu»
+    const FrameStats &EditorFrames() const { return editorFrames_; } // panel Rendimiento: desde el arranque o desde ResetPerformance
+    const FrameStats &GameCost() const { return gameCost_; }
+    void ResetPerformance();
+    std::string Diagnostic() const; // lo que copia «Copiar diagnóstico»: motor, raíz, escena, superficie, render y tiempos
     // El panel dice dónde dibujó la imagen (coordenadas de Dear ImGui) y si tiene el ratón encima; de ahí sale la superficie.
     void ReportViewArea(const ImGuiViewport &viewport, ImVec2 min, ImVec2 size, bool hovered);
     // Editores de raíz en su propio proceso (4C.7).
@@ -259,6 +268,8 @@ namespace AeEditor {
     void BuildInterface();
     void DrawMenuBar();
     float DrawPlayBar(); // Jugar, Pausa, Paso, Detener y el selector de juego, bajo la barra de menús; devuelve su alto
+    void DrawViewMenu(); // en la barra de reproducción: política de render, captura y diagnóstico (4C.8)
+    void CopyText(const std::string &text); // al portapapeles por el motor, o a la prueba si lo sustituye
     void DrawMaximizedView(float top, float statusHeight); // la vista ocupando todo el área de acoplamiento
     void DrawDockSpace(float top, float statusHeight);
     void StartGame(); // crea el motor de la raíz y su vista; un fallo se dice en la Consola y el editor sigue
