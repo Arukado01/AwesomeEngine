@@ -2,9 +2,11 @@
 
 #include "Editor/MonitorLayout.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 // Lo poco que el editor pide al sistema operativo y que ni la biblioteca estándar ni SFML ofrecen. Privado del editor.
 namespace AeEditor::Platform {
@@ -19,6 +21,16 @@ namespace AeEditor::Platform {
   void ConfineCursor(const std::optional<ScreenRect> &area); // encierra el ratón del sistema en ese rectángulo; sin valor, lo suelta
   std::filesystem::path DocumentsFolder(); // Documentos del usuario; vacía si el sistema no la da
   bool IsLink(const std::filesystem::path &path); // enlace simbólico o punto de montaje (unión de Windows): no se sigue
+  // Una entrada de una carpeta, leída de una vez con su tipo, su tamaño y su última escritura.
+  struct FolderEntry {
+    std::filesystem::path name;
+    bool directory = false;
+    bool link = false; // enlace simbólico o punto de montaje: no se entra en él
+    std::uintmax_t size = 0;
+    long long written = 0; // última escritura, en unidades del sistema: solo sirve para comparar
+  };
+  // Lo que hay en una carpeta con una sola lectura del sistema por carpeta; vacía si no se puede leer.
+  std::vector<FolderEntry> ListFolder(const std::filesystem::path &folder);
   // Abre un archivo en el editor de código. command vacío: la aplicación que el sistema asocia al archivo. Si no, se
   // sustituyen {file} y {line} (sin {file}, la ruta va al final, entre comillas). false si no se pudo lanzar.
   bool OpenInEditor(const std::string &command, const std::filesystem::path &file, int line);

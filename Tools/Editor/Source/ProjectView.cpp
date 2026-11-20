@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <compare>
 #include <fstream>
 #include <map>
 #include <set>
@@ -49,29 +50,33 @@ namespace AeEditor {
       return false;
     }
 
+    struct ListedFile {
+      std::string path; // relativa a la raíz, con '/'
+      std::uintmax_t size = 0;
+      long long written = 0; // última escritura, en unidades del sistema: solo sirve para comparar
+      auto operator<=>(const ListedFile &) const = default;
+    };
+
     struct Listing {
-      std::vector<std::pair<std::string, std::uintmax_t>> files; // ruta relativa con '/', y tamaño
+      std::vector<ListedFile> files;
       std::vector<std::string> links;
     };
 
     // Recorre una carpeta sin seguir enlaces ni puntos de montaje: se anotan y no se entra en ellos.
+    // Cada carpeta se lee de una vez con su tipo, tamaño y fecha: el editor repite este recorrido cada dos segundos.
     void Walk(const fs::path &root, const fs::path &folder, Listing &listing) {
-      std::error_code error;
-      for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
-        const fs::path &path = it->path();
+      for (const Platform::FolderEntry &entry : Platform::ListFolder(folder)) {
+        const fs::path path = folder / entry.name;
         const fs::path relative = path.lexically_relative(root);
         if (Skipped(relative)) {
           continue;
         }
-        std::error_code status;
-        if (it->is_symlink(status) || Platform::IsLink(path)) {
+        if (entry.link) {
           listing.links.push_back(Utf8(relative));
-          continue;
-        }
-        if (it->is_directory(status)) {
+        } else if (entry.directory) {
           Walk(root, path, listing);
-        } else if (it->is_regular_file(status)) {
-          listing.files.emplace_back(Utf8(relative), it->file_size(status));
+        } else {
+          listing.files.push_back({Utf8(relative), entry.size, entry.written});
         }
       }
     }
@@ -162,9 +167,9 @@ namespace AeEditor {
     std::vector<std::string> GameSources(const AeProject::Descriptor &game, const Listing &listing) {
       const AeProject::SourcePaths sources = AeProject::PathsFor(game.id);
       std::vector<std::string> files = {sources.config, sources.types, sources.header, sources.source};
-      for (const auto &[path, size] : listing.files) {
-        if (StartsWith(path, "Games/Include/" + game.id + "/") || StartsWith(path, "Games/Source/" + game.id + "/")) {
-          files.push_back(path);
+      for (const ListedFile &file : listing.files) {
+        if (StartsWith(file.path, "Games/Include/" + game.id + "/") || StartsWith(file.path, "Games/Source/" + game.id + "/")) {
+          files.push_back(file.path);
         }
       }
       return files;
@@ -252,7 +257,9 @@ namespace AeEditor {
       index[game.id] = tree.games.size();
       tree.games.push_back({game.id, game.menu.title, game.menu.visible, {}});
     }
-    for (const auto &[path, size] : listing.files) {
+    for (const ListedFile &file : listing.files) {
+      const std::string &path = file.path;
+      const std::uintmax_t size = file.size;
       tree.onDisk.push_back(path);
       bool placed = false;
       const Owner owner = OwnerOf(path, games);
@@ -278,8 +285,8 @@ namespace AeEditor {
     if (!engineContent.empty()) {
       Listing engine;
       Walk(engineContent, engineContent, engine);
-      for (const auto &[path, size] : engine.files) {
-        tree.engineBase.push_back(path);
+      for (const ListedFile &file : engine.files) {
+        tree.engineBase.push_back(file.path);
       }
       std::ranges::sort(tree.engineBase);
     }
@@ -306,7 +313,9 @@ namespace AeEditor {
       }
     }
     std::vector<AssetEntry> assets;
-    for (const auto &[path, size] : listing.files) {
+    for (const ListedFile &file : listing.files) {
+      const std::string &path = file.path;
+      const std::uintmax_t size = file.size;
       if (!IsAsset(path)) {
         continue;
       }
@@ -538,10 +547,8 @@ namespace AeEditor {
     Listing listing;
     Walk(root_, root_, listing);
     std::string print;
-    for (const auto &[path, size] : listing.files) {
-      std::error_code error;
-      const auto stamp = fs::last_write_time(root_ / AeProject::Text::PathFromUtf8(path), error).time_since_epoch().count();
-      print += path + '|' + std::to_string(size) + '|' + std::to_string(stamp) + '\n';
+    for (const ListedFile &file : listing.files) {
+      print += file.path + '|' + std::to_string(file.size) + '|' + std::to_string(file.written) + '\n';
     }
     for (const std::string &link : listing.links) {
       print += link + "|link\n";
