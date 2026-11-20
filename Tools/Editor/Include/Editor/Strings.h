@@ -479,6 +479,28 @@
   X(VIEW_POLICY_HELP, "La política de render de la escena: vuelve a la suya al cambiar de escena.")   \
   X(VIEW_SCREENSHOT, "Capturar la imagen (F12)")                                                      \
   X(VIEW_DIAGNOSTIC, "Copiar diagnóstico")                                                            \
+  /* Ajustes del proyecto (4C.8) */                                                                   \
+  X(SETTINGS_WINDOW_TITLE, "Título de la ventana")                                                    \
+  X(SETTINGS_WINDOW_SIZE, "Tamaño de diseño")                                                         \
+  X(SETTINGS_FRAME_LIMIT, "Límite de frames (0: sin límite)")                                         \
+  X(SETTINGS_SFML_LOGS, "Silenciar los mensajes de SFML")                                             \
+  X(SETTINGS_MAX_DELTA, "Delta máximo (s)")                                                           \
+  X(SETTINGS_VOLUME, "Volumen global")                                                                \
+  X(SETTINGS_BACKGROUND, "Fondo")                                                                     \
+  X(SETTINGS_CURSOR_SIZE, "Tamaño del cursor")                                                        \
+  X(SETTINGS_CURSOR_SPEED, "Velocidad del cursor con el mando")                                       \
+  X(SETTINGS_DEADZONE, "Zona muerta del mando")                                                       \
+  X(SETTINGS_ISSUES, "Problemas: el motor usaría el valor por defecto")                               \
+  X(SETTINGS_SAVE, "Guardar")                                                                         \
+  X(SETTINGS_RELOAD, "Volver a leer")                                                                 \
+  X(SETTINGS_OPEN_FILE, "Abrir en el editor de código")                                               \
+  X(SETTINGS_SAVED, "Content/Config.json se guardó.")                                                 \
+  X(SETTINGS_FIX_TO_SAVE, "Corrige los problemas en rojo para guardar; los amarillos ya estaban en el archivo.") \
+  X(SETTINGS_CHANGED_OUTSIDE, "Content/Config.json cambió fuera del editor desde que se leyó, y no se pisa. «Volver a leer» trae el del disco; tus cambios de aquí se pierden.") \
+  X(SETTINGS_CANNOT_READ, "No se puede editar aquí: %s")                                              \
+  X(SETTINGS_HELP, "Se aplica cuando el juego vuelve a arrancar: «Compilar y reabrir» lo lleva a la vista de juego y «Jugar en ventana aparte», a su ventana.") \
+  X(SETTINGS_RUNNING, "Lo que leyó el motor al arrancar este editor")                                 \
+  X(SETTINGS_RUNNING_OK, "Sin problemas.")                                                            \
   /* Catálogo */                                                                                      \
   X(PANEL_CATALOG, "Catálogo")                                                                        \
   X(CATALOG_HEADER, "Catálogo v%d: %s")                                                               \

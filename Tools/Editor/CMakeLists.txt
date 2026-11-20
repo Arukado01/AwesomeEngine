@@ -55,6 +55,7 @@ add_library(awesome_engine_editor STATIC
     Source/RootActions.cpp
     Source/RootEditor.cpp
     Source/RootEditors.cpp
+    Source/ProjectSettings.cpp
     Source/ProjectWindow.cpp
     Source/RootStatus.cpp
     Source/Samples.cpp
@@ -67,6 +68,7 @@ add_library(awesome_engine_editor STATIC
     Source/Panels/ConsolePanel.cpp
     Source/Panels/GamePanel.cpp
     Source/Panels/PreferencesPanel.cpp
+    Source/Panels/ProjectSettingsPanel.cpp
     Source/Panels/RootPanels.cpp
     Source/Panels/SystemPanels.cpp
 )

@@ -5,6 +5,7 @@
 #include "Editor/BuildInfo.h"
 #include "Editor/DockLayout.h"
 #include "Editor/Panels/GamePanel.h"
+#include "Editor/Panels/ProjectSettingsPanel.h"
 #include "Editor/RootEditor.h"
 #include "Editor/Strings.h"
 #include "Platform.h"
@@ -1147,7 +1148,15 @@ namespace AeEditor {
 
     if (BeginMenu(Strings::MENU_PROJECT, "menu.project")) {
       soon(Strings::PROJECT_SHOW_IN_FOLDER);
-      soon(Strings::PROJECT_SETTINGS);
+      // Content/Config.json de la raíz abierta (4C.8): el panel trabaja sobre el archivo, con juego o sin él.
+      if (ImGui::MenuItem(Strings::PROJECT_SETTINGS, nullptr, IsPanelOpen(PROJECT_SETTINGS_PANEL), view_.IsOpen() && FindPanel(PROJECT_SETTINGS_PANEL) != nullptr)) {
+        if (IsPanelOpen(PROJECT_SETTINGS_PANEL)) {
+          SetPanelOpen(PROJECT_SETTINGS_PANEL, false);
+        } else {
+          ShowPanel(PROJECT_SETTINGS_PANEL);
+        }
+      }
+      probe_.MarkLastItem("menu.project.settings");
       ImGui::EndMenu();
     }
 
