@@ -38,6 +38,7 @@ namespace AeEditor {
     constexpr float SESSION_SAVE_SECONDS = 2.f; // la sesión se guarda como mucho una vez en este tiempo, y al salir
     constexpr int BACKGROUND_FRAME_MS = 40; // pausa por frame mientras el editor no tiene el foco ni el ratón encima
     constexpr int HIDDEN_FRAME_MS = 16; // duración mínima de un frame con la principal oculta y el gestor a la vista
+    constexpr int MIN_FRAME_MS = 4; // tope de unos 250 frames por segundo, por si la composición del escritorio no espera
 
     constexpr const char *TITLE_FONT = "Content/Fonts/Relidux.otf";
     constexpr const char *CONTENT_FONT = "EditorAssets/Fonts/Roboto-Medium.ttf";
@@ -359,6 +360,13 @@ namespace AeEditor {
       }
     } else if (minimized) {
       sf::sleep(sf::milliseconds(20)); // sin nada que presentar, la sincronización vertical no frena el bucle
+    } else if (presentPacing_) {
+      // Espera a la composición del escritorio, durmiendo. Si no la hay (un escritorio remoto) o vuelve enseguida, pone un tope.
+      const sf::Time floor = sf::milliseconds(Platform::WaitForPresent() ? MIN_FRAME_MS : HIDDEN_FRAME_MS);
+      const sf::Time spent = frameStart.getElapsedTime();
+      if (spent < floor) {
+        sf::sleep(floor - spent);
+      }
     }
     return running_;
   }
@@ -481,7 +489,10 @@ namespace AeEditor {
       return;
     }
     window_.setMinimumSize(MINIMUM_WINDOW);
-    window_.setVerticalSyncEnabled(options_.verticalSync);
+    // Con la sincronización vertical del controlador, el de NVIDIA espera a la pantalla dando vueltas: un núcleo entero (H-30).
+    // Donde hay compositor, el editor la desactiva y espera él a la composición del escritorio, que duerme; si no, la del controlador.
+    presentPacing_ = options_.verticalSync && Platform::WaitForPresent();
+    window_.setVerticalSyncEnabled(options_.verticalSync && !presentPacing_);
     window_.setKeyRepeatEnabled(true); // los campos de texto del editor repiten al mantener una tecla
     if (options_.windowPosition) {
       window_.setPosition(*options_.windowPosition);
