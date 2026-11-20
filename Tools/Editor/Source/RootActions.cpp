@@ -14,6 +14,7 @@
 #include <cwctype>
 #include <map>
 #include <system_error>
+#include <utility>
 
 namespace AeEditor {
   namespace {
@@ -129,20 +130,27 @@ namespace AeEditor {
   std::vector<std::string> PlayerFiles(const std::filesystem::path &root) {
     std::vector<std::string> files;
     const fs::path build = root / "Build";
-    const fs::path content = build / "Content";
-    if (Platform::IsLink(build) || Platform::IsLink(content)) {
+    if (Platform::IsLink(build)) {
       return files;
     }
-    std::error_code ec;
-    for (fs::directory_iterator it(content, ec), end; !ec && it != end; it.increment(ec)) {
-      std::error_code status;
-      const std::string name = Utf8(it->path().filename());
-      if (!Platform::IsLink(it->path()) && it->is_regular_file(status) && name.starts_with("Save")) {
-        files.push_back("Content/" + name); // Save.json y lo que SaveManager deja junto a él
+    // Dos carpetas de ejecución, cada una con su Content/: la del juego (Build) y la del editor de la raíz (Build/Editor, 4C.7).
+    const std::pair<fs::path, std::string> runs[] = {{build, "Content/"}, {build / "Editor", "Editor/Content/"}};
+    for (const auto &[run, prefix] : runs) {
+      const fs::path content = run / "Content";
+      if (Platform::IsLink(run) || Platform::IsLink(content)) {
+        continue;
       }
-    }
-    for (const char *folder : {"Slots", "Screenshots"}) {
-      Files(build, content / folder, files);
+      std::error_code ec;
+      for (fs::directory_iterator it(content, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code status;
+        const std::string name = Utf8(it->path().filename());
+        if (!Platform::IsLink(it->path()) && it->is_regular_file(status) && name.starts_with("Save")) {
+          files.push_back(prefix + name); // Save.json y lo que SaveManager deja junto a él
+        }
+      }
+      for (const char *folder : {"Slots", "Screenshots"}) {
+        Files(build, content / folder, files);
+      }
     }
     std::ranges::sort(files);
     return files;
