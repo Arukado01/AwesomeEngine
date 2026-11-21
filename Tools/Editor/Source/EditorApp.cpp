@@ -1248,7 +1248,9 @@ namespace AeEditor {
     ImGui::DockSpace(dockspace_, ImVec2(0.f, 0.f), ImGuiDockNodeFlags_None);
     // El centro es el de la vista de juego en el editor de una raíz: mientras no haya nada acoplado ahí, el área lo dice.
     ImGui::PushFont(contentFont_);
-    if (currentRoot_) {
+    if (currentRoot_ && !game_) {
+      DrawRootEditorOffer();
+    } else if (currentRoot_) {
       char hint[512];
       std::snprintf(hint, sizeof(hint), Strings::STATUS_PROJECT, currentRoot_->name.c_str());
       DockLayout::DrawCentralHint(dockspace_, hint);
@@ -1256,6 +1258,51 @@ namespace AeEditor {
       DockLayout::DrawCentralHint(dockspace_, Strings::STATUS_NO_PROJECT);
     }
     ImGui::PopFont();
+    ImGui::End();
+  }
+
+  void EditorApp::DrawRootEditorOffer() {
+    // Con «Compilar» o «Jugar» del gestor, la raíz se abre en esta ventana, que no tiene su juego (4C.9, recorrido de ED-10).
+    // El centro vacío dice dónde se juega y ofrece abrir su editor, como «Abrir» en el gestor.
+    // Mientras se arrastra un panel, la casilla central de acoplamiento queda libre.
+    // Sin varias ventanas, el gestor se dibuja dentro de esta: el aviso se pintaría encima de él.
+    const DockLayout::Central central = DockLayout::DescribeCentral(dockspace_);
+    if (!central.exists || !central.empty || DockLayout::Dragging() || (projectsOpen_ && !Viewports::Active())) {
+      return;
+    }
+    char text[512];
+    std::snprintf(text, sizeof(text), Strings::CENTER_ROOT_GAME, currentRoot_->name.c_str());
+    char label[256];
+    std::snprintf(label, sizeof(label), Strings::CENTER_OPEN_ROOT_EDITOR, currentRoot_->name.c_str());
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const ImVec2 textSize = ImGui::CalcTextSize(text);
+    const float buttonWidth = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.f;
+    const ImVec2 size(std::max(textSize.x, buttonWidth) + style.WindowPadding.x * 2.f,
+                      textSize.y + style.ItemSpacing.y + ImGui::GetFrameHeight() + style.WindowPadding.y * 2.f);
+    const float width = central.max.x - central.min.x;
+    const float height = central.max.y - central.min.y;
+    if (width < size.x || height < size.y * 2.f) {
+      return; // sin sitio: mejor nada que un texto cortado
+    }
+    // Una ventana propia, sin marco ni fondo, encima del área vacía: el fondo del área de acoplamiento no recibe el ratón.
+    // Sin NoBringToFrontOnFocus: con ella, Dear ImGui la crea detrás de todas, debajo de ese fondo, y no se vería.
+    ImGui::SetNextWindowPos(ImVec2(std::floor(central.min.x + (width - size.x) * 0.5f), std::floor(central.min.y + (height - size.y) * 0.5f)));
+    ImGui::SetNextWindowSize(size);
+    ImGui::SetNextWindowViewport(ImGui::GetMainViewport()->ID);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking |
+                                   ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoFocusOnAppearing;
+    if (ImGui::Begin("##AeRootEditorOffer", nullptr, flags)) {
+      ImGui::SetCursorPosX(std::floor((size.x - textSize.x) * 0.5f));
+      ImGui::TextDisabled("%s", text);
+      ImGui::SetCursorPosX(std::floor((size.x - buttonWidth) * 0.5f));
+      ImGui::BeginDisabled(rootEditors_.Busy());
+      if (ImGui::Button(label)) {
+        OpenRootEditor(currentRoot_->path); // lo compila si hace falta y lo abre en su propia ventana
+        OpenProjects(false); // el gestor enseña la preparación del editor y cómo cancelarla
+      }
+      ImGui::EndDisabled();
+      probe_.MarkLastItem("center.open_root_editor");
+    }
     ImGui::End();
   }
 

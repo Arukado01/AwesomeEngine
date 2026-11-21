@@ -196,6 +196,37 @@ int main() {
     EXPECT_TRUE(app.IsPanelOpen("catalog") && app.Probe().Find("catalog.profile.minimal@1").has_value() &&
                 app.Probe().Find("catalog.module.save-json").has_value());
     session.Capture("05-panel-catalogo");
+
+    // 4b. Una raíz abierta en la ventana del gestor, como con su «Compilar», no tiene su juego (4C.9, recorrido de ED-10).
+    // El centro dice dónde se juega, y su botón enseña el gestor y abre el editor de la raíz, como «Abrir».
+    if (!own) {
+      EXPECT_TRUE(session.Click("projects.open_empty")); // sin varias ventanas, el gestor está dentro de la principal y tapa su centro
+    }
+    app.OpenRoot(created);
+    session.Frames(4);
+    const std::optional<AeEditor::UiRect> offer = app.Probe().Find("center.open_root_editor");
+    EXPECT_TRUE(app.CurrentRoot().has_value() && !app.ProjectsOpen() && offer.has_value());
+    session.Capture("06-raiz-en-la-ventana-general");
+    // Mientras se arrastra un panel, el aviso no tapa la casilla central de acoplamiento: la Consola se acopla en el centro.
+    if (offer) {
+      const ImVec2 middle = offer->Center();
+      bool hiddenWhileDragging = true;
+      session.Drag(Handle(session.Where("console")), [middle] { return middle; },
+                   [&app, &hiddenWhileDragging](ImVec2) { hiddenWhileDragging = hiddenWhileDragging && !app.Probe().Find("center.open_root_editor").has_value(); });
+      session.Frames(4);
+      EXPECT_TRUE(hiddenWhileDragging && session.Where("console").docked && !app.Probe().Find("center.open_root_editor").has_value());
+    }
+    session.Run([&app] { app.ResetLayout(); }, 8); // la Consola vuelve abajo y el centro queda vacío otra vez
+    fs::remove(editorFolder / "quit.flag"); // el editor simulado anterior se cerró con ella: si siguiera, el nuevo se cerraría al abrir
+    fs::remove(editorFolder / "launches.txt");
+    EXPECT_TRUE(session.Click("center.open_root_editor"));
+    EXPECT_TRUE(app.ProjectsOpen());
+    EXPECT_TRUE(own || !app.Probe().Find("center.open_root_editor").has_value()); // con el gestor dentro de la principal, el aviso no se pinta encima
+    EXPECT_TRUE(WaitFor(session, [&app] { return app.Editors().State() != AeEditor::LaunchState::Building; }, 60));
+    EXPECT_TRUE(app.Editors().State() == AeEditor::LaunchState::Launched && app.Editors().IsOpen(created));
+    EXPECT_TRUE(WaitFor(session, [&editorFolder] { return ReadBytes(editorFolder / "launches.txt").find("--manager") != std::string::npos; }, 30));
+    WriteBytes(editorFolder / "quit.flag", "");
+    EXPECT_TRUE(WaitFor(session, [&app] { return !app.Editors().AnyOpen(); }, 30));
     EXPECT_TRUE(session.Close());
   }
 

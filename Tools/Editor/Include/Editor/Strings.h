@@ -75,6 +75,8 @@
   /* Barra de estado y área central */                                                                \
   X(STATUS_NO_PROJECT, "Sin proyecto abierto")                                                        \
   X(STATUS_PROJECT, "Proyecto: %s")                                                                   \
+  X(CENTER_ROOT_GAME, "El juego de «%s» se ve y se juega en el editor de la raíz, en su propia ventana.") \
+  X(CENTER_OPEN_ROOT_EDITOR, "Abrir el editor de «%s»")                                               \
   X(STATUS_ENGINE, "Motor %s")                                                                        \
   X(STATUS_FRAME, "%s ms")                                                                            \
   X(WINDOW_TITLE_PROJECT, "Awesome Engine · %s")                                                      \
@@ -134,7 +136,7 @@
   X(GUARD_OTHER_ROOT, "Contiene otra raíz de la lista: %s")                                           \
   X(GUARD_LINK, "Es un enlace o un punto de montaje.")                                                \
   X(GUARD_LINK_INSIDE, "Contiene un enlace o un punto de montaje (%s): quítalo antes; el editor no los sigue.") \
-  X(GUARD_OPEN, "La tiene abierta un editor: ciérrala antes.")                                        \
+  X(GUARD_OPEN, "La tiene abierta un editor: ciérralo antes. Si es la ventana del editor de este gestor, «Abrir el editor sin proyecto» la suelta.") \
   X(GUARD_NO_BIN, "Su unidad no tiene papelera: bórrala a mano desde «Mostrar en carpeta».")           \
   X(GUARD_BUILDING, "Hay una compilación en curso sobre ella: espera a que termine o cancélala.")       \
   /* Compilar y ejecutar (4C.4, Docs 12 §10) */                                                        \

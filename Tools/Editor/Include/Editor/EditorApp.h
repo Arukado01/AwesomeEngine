@@ -273,6 +273,7 @@ namespace AeEditor {
     void CopyText(const std::string &text); // al portapapeles por el motor, o a la prueba si lo sustituye
     void DrawMaximizedView(float top, float statusHeight); // la vista ocupando todo el área de acoplamiento
     void DrawDockSpace(float top, float statusHeight);
+    void DrawRootEditorOffer(); // en la ventana del gestor con una raíz abierta: dónde está su juego y el botón que abre su editor
     void StartGame(); // crea el motor de la raíz y su vista; un fallo se dice en la Consola y el editor sigue
     BuildSettings MakeBuildSettings(const std::string &configuration) const; // motor, configuración y lo que retoquen las pruebas
     void ServeEditors(); // el gestor oculta sus ventanas y espera a sus editores de raíz para poder reabrirlos
