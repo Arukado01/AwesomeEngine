@@ -29,10 +29,13 @@ Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la bibl
 | **Audio y recursos** | Volumen global, sonidos y música; carga de texturas, fuentes y buffers de sonido. |
 | **Interfaz** | Widgets TGUI, overlay de pausa y cursor propio. |
 | **Partículas** | Emisión y actualización en CPU, utilizadas por escenas como Runner. |
+| **Personajes** | Character System: personajes 2D por piezas sobre catálogos versionados, con apariencias que se guardan como JSON, cuatro u ocho direcciones con espejo autorizado y un reloj por actor. |
 | **Persistencia** | Configuración y guardado local en JSON. |
 | **Herramientas** | Capturas PNG con F12, tiempo, temporizadores, azar, portapapeles y logs. |
 
 La arquitectura organiza estos servicios en **15 gestores dentro de `EngineContext`**. Las colisiones y reglas de juego se implementan en las escenas y sus utilidades. El alcance actual es 2D: no hay un ECS, un sistema físico general ni un backend de red.
+
+El **Character System** compone cada personaje con una pieza por slot (torso, pelo, herramienta…) sobre el rig de su definición. Un proyecto declara su catálogo, una versión exacta de su arte en `Content/Characters/` y `Content/Textures/`, y el motor lo valida entero al cargarlo: que cada combinación de piezas se pueda dibujar en cada acción y dirección, las huellas de sus páginas y que no use recursos de otro juego. La apariencia de un personaje (qué pieza, variante, colores y visibilidad hay en cada slot) se guarda como JSON y se migra entre versiones del catálogo de forma explícita. Se activa con la capacidad `character-2d` de `ae-project`; la herramienta de autoría, CharacterLab, llega en las fases 5B a 5E.
 
 El **editor** ofrece un marco de ventanas, con paneles acoplables que también pueden salir de la ventana principal, distribuciones guardadas, consola, preferencias y el cursor del motor. Se abre con el **gestor de proyectos**, en su propia ventana: lista las raíces con su estado, añade una que ya existe y crea juegos con un asistente que produce lo mismo que `ae-project create`. Al abrir una raíz, el **Explorador** muestra los archivos de cada juego, **Contenido** reúne sus texturas, sonidos, músicas y fuentes con su vista previa, y **Detalles** edita el menú del juego en su descriptor. Un doble clic abre el archivo en el editor de código que se configure en Preferencias. Eliminar nunca pierde nada sin avisar:
 - Desde el gestor, una raíz se quita de la lista sin tocar su carpeta.
