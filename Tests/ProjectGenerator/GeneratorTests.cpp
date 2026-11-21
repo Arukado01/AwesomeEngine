@@ -136,8 +136,12 @@ namespace {
         EXPECT_TRUE(std::ranges::find(tactical->defaults, "character-2d") == tactical->defaults.end());
       }
     }
+    // F5A publica character-2d: disponible, con la cabecera del compositor como integración y su prueba técnica.
     const Module *characters = catalog.FindModule("character-2d");
-    EXPECT_TRUE(characters && !characters->available && characters->phase == "5");
+    EXPECT_TRUE(characters && characters->available && characters->phase.empty() && characters->binding == "Graphics/Characters");
+    const Binding *binding = characters ? FindBinding(characters->binding) : nullptr;
+    EXPECT_TRUE(binding && binding->available && binding->header == "Graphics/Characters/CharacterSprite2D.h");
+    EXPECT_FALSE(catalog.ReservedReason("CharacterSprite2D").empty() || catalog.ReservedReason("Sha256").empty());
     const Module *lan = catalog.FindModule("lan");
     EXPECT_TRUE(lan && !lan->available && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
     EXPECT_TRUE(catalog.fingerprint.size() == 64);
@@ -167,7 +171,7 @@ namespace {
                            {"Catalog/Modules/x.json", "requires", "planned", "x -> p"}));
     EXPECT_TRUE(HasProblem(problemsFor("binding", {{"x", ModuleJson("x", "available", {}, {}, {}, "ctx.teleport")}}, {}),
                            {"Catalog/Modules/x.json", "binding", "ctx.teleport"}));
-    EXPECT_TRUE(HasProblem(problemsFor("planned-binding", {{"x", ModuleJson("x", "available", {}, {}, {}, "Graphics/Characters")}}, {}),
+    EXPECT_TRUE(HasProblem(problemsFor("planned-binding", {{"x", ModuleJson("x", "available", {}, {}, {}, "Network/LanTransport")}}, {}),
                            {"binding", "planned integration"}));
     EXPECT_TRUE(HasProblem(problemsFor("option", {{"x", ModuleJson("x", "available", {}, {}, {"AE_ENABLE_WARP"})}}, {}),
                            {"buildOptions[0]", "AE_ENABLE_WARP"}));

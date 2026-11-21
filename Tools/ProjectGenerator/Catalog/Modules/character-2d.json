@@ -1,13 +1,13 @@
 {
   "id": "character-2d",
   "version": 1,
-  "status": "planned",
-  "phase": "5",
+  "status": "available",
+  "phase": "",
   "requires": ["render-2d", "animation", "resources"],
   "conflicts": [],
   "buildOptions": [],
   "binding": "Graphics/Characters",
   "summary": "Personajes modulares por piezas y apariencias versionadas (Character System).",
-  "example": "Se publica en la fase 5 con su consumidor técnico.",
-  "acceptanceTest": "pendiente: fase 5"
+  "example": "CharacterSprite2D hero(catalog, \"settler\", ctx.animations, group, atlas);",
+  "acceptanceTest": "characters.appearance, characters.catalog, characters.sprite, characters.render y characters.consumer"
 }
