@@ -1,4 +1,4 @@
-# Herramienta de autoría ae-project: solo enlaza nlohmann_json y el bloqueo de archivos. Nunca enlaza el motor, que depende de su salida.
+# Herramienta de autoría ae-project: solo enlaza nlohmann_json, el SHA-256 y el bloqueo de archivos. Nunca enlaza el motor, que depende de su salida.
 add_library(ae_project_core STATIC
     Source/Catalog.cpp
     Source/Cli.cpp
@@ -9,7 +9,6 @@ add_library(ae_project_core STATIC
     Source/Publisher.cpp
     Source/Registry.cpp
     Source/Resolver.cpp
-    Source/Sha256.cpp
     Source/Templates.cpp
     Source/Text.cpp
     Source/Trash.cpp
@@ -24,8 +23,8 @@ target_include_directories(ae_project_core
 
 target_compile_features(ae_project_core PUBLIC cxx_std_20)
 target_link_libraries(ae_project_core
-    PUBLIC nlohmann_json::nlohmann_json
-    # El bloqueo de archivos es una biblioteca mínima que también usa el motor: no arrastra SFML ni awesome_engine.
+    # El SHA-256 y el bloqueo de archivos son bibliotecas mínimas que también usa el motor: no arrastran SFML ni awesome_engine.
+    PUBLIC nlohmann_json::nlohmann_json ae_sha256
     PRIVATE ae_file_lock
 )
 
