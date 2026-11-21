@@ -1,0 +1,12 @@
+{
+  "definitionId": "settler",
+  "familyId": "human.small",
+  "slots": [
+    {"slot": "torso", "required": true, "fallback": "linen01", "accepts": ["linen01"]},
+    {"slot": "face", "accepts": ["face01"]},
+    {"slot": "hair", "accepts": ["short02"]},
+    {"slot": "head", "accepts": ["common:hat01"]},
+    {"slot": "tool.right", "accepts": ["lantern01"]}
+  ],
+  "representations": {"2d": "small.v1"}
+}

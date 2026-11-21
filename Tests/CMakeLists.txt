@@ -461,6 +461,40 @@ set_tests_properties(characters.appearance PROPERTIES
 
 ##################################################################################################
 
+# Catálogo 2D (5A.2): tampoco usa SFML; lee los catálogos de prueba de Fixtures/Characters (A, B y el paquete Common).
+add_executable(ae_characters_catalog_tests
+    Characters/CatalogTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterAppearance.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterCatalog2D.cpp
+)
+
+target_include_directories(ae_characters_catalog_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_characters_catalog_tests PRIVATE cxx_std_20)
+target_compile_definitions(ae_characters_catalog_tests PRIVATE
+    AE_TEST_CHARACTER_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Characters"
+)
+target_link_libraries(ae_characters_catalog_tests PRIVATE
+    nlohmann_json::nlohmann_json
+    ae_sha256
+)
+
+if(MSVC)
+    target_compile_options(ae_characters_catalog_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_characters_catalog_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME characters.catalog COMMAND ae_characters_catalog_tests)
+set_tests_properties(characters.catalog PROPERTIES
+    LABELS "characters;headless"
+)
+
+##################################################################################################
+
 # Rejilla del menú sin ventana: el caso sin juegos no calcula columnas ni divide entre cero.
 add_executable(ae_menu_layout_tests
     Core/MenuLayoutTests.cpp

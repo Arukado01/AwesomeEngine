@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "fixture-common",
+  "catalogVersion": "1.0.0",
+  "shared": true,
+  "imports": [],
+  "definitions": [],
+  "parts": ["parts/hat01.json"],
+  "rigs2d": [],
+  "clips2d": [],
+  "pages": [
+    {"pageId": "hats", "texture": "Common/1.0.0/hats.png", "width": 64, "height": 16, "sha256": "aac67b8f3ab6381243b2d90a2fc68a262ad4940394f7ffb9b1fbfcf83a1267f3"}
+  ],
+  "migrations": []
+}

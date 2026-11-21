@@ -1,0 +1,35 @@
+{
+  "partId": "linen01",
+  "slot": "torso",
+  "families": ["human.small"],
+  "variants": ["standard"],
+  "channels": ["cloth"],
+  "visibilityEditable": true,
+  "representations": {
+    "2d": {
+      "mirror": true,
+      "hides": [],
+      "regions": {
+        "torso.s": {"page": "body", "rect": [0, 96, 16, 24], "pivot": [8, 18]},
+        "torso.se": {"page": "body", "rect": [0, 72, 16, 24], "pivot": [8, 18]},
+        "torso.e": {"page": "body", "rect": [0, 48, 16, 24], "pivot": [8, 18]},
+        "torso.ne": {"page": "body", "rect": [0, 24, 16, 24], "pivot": [8, 18]},
+        "torso.n": {"page": "body", "rect": [0, 0, 16, 24], "pivot": [8, 18]}
+      },
+      "fragments": [
+        {
+          "fragmentId": "body",
+          "layer": "torso",
+          "socket": "body",
+          "channel": "cloth",
+          "poses": {
+            "idle": {"S": ["torso.s", "torso.s"], "SE": ["torso.se", "torso.se"], "E": ["torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne"], "N": ["torso.n", "torso.n"]},
+            "walk": {"S": ["torso.s", "torso.s", "torso.s", "torso.s", "torso.s", "torso.s", "torso.s", "torso.s"], "SE": ["torso.se", "torso.se", "torso.se", "torso.se", "torso.se", "torso.se", "torso.se", "torso.se"], "E": ["torso.e", "torso.e", "torso.e", "torso.e", "torso.e", "torso.e", "torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne", "torso.ne", "torso.ne", "torso.ne", "torso.ne", "torso.ne", "torso.ne"], "N": ["torso.n", "torso.n", "torso.n", "torso.n", "torso.n", "torso.n", "torso.n", "torso.n"]},
+            "attack": {"S": ["torso.s", "torso.s", "torso.s", "torso.s"], "SE": ["torso.se", "torso.se", "torso.se", "torso.se"], "E": ["torso.e", "torso.e", "torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne", "torso.ne", "torso.ne"], "N": ["torso.n", "torso.n", "torso.n", "torso.n"]},
+            "death": {"S": ["torso.s", "torso.s", "torso.s"], "SE": ["torso.se", "torso.se", "torso.se"], "E": ["torso.e", "torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne", "torso.ne"], "N": ["torso.n", "torso.n", "torso.n"]}
+          }
+        }
+      ]
+    }
+  }
+}
