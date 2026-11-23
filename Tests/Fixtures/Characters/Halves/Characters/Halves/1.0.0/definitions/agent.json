@@ -1,0 +1,9 @@
+{
+  "definitionId": "agent",
+  "familyId": "human.halves",
+  "slots": [
+    {"slot": "legs", "required": true, "fallback": "legs01", "accepts": ["legs01"]},
+    {"slot": "torso", "required": true, "fallback": "torso01", "accepts": ["torso01"]}
+  ],
+  "representations": {"2d": "halves.v1"}
+}

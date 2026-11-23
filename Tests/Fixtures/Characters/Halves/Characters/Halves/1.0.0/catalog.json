@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "fixture-halves",
+  "catalogVersion": "1.0.0",
+  "shared": false,
+  "imports": [],
+  "definitions": ["definitions/agent.json"],
+  "parts": ["parts/legs01.json", "parts/torso01.json"],
+  "rigs2d": ["rigs/halves.v1.json"],
+  "clips2d": ["clips/idle.json", "clips/walk.json", "clips/aim.json", "clips/prone.json", "clips/crawl.json", "clips/kick.json"],
+  "pages": [
+    {"pageId": "halves", "texture": "Halves/1.0.0/halves.png", "width": 64, "height": 32, "sha256": "63faace5a72db1774d2e2b57b7b762e7cb62a5285fc6abf31be0d4b1d0797ec9"}
+  ],
+  "migrations": []
+}

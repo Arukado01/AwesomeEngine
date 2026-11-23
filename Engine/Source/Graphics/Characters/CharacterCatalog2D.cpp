@@ -20,8 +20,8 @@ namespace {
   constexpr std::size_t MAX_ENTRIES = 1024; // definiciones, piezas, rigs, clips o páginas de un catálogo
   constexpr std::size_t MAX_SOCKETS = 64;
   constexpr std::size_t MAX_LAYERS = 64;
-  constexpr std::size_t MAX_REGIONS = 4096; // regiones de una pieza
   constexpr std::size_t MAX_FRAGMENTS = 64; // fragmentos de una pieza
+  constexpr std::size_t MAX_POSTURES = 64; // órdenes por postura de un rig
   constexpr int MAX_FRAMES = 256; // cuadros de un clip
   constexpr double MAX_FPS = 240;
   constexpr int MAX_IMPORT_DEPTH = 8; // importaciones encadenadas
@@ -204,6 +204,28 @@ std::optional<std::size_t> CharacterRig2D::SocketIndex(std::string_view socket) 
   return found == sockets.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - sockets.begin()));
 }
 
+bool CharacterTrack2D::Admits(std::string_view action) const { return actions.empty() || Contains(actions, action); }
+
+bool CharacterTrack2D::Draws(std::string_view layer) const { return Contains(layers, layer); }
+
+const std::vector<std::string> *CharacterPosture2D::Order(CharacterView requested, CharacterView from) const {
+  if (const auto &own = order[static_cast<std::size_t>(requested)]) {
+    return &*own;
+  }
+  const auto &source = order[static_cast<std::size_t>(from)];
+  return source ? &*source : nullptr;
+}
+
+std::optional<std::size_t> CharacterRig2D::TrackIndex(std::string_view track) const {
+  const auto found = std::ranges::find(tracks, track, &CharacterTrack2D::id);
+  return found == tracks.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - tracks.begin()));
+}
+
+std::optional<std::size_t> CharacterRig2D::TrackOfLayer(std::string_view layer) const {
+  const auto found = std::ranges::find_if(tracks, [&](const CharacterTrack2D &track) { return track.Draws(layer); });
+  return found == tracks.end() ? std::nullopt : std::optional(static_cast<std::size_t>(found - tracks.begin()));
+}
+
 const CharacterPoseFrames2D *CharacterRig2D::Pose(std::string_view action, CharacterView view) const {
   const auto found = poses.find(action);
   if (found == poses.end()) {
@@ -258,7 +280,7 @@ const CharacterPart2D *CharacterCatalog2D::FindArt(std::string_view part) const 
 }
 
 bool CharacterCatalog2D::Covers(const CharacterRig2D &rig, const CharacterClip2D &clip, const CharacterEquipped2D &part, std::string_view action,
-                                CharacterView requested, CharacterView from, bool mirror) {
+                                CharacterView requested, CharacterView from, bool mirror, const CharacterTrack2D *track) {
   if (!part.art || (mirror && !clip.mirror)) {
     return false;
   }
@@ -266,9 +288,16 @@ bool CharacterCatalog2D::Covers(const CharacterRig2D &rig, const CharacterClip2D
   if (!order) {
     return false;
   }
+  // Una capa se dibuja si está en el orden de la vista o en el de alguna postura: con cualquier postura hace falta su arte.
+  const auto drawn = [&](std::string_view layer) {
+    return Contains(*order, layer) || std::ranges::any_of(rig.postures, [&](const CharacterPosture2D &posture) {
+             const std::vector<std::string> *other = posture.Order(requested, from);
+             return other && Contains(*other, layer);
+           });
+  };
   for (const CharacterFragment2D &fragment : part.art->fragments) {
-    // Un fragmento de otra variante, o en una capa que esta vista no dibuja, no necesita arte (oclusión autorada).
-    if (!fragment.AppliesTo(part.variant) || !Contains(*order, fragment.layer)) {
+    // Un fragmento de otra variante, de otra pista o en una capa que esta vista no dibuja no necesita arte (oclusión autorada).
+    if (!fragment.AppliesTo(part.variant) || (track && !track->Draws(fragment.layer)) || !drawn(fragment.layer)) {
       continue;
     }
     if (!mirror) {
@@ -283,7 +312,7 @@ bool CharacterCatalog2D::Covers(const CharacterRig2D &rig, const CharacterClip2D
 }
 
 std::optional<CharacterViewSource> CharacterCatalog2D::ResolveView(const CharacterRig2D &rig, std::string_view action, CharacterView requested,
-                                                                   std::span<const CharacterEquipped2D> equipped) const {
+                                                                   std::span<const CharacterEquipped2D> equipped, const CharacterTrack2D *track) const {
   const CharacterClip2D *clip = ClipOf(rig, action);
   if (!clip) {
     return std::nullopt;
@@ -298,7 +327,7 @@ std::optional<CharacterViewSource> CharacterCatalog2D::ResolveView(const Charact
     }
   }
   for (const CharacterViewSource &candidate : candidates) {
-    if (std::ranges::all_of(equipped, [&](const CharacterEquipped2D &part) { return Covers(rig, *clip, part, action, requested, candidate.from, candidate.mirror); })) {
+    if (std::ranges::all_of(equipped, [&](const CharacterEquipped2D &part) { return Covers(rig, *clip, part, action, requested, candidate.from, candidate.mirror, track); })) {
       return candidate;
     }
   }
@@ -327,6 +356,7 @@ private:
   std::optional<CharacterPart2D> ReadArt(const Json &json, const CharacterPart &part, const std::string &file, const Context &context,
                                          const CharacterCatalog2D &catalog);
   std::optional<CharacterRig2D> ReadRig(const Json &json, const std::string &file, const Context &context, const CharacterCatalog2D &catalog);
+  void ReadTracks(const Json &json, const std::string &file, CharacterRig2D &rig); // pistas y uniones (04 §17)
   std::optional<CharacterClip2D> ReadClip(const Json &json, const std::string &file);
   bool Import(const Json &manifest, const std::string &file, const Context &context, std::vector<std::string> &chain, CharacterCatalog2D &catalog,
               std::vector<CharacterPart> &parts);
@@ -433,8 +463,9 @@ std::optional<CharacterPart2D> CharacterCatalogLoader::ReadArt(const Json &json,
   // Regiones con ID estable: reordenar el atlas cambia sus rectángulos, no los IDs que citan los cuadros (04 §6.3).
   std::map<std::string, std::size_t, std::less<>> regionIndex;
   if (const Json *regions = Field(block, "regions", true, file, prefix, problems_)) {
-    if (!regions->is_object() || regions->size() > MAX_REGIONS) {
-      Report(problems_, "invalid-type", "", file, Join(prefix, "regions"), "", "must map at most 4096 region IDs to their page, rect and pivot");
+    if (!regions->is_object() || regions->size() > CHARACTER_MAX_REGIONS) {
+      Report(problems_, "invalid-type", "", file, Join(prefix, "regions"), regions->is_object() ? std::to_string(regions->size()) : "",
+             "must map at most " + std::to_string(CHARACTER_MAX_REGIONS) + " region IDs to their page, rect and pivot");
     } else {
       for (const auto &item : regions->items()) {
         const std::string field = Join(Join(prefix, "regions"), item.key());
@@ -556,7 +587,8 @@ std::optional<CharacterRig2D> CharacterCatalogLoader::ReadRig(const Json &json, 
     Report(problems_, "invalid-type", context.identity, file, "", "", "a rig must be a JSON object");
     return std::nullopt;
   }
-  RejectUnknown(json, {"rigId", "revision", "projection", "scale", "canvas", "root", "directions", "hysteresis", "sockets", "layers", "order", "actions", "poses", "fallbacks"},
+  RejectUnknown(json, {"rigId", "revision", "projection", "scale", "canvas", "root", "directions", "hysteresis", "sockets", "layers", "order", "actions", "poses", "fallbacks",
+                       "tracks", "postures"},
                 file, "", problems_);
   rig.id = ReadId(json, "rigId", true, false, file, "", problems_).value_or("");
   const auto number = [&](std::string_view key, int minimum, int maximum, int fallback) {
@@ -627,25 +659,29 @@ std::optional<CharacterRig2D> CharacterCatalogLoader::ReadRig(const Json &json, 
     }
   }
   rig.layers = ReadIds(json, "layers", true, false, MAX_LAYERS, file, "", problems_).value_or(std::vector<std::string>{});
-  if (const Json *order = Field(json, "order", true, file, "", problems_)) {
-    if (!order->is_object()) {
-      Report(problems_, "invalid-type", "", file, "order", "", "must map each view to its layers from back to front");
-    } else {
-      for (const auto &item : order->items()) {
-        const std::optional<CharacterView> view = ParseCharacterView(item.key());
-        const std::optional<std::vector<std::string>> layers = ReadIds(*order, item.key(), true, false, MAX_LAYERS, file, "order", problems_);
-        if (!view) {
-          Report(problems_, "invalid-view", "", file, Join("order", item.key()), item.key(), "is not a view (N, NE, E, SE, S, SW, W or NW)");
-        } else if (layers) {
-          for (const std::string &layer : *layers) {
-            if (!Contains(rig.layers, layer)) {
-              Report(problems_, "unknown-layer", "", file, Join("order", item.key()), layer, "is not a layer of the rig");
-            }
+  // Un orden por vista, de atrás adelante, con capas del rig: el de cada vista y el de cada postura.
+  const auto readOrder = [&](const Json &order, const std::string &field, std::array<std::optional<std::vector<std::string>>, CHARACTER_VIEW_COUNT> &into) {
+    if (!order.is_object()) {
+      Report(problems_, "invalid-type", "", file, field, "", "must map each view to its layers from back to front");
+      return;
+    }
+    for (const auto &item : order.items()) {
+      const std::optional<CharacterView> view = ParseCharacterView(item.key());
+      const std::optional<std::vector<std::string>> layers = ReadIds(order, item.key(), true, false, MAX_LAYERS, file, field, problems_);
+      if (!view) {
+        Report(problems_, "invalid-view", "", file, Join(field, item.key()), item.key(), "is not a view (N, NE, E, SE, S, SW, W or NW)");
+      } else if (layers) {
+        for (const std::string &layer : *layers) {
+          if (!Contains(rig.layers, layer)) {
+            Report(problems_, "unknown-layer", "", file, Join(field, item.key()), layer, "is not a layer of the rig");
           }
-          rig.order[static_cast<std::size_t>(*view)] = *layers;
         }
+        into[static_cast<std::size_t>(*view)] = *layers;
       }
     }
+  };
+  if (const Json *order = Field(json, "order", true, file, "", problems_)) {
+    readOrder(*order, "order", rig.order);
   }
   if (const Json *actions = Field(json, "actions", true, file, "", problems_)) {
     if (!actions->is_object() || actions->empty()) {
@@ -766,11 +802,141 @@ std::optional<CharacterRig2D> CharacterCatalogLoader::ReadRig(const Json &json, 
       }
     }
   }
+  ReadTracks(json, file, rig);
+  if (const Json *postures = Field(json, "postures", false, file, "", problems_)) {
+    if (!postures->is_array() || postures->size() > MAX_POSTURES) {
+      Report(problems_, "invalid-type", "", file, "postures", "", "must be a list of at most 64 postures");
+    } else {
+      for (std::size_t i = 0; i < postures->size(); ++i) {
+        const Json &item = (*postures)[i];
+        const std::string field = Index("postures", i);
+        if (!item.is_object()) {
+          Report(problems_, "invalid-type", "", file, field, "", "must be an object with track, actions and order");
+          continue;
+        }
+        RejectUnknown(item, {"track", "actions", "order"}, file, field, problems_);
+        CharacterPosture2D posture;
+        // Sin pista, decide la principal: también un rig sin pistas puede cambiar su orden con la acción.
+        posture.track = ReadId(item, "track", false, false, file, field, problems_).value_or("");
+        posture.actions = ReadIds(item, "actions", true, false, MAX_ENTRIES, file, field, problems_).value_or(std::vector<std::string>{});
+        const std::optional<std::size_t> owner = posture.track.empty() ? std::optional<std::size_t>(0) : rig.TrackIndex(posture.track);
+        if (!owner) {
+          Report(problems_, "unknown-track", "", file, Join(field, "track"), posture.track, "is not a track of the rig");
+        }
+        if (posture.actions.empty() && item.contains("actions")) {
+          Report(problems_, "invalid-type", "", file, Join(field, "actions"), "", "must list the actions that use this order");
+        }
+        for (const std::string &action : posture.actions) {
+          if (!rig.actions.contains(action)) {
+            Report(problems_, "unknown-action", "", file, Join(field, "actions"), action, "is not an action of the rig");
+          } else if (owner && *owner < rig.tracks.size() && !rig.tracks[*owner].Admits(action)) {
+            Report(problems_, "unknown-action", "", file, Join(field, "actions"), action, "the track '" + rig.tracks[*owner].id + "' does not play this action");
+          }
+        }
+        if (const Json *order = Field(item, "order", true, file, field, problems_)) {
+          readOrder(*order, Join(field, "order"), posture.order);
+          if (order->is_object() && order->empty()) {
+            Report(problems_, "invalid-type", "", file, Join(field, "order"), "", "must map at least one view to its layers");
+          }
+        }
+        rig.postures.push_back(std::move(posture));
+      }
+    }
+  }
   Stamp(problems_, before, context.identity, file);
   if (problems_.size() != before) {
     return std::nullopt;
   }
   return rig;
+}
+
+void CharacterCatalogLoader::ReadTracks(const Json &json, const std::string &file, CharacterRig2D &rig) {
+  const Json *tracks = Field(json, "tracks", false, file, "", problems_);
+  // Sin pistas, una sola con todas las capas y sin unión: así se comportan los rigs de 5A.
+  if (!tracks) {
+    rig.tracks.push_back(CharacterTrack2D{"", rig.layers, {}, "", ""});
+    return;
+  }
+  if (!tracks->is_array() || tracks->empty() || tracks->size() > CHARACTER_MAX_TRACKS) {
+    Report(problems_, "invalid-type", "", file, "tracks", "", "must be a list of 1 to " + std::to_string(CHARACTER_MAX_TRACKS) + " tracks");
+    return;
+  }
+  for (std::size_t i = 0; i < tracks->size(); ++i) {
+    const Json &item = (*tracks)[i];
+    const std::string field = Index("tracks", i);
+    if (!item.is_object()) {
+      Report(problems_, "invalid-type", "", file, field, "", "must be an object with trackId and layers");
+      continue;
+    }
+    RejectUnknown(item, {"trackId", "layers", "actions", "anchor"}, file, field, problems_);
+    CharacterTrack2D track;
+    track.id = ReadId(item, "trackId", true, false, file, field, problems_).value_or("");
+    track.layers = ReadIds(item, "layers", true, false, MAX_LAYERS, file, field, problems_).value_or(std::vector<std::string>{});
+    track.actions = ReadIds(item, "actions", false, false, MAX_ENTRIES, file, field, problems_).value_or(std::vector<std::string>{});
+    if (!track.id.empty() && rig.TrackIndex(track.id)) {
+      Report(problems_, "duplicate-id", "", file, Join(field, "trackId"), track.id, "two tracks use the same ID");
+    }
+    if (track.layers.empty() && item.contains("layers")) {
+      Report(problems_, "invalid-type", "", file, Join(field, "layers"), "", "must list at least one layer");
+    }
+    for (const std::string &layer : track.layers) {
+      if (!Contains(rig.layers, layer)) {
+        Report(problems_, "unknown-layer", "", file, Join(field, "layers"), layer, "is not a layer of the rig");
+      } else if (const std::optional<std::size_t> owner = rig.TrackOfLayer(layer)) {
+        Report(problems_, "layer-in-two-tracks", "", file, Join(field, "layers"), layer, "is already drawn by the track '" + rig.tracks[*owner].id + "'");
+      }
+    }
+    for (const std::string &action : track.actions) {
+      if (!rig.actions.contains(action)) {
+        Report(problems_, "unknown-action", "", file, Join(field, "actions"), action, "is not an action of the rig");
+      }
+    }
+    if (const Json *anchor = Field(item, "anchor", false, file, field, problems_)) {
+      const std::string anchorField = Join(field, "anchor");
+      if (!anchor->is_object()) {
+        Report(problems_, "invalid-type", "", file, anchorField, "", "must be an object with track and socket");
+      } else {
+        RejectUnknown(*anchor, {"track", "socket"}, file, anchorField, problems_);
+        track.anchorTrack = ReadId(*anchor, "track", true, false, file, anchorField, problems_).value_or("");
+        track.anchorSocket = ReadId(*anchor, "socket", true, false, file, anchorField, problems_).value_or("");
+        if (!track.anchorSocket.empty() && !rig.SocketIndex(track.anchorSocket)) {
+          Report(problems_, "unknown-socket", "", file, Join(anchorField, "socket"), track.anchorSocket, "is not a socket of the rig");
+        }
+      }
+    }
+    rig.tracks.push_back(std::move(track));
+  }
+  // Cada capa la dibuja una pista: una capa sin pista no se vería nunca.
+  for (const std::string &layer : rig.layers) {
+    if (!rig.TrackOfLayer(layer)) {
+      Report(problems_, "layer-without-track", "", file, "tracks", layer, "no track draws this layer of the rig");
+    }
+  }
+  // Uniones: a una pista que existe, nunca desde la primera, que pone al actor en sus pies, y sin ciclos.
+  for (std::size_t i = 0; i < rig.tracks.size(); ++i) {
+    const CharacterTrack2D &track = rig.tracks[i];
+    const std::string field = Join(Index("tracks", i), "anchor");
+    if (track.anchorTrack.empty()) {
+      continue;
+    }
+    if (i == 0) {
+      Report(problems_, "anchored-main-track", "", file, field, track.id, "the first track places the actor at its feet: it cannot be anchored to another");
+      continue;
+    }
+    if (!rig.TrackIndex(track.anchorTrack)) {
+      Report(problems_, "unknown-track", "", file, Join(field, "track"), track.anchorTrack, "is not a track of the rig");
+      continue;
+    }
+    std::set<std::string> seen{track.id};
+    for (std::string next = track.anchorTrack; !next.empty();) {
+      if (!seen.insert(next).second) {
+        Report(problems_, "anchor-cycle", "", file, field, track.id, "the anchors form a cycle through '" + next + "'");
+        break;
+      }
+      const std::optional<std::size_t> index = rig.TrackIndex(next);
+      next = index ? rig.tracks[*index].anchorTrack : std::string();
+    }
+  }
 }
 
 std::optional<CharacterClip2D> CharacterCatalogLoader::ReadClip(const Json &json, const std::string &file) {
@@ -1012,44 +1178,52 @@ void CharacterCatalogLoader::CheckDefinitions(const Context &context, const Char
           continue;
         }
         const std::uint32_t all = (1u << candidates.size()) - 1;
-        // Estado: las alternativas que cubre todo lo elegido hasta ahora, con un ejemplo de cómo se llegó.
-        std::map<std::uint32_t, std::vector<std::string>> states{{all, {}}};
-        for (const CharacterSlot &slot : definition.slots) {
-          std::map<std::uint32_t, std::vector<std::string>> next;
-          const auto add = [&](std::uint32_t mask, const std::string &choice) {
-            for (const auto &[state, example] : states) {
-              if (!next.contains(state & mask)) {
-                std::vector<std::string> extended = example;
-                extended.push_back(choice);
-                next.emplace(state & mask, std::move(extended));
-              }
-            }
-          };
-          if (!slot.required) {
-            add(all, slot.id + "=(empty)");
+        // Cada pista que hace la acción la cubre con los fragmentos de sus capas: piernas y torso se resuelven por separado (04 §17).
+        for (const CharacterTrack2D &track : rig->tracks) {
+          if (!track.Admits(action)) {
+            continue;
           }
-          for (const std::string &reference : slot.accepts) {
-            const CharacterPart *part = model.FindPart(reference);
-            const CharacterPart2D *art = catalog.FindArt(reference);
-            for (const std::string &variant : part ? part->variants : std::vector<std::string>{}) {
-              std::uint32_t mask = 0;
-              for (std::size_t c = 0; c < candidates.size(); ++c) {
-                if (CharacterCatalog2D::Covers(*rig, *clip, {art, variant}, action, requested, candidates[c].from, candidates[c].mirror)) {
-                  mask |= 1u << c;
+          const std::string at = track.id.empty() ? where : "definition '" + definition.id + "', rig '" + rig->id + "', track '" + track.id + "', action '" + action +
+                                                                "' (clip '" + clipId + "'), view " + std::string(CharacterViewName(requested));
+          // Estado: las alternativas que cubre todo lo elegido hasta ahora, con un ejemplo de cómo se llegó.
+          std::map<std::uint32_t, std::vector<std::string>> states{{all, {}}};
+          for (const CharacterSlot &slot : definition.slots) {
+            std::map<std::uint32_t, std::vector<std::string>> next;
+            const auto add = [&](std::uint32_t mask, const std::string &choice) {
+              for (const auto &[state, example] : states) {
+                if (!next.contains(state & mask)) {
+                  std::vector<std::string> extended = example;
+                  extended.push_back(choice);
+                  next.emplace(state & mask, std::move(extended));
                 }
               }
-              add(mask, slot.id + "=" + reference + "/" + variant);
+            };
+            if (!slot.required) {
+              add(all, slot.id + "=(empty)");
             }
+            for (const std::string &reference : slot.accepts) {
+              const CharacterPart *part = model.FindPart(reference);
+              const CharacterPart2D *art = catalog.FindArt(reference);
+              for (const std::string &variant : part ? part->variants : std::vector<std::string>{}) {
+                std::uint32_t mask = 0;
+                for (std::size_t c = 0; c < candidates.size(); ++c) {
+                  if (CharacterCatalog2D::Covers(*rig, *clip, {art, variant}, action, requested, candidates[c].from, candidates[c].mirror, &track)) {
+                    mask |= 1u << c;
+                  }
+                }
+                add(mask, slot.id + "=" + reference + "/" + variant);
+              }
+            }
+            states = std::move(next);
           }
-          states = std::move(next);
-        }
-        if (const auto failing = states.find(0); failing != states.end()) {
-          std::string combination;
-          for (const std::string &choice : failing->second) {
-            combination += (combination.empty() ? "" : ", ") + choice;
+          if (const auto failing = states.find(0); failing != states.end()) {
+            std::string combination;
+            for (const std::string &choice : failing->second) {
+              combination += (combination.empty() ? "" : ", ") + choice;
+            }
+            Report(problems_, "missing-coverage", context.identity, "", field, definition.id,
+                   at + ": the combination " + combination + " has no authored art, alternative or permitted mirror that all its parts cover");
           }
-          Report(problems_, "missing-coverage", context.identity, "", field, definition.id,
-                 where + ": the combination " + combination + " has no authored art, alternative or permitted mirror that all its parts cover");
         }
       }
     }

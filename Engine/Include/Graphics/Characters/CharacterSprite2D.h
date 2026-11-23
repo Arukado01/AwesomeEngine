@@ -55,13 +55,14 @@ private:
   std::vector<const sf::Texture *> textures_; // una por página; viven lo que el ResourceManager
 };
 
-// Una marca emitida por el reloj del actor, con la acción y la reproducción que la emitieron (04 §5).
+// Una marca emitida por el reloj de una pista del actor, con la acción y la reproducción que la emitieron (04 §5 y §17).
 struct CharacterMarkEvent {
   std::string action;
   std::string mark;
   int frame = 0; // cuadro que la emitió; 0 en una marca de entrada
   bool entry = false; // de entrada, al empezar la acción, o de cruce
-  std::uint64_t generation = 0; // reproducción; cambiar o reiniciar la acción la incrementa
+  std::uint64_t generation = 0; // reproducción de su pista; cambiar o reiniciar su acción la incrementa
+  std::string track; // pista que la emitió; vacío en un rig sin pistas
 
   bool operator==(const CharacterMarkEvent &) const = default;
 };
@@ -77,18 +78,19 @@ struct CharacterDrawFragment {
   std::string_view part; // pieza a la que pertenece; vive en el catálogo
   std::string_view fragment; // fragmentId; vive en el catálogo
   std::string_view layer; // capa del rig; vive en el catálogo
-  std::size_t depth = 0; // posición de su capa en el orden de la vista: de atrás adelante
+  std::size_t depth = 0; // posición de su capa en el orden de la vista o de la postura: de atrás adelante
+  std::string_view track; // pista que lo dibuja; vive en el catálogo
 
   bool operator==(const CharacterDrawFragment &) const = default;
 };
 
-// Un personaje en una escena: su apariencia, su acción con un solo animador, su vista y su posición (04 §3).
+// Un personaje en una escena: su apariencia, una acción y un reloj por pista del rig, su vista y su posición (04 §3 y §17).
 class CharacterSprite2D : public sf::Drawable {
 public:
-  // Crea su animador en el grupo de la escena con la apariencia inicial de la definición; atlas puede faltar si no se dibuja.
+  // Crea un animador por pista en el grupo de la escena, con la apariencia inicial de la definición; atlas puede faltar si no se dibuja.
   CharacterSprite2D(std::shared_ptr<const CharacterCatalog2D> catalog, std::string_view definition, AnimationManager &animations,
                     AnimationGroup group, std::shared_ptr<const CharacterAtlas2D> atlas = nullptr);
-  ~CharacterSprite2D() override; // retira su animador y descarta las marcas pendientes
+  ~CharacterSprite2D() override; // retira sus animadores y descarta las marcas pendientes
 
   // El reloj llama a un estado propio en el montón: copiar o mover el actor dejaría al reloj apuntando a otro.
   CharacterSprite2D(const CharacterSprite2D &) = delete;
@@ -101,24 +103,36 @@ public:
   bool ApplyAppearance(const CharacterAppearance &appearance, CharacterProblems &problems);
   const CharacterAppearance &Appearance() const { return appearance_; }
 
-  // Configura el clip de la acción; la misma acción en curso no se reinicia. Cambiarla descarta las marcas pendientes.
+  // Pone la acción en todas las pistas; la que ya la hace no se reinicia. Cambiarla descarta sus marcas pendientes.
+  // Si alguna pista no la admite, no cambia nada.
   bool SetAction(std::string_view action, CharacterProblems *problems = nullptr);
-  bool Restart(); // vuelve a empezar la acción en curso, como una interrupción por sí misma
-  const std::string &Action() const { return action_; }
-  int Frame() const; // cuadro visible de la acción
-  bool Finished() const; // una acción Once llegó a su último cuadro y se queda en él
+  bool Restart(); // vuelve a empezar la acción de cada pista, como una interrupción por sí misma
+  const std::string &Action() const; // acción de la pista principal, la primera del rig
+  int Frame() const; // cuadro visible de la pista principal
+  bool Finished() const; // la acción Once de la pista principal llegó a su último cuadro y se queda en él
+
+  // Pistas (04 §17): cada una con su acción, su reloj y sus marcas. Un rig sin pistas tiene una sola, con ID vacío.
+  const std::vector<CharacterTrack2D> &Tracks() const;
+  bool SetTrackAction(std::string_view track, std::string_view action, CharacterProblems *problems = nullptr);
+  bool RestartTrack(std::string_view track);
+  bool SetTrackPaused(std::string_view track, bool paused); // detiene su reloj sin tocar el de las demás
+  const std::string &TrackAction(std::string_view track) const; // vacío si la pista no existe o aún no tiene acción
+  int TrackFrame(std::string_view track) const;
+  bool TrackFinished(std::string_view track) const;
 
   void SetHeading(float degrees); // rumbo relativo a la cámara; el selector aplica la histéresis del rig
   void SetHeading(sf::Vector2f heading);
   void SetView(CharacterView view); // una vista concreta, como en el taller o en el editor
   void ForgetHeadingHistory(); // la cámara cambió
   CharacterView RequestedView() const { return requested_; }
-  std::optional<CharacterViewSource> ResolvedView() const; // de qué vista autorada sale el dibujo; vacío si no se puede
+  std::optional<CharacterViewSource> ResolvedView() const; // de qué vista autorada sale la pista principal; vacío si no se puede
+  std::optional<CharacterViewSource> ResolvedView(std::string_view track) const; // cada pista la resuelve con su propia acción
 
   void SetFeet(sf::Vector2f feet) { feet_ = feet; } // posición de los pies en el mundo
   sf::Vector2f Feet() const { return feet_; }
   void SetScale(float scale) { scale_ = scale; } // escala visual, una sola vez
-  std::optional<sf::Vector2f> Socket(std::string_view socket) const; // un socket de la pose actual en el mundo, con el espejo aplicado
+  std::optional<sf::Vector2f> Socket(std::string_view socket) const; // un socket de la pose de la pista principal en el mundo, con el espejo aplicado
+  std::optional<sf::Vector2f> Socket(std::string_view socket, std::string_view track) const; // en la pose de esa pista, ya unida a la suya
 
   std::vector<CharacterMarkEvent> TakeMarks(); // las marcas emitidas desde la última llamada, en orden
   const std::vector<CharacterDrawFragment> &Fragments() const; // la pose actual, de atrás adelante; no cambia el estado
@@ -135,20 +149,41 @@ private:
     const CharacterSelection *selection = nullptr; // vive en appearance_
   };
 
+  // El reloj y la acción de una pista.
+  struct Track {
+    AnimationHandle handle = INVALID_ANIMATION;
+    const CharacterClip2D *clip = nullptr;
+    std::string action;
+  };
+  // Dónde cae una pista en este cuadro: su vista, su pose y su origen en el mundo.
+  struct Placement {
+    CharacterViewSource source;
+    const CharacterPoseFrames2D *pose = nullptr;
+    std::size_t frame = 0;
+    CharacterPoint root; // los pies en el lienzo, reflejados si la vista se refleja
+    sf::Vector2f origin; // dónde caen esos pies en el mundo: los del actor más la unión con su pista
+  };
+
   void Rebuild(); // recalcula lo equipado tras cambiar la apariencia
+  bool Play(std::size_t track, const CharacterClip2D &clip, const std::string &action); // configura el reloj de una pista
+  std::optional<std::size_t> FindTrack(std::string_view track, CharacterProblems *problems) const;
+  int FrameOf(std::size_t track) const;
+  std::optional<CharacterViewSource> SourceOf(std::size_t track) const;
+  std::optional<Placement> Place(std::size_t track, std::size_t depth = 0) const; // vacío si esa pista no se puede dibujar
+  CharacterPoint PointOf(const Placement &placement, std::size_t socket) const; // un socket en el lienzo, con el espejo aplicado
+  sf::Vector2f World(const Placement &placement, CharacterPoint point) const; // un punto del lienzo de esa pista en el mundo
+  std::optional<sf::Vector2f> SocketAt(std::size_t track, std::string_view socket) const;
 
   std::shared_ptr<const CharacterCatalog2D> catalog_;
   std::shared_ptr<const CharacterAtlas2D> atlas_;
   AnimationManager &animations_;
-  AnimationHandle handle_ = INVALID_ANIMATION;
   std::shared_ptr<Shared> shared_;
   const CharacterRig2D *rig_ = nullptr;
-  const CharacterClip2D *clip_ = nullptr;
   bool valid_ = false;
   CharacterAppearance appearance_;
   std::vector<Equipped> equipped_;
   std::vector<CharacterEquipped2D> art_; // lo mismo, como lo pide ResolveView; las variantes viven en appearance_
-  std::string action_;
+  std::vector<Track> tracks_; // una por pista del rig, en su orden; la primera es la principal
   CharacterDirectionSelector selector_;
   CharacterView requested_ = CharacterView::S;
   sf::Vector2f feet_;

@@ -1,6 +1,8 @@
 # Genera los catalogos de prueba del Character System (5A.2): A y B, juegos con los mismos IDs y otro dibujo; Common, paquete compartido; A 1.0.1, regiones recolocadas.
-# Uso: pwsh -File MakeFixtures.ps1 -Out Tests/Fixtures/Characters (las paginas PNG dependen del zlib de .NET: se publican tal cual y su huella va en el manifiesto)
-param([Parameter(Mandatory)][string]$Out)
+# Halves (5B.2B, 04 seccion 17): piernas y torso en dos pistas unidas por la pelvis, con un orden de capas para tumbarse.
+# Uso: pwsh -File MakeFixtures.ps1 -Out Tests/Fixtures/Characters [-Which Halves] (las paginas PNG dependen del zlib de .NET: se publican tal cual y su huella va en el manifiesto)
+# -Which elige que catalogos se escriben: regenerar los ya publicados con otro .NET cambiaria los bytes de sus paginas.
+param([Parameter(Mandatory)][string]$Out, [string[]]$Which = @('A', 'B', 'Common', 'Halves'))
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -305,8 +307,123 @@ function Build-Common([string]$Root) {
   Save-Json $manifest (Join-Path $meta 'catalog.json')
 }
 
-Build-Game 'A' 'FixtureA' 'fixture-a' '1.0.0' $false 'A' $true $false
-Build-Game 'A' 'FixtureA' 'fixture-a' '1.0.1' $true 'A' $true $true
-Build-Game 'B' 'FixtureB' 'fixture-b' '1.0.0' $false 'B' $false $false
-Build-Common 'Common'
+# --- Halves (5B.2B): un agente con piernas y torso que hacen acciones distintas, unidos por la pelvis (04 seccion 17) ---
+function Build-Halves([string]$Root) {
+  $content = Join-Path $Out $Root
+  $meta = Join-Path $content 'Characters\Halves\1.0.0'
+  $halfClips = [ordered]@{
+    idle  = [ordered]@{ clipId = 'idle'; frames = 2; fps = 2; mode = 'loop'; mirror = $true; entryMarks = (List); marks = (List) }
+    walk  = [ordered]@{ clipId = 'walk'; frames = 4; fps = 8; mode = 'loop'; mirror = $true; entryMarks = (List)
+                        marks = (List ([ordered]@{ frame = 1; markId = 'step' }) ([ordered]@{ frame = 3; markId = 'step' })) }
+    aim   = [ordered]@{ clipId = 'aim'; frames = 3; fps = 6; mode = 'once'; mirror = $true; entryMarks = (List 'raise'); marks = (List ([ordered]@{ frame = 2; markId = 'steady' })) }
+    prone = [ordered]@{ clipId = 'prone'; frames = 2; fps = 2; mode = 'loop'; mirror = $true; entryMarks = (List); marks = (List) }
+    crawl = [ordered]@{ clipId = 'crawl'; frames = 4; fps = 4; mode = 'loop'; mirror = $true; entryMarks = (List); marks = (List ([ordered]@{ frame = 2; markId = 'shuffle' })) }
+    kick  = [ordered]@{ clipId = 'kick'; frames = 2; fps = 4; mode = 'once'; mirror = $true; entryMarks = (List); marks = (List ([ordered]@{ frame = 1; markId = 'hit' })) }
+  }
+  # La pelvis cambia con la accion y el cuadro, y cada pista tiene la suya: la union las hace coincidir en cada cuadro.
+  $dx = @{ S = 0; SE = 1; E = 2; NE = 1; N = 0 }
+  $views = @('S', 'SE', 'E', 'NE', 'N')
+  $poses = [ordered]@{}
+  foreach ($action in $halfClips.Keys) {
+    $byView = [ordered]@{}
+    foreach ($view in $views) {
+      $frames = New-Object 'System.Collections.Generic.List[object]'
+      for ($f = 0; $f -lt $halfClips[$action].frames; $f++) {
+        $pelvis = switch ($action) {
+          'idle' { @((16 + $dx[$view]), 30) }
+          'walk' { @((16 + $dx[$view]), (30 - $f % 2)) }
+          'aim' { @((16 + $dx[$view]), (32 - $f)) }
+          'prone' { @((16 + $dx[$view]), 40) }
+          'crawl' { @((16 + $dx[$view] + $f % 2), 40) }
+          'kick' { @((16 + $dx[$view]), 31) }
+        }
+        # Al apuntar, la mano sube y se adelanta respecto de la pelvis: no coincide con la de andar.
+        $hand = if ($action -eq 'aim') { @(($pelvis[0] + 6 + $dx[$view]), ($pelvis[1] - 6)) } else { @(($pelvis[0] + 4 + $dx[$view]), ($pelvis[1] - 4)) }
+        $frames.Add([ordered]@{
+          base = (List 16 44); pelvis = (List $pelvis[0] $pelvis[1])
+          chest = (List $pelvis[0] ($pelvis[1] - 8)); hand = (List $hand[0] $hand[1])
+        })
+      }
+      $byView[$view] = $frames
+    }
+    $poses[$action] = $byView
+  }
+  $order = [ordered]@{
+    S = (List 'legs' 'torso' 'arm'); SE = (List 'legs' 'torso' 'arm'); E = (List 'legs' 'torso' 'arm'); NE = (List 'arm' 'legs' 'torso'); N = (List 'arm' 'legs' 'torso')
+  }
+  # Tumbado, el torso queda detras de las piernas; en N no se declara y manda el orden normal de la vista.
+  $prone = [ordered]@{ S = (List 'torso' 'arm' 'legs'); SE = (List 'torso' 'arm' 'legs'); E = (List 'torso' 'arm' 'legs'); NE = (List 'arm' 'torso' 'legs') }
+  $rig = [ordered]@{
+    rigId = 'halves.v1'; revision = 1; projection = 'topdown'; scale = 1; canvas = (List 32 48); root = (List 16 44); directions = 8; hysteresis = 5
+    sockets = (List ([ordered]@{ socketId = 'base' }) ([ordered]@{ socketId = 'pelvis'; parent = 'base' }) ([ordered]@{ socketId = 'chest'; parent = 'pelvis' }) ([ordered]@{ socketId = 'hand'; parent = 'chest' }))
+    layers = (List 'legs' 'torso' 'arm'); order = $order
+    actions = [ordered]@{ idle = 'idle'; walk = 'walk'; aim = 'aim'; prone = 'prone'; crawl = 'crawl'; kick = 'kick' }
+    poses = $poses
+    fallbacks = (List ([ordered]@{ view = 'SW'; from = 'SE'; operation = 'mirror' }) ([ordered]@{ view = 'W'; from = 'E'; operation = 'mirror' }) ([ordered]@{ view = 'NW'; from = 'NE'; operation = 'mirror' }))
+    tracks = (List ([ordered]@{ trackId = 'lower'; layers = (List 'legs') }) ([ordered]@{ trackId = 'upper'; layers = (List 'torso' 'arm'); actions = (List 'idle' 'walk' 'aim' 'prone' 'crawl'); anchor = [ordered]@{ track = 'lower'; socket = 'pelvis' } }))
+    postures = (List ([ordered]@{ track = 'lower'; actions = (List 'prone' 'crawl'); order = $prone }))
+  }
+  # Arte: piernas, torso y brazo de cada vista en una pagina; la marca blanca senala el frente.
+  $page = New-Canvas 64 32
+  $side = @{ S = 'center'; SE = 'right'; E = 'right'; NE = 'right'; N = $null }
+  $legs = @{}; $torso = @{}; $arm = @{}
+  for ($i = 0; $i -lt $views.Count; $i++) {
+    $v = $views[$i]
+    $legs[$v] = @(($i * 12), 0, 8, 14); $torso[$v] = @(($i * 12), 14, 10, 12); $arm[$v] = @(($i * 12), 26, 4, 6)
+    Box $page $legs[$v] @(60, 90, 160, 255) @(20, 30, 70, 255) @(255, 255, 255, 255) $side[$v]
+    Box $page $torso[$v] @(200, 200, 200, 255) @(80, 80, 80, 255) @(255, 255, 255, 255) $side[$v]
+    Box $page $arm[$v] @(230, 180, 150, 255) @(120, 70, 50, 255) $null $null
+  }
+  $hash = Save-Png $page (Join-Path $content 'Textures\Halves\1.0.0\halves.png')
+  $partPoses = {
+    param([hashtable]$ByView, [string[]]$Actions)
+    $result = [ordered]@{}
+    foreach ($action in $Actions) {
+      $views2 = [ordered]@{}
+      foreach ($view in $views) { $views2[$view] = (Repeat $ByView[$view] $halfClips[$action].frames) }
+      $result[$action] = $views2
+    }
+    return $result
+  }
+  # Las piernas van a la base (los pies) y el torso a su pelvis: el pivote del torso es el centro de su borde de abajo.
+  $regions = [ordered]@{}; $byView = @{}
+  foreach ($v in $views) { $regions["legs.$($v.ToLowerInvariant())"] = Region 'halves' $legs[$v] @(4, 13); $byView[$v] = "legs.$($v.ToLowerInvariant())" }
+  $legsPart = [ordered]@{ partId = 'legs01'; slot = 'legs'; families = (List 'human.halves'); variants = (List 'standard'); channels = (List 'cloth'); visibilityEditable = $false
+    representations = [ordered]@{ '2d' = [ordered]@{ mirror = $true; hides = (List); regions = $regions
+      fragments = (List ([ordered]@{ fragmentId = 'legs'; layer = 'legs'; socket = 'base'; channel = 'cloth'; poses = (& $partPoses $byView @('idle', 'walk', 'aim', 'prone', 'crawl', 'kick')) })) } } }
+  $regions = [ordered]@{}; $torsoView = @{}; $armView = @{}
+  foreach ($v in $views) {
+    $regions["torso.$($v.ToLowerInvariant())"] = Region 'halves' $torso[$v] @(5, 11); $torsoView[$v] = "torso.$($v.ToLowerInvariant())"
+    $regions["arm.$($v.ToLowerInvariant())"] = Region 'halves' $arm[$v] @(2, 1); $armView[$v] = "arm.$($v.ToLowerInvariant())"
+  }
+  $upperActions = @('idle', 'walk', 'aim', 'prone', 'crawl')
+  $torsoPart = [ordered]@{ partId = 'torso01'; slot = 'torso'; families = (List 'human.halves'); variants = (List 'standard'); channels = (List 'cloth'); visibilityEditable = $false
+    representations = [ordered]@{ '2d' = [ordered]@{ mirror = $true; hides = (List); regions = $regions
+      fragments = (List ([ordered]@{ fragmentId = 'torso'; layer = 'torso'; socket = 'pelvis'; channel = 'cloth'; poses = (& $partPoses $torsoView $upperActions) }) ([ordered]@{ fragmentId = 'arm'; layer = 'arm'; socket = 'hand'; poses = (& $partPoses $armView $upperActions) })) } } }
+  Save-Json $legsPart (Join-Path $meta 'parts\legs01.json')
+  Save-Json $torsoPart (Join-Path $meta 'parts\torso01.json')
+  Save-Json ([ordered]@{
+    definitionId = 'agent'; familyId = 'human.halves'
+    slots = (List ([ordered]@{ slot = 'legs'; required = $true; fallback = 'legs01'; accepts = (List 'legs01') }) ([ordered]@{ slot = 'torso'; required = $true; fallback = 'torso01'; accepts = (List 'torso01') }))
+    representations = [ordered]@{ '2d' = 'halves.v1' }
+  }) (Join-Path $meta 'definitions\agent.json')
+  Save-Json $rig (Join-Path $meta 'rigs\halves.v1.json')
+  $clipFiles = List
+  foreach ($name in $halfClips.Keys) { Save-Json $halfClips[$name] (Join-Path $meta "clips\$name.json"); $clipFiles.Add("clips/$name.json") }
+  Save-Json ([ordered]@{
+    schemaVersion = 1; catalogId = 'fixture-halves'; catalogVersion = '1.0.0'; shared = $false
+    imports = (List); definitions = (List 'definitions/agent.json'); parts = (List 'parts/legs01.json' 'parts/torso01.json'); rigs2d = (List 'rigs/halves.v1.json')
+    clips2d = $clipFiles
+    pages = (List ([ordered]@{ pageId = 'halves'; texture = 'Halves/1.0.0/halves.png'; width = 64; height = 32; sha256 = $hash }))
+    migrations = (List)
+  }) (Join-Path $meta 'catalog.json')
+}
+
+if ($Which -contains 'A') {
+  Build-Game 'A' 'FixtureA' 'fixture-a' '1.0.0' $false 'A' $true $false
+  Build-Game 'A' 'FixtureA' 'fixture-a' '1.0.1' $true 'A' $true $true
+}
+if ($Which -contains 'B') { Build-Game 'B' 'FixtureB' 'fixture-b' '1.0.0' $false 'B' $false $false }
+if ($Which -contains 'Common') { Build-Common 'Common' }
+if ($Which -contains 'Halves') { Build-Halves 'Halves' }
 Get-ChildItem $Out -Recurse -File | ForEach-Object { '{0,6}  {1}' -f $_.Length, $_.FullName.Substring($Out.Length + 1) }
