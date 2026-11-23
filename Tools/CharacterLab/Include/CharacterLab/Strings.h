@@ -136,7 +136,123 @@
   X(STEP_TRANSFORM, "Transformar")                                                                                \
   X(STEP_PASTE, "Pegar")                                                                                          \
   X(STEP_DUPLICATE, "Duplicar selección")                                                                         \
-  X(STEP_IMPORT_LAYER, "Importar capa")
+  X(STEP_IMPORT_LAYER, "Importar capa")                                                                           \
+  /* Mesa de importación (5B.3) */                                                                                \
+  X(PANEL_IMPORT, "Importación")                                                                                  \
+  X(SHEETS, "Hojas")                                                                                              \
+  X(NO_SHEETS, "Todavía no hay hojas en este proyecto.")                                                          \
+  X(SHEET_IMPORT, "Importar hoja...")                                                                             \
+  X(SHEET_CLOSE, "Cerrar hoja")                                                                                   \
+  X(PICK_SHEET, "Elige una imagen o una hoja de sprites PNG")                                                     \
+  X(SHEET_OPEN, "Abierta: %s (%d × %d, %d celdas)")                                                               \
+  X(SHEET_NONE, "Importa o abre una hoja para cortarla y prepararla como pieza.")                                \
+  X(CUT_SECTION, "Cortar")                                                                                        \
+  X(CUT_WHOLE, "Imagen entera")                                                                                   \
+  X(CUT_GRID, "Cuadrícula")                                                                                       \
+  X(CUT_MANUAL, "A mano")                                                                                         \
+  X(CUT_ALPHA, "Por transparencia")                                                                               \
+  X(CUT_WHOLE_APPLY, "Usar la imagen entera")                                                                     \
+  X(CUT_GRID_APPLY, "Cortar en cuadrícula")                                                                       \
+  X(CUT_ALPHA_APPLY, "Detectar regiones")                                                                         \
+  X(CUT_MANUAL_HINT, "Arrastra con el botón derecho en la hoja para añadir un rectángulo.")                       \
+  X(GRID_ORIGIN, "Origen")                                                                                        \
+  X(GRID_CELL, "Celda")                                                                                           \
+  X(GRID_SPACING, "Separación")                                                                                   \
+  X(GRID_COUNT, "Columnas y filas")                                                                               \
+  X(GRID_FIT, "Ajustar a la imagen")                                                                              \
+  X(GRID_SUMMARY, "%d celdas enteras; %d incompletas se quedan fuera.")                                           \
+  X(CELLS_SELECTED, "%d de %d celdas elegidas")                                                                   \
+  X(CELLS_ALL, "Todas")                                                                                           \
+  X(CELLS_NONE, "Ninguna")                                                                                        \
+  X(CELLS_HINT, "Clic: elegir; Ctrl: añadir o quitar; Mayús: rango; arrastrar: rectángulo de selección.")        \
+  X(CELL_MERGE, "Unir")                                                                                           \
+  X(CELL_SPLIT, "Dividir")                                                                                        \
+  X(CELL_SPLIT_VERTICAL, "Corte vertical")                                                                        \
+  X(CELL_SPLIT_AT, "En el píxel")                                                                                 \
+  X(CELL_DISCARD, "Descartar")                                                                                    \
+  X(CELL_KEEP, "Recuperar")                                                                                       \
+  X(CELL_BLANK, "Vacía a propósito")                                                                              \
+  X(CELL_FILLED, "Con arte")                                                                                      \
+  X(CELL_REMOVE, "Quitar")                                                                                        \
+  X(CELL_DISCARD_EMPTY, "Descartar las vacías")                                                                   \
+  X(CELLS_DISCARDED, "Descartadas %d celdas sin ningún píxel visible.")                                          \
+  X(PIVOT_SECTION, "Pivote y recorte")                                                                            \
+  X(PIVOT_SHEET, "Pivote de la hoja")                                                                             \
+  X(PIVOT_OWN, "Pivote propio")                                                                                   \
+  X(PIVOT_APPLY, "Aplicar a las elegidas")                                                                        \
+  X(PIVOT_RESET, "Volver al de la hoja")                                                                          \
+  X(PIVOT_HINT, "Pivote en la celda, desde su esquina. Alt+clic en la hoja lo pone en ese píxel en las elegidas.") \
+  X(TRIM, "Recortar la transparencia (el pivote no se mueve de su píxel)")                                        \
+  X(PART_SECTION, "Pieza")                                                                                        \
+  X(PART_ID, "ID de la pieza")                                                                                    \
+  X(PART_SLOT, "Slot")                                                                                            \
+  X(PART_FAMILY, "Familia")                                                                                       \
+  X(PART_RIG, "Rig")                                                                                              \
+  X(PART_VARIANTS, "Variantes")                                                                                   \
+  X(PART_CHANNELS, "Canales")                                                                                     \
+  X(PART_MIRROR, "Admite espejo")                                                                                 \
+  X(PART_LIST_HINT, "Variantes y canales, separados por comas. Las variantes de las celdas se añaden solas.")    \
+  X(FRAGMENTS, "Fragmentos")                                                                                      \
+  X(FRAGMENT_ADD, "Añadir fragmento")                                                                             \
+  X(FRAGMENT_REMOVE, "Quitar")                                                                                    \
+  X(FRAGMENT_ID, "ID")                                                                                            \
+  X(FRAGMENT_LAYER, "Capa")                                                                                       \
+  X(FRAGMENT_SOCKET, "Socket")                                                                                    \
+  X(FRAGMENT_CHANNEL, "Canal")                                                                                    \
+  X(NO_VALUE, "(ninguno)")                                                                                        \
+  X(FIRST_FRAGMENT, "(el primero)")                                                                               \
+  X(VARIOUS, "(varios)")                                                                                          \
+  X(LABELS_SECTION, "Etiquetas")                                                                                  \
+  X(LABEL_FRAGMENT, "Fragmento")                                                                                  \
+  X(LABEL_VARIANT, "Variante")                                                                                    \
+  X(LABEL_ACTION, "Acción")                                                                                       \
+  X(LABEL_VIEW, "Vista")                                                                                          \
+  X(LABEL_NUMBER, "Numerar desde")                                                                                \
+  X(LABEL_CLEAR, "Borrar etiquetas")                                                                              \
+  X(LABEL_SET, "Poner")                                                                                           \
+  X(LABEL_HINT, "Se ponen en las celdas elegidas; los cuadros se numeran en orden de lectura.")                  \
+  X(CELL_INFO, "Celda %d: %d, %d, %d × %d; %s")                                                                   \
+  X(CELL_UNLABELED, "sin etiquetar")                                                                              \
+  X(CELL_OUT, "descartada")                                                                                       \
+  X(LAYOUT_SECTION, "Distribución")                                                                               \
+  X(LAYOUT_HINT, "Hoja con contrato: columna = f0 + n0 · (f1 + n1 · ...), del campo que cambia más deprisa al más lento.") \
+  X(LAYOUT_COLUMNS, "Columnas")                                                                                   \
+  X(LAYOUT_ROWS, "Filas")                                                                                         \
+  X(LAYOUT_ADD, "Añadir campo")                                                                                   \
+  X(LAYOUT_APPLY, "Aplicar la distribución")                                                                      \
+  X(FIELD_NAME, "Nombre")                                                                                         \
+  X(FIELD_COUNT, "Valores")                                                                                       \
+  X(FIELD_ROLE, "Papel")                                                                                          \
+  X(FIELD_VALUES, "Nombres, separados por comas")                                                                 \
+  X(FIELD_PICK, "Valor que se conserva")                                                                          \
+  X(ROLE_FRAME, "Cuadro")                                                                                         \
+  X(ROLE_ACTION, "Acción")                                                                                        \
+  X(ROLE_VIEW, "Vista")                                                                                           \
+  X(ROLE_VARIANT, "Variante")                                                                                     \
+  X(ROLE_FRAGMENT, "Fragmento")                                                                                   \
+  X(ROLE_PICK, "Elegir uno")                                                                                      \
+  X(ROLE_IGNORE, "Ignorar")                                                                                       \
+  X(VALIDATE, "Validar y previsualizar")                                                                          \
+  X(VALID, "Válida: la pieza %s tiene %d regiones y el Character System valida el catálogo candidato.")         \
+  X(INVALID, "No valida:")                                                                                        \
+  X(MORE_PROBLEMS, "y %d problemas más, en la Consola.")                                                          \
+  X(STALE, "La hoja cambió después de validarla.")                                                                \
+  X(SHEET_PIXEL, "Píxel %d, %d")                                                                                  \
+  X(SHEET_CELL, "  ·  celda %d")                                                                                  \
+  X(SHEET_ZOOM, "Zoom %g×")                                                                                       \
+  X(SHEET_SEPARATOR, "  ·  ")                                                                                     \
+  /* Vista previa (5B.3) */                                                                                       \
+  X(PANEL_PREVIEW, "Vista previa")                                                                                \
+  X(PREVIEW_NONE, "Valida una hoja en el panel Importación para verla con el compositor del motor.")             \
+  X(PREVIEW_PLAY, "Reproducir")                                                                                   \
+  X(PREVIEW_PAUSE, "Pausa")                                                                                       \
+  X(PREVIEW_STEP, "Paso")                                                                                         \
+  X(PREVIEW_RESTART, "Reiniciar")                                                                                 \
+  X(PREVIEW_ALL_VIEWS, "Todas las vistas del selector")                                                           \
+  X(PREVIEW_SOCKETS, "Sockets")                                                                                   \
+  X(PREVIEW_VARIANT, "Variante")                                                                                  \
+  X(PREVIEW_STALE, "Muestra una revisión anterior de la hoja: vuelve a validarla.")                              \
+  X(PREVIEW_FAILED, "La última validación falló: la vista previa es la de la anterior que valió.")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

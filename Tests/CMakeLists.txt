@@ -1399,6 +1399,13 @@ if(AE_BUILD_EDITOR)
         LABELS headless persistence
     )
 
+    # Mesa de importación (5B.3): corte, pivotes con recorte, etiquetas, distribución, borradores, catálogo candidato validado por el
+    # Character System y la forma de la hoja de unidades de Plaguefront hasta la composición del motor (LAB-01).
+    ae_characterlab_test(import ImportTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+
     # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp
