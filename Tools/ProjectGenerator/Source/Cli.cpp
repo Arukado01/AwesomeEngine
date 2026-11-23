@@ -333,7 +333,10 @@ exit codes: 0 ok, 1 invalid input, 2 conflict (author files kept), 3 file system
       out << "\nfiles under " << Text::PathToUtf8(request.root) << "\n";
       for (const FilePlan &entry : plan.files) {
         out << "  " << Pad(FileStatusLabel(entry.status), 11) << entry.file.path
-            << (entry.file.role == FileRole::Descriptor ? "  (published last: marks the project complete)" : "") << "\n";
+            << (entry.file.role == FileRole::Descriptor ? "  (published last: marks the project complete)"
+                : entry.file.role == FileRole::Content  ? "  (content: an existing file is kept as it is)"
+                                                         : "")
+            << "\n";
       }
       if (plan.complete) {
         out << "\nthe same descriptor is already published: create will not change anything\n";

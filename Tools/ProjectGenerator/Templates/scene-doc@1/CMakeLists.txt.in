@@ -1,0 +1,29 @@
+cmake_minimum_required(VERSION 3.28)
+project(@PROJECT@ CXX)
+
+# Motor fijado. Desarrollo local: -DAE_ENGINE_DIR=<checkout del motor>.
+# Reproducible: -DAE_ENGINE_GIT_REPOSITORY=<url> -DAE_ENGINE_GIT_TAG=<tag o commit fijo>.
+set(AE_ENGINE_DIR "" CACHE PATH "AwesomeEngine checkout consumed by this project")
+set(AE_ENGINE_GIT_REPOSITORY "" CACHE STRING "AwesomeEngine repository fetched with FetchContent")
+set(AE_ENGINE_GIT_TAG "" CACHE STRING "Fixed AwesomeEngine tag or commit (never a moving branch)")
+
+if(AE_ENGINE_DIR)
+  if(NOT EXISTS "${AE_ENGINE_DIR}/cmake/AwesomeEngineProject.cmake")
+    message(FATAL_ERROR "AE_ENGINE_DIR='${AE_ENGINE_DIR}' is not an AwesomeEngine checkout (cmake/AwesomeEngineProject.cmake is missing)")
+  endif()
+  add_subdirectory("${AE_ENGINE_DIR}" "${CMAKE_BINARY_DIR}/AwesomeEngine")
+elseif(AE_ENGINE_GIT_REPOSITORY AND AE_ENGINE_GIT_TAG)
+  if(AE_ENGINE_GIT_TAG MATCHES "^(main|master|develop|HEAD)$")
+    message(FATAL_ERROR "AE_ENGINE_GIT_TAG must be a fixed tag or commit, not the moving branch '${AE_ENGINE_GIT_TAG}'")
+  endif()
+  include(FetchContent)
+  FetchContent_Declare(awesome_engine GIT_REPOSITORY "${AE_ENGINE_GIT_REPOSITORY}" GIT_TAG "${AE_ENGINE_GIT_TAG}")
+  FetchContent_MakeAvailable(awesome_engine)
+else()
+  message(FATAL_ERROR "AwesomeEngine was not found. Pass -DAE_ENGINE_DIR=<engine checkout> for local development, "
+                      "or -DAE_ENGINE_GIT_REPOSITORY=<url> -DAE_ENGINE_GIT_TAG=<fixed tag or commit>. "
+                      "The installed package mode (find_package) is not published yet.")
+endif()
+
+# Ejecutable propio: menú del motor, escenas de Games/Projects/*.json y Content/ superpuesto a la base del motor.
+ae_add_project(@PROJECT@)

@@ -199,6 +199,9 @@ namespace AeProject {
         } else if (current && plan.recovering && journal->files.contains(file.path) &&
                    journal->files.at(file.path) == Sha256Hex(*current)) {
           status = FileStatus::Published;
+        } else if (current && file.role == FileRole::Content) {
+          // Contenido del autor (un nivel que dejó una retirada, por ejemplo): se respeta, nunca se sobrescribe (05 §4).
+          status = FileStatus::Kept;
         } else if (current) {
           status = FileStatus::Conflict;
           plan.conflicts.push_back({file.path, "", plan.recovering

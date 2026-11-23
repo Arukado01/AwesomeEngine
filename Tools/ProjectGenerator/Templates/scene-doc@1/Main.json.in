@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "name": "Main",
+  "nextId": 5,
+  "grid": [16, 16],
+  "layers": [
+    {
+      "id": "fondo",
+      "order": 0,
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "mundo",
+      "order": 10,
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "objects": [
+    {
+      "id": 1,
+      "name": "Camara",
+      "parent": null,
+      "layer": "mundo",
+      "order": 0,
+      "transform": {
+        "position": [400, 400],
+        "rotation": 0,
+        "scale": [1, 1]
+      },
+      "components": [
+        {
+          "type": "camera",
+          "size": [800, 800],
+          "primary": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Fondo",
+      "parent": null,
+      "layer": "fondo",
+      "order": 0,
+      "transform": {
+        "position": [400, 400],
+        "rotation": 0,
+        "scale": [1, 1]
+      },
+      "components": [
+        {
+          "type": "sprite",
+          "texture": "Background.png",
+          "origin": [400, 400],
+          "color": [255, 255, 255, 110],
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Meta",
+      "parent": null,
+      "layer": "mundo",
+      "order": 0,
+      "transform": {
+        "position": [600, 400],
+        "rotation": 0,
+        "scale": [0.25, 0.25]
+      },
+      "components": [
+        {
+          "type": "sprite",
+          "texture": "Icon.png",
+          "origin": [219, 219],
+          "color": [120, 230, 140, 255],
+          "visible": true
+        },
+        {
+          "type": "marker",
+          "kind": "goal"
+        },
+        {
+          "type": "collider",
+          "box": [-219, -219, 438, 438],
+          "trigger": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Jugador",
+      "parent": null,
+      "layer": "mundo",
+      "order": 1,
+      "transform": {
+        "position": [200, 400],
+        "rotation": 0,
+        "scale": [0.18, 0.18]
+      },
+      "components": [
+        {
+          "type": "sprite",
+          "texture": "Icon.png",
+          "origin": [219, 219],
+          "color": [255, 255, 255, 255],
+          "visible": true
+        },
+        {
+          "type": "collider",
+          "box": [-219, -219, 438, 438],
+          "trigger": false
+        },
+        {
+          "type": "behavior",
+          "id": "PlayerController",
+          "params": {
+            "speed": 260
+          }
+        }
+      ]
+    }
+  ]
+}
