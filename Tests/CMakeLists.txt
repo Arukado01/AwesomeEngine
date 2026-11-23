@@ -782,12 +782,21 @@ set_tests_properties(engine.boundary.detects_editor_header PROPERTIES
     LABELS "engine;headless;boundary;negative"
 )
 
-# R31: una fuente de CharacterLab dentro del árbol del motor debe fallar, y por ese motivo.
+# R34: una fuente del motor que incluye CharacterLab debe fallar, y por ese motivo.
 add_test(NAME engine.boundary.detects_characterlab
     COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryCharacterLab -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
 )
 set_tests_properties(engine.boundary.detects_characterlab PROPERTIES
-    PASS_REGULAR_EXPRESSION "the engine tree contains CharacterLab sources:.*Tools/CharacterLab/PixelCanvas\\.cpp"
+    PASS_REGULAR_EXPRESSION "engine or ae-project sources include CharacterLab headers:.*Engine/Source/Leak\\.cpp"
+    LABELS "engine;headless;boundary;negative"
+)
+
+# R34: un archivo de CharacterLab fuera de Tools/CharacterLab (aquí, entre las fuentes del editor) también.
+add_test(NAME engine.boundary.detects_characterlab_path
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryCharacterLabPath -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
+)
+set_tests_properties(engine.boundary.detects_characterlab_path PROPERTIES
+    PASS_REGULAR_EXPRESSION "CharacterLab sources outside Tools/CharacterLab:.*Tools/Editor/Source/CharacterLabCanvas\\.cpp"
     LABELS "engine;headless;boundary;negative"
 )
 
@@ -1317,6 +1326,66 @@ if(AE_BUILD_EDITOR)
         add_dependencies(ae_editor_system_panels_tests ae_game_root_editor)
         set_tests_properties(editor.system_panels PROPERTIES
             WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_game_root_editor>"
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+    endif()
+
+    ##################################################################################################
+
+    # CharacterLab (fase 5B, R34): vive en Tools/CharacterLab y solo existe con el editor, como sus pruebas.
+    # ae_characterlab_test(<tema> <Archivo>Tests.cpp [LIBS <bibliotecas>...] [LABELS <etiquetas>...])
+    function(ae_characterlab_test topic file)
+        cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "LIBS;LABELS")
+        add_executable(ae_characterlab_${topic}_tests CharacterLab/${file})
+        target_include_directories(ae_characterlab_${topic}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_compile_features(ae_characterlab_${topic}_tests PRIVATE cxx_std_20)
+        target_link_libraries(ae_characterlab_${topic}_tests PRIVATE ${AE_LIBS})
+        target_compile_definitions(ae_characterlab_${topic}_tests PRIVATE
+            AE_TEST_CHARACTER_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Characters"
+        )
+        if(MSVC)
+            target_compile_options(ae_characterlab_${topic}_tests PRIVATE /W4 /utf-8)
+        else()
+            target_compile_options(ae_characterlab_${topic}_tests PRIVATE -Wall -Wextra)
+        endif()
+        add_test(NAME characterlab.${topic} COMMAND ae_characterlab_${topic}_tests)
+        set_tests_properties(characterlab.${topic} PROPERTIES LABELS "characterlab;${AE_LABELS}")
+    endfunction()
+
+    # Imagen RGBA, capas y su composición, documento con historial acotado y transacciones, Base64 y textos (04 §9).
+    ae_characterlab_test(document DocumentTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless
+    )
+
+    # Borradores: bytes canónicos, lectura estricta con un diagnóstico por causa, nombres y guardado atómico (04 §9.2).
+    ae_characterlab_test(drafts DraftTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence
+    )
+
+    # La sesión con la raíz: proyectos con catálogo, el Character System que lo valida, autoguardado y cambios de raíz.
+    ae_characterlab_test(workbench WorkbenchTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+
+    # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.
+    if(WIN32)
+        ae_characterlab_test(workspace WorkspaceTests.cpp
+            LIBS awesome_engine_characterlab awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
+            LABELS integration graphics
+        )
+        target_include_directories(ae_characterlab_workspace_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/Editor
+            ${AE_EDITOR_DIR}/Source
+        )
+        target_compile_definitions(ae_characterlab_workspace_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        )
+        set_tests_properties(characterlab.workspace PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

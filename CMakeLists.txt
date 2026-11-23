@@ -90,6 +90,8 @@ include(cmake/AwesomeEngineProject.cmake)
 # Con la opción en OFF no se descarga ni se compila nada del editor: los ejecutables de juego nunca lo enlazan.
 if(AE_BUILD_EDITOR)
   add_subdirectory(Tools/Editor)
+  # CharacterLab (R34): el espacio de trabajo «Personajes» del editor; existe solo con él.
+  add_subdirectory(Tools/CharacterLab)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)

@@ -5,15 +5,17 @@
 namespace AeEditor {
   class UiProbe;
 
-  // Espacios de trabajo: cada uno abre por defecto los paneles de una tarea.
-  enum class Workspace { General, Debug };
+  // Espacios de trabajo: cada uno abre por defecto los paneles de una tarea. Personajes es el de CharacterLab (R34).
+  enum class Workspace { General, Debug, Characters };
 
   // Zona de la distribución predeterminada donde nace un panel.
   enum class DockSlot { Center, Left, Right, Bottom, Floating };
 
   constexpr unsigned WorkspaceBit(Workspace workspace) { return 1u << static_cast<unsigned>(workspace); }
   inline constexpr unsigned NO_WORKSPACE = 0u; // el panel solo se abre cuando el usuario lo pide
-  inline constexpr unsigned EVERY_WORKSPACE = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug);
+  inline constexpr unsigned EVERY_WORKSPACE = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug) | WorkspaceBit(Workspace::Characters);
+  // Los del juego de la raíz: el Explorador, Contenido, Detalles, Compilación y la vista de juego no estorban al dibujar.
+  inline constexpr unsigned GAME_WORKSPACES = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug);
 
   struct PanelInfo {
     const char *id; // estable: identifica al panel en las distribuciones guardadas

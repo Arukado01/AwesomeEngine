@@ -1,3 +1,4 @@
+#include "CharacterLab/Workspace.h"
 #include "Editor/EditorApp.h"
 #include "Editor/EditorHome.h"
 #include "Editor/ProjectPanels.h"
@@ -36,6 +37,7 @@ int main(int argc, char **argv) {
     const bool root = !options.root.empty();
     AeEditor::EditorApp app(std::move(options));
     AeEditor::AddBuiltinPanels(app);
+    (void)AeCharacterLab::AddPanels(app); // espacio de trabajo «Personajes» (R34), con raíz o sin ella
     if (root) {
       AeEditor::AddProjectPanels(app); // los que aporta el proyecto (R31), registrados como los del editor antes de arrancar
     }

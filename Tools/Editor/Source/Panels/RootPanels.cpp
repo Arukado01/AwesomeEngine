@@ -101,7 +101,7 @@ namespace AeEditor {
 
   // --- Explorador ---------------------------------------------------------------------------------
   const PanelInfo &ExplorerPanel::Info() const {
-    static const PanelInfo info{"explorer", Strings::PANEL_EXPLORER, DockSlot::Left, EVERY_WORKSPACE, ImVec2(220.f, 160.f), true};
+    static const PanelInfo info{"explorer", Strings::PANEL_EXPLORER, DockSlot::Left, GAME_WORKSPACES, ImVec2(220.f, 160.f), true};
     return info;
   }
 
@@ -237,7 +237,7 @@ namespace AeEditor {
 
   // --- Contenido ----------------------------------------------------------------------------------
   const PanelInfo &ContentPanel::Info() const {
-    static const PanelInfo info{"content", Strings::PANEL_CONTENT, DockSlot::Bottom, EVERY_WORKSPACE, ImVec2(320.f, 160.f), true};
+    static const PanelInfo info{"content", Strings::PANEL_CONTENT, DockSlot::Bottom, GAME_WORKSPACES, ImVec2(320.f, 160.f), true};
     return info;
   }
 
@@ -501,7 +501,7 @@ namespace AeEditor {
 
   // --- Detalles -----------------------------------------------------------------------------------
   const PanelInfo &DetailsPanel::Info() const {
-    static const PanelInfo info{"details", Strings::PANEL_DETAILS, DockSlot::Right, EVERY_WORKSPACE, ImVec2(260.f, 160.f), true};
+    static const PanelInfo info{"details", Strings::PANEL_DETAILS, DockSlot::Right, GAME_WORKSPACES, ImVec2(260.f, 160.f), true};
     return info;
   }
 
