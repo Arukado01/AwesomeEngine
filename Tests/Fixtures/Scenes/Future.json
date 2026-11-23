@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "name": "Main",
+  "nextId": 2,
+  "grid": [16, 16],
+  "layers": [
+    {
+      "id": "mundo",
+      "order": 0,
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "lights": [
+    {
+      "id": "sol",
+      "color": [255, 240, 200, 255]
+    }
+  ],
+  "objects": []
+}

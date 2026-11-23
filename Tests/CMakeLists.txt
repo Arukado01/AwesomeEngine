@@ -569,6 +569,43 @@ set_tests_properties(characters.consumer PROPERTIES
 
 ##################################################################################################
 
+# Documento de escena (4D.1, LVL-01): sin ventana ni SFML; enlaza solo nlohmann JSON, así que una cabecera gráfica no compilaría aquí.
+add_executable(ae_scene_document_tests
+    Core/SceneDocumentTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Scene/Document/SceneDocument.cpp
+)
+
+target_include_directories(ae_scene_document_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_scene_document_tests PRIVATE cxx_std_20)
+target_compile_definitions(ae_scene_document_tests PRIVATE
+    AE_TEST_SCENE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Scenes"
+)
+target_link_libraries(ae_scene_document_tests PRIVATE nlohmann_json::nlohmann_json)
+
+if(MSVC)
+    target_compile_options(ae_scene_document_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_scene_document_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME core.scene_document COMMAND ae_scene_document_tests)
+set_tests_properties(core.scene_document PROPERTIES
+    LABELS "core;headless;persistence"
+)
+
+add_test(NAME core.scene_document.detects_failure COMMAND ae_scene_document_tests)
+set_tests_properties(core.scene_document.detects_failure PROPERTIES
+    ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+    WILL_FAIL TRUE
+    LABELS "core;headless;negative"
+)
+
+##################################################################################################
+
 # Rejilla del menú sin ventana: el caso sin juegos no calcula columnas ni divide entre cero.
 add_executable(ae_menu_layout_tests
     Core/MenuLayoutTests.cpp

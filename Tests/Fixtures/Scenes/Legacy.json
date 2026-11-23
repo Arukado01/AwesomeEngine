@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 0,
+  "name": "Viejo",
+  "nextId": 3,
+  "layers": ["mundo"],
+  "objects": [
+    {
+      "id": 1,
+      "name": "Jugador",
+      "layer": "mundo",
+      "x": 120,
+      "y": 640,
+      "sprite": "IslaNiveles/Jugador.png"
+    },
+    {
+      "id": 2,
+      "name": "Meta",
+      "layer": "mundo",
+      "x": 700,
+      "y": 640
+    }
+  ]
+}
