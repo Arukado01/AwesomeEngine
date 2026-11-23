@@ -1,6 +1,7 @@
 #include "CharacterLab/Workbench.h"
 #include "CharacterLab/DrawingFile.h"
 
+#include "ProjectGenerator/Files.h"
 #include "ProjectGenerator/Text.h"
 
 #include <algorithm>
@@ -20,6 +21,12 @@ namespace AeCharacterLab {
 
     bool SameReference(const AeProject::CharacterCatalogRef &a, const AeProject::CharacterCatalogRef &b) {
       return a.catalogId == b.catalogId && a.catalogVersion == b.catalogVersion && a.manifest == b.manifest;
+    }
+
+    // La capa de una imagen se llama como su archivo; un nombre que no vale para una capa se reduce a ASCII.
+    std::string LayerNameOf(const std::filesystem::path &file) {
+      std::string name = AeProject::Text::PathToUtf8(file.stem());
+      return ValidLayerName(name) ? name : FileStem(file, MAX_NAME_BYTES);
     }
   } // namespace
 
@@ -79,6 +86,7 @@ namespace AeCharacterLab {
       catalog_ = {};
       loadedRef_ = {};
       drawings_.clear();
+      palettes_.clear();
       projects_.clear();
       viewRevision_ = -1;
     }
@@ -107,6 +115,7 @@ namespace AeCharacterLab {
       catalog_ = {};
       loadedRef_ = {};
       drawings_.clear();
+      palettes_.clear();
       return;
     }
     if (!SameReference(still->catalog, loadedRef_)) {
@@ -163,6 +172,7 @@ namespace AeCharacterLab {
         LoadCatalog(*found); // elegirlo otra vez reintenta un catálogo que no se pudo abrir
       }
       RefreshDrawings();
+      RefreshPalettes();
       return true;
     }
     if (document_) {
@@ -174,6 +184,7 @@ namespace AeCharacterLab {
     selected_ = found->id;
     LoadCatalog(*found);
     RefreshDrawings();
+    RefreshPalettes();
     return true;
   }
 
@@ -190,18 +201,22 @@ namespace AeCharacterLab {
       problem = "choose a project first";
       return false;
     }
+    std::optional<DrawingDocument> created = DrawingDocument::Create(width, height, problem);
+    if (!created) {
+      return false;
+    }
+    return Place(std::string(name), std::move(*created), problem);
+  }
+
+  bool Workbench::Place(std::string name, DrawingDocument document, std::string &problem) {
     if (!ValidDrawingName(name, problem)) {
       return false;
     }
     RefreshDrawings();
-    const std::filesystem::path file = Folder() / AeProject::Text::PathFromUtf8(std::string(name) + ".json");
+    const std::filesystem::path file = Folder() / AeProject::Text::PathFromUtf8(name + ".json");
     std::error_code error;
     if (std::ranges::any_of(drawings_, [&](const std::string &existing) { return SameName(existing, name); }) || std::filesystem::exists(file, error)) {
-      problem = "a drawing named '" + std::string(name) + "' already exists in " + selected_;
-      return false;
-    }
-    std::optional<DrawingDocument> created = DrawingDocument::Create(width, height, problem);
-    if (!created) {
+      problem = "a drawing named '" + name + "' already exists in " + selected_;
       return false;
     }
     if (document_) {
@@ -211,19 +226,201 @@ namespace AeCharacterLab {
       }
       Drop();
     }
-    const std::string failure = SaveDrawing(file, *created);
+    const std::string failure = SaveDrawing(file, document);
     if (!failure.empty()) {
       problem = failure;
       return false;
     }
-    document_ = std::move(created);
+    document_ = std::move(document);
     ++serial_;
-    drawingName_ = std::string(name);
+    drawingName_ = std::move(name);
     savedRevision_ = document_->Revision();
     seenRevision_ = savedRevision_;
     RefreshDrawings();
     Say(false, "CharacterLab created the drawing " + AeProject::Text::PathToUtf8(file));
     return true;
+  }
+
+  std::string Workbench::FreeName(const std::vector<std::string> &taken, std::string base) const {
+    std::string candidate = base;
+    for (int n = 2; std::ranges::any_of(taken, [&](const std::string &name) { return SameName(name, candidate); }); ++n) {
+      const std::string suffix = "-" + std::to_string(n);
+      candidate = base.substr(0, MAX_DRAWING_NAME - suffix.size()) + suffix; // el sufijo siempre cabe en el límite del nombre
+    }
+    return candidate;
+  }
+
+  void Workbench::RefreshPalettes() {
+    palettes_.clear();
+    if (selected_.empty()) {
+      return;
+    }
+    const std::filesystem::path folder = PalettesFolder(root_, selected_);
+    for (const std::string &name : ListPalettes(folder)) {
+      std::string problem;
+      if (std::optional<Palette> palette = LoadPalette(folder / AeProject::Text::PathFromUtf8(name + ".json"), problem)) {
+        palettes_.push_back(std::move(*palette));
+      } else {
+        Say(true, "CharacterLab skipped a palette: " + problem); // las demás siguen disponibles
+      }
+    }
+    if (palettes_.empty()) {
+      palettes_.push_back(DefaultPalette()); // sin guardar hasta que se cambie
+    }
+  }
+
+  bool Workbench::StorePalette(const Palette &palette, std::string &problem) {
+    if (selected_.empty()) {
+      problem = "choose a project first";
+      return false;
+    }
+    if (!ValidDrawingName(palette.name, problem)) {
+      return false;
+    }
+    const std::filesystem::path file = PalettesFolder(root_, selected_) / AeProject::Text::PathFromUtf8(palette.name + ".json");
+    const std::string failure = SavePalette(file, palette);
+    if (!failure.empty()) {
+      problem = failure;
+      Say(true, "CharacterLab could not save the palette: " + failure);
+      return false;
+    }
+    RefreshPalettes();
+    return true;
+  }
+
+  std::string Workbench::NewPaletteName(std::string_view base) const {
+    std::vector<std::string> taken;
+    for (const Palette &palette : palettes_) {
+      taken.push_back(palette.name);
+    }
+    if (!selected_.empty()) {
+      for (const std::string &name : ListPalettes(PalettesFolder(root_, selected_))) {
+        taken.push_back(name);
+      }
+    }
+    return FreeName(taken, FileStem(AeProject::Text::PathFromUtf8(std::string(base)), MAX_DRAWING_NAME - 4));
+  }
+
+  bool Workbench::ImportPalette(const std::filesystem::path &file, std::string &problem) {
+    std::optional<std::string> bytes;
+    try {
+      bytes = AeProject::Files::Read(file);
+    } catch (const std::exception &cause) {
+      problem = AeProject::Text::PathToUtf8(file) + ": " + cause.what();
+      return false;
+    }
+    if (!bytes) {
+      problem = AeProject::Text::PathToUtf8(file) + ": does not exist";
+      return false;
+    }
+    std::string extension = AeProject::Text::PathToUtf8(file.extension());
+    std::ranges::transform(extension, extension.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const std::string name = NewPaletteName(AeProject::Text::PathToUtf8(file.stem()));
+    std::string reason; // la causa del lector; vacía si la extensión no es de paleta
+    std::optional<Palette> palette = extension == ".gpl"    ? ImportGpl(*bytes, name, reason)
+                                     : extension == ".hex"  ? ImportHex(*bytes, name, reason)
+                                     : extension == ".json" ? ReadPalette(*bytes, name, reason)
+                                                            : std::nullopt;
+    if (!palette) {
+      problem = AeProject::Text::PathToUtf8(file) + ": " + (reason.empty() ? std::string("only .gpl, .hex and CharacterLab palettes (.json) can be imported") : reason);
+      return false;
+    }
+    if (!StorePalette(*palette, problem)) {
+      return false;
+    }
+    Say(false, "CharacterLab imported the palette " + name + " (" + std::to_string(palette->colors.size()) + " colors)");
+    return true;
+  }
+
+  std::optional<std::filesystem::path> Workbench::ExportPalette(const Palette &palette, std::string &problem) {
+    if (selected_.empty()) {
+      problem = "choose a project first";
+      return std::nullopt;
+    }
+    const std::filesystem::path folder = ExportsFolder(root_, selected_);
+    const std::filesystem::path gpl = folder / AeProject::Text::PathFromUtf8(palette.name + ".gpl");
+    const std::filesystem::path hex = folder / AeProject::Text::PathFromUtf8(palette.name + ".hex");
+    for (const auto &[file, text] : {std::pair{gpl, ExportGpl(palette)}, std::pair{hex, ExportHex(palette)}}) {
+      if (const std::string failure = WriteAtomically(file, text); !failure.empty()) {
+        problem = failure;
+        Say(true, "CharacterLab could not export the palette: " + failure);
+        return std::nullopt;
+      }
+    }
+    Say(false, "CharacterLab exported the palette " + palette.name + " to " + AeProject::Text::PathToUtf8(folder));
+    return gpl;
+  }
+
+  bool Workbench::CreateFromImage(const std::filesystem::path &file, std::string &problem) {
+    if (selected_.empty()) {
+      problem = "choose a project first";
+      return false;
+    }
+    std::optional<Bitmap> image = ReadPng(file, problem);
+    if (!image) {
+      return false;
+    }
+    if (image->Width() > MAX_SIDE || image->Height() > MAX_SIDE) {
+      problem = AeProject::Text::PathToUtf8(file) + ": a drawing is at most " + std::to_string(MAX_SIDE) + "x" + std::to_string(MAX_SIDE) +
+                "; bigger sheets go through the import table";
+      return false;
+    }
+    DrawingDocument::State state;
+    state.layers = LayerStack(image->Width(), image->Height());
+    Layer header;
+    header.id = 1;
+    header.name = LayerNameOf(file);
+    state.active = state.layers.Restore(std::move(header), std::move(*image));
+    state.symmetry = Symmetry{false, false, state.layers.Width(), state.layers.Height()};
+    std::optional<DrawingDocument> document = DrawingDocument::FromState(std::move(state), problem);
+    if (!document) {
+      return false;
+    }
+    RefreshDrawings();
+    return Place(FreeName(drawings_, FileStem(file, MAX_DRAWING_NAME - 4)), std::move(*document), problem);
+  }
+
+  bool Workbench::ImportLayer(const std::filesystem::path &file, std::string &problem) {
+    if (!document_) {
+      problem = "open a drawing first";
+      return false;
+    }
+    const std::optional<Bitmap> image = ReadPng(file, problem);
+    if (!image) {
+      return false;
+    }
+    const std::string name = LayerNameOf(file);
+    if (!document_->AddLayerFrom(name, *image, {0, 0})) {
+      problem = document_->CanAddLayer() ? "the active layer could not take the image" : "a drawing has at most " + std::to_string(MAX_LAYERS) + " layers";
+      return false;
+    }
+    if (image->Width() > document_->Width() || image->Height() > document_->Height()) {
+      Say(true, "CharacterLab imported " + AeProject::Text::PathToUtf8(file) + " cut to the " + std::to_string(document_->Width()) + "x" +
+                    std::to_string(document_->Height()) + " canvas; the image is " + std::to_string(image->Width()) + "x" + std::to_string(image->Height()));
+    } else {
+      Say(false, "CharacterLab imported " + AeProject::Text::PathToUtf8(file) + " as the layer " + name);
+    }
+    return true;
+  }
+
+  std::optional<std::filesystem::path> Workbench::ExportImage(bool activeLayer, std::string &problem) {
+    if (!document_ || (activeLayer && document_->ActiveLayer() == nullptr)) {
+      problem = "open a drawing first";
+      return std::nullopt;
+    }
+    const Bitmap image = activeLayer ? *document_->ActiveLayer()->pixels : document_->Composite();
+    std::string name = drawingName_;
+    if (activeLayer) {
+      name += "-" + FileStem(AeProject::Text::PathFromUtf8(document_->ActiveLayer()->name), MAX_DRAWING_NAME);
+    }
+    const std::filesystem::path file = ExportsFolder(root_, selected_) / AeProject::Text::PathFromUtf8(name + ".png");
+    if (const std::string failure = WritePng(file, image); !failure.empty()) {
+      problem = failure;
+      Say(true, "CharacterLab could not export the image: " + failure);
+      return std::nullopt;
+    }
+    Say(false, "CharacterLab exported " + AeProject::Text::PathToUtf8(file));
+    return file;
   }
 
   bool Workbench::Open(std::string_view name, std::string &problem) {

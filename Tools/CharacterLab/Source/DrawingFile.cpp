@@ -16,6 +16,7 @@
 #include <limits>
 #include <set>
 #include <span>
+#include <string_view>
 #include <utility>
 
 namespace AeCharacterLab {
@@ -286,15 +287,19 @@ namespace AeCharacterLab {
     if (!bytes) {
       return AeProject::Text::PathToUtf8(file) + ": " + problem;
     }
+    return WriteAtomically(file, *bytes);
+  }
+
+  std::string WriteAtomically(const std::filesystem::path &file, std::string_view bytes) {
     try {
       // El bloqueo cubre el temporal y el renombrado, como Storage::Replace del editor: dos escritores no comparten el .tmp.
       std::filesystem::path lock = file;
       lock += ".lock";
-      const AeProject::Files::ExclusiveLock guard(lock, "characterlab drawing", LOCK_WAIT);
+      const AeProject::Files::ExclusiveLock guard(lock, "characterlab file", LOCK_WAIT);
       std::filesystem::path temporary = file;
       temporary += ".tmp";
-      AeProject::Files::Write(temporary, *bytes);
-      AeProject::Files::Replace(temporary, file); // un lector ve el dibujo anterior o el nuevo, nunca medio
+      AeProject::Files::Write(temporary, bytes);
+      AeProject::Files::Replace(temporary, file); // un lector ve el archivo anterior o el nuevo, nunca medio
       return {};
     } catch (const AeProject::Failure &failure) {
       std::string text;
@@ -305,6 +310,75 @@ namespace AeCharacterLab {
     } catch (const std::exception &cause) {
       return AeProject::Text::PathToUtf8(file) + ": " + cause.what();
     }
+  }
+
+  std::optional<Bitmap> ReadPng(const std::filesystem::path &file, std::string &problem) {
+    std::optional<std::string> bytes;
+    try {
+      bytes = AeProject::Files::Read(file);
+    } catch (const std::exception &cause) {
+      problem = AeProject::Text::PathToUtf8(file) + ": " + cause.what();
+      return std::nullopt;
+    }
+    if (!bytes) {
+      problem = AeProject::Text::PathToUtf8(file) + ": does not exist";
+      return std::nullopt;
+    }
+    if (bytes->size() < PNG_SIGNATURE.size() || !std::equal(PNG_SIGNATURE.begin(), PNG_SIGNATURE.end(), reinterpret_cast<const std::uint8_t *>(bytes->data()))) {
+      problem = AeProject::Text::PathToUtf8(file) + ": not a PNG image";
+      return std::nullopt;
+    }
+    sf::Image image;
+    if (!image.loadFromMemory(bytes->data(), bytes->size())) {
+      problem = AeProject::Text::PathToUtf8(file) + ": damaged PNG image";
+      return std::nullopt;
+    }
+    const sf::Vector2u size = image.getSize();
+    if (size.x == 0 || size.y == 0 || size.x > MAX_IMPORT_SIDE || size.y > MAX_IMPORT_SIDE) {
+      problem = AeProject::Text::PathToUtf8(file) + ": " + std::to_string(size.x) + "x" + std::to_string(size.y) + " is outside 1x1 to " +
+                std::to_string(MAX_IMPORT_SIDE) + "x" + std::to_string(MAX_IMPORT_SIDE);
+      return std::nullopt;
+    }
+    Bitmap pixels(static_cast<int>(size.x), static_cast<int>(size.y));
+    const std::uint8_t *source = image.getPixelsPtr();
+    std::copy(source, source + static_cast<std::size_t>(size.x) * size.y * 4, reinterpret_cast<std::uint8_t *>(pixels.Data()));
+    return pixels;
+  }
+
+  std::string WritePng(const std::filesystem::path &file, const Bitmap &image) {
+    const sf::Image png(sf::Vector2u(static_cast<unsigned>(image.Width()), static_cast<unsigned>(image.Height())), image.Bytes());
+    const std::optional<std::vector<std::uint8_t>> bytes = png.saveToMemory("png");
+    if (!bytes) {
+      return AeProject::Text::PathToUtf8(file) + ": the image could not be encoded as PNG";
+    }
+    return WriteAtomically(file, std::string_view(reinterpret_cast<const char *>(bytes->data()), bytes->size()));
+  }
+
+  std::string FileStem(const std::filesystem::path &file, std::size_t limit) {
+    // Letras de U+00C0 a U+00FF sin tilde ni diéresis («Cañón» da «Canon»); × y ÷ no son letras.
+    static constexpr std::string_view LATIN1 = "AAAAAAACEEEEIIIIDNOOOOO_OUUUUYTsaaaaaaaceeeeiiiidnooooo_ouuuuyty";
+    static_assert(LATIN1.size() == 64);
+    const std::string text = AeProject::Text::PathToUtf8(file.stem());
+    std::string stem;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+      const unsigned char c = static_cast<unsigned char>(text[i]);
+      const unsigned char next = i + 1 < text.size() ? static_cast<unsigned char>(text[i + 1]) : static_cast<unsigned char>(0);
+      if (c == 0xC3 && (next & 0xC0) == 0x80) {
+        stem += LATIN1[static_cast<std::size_t>(next - 0x80)];
+        ++i;
+      } else if ((c & 0xC0) == 0x80) {
+        continue; // resto de un carácter de varios bytes: su primer byte ya dejó un «_»
+      } else {
+        const bool allowed = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+        stem += allowed ? static_cast<char>(c) : '_'; // espacios, signos y otras letras pasan a un «_»: el nombre sigue siendo reconocible
+      }
+    }
+    while (!stem.empty() && !std::isalnum(static_cast<unsigned char>(stem.front()))) {
+      stem.erase(stem.begin());
+    }
+    stem.resize(std::min(stem.size(), limit));
+    std::string ignored;
+    return stem.empty() || !ValidDrawingName(stem, ignored) ? std::string("Imagen") : stem;
   }
 
   std::optional<DrawingDocument> LoadDrawing(const std::filesystem::path &file, std::string &problem) {
