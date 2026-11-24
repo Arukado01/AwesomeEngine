@@ -63,4 +63,6 @@ namespace AeProject {
   std::string AddPartToDescriptor(std::string_view bytes, std::string_view part); // solo toca "parts"
   std::string SetAssetsInDescriptor(std::string_view bytes, const std::vector<std::string> &assets); // solo toca "assets"
   std::string SetMenuInDescriptor(std::string_view bytes, const MenuEntry &menu); // solo toca "menu"
+  // Solo toca "characterCatalog": CharacterLab cambia así la versión del catálogo al publicar (05 §6).
+  std::string SetCharacterCatalogInDescriptor(std::string_view bytes, const CharacterCatalogRef &reference);
 } // namespace AeProject

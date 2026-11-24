@@ -141,6 +141,10 @@ namespace AeCharacterLab {
   void Workbench::LoadCatalog(const ProjectEntry &entry) {
     catalog_ = {};
     loadedRef_ = entry.catalog;
+    // Otra versión del catálogo, por ejemplo la que se acaba de publicar: la comprobación de la hoja era contra la anterior.
+    check_ = {};
+    checkSerial_ = 0;
+    checkRevision_ = 0;
     CharacterProblems problems;
     CharacterCatalogReference reference;
     reference.catalogId = entry.catalog.catalogId;
@@ -610,7 +614,15 @@ namespace AeCharacterLab {
       problem = AeProject::Text::PathToUtf8(file) + ": " + reason;
       return false;
     }
-    std::optional<ImportSheet> sheet = ImportSheet::Create(std::move(*image), AeProject::Text::PathToUtf8(file.filename()), Sha256Hex(*bytes), problem);
+    return AddSheet(FileStem(file, MAX_DRAWING_NAME - 4), AeProject::Text::PathToUtf8(file.filename()), *bytes, std::move(*image), problem);
+  }
+
+  bool Workbench::AddSheet(const std::string &base, std::string source, const std::string &bytes, Bitmap image, std::string &problem) {
+    if (selected_.empty()) {
+      problem = "choose a project first";
+      return false;
+    }
+    std::optional<ImportSheet> sheet = ImportSheet::Create(std::move(image), source, Sha256Hex(bytes), problem);
     if (!sheet) {
       return false;
     }
@@ -628,10 +640,10 @@ namespace AeCharacterLab {
     for (const std::filesystem::directory_entry &entry : std::filesystem::directory_iterator(folder, error)) {
       taken.push_back(AeProject::Text::PathToUtf8(entry.path().stem()));
     }
-    const std::string name = FreeName(taken, FileStem(file, MAX_DRAWING_NAME - 4));
+    const std::string name = FreeName(taken, base);
     (void)sheet->SetPart(ProposedPart(name));
     // Primero el PNG tal cual y después el borrador: una hoja sin su PNG no aparece en la lista.
-    if (std::string failure = WriteAtomically(folder / AeProject::Text::PathFromUtf8(name + ".png"), *bytes); !failure.empty()) {
+    if (std::string failure = WriteAtomically(folder / AeProject::Text::PathFromUtf8(name + ".png"), bytes); !failure.empty()) {
       problem = failure;
       return false;
     }
@@ -645,9 +657,67 @@ namespace AeCharacterLab {
     sheetSaved_ = sheet_->Revision();
     sheetSeen_ = sheetSaved_;
     RefreshImports();
-    Say(false, "CharacterLab imported " + AeProject::Text::PathToUtf8(file) + " into the import table as " + name + " (" + std::to_string(sheet_->Image().Width()) +
-                   "x" + std::to_string(sheet_->Image().Height()) + ")");
+    Say(false, "CharacterLab put " + source + " in the import table as " + name + " (" + std::to_string(sheet_->Image().Width()) + "x" +
+                   std::to_string(sheet_->Image().Height()) + ")");
     return true;
+  }
+
+  bool Workbench::SheetFromDrawing(std::string &problem) {
+    if (!document_) {
+      problem = "open a drawing first";
+      return false;
+    }
+    if (!Persist()) {
+      problem = saveProblem_; // primero el dibujo en el disco: la hoja sale de lo que está guardado
+      return false;
+    }
+    Bitmap composite = document_->Composite();
+    if (composite.Empty()) {
+      problem = "the drawing " + drawingName_ + " has no visible pixel";
+      return false;
+    }
+    const std::optional<std::string> bytes = PngBytes(composite);
+    if (!bytes) {
+      problem = "the drawing " + drawingName_ + " could not be encoded as PNG";
+      return false;
+    }
+    // La hoja se llama como el dibujo; su única celda es el lienzo entero, con el pivote abajo en el centro.
+    return AddSheet(drawingName_.substr(0, MAX_DRAWING_NAME - 4), drawingName_ + ".png", *bytes, std::move(composite), problem);
+  }
+
+  std::optional<PublishPlan> Workbench::PlanSheetPublish(std::vector<std::string> &problems) const {
+    if (!sheet_ || Selected() == nullptr) {
+      problems.push_back("open a sheet first");
+      return std::nullopt;
+    }
+    // Solo se publica lo que el Character System acaba de validar con la definición de vista previa: la cobertura incluida.
+    if (!CheckCurrent() || !check_.catalog) {
+      problems.push_back("validate the sheet first: only a sheet whose current revision validates can be published");
+      return std::nullopt;
+    }
+    return PlanPublish(root_, selected_, loadedRef_, *sheet_, problems);
+  }
+
+  PublishResult Workbench::PublishSheet(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook) {
+    PublishResult result;
+    if (!sheet_ || Selected() == nullptr) {
+      result.message = "open a sheet first";
+      return result;
+    }
+    if (plan.project != selected_) {
+      result.message = "the publication was prepared for " + plan.project + ", not for " + selected_;
+      return result;
+    }
+    (void)PersistSheet();
+    result = Publish(root_, generator, plan, hook);
+    if (result.ok) {
+      Say(false, "CharacterLab published the part '" + plan.part + "' in " + plan.to.catalogId + "@" + plan.to.catalogVersion + " (" +
+                     std::to_string(plan.regions) + " regions, a " + std::to_string(plan.width) + "x" + std::to_string(plan.height) + " atlas) and " +
+                     selected_ + " now uses it");
+    } else {
+      Say(true, "CharacterLab could not publish the part '" + plan.part + "': " + result.message);
+    }
+    return result;
   }
 
   bool Workbench::OpenImport(std::string_view name, std::string &problem) {

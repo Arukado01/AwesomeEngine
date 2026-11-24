@@ -355,12 +355,24 @@ namespace AeCharacterLab {
   }
 
   std::string WritePng(const std::filesystem::path &file, const Bitmap &image) {
-    const sf::Image png(sf::Vector2u(static_cast<unsigned>(image.Width()), static_cast<unsigned>(image.Height())), image.Bytes());
-    const std::optional<std::vector<std::uint8_t>> bytes = png.saveToMemory("png");
+    const std::optional<std::string> bytes = PngBytes(image);
     if (!bytes) {
       return AeProject::Text::PathToUtf8(file) + ": the image could not be encoded as PNG";
     }
-    return WriteAtomically(file, std::string_view(reinterpret_cast<const char *>(bytes->data()), bytes->size()));
+    return WriteAtomically(file, *bytes);
+  }
+
+  std::optional<std::string> PngBytes(const Bitmap &image) {
+    if (image.Width() < 1 || image.Height() < 1) {
+      return std::nullopt;
+    }
+    // SFML lo escribe con stb_image_write: los bytes solo dependen de los píxeles.
+    const sf::Image png(sf::Vector2u(static_cast<unsigned>(image.Width()), static_cast<unsigned>(image.Height())), image.Bytes());
+    const std::optional<std::vector<std::uint8_t>> bytes = png.saveToMemory("png");
+    if (!bytes) {
+      return std::nullopt;
+    }
+    return std::string(reinterpret_cast<const char *>(bytes->data()), bytes->size());
   }
 
   std::string FileStem(const std::filesystem::path &file, std::size_t limit) {

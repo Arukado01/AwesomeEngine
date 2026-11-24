@@ -43,6 +43,21 @@ namespace AeCharacterLab {
       return text;
     }
 
+    // Las etiquetas que le faltan a una celda (1 acción, 2 vista, 4 cuadro), en el orden de la pestaña Etiquetas: «view or frame».
+    std::string MissingLabels(int mask) {
+      std::vector<std::string> names;
+      for (const auto &[bit, name] : {std::pair{1, "action"}, std::pair{2, "view"}, std::pair{4, "frame"}}) {
+        if ((mask & bit) != 0) {
+          names.emplace_back(name);
+        }
+      }
+      std::string text;
+      for (std::size_t i = 0; i < names.size(); ++i) {
+        text += (i == 0 ? "" : (i + 1 == names.size() ? " or " : ", ")) + names[i];
+      }
+      return text;
+    }
+
     bool FitsLabel(const std::string &text) { return text.size() <= MAX_LABEL_BYTES; }
 
     bool SaneGrid(const GridSpec &spec) {
@@ -349,10 +364,15 @@ namespace AeCharacterLab {
       problem = "no whole cell of the grid fits in the image";
       return false;
     }
-    const bool changed = cells != cells_ || mode_ != CutMode::Grid || grid_ != spec;
+    // Un pivote que no cae dentro de la celda, como el de la imagen entera al importarla, pasa a abajo en el centro de la celda: si no,
+    // el motor dibujaría cada cuadro lejos de sus pies (recorrido de 5B.4). Uno que ya cae dentro, puesto a mano, se respeta.
+    const bool outside = pivot_.x < 0 || pivot_.y < 0 || pivot_.x >= spec.cellWidth || pivot_.y >= spec.cellHeight;
+    const Point pivot = outside ? Point{spec.cellWidth / 2, spec.cellHeight - 1} : pivot_;
+    const bool changed = cells != cells_ || mode_ != CutMode::Grid || grid_ != spec || pivot != pivot_;
     cells_ = std::move(cells);
     grid_ = spec;
     mode_ = CutMode::Grid;
+    pivot_ = pivot;
     return Changed(changed);
   }
 
@@ -597,6 +617,38 @@ namespace AeCharacterLab {
     return Changed(changed);
   }
 
+  std::size_t ImportSheet::NumberUnframed() {
+    using PoseKey = std::tuple<std::string, std::string, std::string, CharacterView>; // fragmento, variante, acción y vista, como en BuildPart
+    std::map<PoseKey, std::vector<std::size_t>> unframed;
+    std::set<PoseKey> framed;
+    for (std::size_t i = 0; i < cells_.size(); ++i) {
+      const ImportCell &cell = cells_[i];
+      if (!cell.kept || cell.label.action.empty() || !cell.label.view) {
+        continue;
+      }
+      const std::string fragment = cell.label.fragment.empty() && !part_.fragments.empty() ? part_.fragments.front().id : cell.label.fragment;
+      const PoseKey key{fragment, cell.label.variant, cell.label.action, *cell.label.view};
+      if (cell.label.frame >= 0) {
+        framed.insert(key);
+      } else {
+        unframed[key].push_back(i);
+      }
+    }
+    std::size_t numbered = 0;
+    for (const auto &[key, indices] : unframed) {
+      if (framed.contains(key) || static_cast<int>(indices.size()) - 1 > MAX_FRAME) {
+        continue;
+      }
+      int frame = 0;
+      for (const std::size_t index : indices) {
+        cells_[index].label.frame = frame++;
+        ++numbered;
+      }
+    }
+    (void)Changed(numbered > 0);
+    return numbered;
+  }
+
   bool ImportSheet::ClearLabels(std::vector<std::size_t> indices) {
     bool changed = false;
     for (const std::size_t index : Valid(std::move(indices))) {
@@ -739,7 +791,8 @@ namespace AeCharacterLab {
     // Cada celda conservada ocupa un cuadro de una pose: fragmento con su variante, acción y vista.
     using PoseKey = std::tuple<std::string, std::string, std::string, CharacterView>; // fragmento, variante, acción y vista
     std::map<PoseKey, std::map<int, std::size_t>> poses;
-    std::vector<std::size_t> unlabeled, empty, unknown;
+    std::map<int, std::vector<std::size_t>> unlabeled; // lo que falta -> celdas: «sin cuadro» se dice aparte de «sin nada»
+    std::vector<std::size_t> empty, unknown;
     std::vector<std::string> duplicates;
     std::size_t regions = 0;
     for (std::size_t i = 0; i < cells_.size(); ++i) {
@@ -748,7 +801,7 @@ namespace AeCharacterLab {
         continue;
       }
       if (!cell.label.Complete()) {
-        unlabeled.push_back(i);
+        unlabeled[(cell.label.action.empty() ? 1 : 0) | (cell.label.view ? 0 : 2) | (cell.label.frame < 0 ? 4 : 0)].push_back(i);
         continue;
       }
       const std::string fragment = cell.label.fragment.empty() && !part_.fragments.empty() ? part_.fragments.front().id : cell.label.fragment;
@@ -768,8 +821,10 @@ namespace AeCharacterLab {
       }
       ++regions;
     }
-    if (!unlabeled.empty()) {
-      problems.push_back(CellList(unlabeled) + (unlabeled.size() == 1 ? " has" : " have") + " no action, view or frame: label or discard them");
+    for (const auto &[mask, cells] : unlabeled) {
+      const std::string them = cells.size() == 1 ? "it" : "them";
+      problems.push_back(CellList(cells) + (cells.size() == 1 ? " has" : " have") + " no " + MissingLabels(mask) + ": " +
+                         (mask == 4 ? "number " : "label ") + them + ", or discard " + them);
     }
     if (!unknown.empty()) {
       problems.push_back(CellList(unknown) + (unknown.size() == 1 ? " names" : " name") + " a fragment the part does not have");
@@ -813,6 +868,7 @@ namespace AeCharacterLab {
     }
 
     // Registro de la pieza, con las claves en el orden de los fixtures del catálogo.
+    PreparedPart prepared;
     OrderedJson regionsJson = OrderedJson::object();
     std::map<std::pair<std::string, std::string>, OrderedJson> posesJson; // fragmento y variante -> acción -> vista -> regiones
     for (const auto &[key, frames] : poses) {
@@ -829,6 +885,7 @@ namespace AeCharacterLab {
         regionsJson[id] = OrderedJson{{"page", std::string(pageId)},
                                       {"rect", {region->rect.x, region->rect.y, region->rect.width, region->rect.height}},
                                       {"pivot", {region->pivot.x, region->pivot.y}}};
+        prepared.rects.push_back(PreparedRegion{id, region->rect, cells_[index].blank});
         list.push_back(id);
       }
       posesJson[{fragment, variant}][action][std::string(CharacterViewName(view))] = std::move(list);
@@ -882,7 +939,6 @@ namespace AeCharacterLab {
     json["channels"] = part_.channels;
     json["visibilityEditable"] = false;
     json["representations"] = OrderedJson{{"2d", std::move(art)}};
-    PreparedPart prepared;
     prepared.bytes = json.dump(2) + "\n";
     prepared.regions = regions;
     prepared.variants = std::move(variants);

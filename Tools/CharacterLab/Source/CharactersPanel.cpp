@@ -180,6 +180,15 @@ namespace AeCharacterLab {
       if (!exported_.empty()) {
         ImGui::TextWrapped(Strings::EXPORTED, exported_.c_str());
       }
+      // Pieza desde el lienzo (04 §9.1): el dibujo pasa a la mesa como una hoja, por la misma puerta que una imagen importada.
+      if (ImGui::Button(Strings::PART_FROM_CANVAS)) {
+        problem_.clear();
+        lab_->Settle();
+        if (bench.SheetFromDrawing(problem_)) {
+          lab_->App().ShowPanel(IMPORT_PANEL);
+        }
+      }
+      context.probe.MarkLastItem("characterlab.part_from_canvas");
     }
   }
 } // namespace AeCharacterLab
