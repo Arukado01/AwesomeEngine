@@ -1,3 +1,4 @@
+#include "CharacterLab/Inspection.h"
 #include "CharacterLab/Strings.h"
 #include "CharacterLab/Workspace.h"
 #include "Panels.h"
@@ -1168,9 +1169,10 @@ namespace AeCharacterLab {
     const float line = ImGui::GetTextLineHeightWithSpacing();
     int fitted = zoom_;
     if (fitted == 0) {
+      // Deja a la vista la cabecera de «Inspeccionar», debajo de la rejilla.
       const ImVec2 room = ImGui::GetContentRegionAvail();
       const float across = (room.x - labels) / static_cast<float>(size.x);
-      const float down = (room.y - line) / static_cast<float>(size.y);
+      const float down = (room.y - line - ImGui::GetFrameHeightWithSpacing()) / static_cast<float>(size.y);
       fitted = std::clamp(static_cast<int>(std::floor(std::min(across, down))), 1, MAX_FIT_ZOOM);
     }
     const float zoom = static_cast<float>(fitted);
@@ -1217,6 +1219,63 @@ namespace AeCharacterLab {
         draw.AddLine(ImVec2(feet.x - arm, feet.y), ImVec2(feet.x + arm, feet.y), IM_COL32(255, 60, 200, 255), 1.5f);
         draw.AddLine(ImVec2(feet.x, feet.y - arm), ImVec2(feet.x, feet.y + arm), IM_COL32(255, 60, 200, 255), 1.5f);
       }
+    }
+
+    // Inspeccionar (04 §6.2 paso 7 y §4): el actor que se edita en su primera vista, con los pies donde se pidan, como la cuenta de la linterna.
+    if (edited.sprites.empty()) {
+      return;
+    }
+    const bool open = ImGui::CollapsingHeader(Strings::INSPECT);
+    context.probe.MarkLastItem("characterlab.appearance.inspect");
+    if (!open) {
+      return;
+    }
+    ImGui::SetNextItemWidth(160.f * context.scale);
+    ImGui::InputInt2(Strings::INSPECT_FEET, inspectFeet_);
+    context.probe.MarkLastItem("characterlab.appearance.inspect.feet");
+    const CharacterSprite2D &first = *edited.sprites.front();
+    const Inspection seen = Inspect(first, *rig, sf::Vector2f(static_cast<float>(inspectFeet_[0]), static_cast<float>(inspectFeet_[1])));
+    char text[512];
+    std::snprintf(text, sizeof(text), Strings::INSPECT_VIEW, actor_ + 1, std::string(CharacterViewName(views_.front())).c_str(), SourceText(seen.source).c_str(),
+                  first.Frame() + 1);
+    ImGui::TextUnformatted(text);
+    // En tablas con columnas a medida: una línea larga se cortaría en una columna estrecha; la escena se desplaza en horizontal.
+    constexpr ImGuiTableFlags TABLE = ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV;
+    ImGui::SeparatorText(Strings::INSPECT_SOCKETS);
+    if (ImGui::BeginTable("##inspect-sockets", 2, TABLE)) {
+      for (const SocketSpot &socket : seen.sockets) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(socket.socket.c_str());
+        context.probe.MarkLastItem("characterlab.appearance.inspect.socket." + socket.socket);
+        ImGui::TableNextColumn();
+        std::snprintf(text, sizeof(text), Strings::INSPECT_POINT, static_cast<double>(socket.position.x), static_cast<double>(socket.position.y));
+        ImGui::TextUnformatted(text);
+      }
+      ImGui::EndTable();
+    }
+    ImGui::SeparatorText(Strings::INSPECT_FRAGMENTS);
+    if (ImGui::BeginTable("##inspect-fragments", 4, TABLE)) {
+      ImGui::TableSetupColumn(Strings::INSPECT_FRAGMENT);
+      ImGui::TableSetupColumn(Strings::INSPECT_LAYER);
+      ImGui::TableSetupColumn(Strings::INSPECT_REGION);
+      ImGui::TableSetupColumn(Strings::INSPECT_CORNER);
+      ImGui::TableHeadersRow();
+      for (const FragmentSpot &fragment : seen.fragments) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::Text("%s / %s", fragment.part.c_str(), fragment.fragment.c_str());
+        context.probe.MarkLastItem("characterlab.appearance.inspect.fragment." + fragment.part + "." + fragment.fragment);
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(fragment.layer.c_str());
+        ImGui::TableNextColumn();
+        std::snprintf(text, sizeof(text), Strings::INSPECT_RECT, fragment.rect.left, fragment.rect.top, fragment.rect.width, fragment.rect.height);
+        ImGui::TextUnformatted(text);
+        ImGui::TableNextColumn();
+        std::snprintf(text, sizeof(text), Strings::INSPECT_POINT, static_cast<double>(fragment.corner.x), static_cast<double>(fragment.corner.y));
+        ImGui::Text("%s%s", text, fragment.flipped ? Strings::INSPECT_FLIPPED : "");
+      }
+      ImGui::EndTable();
     }
   }
 } // namespace AeCharacterLab
