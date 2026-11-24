@@ -16,6 +16,7 @@ add_library(awesome_engine_characterlab_core STATIC
     Source/Palette.cpp
     Source/Publish.cpp
     Source/Raster.cpp
+    Source/SavedAppearance.cpp
     Source/Selection.cpp
     Source/Workbench.cpp
 )

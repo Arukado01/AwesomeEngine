@@ -64,6 +64,8 @@ namespace AeCharacterLab {
 
     // Valida la que se edita con el Character System; si vale, pasa a aplicada ya normalizada. Si no, la aplicada no cambia.
     bool Apply(CharacterProblems &problems);
+    // Una apariencia abierta (5C.2), aplicada y en edición, si es de la misma definición y valida con el catálogo; si no, nada cambia.
+    bool Load(const CharacterAppearance &appearance, CharacterProblems &problems);
     void Cancel(); // la que se edita vuelve a la última aplicada
 
     // Otra versión del mismo catálogo, como la que nace al publicar: conserva lo elegido si valida en ella; si no, vuelve a la inicial.

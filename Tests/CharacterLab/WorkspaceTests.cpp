@@ -643,6 +643,48 @@ int main() {
   session.Frames(2);
   EXPECT_TRUE(app.Probe().Find("characterlab.appearance.coverage.result").has_value());
   EXPECT_TRUE(session.Click("characterlab.appearance.all_views") && session.Click("characterlab.appearance.play"));
+
+  // 8d. Guardar y abrir (5C.2, R38): lo aplicado al segundo actor va al slot character-gente-heroe de Content/Slots/, con solo IDs.
+  EXPECT_TRUE(session.Click("characterlab.appearance.action") && session.Click("characterlab.appearance.action.still"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.tab.saved") && session.Click("characterlab.appearance.save.name"));
+  session.Type(L"heroe");
+  EXPECT_TRUE(session.Click("characterlab.appearance.save"));
+  const fs::path heroeSlot = root / "Content" / "Slots" / "character-gente-heroe.json";
+  EXPECT_TRUE(fs::exists(heroeSlot) && app.Probe().Find("characterlab.appearance.save.result").has_value());
+  const nlohmann::json heroe = nlohmann::json::parse(RootFixture::Read(heroeSlot), nullptr, false);
+  EXPECT_TRUE(heroe.is_object() && heroe["data"]["catalogVersion"] == "1.2.0" && heroe["data"]["slots"]["head"]["partId"] == "blanca");
+  EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab saved the appearance 'heroe' of Gente"}).empty());
+  // Guardar otra vez con el mismo nombre pide confirmar la sustitución.
+  EXPECT_TRUE(session.Click("characterlab.appearance.save") && app.Probe().Find("characterlab.appearance.save.replace").has_value());
+  EXPECT_TRUE(session.Click("characterlab.appearance.save.replace") && app.Probe().Find("characterlab.appearance.save.result").has_value());
+  // Abrirla: igual que el segundo actor; con el primero hay diferencias, y aplicarla le pone la cabeza blanca.
+  EXPECT_TRUE(session.Click("characterlab.appearance.saved.heroe") && app.Probe().Find("characterlab.appearance.opened.same").has_value());
+  EXPECT_TRUE(session.Click("characterlab.appearance.actor.0") && app.Probe().Find("characterlab.appearance.opened.diff").has_value());
+  EXPECT_TRUE(session.Click("characterlab.appearance.opened.apply"));
+  session.Frames(2);
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.opened.same").has_value());
+  EXPECT_TRUE(Is(lookPixel("guardada-aplicada", 0, "S", 7, 10), 255, 255, 255));
+  // Una versión nueva, people@1.3.0, con la cabeza blanca de reserva: la guardada es de 1.2.0 y se migra sobre una copia al aceptar.
+  EXPECT_TRUE(session.Click("characterlab.appearance.tab.accept"));
+  scrollLook(true);
+  EXPECT_TRUE(session.Click("characterlab.appearance.fallback.head") && session.Click("characterlab.appearance.fallback.head.blanca"));
+  scrollLook(true);
+  EXPECT_TRUE(session.Click("characterlab.appearance.publish") && session.Click("characterlab.appearance.publish.confirm"));
+  session.Frames(4);
+  EXPECT_TRUE(bench->Catalog().catalog != nullptr && bench->Catalog().catalog->Identity() == "people@1.3.0");
+  scrollLook(false);
+  EXPECT_TRUE(session.Click("characterlab.appearance.tab.saved") && session.Click("characterlab.appearance.saved.heroe"));
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.opened.old").has_value());
+  const std::string heroeBefore = RootFixture::Read(heroeSlot);
+  EXPECT_TRUE(session.Click("characterlab.appearance.migrate") && app.Probe().Find("characterlab.appearance.migration").has_value());
+  EXPECT_TRUE(RootFixture::Read(heroeSlot) == heroeBefore); // proponer no escribe nada
+  EXPECT_TRUE(session.Click("characterlab.appearance.migration.accept"));
+  session.Frames(2);
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.migration.result").has_value() && app.Probe().Find("characterlab.appearance.opened.same").has_value());
+  const nlohmann::json migrated = nlohmann::json::parse(RootFixture::Read(heroeSlot), nullptr, false);
+  EXPECT_TRUE(migrated.is_object() && migrated["data"]["catalogVersion"] == "1.3.0" && migrated["data"]["slots"]["head"]["partId"] == "blanca");
+  EXPECT_TRUE(RootFixture::Read(root / "Games" / "Projects" / ".ae-characterlab" / "Gente" / "appearances" / "heroe@1.2.0.json") == heroeBefore);
+  EXPECT_TRUE(session.Click("characterlab.appearance.tab.look"));
   // De vuelta a Isla y a su dibujo, para lo que sigue.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Isla"));

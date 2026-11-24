@@ -289,6 +289,20 @@ namespace AeCharacterLab {
     std::string publishMessage_; // cómo terminó la última publicación
     PublishResult publishResult_;
     bool scrollToPublish_ = false; // lleva a la vista el resumen o el resultado que acaba de aparecer
+    // Guardar y abrir apariencias (5C.2): el nombre que se escribe, la lista del proyecto, la abierta y la migración propuesta.
+    std::string saveName_;
+    bool confirmReplace_ = false; // ese nombre ya está guardado: se pide sustituirlo
+    std::string saveMessage_;
+    std::string saveProblem_;
+    std::vector<std::string> saved_; // los nombres guardados del proyecto
+    bool savedStale_ = true; // se releen al guardar, al migrar y al cambiar de catálogo
+    std::optional<SavedAppearance> opened_;
+    std::optional<CharacterAppearance> openedValid_; // la abierta, validada con el catálogo actual, si es de su versión
+    std::vector<std::string> openedProblems_; // por qué no valida con el catálogo actual
+    std::optional<MigrationProposal> proposal_;
+    std::vector<std::string> migrationProblems_;
+    std::string migrationMessage_;
+    bool scrollToMigration_ = false; // lleva a la vista la migración propuesta o por qué no se puede
 
     // Otra versión u otro catálogo: con otra versión del mismo, cada actor conserva su apariencia si valida en ella.
     void Adopt(const std::filesystem::path &root, const std::shared_ptr<const CharacterCatalog2D> &catalog);
@@ -297,10 +311,13 @@ namespace AeCharacterLab {
     void Equip(Actor &actor); // la apariencia aplicada del borrador en sus sprites, sin tocar el reloj
     void ResetAccepts(); // lo marcado vuelve a lo que admite la definición
     const sf::Texture *Page(std::size_t index); // la lee de Content/Textures/ la primera vez
+    void Choose(const std::string &definition); // otra definición: actores nuevos con sus reservas
+    void Open(Workbench &bench, const std::string &name); // lee una guardada y la valida si es de la versión actual
     void Definitions(AeEditor::PanelContext &context);
     void Slots(AeEditor::PanelContext &context, Actor &actor);
     void Coverages(AeEditor::PanelContext &context, Actor &actor);
     void Accept(AeEditor::PanelContext &context, Workbench &bench);
+    void Saved(AeEditor::PanelContext &context, Workbench &bench, Actor &actor);
     void Stage(AeEditor::PanelContext &context);
 
   public:

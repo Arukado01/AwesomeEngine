@@ -323,7 +323,42 @@
   X(APPEARANCE_PUBLISH, "Publicar la definición...")                                                              \
   X(APPEARANCE_PUBLISH_PLAN, "La definición %s irá a %s@%s, una versión nueva del catálogo (ahora %s). El Character System ya la validó entera, con su cobertura.") \
   X(APPEARANCE_PUBLISH_SLOT, "%s admitirá %s; nuevas: %s.")                                                       \
-  X(APPEARANCE_PUBLISH_FALLBACK, "%s tendrá de reserva %s.")
+  X(APPEARANCE_PUBLISH_FALLBACK, "%s tendrá de reserva %s.")                                                      \
+  /* Guardar, abrir y migrar apariencias (5C.2) */                                                                \
+  X(APPEARANCE_TAB_SAVED, "Guardadas")                                                                            \
+  X(SAVE_HINT, "Guarda lo aplicado al actor en un slot de SaveManager de la raíz (Content/Slots/): el juego lo lee sin CharacterLab.") \
+  X(SAVE_NAME, "Nombre")                                                                                          \
+  X(SAVE, "Guardar")                                                                                              \
+  X(SAVE_PENDING, "Hay cambios sin aplicar: se guarda lo último aplicado.")                                      \
+  X(SAVE_EXISTS, "Ya hay una apariencia guardada con ese nombre.")                                                \
+  X(SAVE_REPLACE, "Sustituir")                                                                                    \
+  X(SAVED_AS, "Guardada en el slot %s.")                                                                          \
+  X(SAVED_LIST, "Guardadas en este proyecto")                                                                     \
+  X(SAVED_NONE, "Todavía no hay apariencias guardadas en este proyecto.")                                         \
+  X(SAVED_OPENED, "%s: %s@%s, definición %s.")                                                                    \
+  X(SAVED_UNREADABLE, "No se puede abrir:")                                                                       \
+  X(SAVED_FOREIGN, "Es de otro catálogo, %s@%s; este proyecto usa %s.")                                           \
+  X(SAVED_INVALID, "No valida con el catálogo actual:")                                                           \
+  X(SAVED_OTHER_DEFINITION, "Es de la definición %s y el actor usa %s.")                                          \
+  X(SAVED_SAME, "Igual que el actor %d.")                                                                         \
+  X(SAVED_DIFFERS, "Diferencias con el actor %d:")                                                                \
+  X(SAVED_SLOT_DIFF, "%s: guardada %s; actor %s")                                                                 \
+  X(SAVED_EMPTY, "(vacío)")                                                                                       \
+  X(SAVED_HIDDEN, "oculta")                                                                                       \
+  X(SAVED_APPLY, "Aplicar al actor %d")                                                                           \
+  X(SAVED_OLD_VERSION, "Guardada con %s@%s; el proyecto usa %s@%s.")                                              \
+  X(MIGRATE, "Migrar...")                                                                                         \
+  X(MIGRATION_STEPS, "Pasos de migración: %s.")                                                                   \
+  X(MIGRATION_NONE, "Los IDs no cambian: solo la versión del catálogo.")                                          \
+  X(MIGRATION_HINT, "La copia migrada solo se guarda al aceptarla; el original queda aparte, en .ae-characterlab.") \
+  X(MIGRATION_ACCEPT, "Aceptar y guardar")                                                                        \
+  X(MIGRATION_FAILED, "No se puede migrar:")                                                                      \
+  X(MIGRATED, "Migrada a %s@%s y guardada; el original está en %s.")                                              \
+  X(KIND_DEFINITION, "definición")                                                                                \
+  X(KIND_SLOT, "slot")                                                                                            \
+  X(KIND_PART, "pieza")                                                                                           \
+  X(KIND_VARIANT, "variante")                                                                                     \
+  X(KIND_VERSION, "versión")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;
