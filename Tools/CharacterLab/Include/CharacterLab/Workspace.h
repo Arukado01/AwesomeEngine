@@ -16,6 +16,7 @@ namespace AeCharacterLab {
   inline constexpr const char *COLORS_PANEL = "characterlab.colors"; // colores y paletas del proyecto
   inline constexpr const char *IMPORT_PANEL = "characterlab.import"; // la mesa de importación y preparación (5B.3)
   inline constexpr const char *PREVIEW_PANEL = "characterlab.preview"; // la pieza preparada con el compositor del motor
+  inline constexpr const char *APPEARANCE_PANEL = "characterlab.appearance"; // ensamblar un personaje con las piezas del catálogo (5C.1)
 
   // Registra los paneles antes de que arranque el editor y devuelve la sesión que comparten (las pruebas la consultan).
   std::shared_ptr<Workbench> AddPanels(AeEditor::EditorApp &app);

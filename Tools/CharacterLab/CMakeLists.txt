@@ -1,9 +1,9 @@
 # CharacterLab (Docs 04 §9 y §15, R34): la herramienta de autoría de personajes, dentro del editor del motor.
 # Solo existe con AE_BUILD_EDITOR. Los juegos y ae-project no la enlazan y Engine/ no incluye sus cabeceras (engine.boundary).
 
-# Núcleo sin interfaz: dibujo por capas, historial, herramientas, paletas, borradores, la mesa de importación con su catálogo
-# candidato y la sesión con la raíz. Sin ventana.
+# Núcleo sin ventana: dibujo, paletas, borradores, mesa de importación, publicación, ensamblaje de apariencias y la sesión con la raíz.
 add_library(awesome_engine_characterlab_core STATIC
+    Source/Appearance.cpp
     Source/Base64.cpp
     Source/Bitmap.cpp
     Source/Candidate.cpp
@@ -27,6 +27,7 @@ target_link_libraries(awesome_engine_characterlab_core PUBLIC awesome_engine ae_
 
 # Paneles del espacio de trabajo «Personajes» sobre el marco del editor; el runner del editor los registra.
 add_library(awesome_engine_characterlab STATIC
+    Source/AppearancePanel.cpp
     Source/CanvasPanel.cpp
     Source/CharactersPanel.cpp
     Source/ColorsPanel.cpp

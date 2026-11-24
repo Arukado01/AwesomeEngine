@@ -22,7 +22,16 @@ namespace AeCharacterLab {
   inline constexpr int MAX_ATLAS_SIDE = 8192; // como una página del Character System
   inline constexpr int MAX_SKIPPED_VERSIONS = 64; // versiones ocupadas que se saltan antes de rendirse
 
-  // Lo que se va a publicar, ya preparado: se muestra antes de confirmar y Publish lo escribe tal cual.
+  // Un slot de una definición tal como queda al publicarla (5C.1): las piezas que admite y su reserva. Aceptar piezas es MINOR (04 §6.3).
+  struct SlotChange {
+    std::string slot;
+    std::vector<std::string> accepts; // en el orden en que se ofrecen
+    std::string fallback; // reserva de un slot obligatorio; vacío: la que tenga
+
+    bool operator==(const SlotChange &) const = default;
+  };
+
+  // Lo que se va a publicar, una pieza nueva (5B.4) o una definición con otros slots (5C.1): se enseña antes y Publish lo escribe tal cual.
   struct PublishPlan {
     std::string project; // ID del juego cuyo descriptor cambia
     std::string descriptorSha256; // huella de todos sus bytes al preparar: si cambian antes de terminar, es un conflicto
@@ -43,6 +52,10 @@ namespace AeCharacterLab {
     std::string partBytes; // registro de la pieza con los rectángulos del atlas
     std::string manifestBytes; // manifiesto de la versión nueva
     std::string migrationBytes; // paso identidad desde la versión de partida: las apariencias guardadas se pueden migrar
+    std::string definition; // definitionId que cambia; vacío al publicar una pieza
+    std::string definitionFile; // su registro, relativo a la carpeta de la versión, como lo cita el manifiesto
+    std::string definitionBytes; // el registro nuevo: los slots cambiados y lo demás tal cual
+    std::vector<SlotChange> slots; // los slots que cambian, para el resumen
     std::vector<std::string> copied; // archivos de la versión de partida que pasan a la nueva, relativos a Content/, ya en la nueva
     std::vector<std::string> created; // los nuevos, relativos a Content/
   };
@@ -54,6 +67,9 @@ namespace AeCharacterLab {
   // libre o ya instalada con los mismos bytes. Vacío y un problema por causa si no se puede.
   std::optional<PublishPlan> PlanPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                          const ImportSheet &sheet, std::vector<std::string> &problems);
+  // Lo mismo para una definición con otros slots (5C.1): su registro cambia solo en las piezas admitidas y la reserva de esos slots.
+  std::optional<PublishPlan> PlanDefinitionPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                   std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems);
 
   struct PublishResult {
     bool ok = false;

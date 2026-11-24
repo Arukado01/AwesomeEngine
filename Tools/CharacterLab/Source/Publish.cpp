@@ -79,12 +79,28 @@ namespace AeCharacterLab {
       const std::string *bytes = nullptr;
     };
 
+    // El manifiesto y el paso de migración siempre; la pieza y su atlas, o la definición que se sustituye, según lo que se publique.
     std::vector<NewFile> NewFiles(const PublishPlan &plan) {
       const std::string folder = VersionFolder("Characters", plan.owner, plan.to.catalogVersion) + "/";
-      return {{plan.to.manifest, &plan.manifestBytes},
-              {folder + PartFile(plan.part), &plan.partBytes},
-              {folder + MigrationFile(plan.from.catalogVersion, plan.to.catalogVersion), &plan.migrationBytes},
-              {"Textures/" + plan.texture, &plan.pageBytes}};
+      std::vector<NewFile> files;
+      const auto add = [&files](std::string path, const std::string &bytes) {
+        NewFile file;
+        file.path = std::move(path);
+        file.bytes = &bytes;
+        files.push_back(std::move(file));
+      };
+      add(plan.to.manifest, plan.manifestBytes);
+      if (!plan.part.empty()) {
+        add(folder + PartFile(plan.part), plan.partBytes);
+      }
+      if (!plan.definition.empty()) {
+        add(folder + plan.definitionFile, plan.definitionBytes);
+      }
+      add(folder + MigrationFile(plan.from.catalogVersion, plan.to.catalogVersion), plan.migrationBytes);
+      if (!plan.part.empty()) {
+        add("Textures/" + plan.texture, plan.pageBytes);
+      }
+      return files;
     }
 
     // De dónde sale un archivo copiado: el mismo camino dentro de la carpeta de la versión de partida.
@@ -311,20 +327,21 @@ namespace AeCharacterLab {
       const std::string characters = VersionFolder("Characters", plan.owner, version);
       const std::string textures = VersionFolder("Textures", plan.owner, version);
       plan.to = {plan.from.catalogId, version, characters + "/" + manifestName};
-      plan.texture = plan.owner + "/" + version + "/" + plan.page + ".png";
-      // El manifiesto de partida con su versión, sus páginas en la carpeta nueva, la pieza y su atlas, y solo el paso que lleva a la
-      // nueva: un catálogo publica los pasos que terminan en él; los anteriores siguen en sus versiones.
+      // El manifiesto de partida con la versión nueva, sus páginas en su carpeta, la pieza si la hay y solo el paso que lleva a ella.
       OrderedJson manifest = base;
       manifest["catalogVersion"] = version;
       const std::size_t old = plan.owner.size() + plan.from.catalogVersion.size() + 2;
       for (OrderedJson &page : manifest["pages"]) {
         page["texture"] = plan.owner + "/" + version + "/" + Text(page, "texture").substr(old);
       }
-      if (!manifest.contains("parts")) {
-        manifest["parts"] = OrderedJson::array();
+      if (!plan.part.empty()) {
+        plan.texture = plan.owner + "/" + version + "/" + plan.page + ".png";
+        if (!manifest.contains("parts")) {
+          manifest["parts"] = OrderedJson::array();
+        }
+        manifest["parts"].push_back(PartFile(plan.part));
+        manifest["pages"].push_back(OrderedJson{{"pageId", plan.page}, {"texture", plan.texture}, {"width", plan.width}, {"height", plan.height}, {"sha256", plan.pageSha256}});
       }
-      manifest["parts"].push_back(PartFile(plan.part));
-      manifest["pages"].push_back(OrderedJson{{"pageId", plan.page}, {"texture", plan.texture}, {"width", plan.width}, {"height", plan.height}, {"sha256", plan.pageSha256}});
       manifest["migrations"] = OrderedJson::array({MigrationFile(plan.from.catalogVersion, version)});
       plan.manifestBytes = manifest.dump(2) + "\n";
       // Paso identidad: ningún ID cambia, así que una apariencia guardada con la versión de partida pasa tal cual.
@@ -349,14 +366,60 @@ namespace AeCharacterLab {
       }
     }
 
-    std::optional<PublishPlan> Plan(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const ImportSheet &sheet,
-                                    std::vector<std::string> &problems) {
+    // La versión del plan, entera y con los demás catálogos, en .ae-characterlab/<ID>/publish/; devuelve por qué no se pudo, y checked, si no valida.
+    std::string Stage(const fs::path &root, const PublishPlan &plan, CharacterProblems &checked) {
+      const fs::path stage = PublishFolder(root, plan.project);
+      if (!AeProject::Files::RemoveTree(stage)) {
+        return AeProject::Text::PathToUtf8(stage) + ": the previous attempt could not be removed";
+      }
+      const fs::path staged = stage / "Content";
+      CopyTree(root / "Content" / "Characters", staged / "Characters");
+      for (const fs::directory_entry &entry : fs::directory_iterator(root / "Content" / "Characters")) {
+        const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
+        if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
+          CopyTree(textures, staged / "Textures" / entry.path().filename());
+        }
+      }
+      // Las dos carpetas de la versión salen del plan: lo copiado, de la versión de partida, y lo nuevo, con sus bytes.
+      const std::string charactersFolder = VersionFolder("Characters", plan.owner, plan.to.catalogVersion);
+      const std::string texturesFolder = VersionFolder("Textures", plan.owner, plan.to.catalogVersion);
+      if (!AeProject::Files::RemoveTree(Under(staged, charactersFolder)) || !AeProject::Files::RemoveTree(Under(staged, texturesFolder))) {
+        return AeProject::Text::PathToUtf8(stage) + ": the staged version could not be prepared";
+      }
+      fs::create_directories(Under(staged, charactersFolder));
+      fs::create_directories(Under(staged, texturesFolder));
+      for (const std::string &copied : plan.copied) {
+        const fs::path target = Under(staged, copied);
+        fs::create_directories(target.parent_path());
+        fs::copy_file(Under(staged, SourceOf(plan, copied)), target);
+      }
+      for (const NewFile &created : NewFiles(plan)) {
+        AeProject::Files::Write(Under(staged, created.path), *created.bytes);
+      }
+      CharacterProblems loading;
+      if (!CharacterCatalog2D::Load(staged, Engine(plan.to), loading)) {
+        if (loading.empty()) {
+          loading.push_back(CharacterProblem{"invalid-catalog", Identity(plan.to), "", "", "", "does not validate"});
+        }
+        checked = std::move(loading);
+      }
+      return {};
+    }
+
+    // Lo común al empezar cualquier publicación: la versión de partida, su manifiesto y su catálogo, que tiene que validar.
+    struct Base {
+      std::shared_ptr<const CharacterCatalog2D> current;
+      OrderedJson manifest;
+      std::string manifestName;
+    };
+
+    // Toma la instantánea del descriptor, que tiene que apuntar a from, y comprueba la carpeta, el manifiesto y el catálogo de partida.
+    std::optional<Base> Begin(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, PublishPlan &plan,
+                              std::vector<std::string> &problems) {
       const std::size_t before = problems.size();
       const fs::path content = root / "Content";
-      PublishPlan plan;
       plan.project = project;
       plan.from = from;
-      plan.part = sheet.Part().id;
 
       // La instantánea del borrador (04 §6.3): la huella de todos los bytes del descriptor, que tiene que apuntar a la versión de partida.
       const std::string file = AeProject::DescriptorPath(project);
@@ -380,19 +443,104 @@ namespace AeCharacterLab {
         return std::nullopt;
       }
       plan.owner = steps[1];
-      const std::string &manifestName = steps[3];
+      Base base;
+      base.manifestName = steps[3];
       if (NextVersion(from.catalogVersion).empty()) {
         problems.push_back("'" + from.catalogVersion + "' is not an exact version like 1.0.0");
         return std::nullopt;
       }
 
-      // El catálogo de partida tiene que validar y no tener ya la pieza: editar una pieza publicada es 5C.
+      // El catálogo de partida tiene que validar.
       CharacterProblems loading;
-      const std::shared_ptr<const CharacterCatalog2D> current = CharacterCatalog2D::Load(content, Engine(from), loading);
-      if (!current) {
+      base.current = CharacterCatalog2D::Load(content, Engine(from), loading);
+      if (!base.current) {
         problems.push_back("the catalog " + Identity(from) + " does not validate: " + Describe(loading));
         return std::nullopt;
       }
+
+      // El manifiesto de partida: sus páginas tienen que vivir en la carpeta de su versión para llevarlas a la nueva.
+      const std::optional<std::string> manifestBytes = AeProject::Files::Read(Under(content, from.manifest));
+      base.manifest = manifestBytes ? OrderedJson::parse(*manifestBytes, nullptr, false) : OrderedJson();
+      if (base.manifest.is_discarded() || !base.manifest.is_object() || !base.manifest.contains("pages") || !base.manifest["pages"].is_array()) {
+        problems.push_back(from.manifest + ": is not a catalog manifest with a list of pages");
+        return std::nullopt;
+      }
+      const std::string oldPrefix = plan.owner + "/" + from.catalogVersion + "/";
+      for (const OrderedJson &page : base.manifest["pages"]) {
+        if (!Text(page, "texture").starts_with(oldPrefix)) {
+          problems.push_back(from.manifest + ": the page '" + Text(page, "pageId") + "' is not in Textures/" + oldPrefix +
+                             "; CharacterLab only publishes catalogs whose pages live in the folder of their version");
+        }
+      }
+      for (const char *list : {"parts", "migrations", "definitions"}) {
+        if (base.manifest.contains(list) && !base.manifest[list].is_array()) {
+          problems.push_back(from.manifest + ": '" + list + "' is not a list");
+        }
+      }
+      if (problems.size() != before) {
+        return std::nullopt;
+      }
+      return base;
+    }
+
+    // Lo común al terminar: lo que se copia (salvo manifiesto, pasos y registros sustituidos) y la primera MINOR libre o con estos bytes.
+    std::optional<PublishPlan> Finish(const fs::path &content, PublishPlan plan, const Base &base, const std::vector<std::string> &replaced,
+                                      std::vector<std::string> &problems) {
+      const std::size_t before = problems.size();
+      const AeProject::CharacterCatalogRef &from = plan.from;
+      std::vector<std::string> oldSteps;
+      if (base.manifest.contains("migrations")) {
+        for (const OrderedJson &step : base.manifest["migrations"]) {
+          if (step.is_string()) {
+            oldSteps.push_back(step.get<std::string>());
+          }
+        }
+      }
+      std::vector<std::string> characterFiles;
+      for (const std::string &name : ListFiles(Under(content, VersionFolder("Characters", plan.owner, from.catalogVersion)))) {
+        if (name != base.manifestName && std::ranges::find(oldSteps, name) == oldSteps.end() && std::ranges::find(replaced, name) == replaced.end()) {
+          characterFiles.push_back(name);
+        }
+      }
+      const std::vector<std::string> textureFiles = ListFiles(Under(content, VersionFolder("Textures", plan.owner, from.catalogVersion)));
+
+      for (int step = 1; step <= MAX_SKIPPED_VERSIONS + 1; ++step) {
+        const std::string version = NextVersion(from.catalogVersion, step);
+        if (version.empty()) {
+          break;
+        }
+        Shape(plan, version, base.manifest, base.manifestName, characterFiles, textureFiles);
+        for (const std::string &created : plan.created) {
+          if (std::ranges::find(plan.copied, created) != plan.copied.end()) {
+            problems.push_back(SourceOf(plan, created) + ": the catalog " + Identity(from) + " already has this file");
+          }
+        }
+        if (problems.size() != before) {
+          return std::nullopt;
+        }
+        const Presence presence = Existing(content, plan);
+        if (presence != Presence::Different) {
+          plan.resumed = presence == Presence::Same;
+          return plan;
+        }
+        plan.skipped.push_back(version);
+      }
+      problems.push_back("the next " + std::to_string(plan.skipped.size()) + " versions of " + from.catalogId +
+                         " already exist in Content/ with other contents; a published version is never overwritten");
+      return std::nullopt;
+    }
+
+    std::optional<PublishPlan> Plan(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const ImportSheet &sheet,
+                                    std::vector<std::string> &problems) {
+      PublishPlan plan;
+      plan.part = sheet.Part().id;
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      const std::shared_ptr<const CharacterCatalog2D> &current = base->current;
+
+      // El catálogo de partida no puede tener ya la pieza: cambiar una pieza publicada es la ficha de pieza (5C.3).
       if (current->Model().FindPart(plan.part) != nullptr) {
         problems.push_back("the catalog " + Identity(from) + " already has the part '" + plan.part + "'; choose another ID (editing a published part comes with 5C)");
         return std::nullopt;
@@ -434,73 +582,118 @@ namespace AeCharacterLab {
       plan.height = atlas->page.Height();
       plan.regions = prepared->regions;
       plan.blocks = atlas->blocks;
+      return Finish(root / "Content", std::move(plan), *base, {}, problems);
+    }
 
-      // El manifiesto de partida: sus páginas tienen que vivir en la carpeta de su versión para llevarlas a la nueva.
-      const std::optional<std::string> manifestBytes = AeProject::Files::Read(Under(content, from.manifest));
-      OrderedJson base = manifestBytes ? OrderedJson::parse(*manifestBytes, nullptr, false) : OrderedJson();
-      if (base.is_discarded() || !base.is_object() || !base.contains("pages") || !base["pages"].is_array()) {
-        problems.push_back(from.manifest + ": is not a catalog manifest with a list of pages");
+    std::optional<PublishPlan> PlanDefinition(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                              std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) {
+      const std::size_t before = problems.size();
+      PublishPlan plan;
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
         return std::nullopt;
       }
-      const std::string oldPrefix = plan.owner + "/" + from.catalogVersion + "/";
-      for (const OrderedJson &page : base["pages"]) {
-        if (!Text(page, "texture").starts_with(oldPrefix)) {
-          problems.push_back(from.manifest + ": the page '" + Text(page, "pageId") + "' is not in Textures/" + oldPrefix +
-                             "; CharacterLab only publishes catalogs whose pages live in the folder of their version");
+      const fs::path content = root / "Content";
+      if (base->current->Model().FindDefinition(definition) == nullptr) {
+        problems.push_back("the catalog " + Identity(from) + " has no definition '" + std::string(definition) + "'");
+        return std::nullopt;
+      }
+      // Su registro: el archivo de la lista del manifiesto que la declara, en la carpeta de la versión de partida.
+      const std::string folder = VersionFolder("Characters", plan.owner, from.catalogVersion) + "/";
+      std::string file;
+      OrderedJson record;
+      if (base->manifest.contains("definitions")) {
+        for (const OrderedJson &entry : base->manifest["definitions"]) {
+          if (!entry.is_string()) {
+            continue;
+          }
+          const std::optional<std::string> bytes = AeProject::Files::Read(Under(content, folder + entry.get<std::string>()));
+          OrderedJson json = bytes ? OrderedJson::parse(*bytes, nullptr, false) : OrderedJson();
+          if (Text(json, "definitionId") == definition) {
+            file = entry.get<std::string>();
+            record = std::move(json);
+            break;
+          }
         }
       }
-      for (const char *list : {"parts", "migrations"}) {
-        if (base.contains(list) && !base[list].is_array()) {
-          problems.push_back(from.manifest + ": '" + list + "' is not a list");
+      if (file.empty() || !record.contains("slots") || !record["slots"].is_array()) {
+        problems.push_back(from.manifest + ": no definition file with the slots of '" + std::string(definition) + "'");
+        return std::nullopt;
+      }
+      // Cada slot pedido cambia sus piezas admitidas y, si se da, su reserva; lo demás del registro queda igual.
+      bool changed = false;
+      for (const SlotChange &change : slots) {
+        const auto slot = std::ranges::find_if(record["slots"], [&](const OrderedJson &item) { return Text(item, "slot") == change.slot; });
+        if (slot == record["slots"].end()) {
+          problems.push_back("the definition '" + std::string(definition) + "' has no slot '" + change.slot + "'");
+          continue;
+        }
+        // Una MINOR solo amplía (04 §6.3): lo que el slot ya admite sigue admitido; retirar una pieza es otra operación.
+        if (slot->contains("accepts") && (*slot)["accepts"].is_array()) {
+          for (const OrderedJson &old : (*slot)["accepts"]) {
+            if (old.is_string() && std::ranges::find(change.accepts, old.get<std::string>()) == change.accepts.end()) {
+              problems.push_back("the slot '" + change.slot + "' already accepts '" + old.get<std::string>() +
+                                 "'; a MINOR version only adds parts (retiring a part is a MAJOR change)");
+            }
+          }
+        }
+        for (std::size_t i = 0; i < change.accepts.size(); ++i) {
+          const std::string &accepted = change.accepts[i];
+          if (std::find(change.accepts.begin(), change.accepts.begin() + static_cast<std::ptrdiff_t>(i), accepted) != change.accepts.begin() + static_cast<std::ptrdiff_t>(i)) {
+            problems.push_back("the slot '" + change.slot + "' lists the part '" + accepted + "' twice");
+          } else if (base->current->Model().FindPart(accepted) == nullptr) {
+            problems.push_back("the catalog " + Identity(from) + " has no part '" + accepted + "' for the slot '" + change.slot + "'");
+          }
+        }
+        OrderedJson accepts = OrderedJson::array();
+        for (const std::string &accepted : change.accepts) {
+          accepts.push_back(accepted);
+        }
+        if (!slot->contains("accepts") || (*slot)["accepts"] != accepts) {
+          (*slot)["accepts"] = std::move(accepts);
+          changed = true;
+        }
+        if (!change.fallback.empty() && Text(*slot, "fallback") != change.fallback) {
+          (*slot)["fallback"] = change.fallback;
+          changed = true;
+        }
+        // La reserva de un slot obligatorio tiene que ser una de sus piezas admitidas.
+        const std::string fallback = Text(*slot, "fallback");
+        if (slot->value("required", false) && std::ranges::find(change.accepts, fallback) == change.accepts.end()) {
+          problems.push_back("the slot '" + change.slot + "' is required and its fallback '" + fallback + "' must be one of its accepted parts");
         }
       }
       if (problems.size() != before) {
         return std::nullopt;
       }
-
-      // Lo que pasa de la versión de partida a la nueva: todo salvo su manifiesto, que se escribe de nuevo, y los pasos de migración
-      // que llevan a ella, que se quedan donde están.
-      std::vector<std::string> oldSteps;
-      if (base.contains("migrations")) {
-        for (const OrderedJson &step : base["migrations"]) {
-          if (step.is_string()) {
-            oldSteps.push_back(step.get<std::string>());
-          }
-        }
+      if (!changed) {
+        problems.push_back("nothing changes in the definition '" + std::string(definition) + "'");
+        return std::nullopt;
       }
-      std::vector<std::string> characterFiles;
-      for (const std::string &name : ListFiles(Under(content, VersionFolder("Characters", plan.owner, from.catalogVersion)))) {
-        if (name != manifestName && std::ranges::find(oldSteps, name) == oldSteps.end()) {
-          characterFiles.push_back(name);
-        }
+      plan.definition = definition;
+      plan.definitionFile = file;
+      plan.definitionBytes = record.dump(2) + "\n";
+      plan.slots = slots;
+      std::optional<PublishPlan> planned = Finish(content, std::move(plan), *base, {file}, problems);
+      if (!planned) {
+        return std::nullopt;
       }
-      const std::vector<std::string> textureFiles = ListFiles(Under(content, VersionFolder("Textures", plan.owner, from.catalogVersion)));
-
-      // La primera MINOR libre, o ya instalada con estos mismos bytes por un intento anterior; una ocupada por otra cosa no se toca.
-      for (int step = 1; step <= MAX_SKIPPED_VERSIONS + 1; ++step) {
-        const std::string version = NextVersion(from.catalogVersion, step);
-        if (version.empty()) {
-          break;
-        }
-        Shape(plan, version, base, manifestName, characterFiles, textureFiles);
-        for (const std::string &created : plan.created) {
-          if (std::ranges::find(plan.copied, created) != plan.copied.end()) {
-            problems.push_back(SourceOf(plan, created) + ": the catalog " + Identity(from) + " already has this file");
-          }
-        }
-        if (problems.size() != before) {
-          return std::nullopt;
-        }
-        const Presence presence = Existing(content, plan);
-        if (presence != Presence::Different) {
-          plan.resumed = presence == Presence::Same;
-          return plan;
-        }
-        plan.skipped.push_back(version);
+      // Antes de confirmar, el Character System valida la versión entera fuera de Content/, con su cobertura (04 §4); luego se borra.
+      CharacterProblems checked;
+      const std::string failure = Stage(root, *planned, checked);
+      (void)AeProject::Files::RemoveTree(PublishFolder(root, project));
+      if (!failure.empty()) {
+        problems.push_back(failure);
+        return std::nullopt;
       }
-      problems.push_back("the next " + std::to_string(plan.skipped.size()) + " versions of " + from.catalogId +
-                         " already exist in Content/ with other contents; a published version is never overwritten");
-      return std::nullopt;
+      if (!checked.empty()) {
+        problems.push_back("the new version " + Identity(planned->to) + " does not validate with these slots; nothing was written to Content/:");
+        for (const CharacterProblem &problem : checked) {
+          problems.push_back(DescribeCharacterProblem(problem));
+        }
+        return std::nullopt;
+      }
+      return planned;
     }
   } // namespace
 
@@ -532,9 +725,22 @@ namespace AeCharacterLab {
     return std::nullopt;
   }
 
+  std::optional<PublishPlan> PlanDefinitionPublish(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                   std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) {
+    try {
+      return PlanDefinition(root, project, from, definition, slots, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
   PublishResult Publish(const fs::path &root, const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook) {
     PublishResult result;
     const fs::path stage = PublishFolder(root, plan.project);
+    const fs::path staged = stage / "Content";
     const std::string file = AeProject::DescriptorPath(plan.project);
     try {
       // 0. El proyecto valida, con character-2d resuelta, y su descriptor tiene los mismos bytes que cuando se preparó el plan.
@@ -561,38 +767,15 @@ namespace AeCharacterLab {
         return result;
       }
 
-      // 1. La versión nueva, entera, fuera de Content/: con los demás catálogos de la raíz, para que el Character System la valide.
-      if (!AeProject::Files::RemoveTree(stage)) {
-        result.message = AeProject::Text::PathToUtf8(stage) + ": the previous attempt could not be removed";
-        return result;
-      }
-      const fs::path staged = stage / "Content";
-      CopyTree(root / "Content" / "Characters", staged / "Characters");
-      for (const fs::directory_entry &entry : fs::directory_iterator(root / "Content" / "Characters")) {
-        const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
-        if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
-          CopyTree(textures, staged / "Textures" / entry.path().filename());
-        }
-      }
-      // Las dos carpetas de la versión salen del plan: lo copiado, de la versión de partida, y lo nuevo, con sus bytes.
+      // 1. La versión nueva, entera, fuera de Content/, y validada por el Character System.
       const std::string charactersFolder = VersionFolder("Characters", plan.owner, plan.to.catalogVersion);
       const std::string texturesFolder = VersionFolder("Textures", plan.owner, plan.to.catalogVersion);
-      if (!AeProject::Files::RemoveTree(Under(staged, charactersFolder)) || !AeProject::Files::RemoveTree(Under(staged, texturesFolder))) {
-        result.message = AeProject::Text::PathToUtf8(stage) + ": the staged version could not be prepared";
+      CharacterProblems checked;
+      if (const std::string failure = Stage(root, plan, checked); !failure.empty()) {
+        result.message = failure;
         return result;
       }
-      fs::create_directories(Under(staged, charactersFolder));
-      fs::create_directories(Under(staged, texturesFolder));
-      for (const std::string &copied : plan.copied) {
-        const fs::path target = Under(staged, copied);
-        fs::create_directories(target.parent_path());
-        fs::copy_file(Under(staged, SourceOf(plan, copied)), target);
-      }
-      for (const NewFile &created : NewFiles(plan)) {
-        AeProject::Files::Write(Under(staged, created.path), *created.bytes);
-      }
-      CharacterProblems checked;
-      if (!CharacterCatalog2D::Load(staged, Engine(plan.to), checked)) {
+      if (!checked.empty()) {
         result.message = "the new version " + Identity(plan.to) + " does not validate; nothing was installed: " + Describe(checked);
         return result;
       }

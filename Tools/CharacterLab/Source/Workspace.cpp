@@ -127,6 +127,7 @@ namespace AeCharacterLab {
     app.AddPanel(std::make_unique<ColorsPanel>(lab));
     app.AddPanel(std::make_unique<ImportPanel>(lab));
     app.AddPanel(std::make_unique<PreviewPanel>(lab));
+    app.AddPanel(std::make_unique<AppearancePanel>(lab));
     return bench;
   }
 } // namespace AeCharacterLab

@@ -849,6 +849,35 @@ namespace AeCharacterLab {
     return result;
   }
 
+  std::optional<PublishPlan> Workbench::PlanDefinitionPublish(std::string_view definition, const std::vector<SlotChange> &slots,
+                                                              std::vector<std::string> &problems) const {
+    if (Selected() == nullptr) {
+      problems.push_back("choose a project first");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanDefinitionPublish(root_, selected_, loadedRef_, definition, slots, problems);
+  }
+
+  PublishResult Workbench::PublishDefinition(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook) {
+    PublishResult result;
+    if (Selected() == nullptr || plan.definition.empty()) {
+      result.message = "prepare the publication of a definition first";
+      return result;
+    }
+    if (plan.project != selected_) {
+      result.message = "the publication was prepared for " + plan.project + ", not for " + selected_;
+      return result;
+    }
+    result = Publish(root_, generator, plan, hook);
+    if (result.ok) {
+      Say(false, "CharacterLab published the definition '" + plan.definition + "' in " + plan.to.catalogId + "@" + plan.to.catalogVersion + " and " +
+                     selected_ + " now uses it");
+    } else {
+      Say(true, "CharacterLab could not publish the definition '" + plan.definition + "': " + result.message);
+    }
+    return result;
+  }
+
   bool Workbench::OpenImport(std::string_view name, std::string &problem) {
     if (selected_.empty()) {
       problem = "choose a project first";

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CharacterLab/Appearance.h"
 #include "CharacterLab/Painter.h"
 #include "CharacterLab/Workbench.h"
 
@@ -10,10 +11,12 @@
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Texture.hpp>
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -240,6 +243,69 @@ namespace AeCharacterLab {
   public:
     explicit PreviewPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
     ~PreviewPanel() override; // retira los actores antes que su reloj
+
+    const AeEditor::PanelInfo &Info() const override;
+    void Draw(AeEditor::PanelContext &context) override;
+  };
+
+  // Ensamblar un personaje (5C.1, 04 §6.2 pasos 4 a 9) con dos actores sobre el mismo catálogo, y aceptar piezas en su definición.
+  class AppearancePanel final : public AeEditor::EditorPanel {
+  private:
+    // Un actor: su apariencia en edición y la aplicada, y un sprite del motor por vista mostrada, todos con el mismo reloj.
+    struct Actor {
+      std::optional<AppearanceDraft> draft;
+      std::vector<std::unique_ptr<CharacterSprite2D>> sprites; // uno por vista de views_; llevan la apariencia aplicada
+      AnimationGroup group = 0;
+    };
+
+    std::shared_ptr<Lab> lab_;
+    AnimationManager animations_;
+    std::filesystem::path root_; // la raíz de las páginas
+    std::shared_ptr<const CharacterCatalog2D> catalog_; // el de los actores: el del proyecto elegido, en su versión actual
+    std::string family_;
+    std::string definition_;
+    std::array<Actor, 2> actors_;
+    int actor_ = 0; // el que se edita
+    std::map<std::size_t, std::unique_ptr<sf::Texture>> pages_; // las páginas ya leídas, por índice; nullptr si no se pudo
+    sf::RenderTexture target_;
+    std::string action_;
+    CharacterView view_ = CharacterView::S;
+    std::vector<CharacterView> views_; // las columnas: la vista elegida o todas las salidas del selector
+    float fps_ = 1.f; // del clip de la acción: el paso avanza un cuadro
+    bool playing_ = true;
+    bool allViews_ = false;
+    bool sockets_ = false;
+    int zoom_ = 0; // 0: ajustar al panel; de 1 a 4, zoom fijo
+    std::vector<std::string> problems_; // del último «Aplicar» que no validó, con el slot y la regla
+    std::string note_; // qué pasó con los actores al cambiar de versión del catálogo
+    std::vector<CoverageRow> coverage_; // la última «Validar la cobertura», del actor coverageActor_
+    std::vector<std::string> coverageProblems_;
+    int coverageActor_ = -1; // -1: no hay cobertura a la vista
+    // Aceptar piezas en la definición: lo marcado y la reserva elegida, slot a slot, hasta publicarlo.
+    std::map<std::string, std::set<std::string>> accepts_;
+    std::map<std::string, std::string> fallbacks_;
+    std::optional<PublishPlan> plan_;
+    std::vector<std::string> publishProblems_; // por qué no se pudo preparar
+    std::string publishMessage_; // cómo terminó la última publicación
+    PublishResult publishResult_;
+    bool scrollToPublish_ = false; // lleva a la vista el resumen o el resultado que acaba de aparecer
+
+    // Otra versión u otro catálogo: con otra versión del mismo, cada actor conserva su apariencia si valida en ella.
+    void Adopt(const std::filesystem::path &root, const std::shared_ptr<const CharacterCatalog2D> &catalog);
+    void Start(); // actores nuevos con la definición elegida y sus piezas de reserva
+    void Rebuild(); // los sprites de los dos actores para las vistas y la acción elegidas; el reloj vuelve a empezar
+    void Equip(Actor &actor); // la apariencia aplicada del borrador en sus sprites, sin tocar el reloj
+    void ResetAccepts(); // lo marcado vuelve a lo que admite la definición
+    const sf::Texture *Page(std::size_t index); // la lee de Content/Textures/ la primera vez
+    void Definitions(AeEditor::PanelContext &context);
+    void Slots(AeEditor::PanelContext &context, Actor &actor);
+    void Coverages(AeEditor::PanelContext &context, Actor &actor);
+    void Accept(AeEditor::PanelContext &context, Workbench &bench);
+    void Stage(AeEditor::PanelContext &context);
+
+  public:
+    explicit AppearancePanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
+    ~AppearancePanel() override; // retira los actores antes que su reloj
 
     const AeEditor::PanelInfo &Info() const override;
     void Draw(AeEditor::PanelContext &context) override;

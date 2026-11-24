@@ -152,5 +152,8 @@ namespace AeCharacterLab {
     std::optional<PublishPlan> PlanSheetPublish(std::vector<std::string> &problems) const;
     // generator es el catálogo de ae-project, con el que se valida el descriptor editado. Escribe en Content/ y en el descriptor.
     PublishResult PublishSheet(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
+    // Aceptar piezas en una definición (5C.1): prepara y publica su versión nueva con el mismo protocolo que una hoja.
+    std::optional<PublishPlan> PlanDefinitionPublish(std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) const;
+    PublishResult PublishDefinition(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
   };
 } // namespace AeCharacterLab
