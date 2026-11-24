@@ -2,6 +2,7 @@
 
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/Painter.h"
+#include "CharacterLab/PartCard.h"
 #include "CharacterLab/Workbench.h"
 
 #include "Editor/EditorPanel.h"
@@ -323,6 +324,36 @@ namespace AeCharacterLab {
   public:
     explicit AppearancePanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
     ~AppearancePanel() override; // retira los actores antes que su reloj
+
+    const AeEditor::PanelInfo &Info() const override;
+    void Draw(AeEditor::PanelContext &context) override;
+  };
+
+  // La ficha de una pieza publicada (5C.3, 04 §10.2): verla, editar sus metadatos o llevar su arte a la mesa, y publicarla con su impacto delante.
+  class PartPanel final : public AeEditor::EditorPanel {
+  private:
+    std::shared_ptr<Lab> lab_;
+    std::shared_ptr<const CharacterCatalog2D> catalog_; // el de la ficha: con otra versión, se vuelve a leer
+    std::string part_; // la pieza elegida
+    std::optional<PartCard> card_;
+    std::string rig_; // rig y variante de la cobertura
+    std::string variant_;
+    std::vector<CoverageRow> coverage_;
+    PartChange change_; // lo pendiente de publicar
+    std::string newVariant_;
+    std::string newChannel_;
+    std::optional<PublishPlan> plan_;
+    std::vector<std::string> problems_; // por qué no se pudo preparar o añadir
+    std::string message_; // cómo terminó la última publicación
+    PublishResult result_;
+    std::string sheetProblem_; // por qué su arte no pudo ir a la mesa
+    bool scrollToPlan_ = false; // lleva a la vista el resumen o el resultado que acaba de aparecer
+
+    void Choose(Workbench &bench, const std::string &part); // lee su ficha y su cobertura; lo pendiente se descarta
+    void Refresh(); // la cobertura con el rig y la variante elegidos
+
+  public:
+    explicit PartPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
 
     const AeEditor::PanelInfo &Info() const override;
     void Draw(AeEditor::PanelContext &context) override;

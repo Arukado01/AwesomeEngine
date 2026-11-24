@@ -1,6 +1,7 @@
 #include "CharacterLab/Workbench.h"
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportFile.h"
+#include "CharacterLab/PartCard.h"
 
 #include "ProjectGenerator/Files.h"
 #include "ProjectGenerator/Text.h"
@@ -840,7 +841,8 @@ namespace AeCharacterLab {
     (void)PersistSheet();
     result = Publish(root_, generator, plan, hook);
     if (result.ok) {
-      Say(false, "CharacterLab published the part '" + plan.part + "' in " + plan.to.catalogId + "@" + plan.to.catalogVersion + " (" +
+      const std::string what = plan.edit ? std::string(plan.patch ? "a PATCH of the part '" : "a MINOR of the part '") : std::string("the part '");
+      Say(false, "CharacterLab published " + what + plan.part + "' in " + plan.to.catalogId + "@" + plan.to.catalogVersion + " (" +
                      std::to_string(plan.regions) + " regions, a " + std::to_string(plan.width) + "x" + std::to_string(plan.height) + " atlas) and " +
                      selected_ + " now uses it");
     } else {
@@ -874,6 +876,69 @@ namespace AeCharacterLab {
                      selected_ + " now uses it");
     } else {
       Say(true, "CharacterLab could not publish the definition '" + plan.definition + "': " + result.message);
+    }
+    return result;
+  }
+
+  bool Workbench::SheetFromPart(std::string_view part, std::string &problem) {
+    if (Selected() == nullptr || !catalog_.catalog) {
+      problem = "choose a project with a valid catalog first";
+      return false;
+    }
+    std::optional<PartSheet> made = SheetOfPart(root_ / "Content", *catalog_.catalog, part, problem);
+    if (!made || !AddSheet(std::string(part), made->source, made->png, std::move(made->image), problem)) {
+      return false;
+    }
+    // La hoja nueva trae una sola celda con la imagen entera: se sustituye por una por cuadro, sin recortar, con su pivote y su etiqueta.
+    ImportSheet &sheet = *sheet_;
+    (void)sheet.SetTrim(false);
+    (void)sheet.RemoveCells({0});
+    (void)sheet.SetPart(made->part);
+    for (std::size_t i = 0; i < made->cells.size(); ++i) {
+      const ImportCell &cell = made->cells[i];
+      if (!sheet.AddCell(cell.rect, problem)) {
+        return false;
+      }
+      (void)sheet.SetPivot({i}, cell.pivot);
+      (void)sheet.SetBlank({i}, cell.blank);
+      (void)sheet.SetFragment({i}, cell.label.fragment);
+      (void)sheet.SetVariant({i}, cell.label.variant);
+      (void)sheet.SetAction({i}, cell.label.action);
+      (void)sheet.SetView({i}, cell.label.view);
+      (void)sheet.Number({i}, cell.label.frame);
+    }
+    if (!SaveSheet(problem)) {
+      return false;
+    }
+    Say(false, "CharacterLab opened the published part '" + std::string(part) + "' in the import table as " + sheetName_ + " (" + std::to_string(made->cells.size()) +
+                   " cells); publishing it replaces the part");
+    return true;
+  }
+
+  std::optional<PublishPlan> Workbench::PlanPartEdit(std::string_view part, const PartChange &change, std::vector<std::string> &problems) const {
+    if (Selected() == nullptr) {
+      problems.push_back("choose a project first");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanPartEdit(root_, selected_, loadedRef_, part, change, problems);
+  }
+
+  PublishResult Workbench::PublishPartEdit(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook) {
+    PublishResult result;
+    if (Selected() == nullptr || !plan.edit || plan.part.empty() || !plan.page.empty()) {
+      result.message = "prepare the publication of the part's metadata first";
+      return result;
+    }
+    if (plan.project != selected_) {
+      result.message = "the publication was prepared for " + plan.project + ", not for " + selected_;
+      return result;
+    }
+    result = Publish(root_, generator, plan, hook);
+    if (result.ok) {
+      Say(false, "CharacterLab published a " + std::string(plan.patch ? "PATCH" : "MINOR") + " of the part '" + plan.part + "' in " + plan.to.catalogId + "@" +
+                     plan.to.catalogVersion + " and " + selected_ + " now uses it");
+    } else {
+      Say(true, "CharacterLab could not publish the part '" + plan.part + "': " + result.message);
     }
     return result;
   }

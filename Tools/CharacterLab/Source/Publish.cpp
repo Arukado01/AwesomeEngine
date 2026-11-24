@@ -91,13 +91,13 @@ namespace AeCharacterLab {
       };
       add(plan.to.manifest, plan.manifestBytes);
       if (!plan.part.empty()) {
-        add(folder + PartFile(plan.part), plan.partBytes);
+        add(folder + (plan.partFile.empty() ? PartFile(plan.part) : plan.partFile), plan.partBytes);
       }
       if (!plan.definition.empty()) {
         add(folder + plan.definitionFile, plan.definitionBytes);
       }
       add(folder + MigrationFile(plan.from.catalogVersion, plan.to.catalogVersion), plan.migrationBytes);
-      if (!plan.part.empty()) {
+      if (!plan.page.empty()) {
         add("Textures/" + plan.texture, plan.pageBytes);
       }
       return files;
@@ -334,13 +334,22 @@ namespace AeCharacterLab {
       for (OrderedJson &page : manifest["pages"]) {
         page["texture"] = plan.owner + "/" + version + "/" + Text(page, "texture").substr(old);
       }
-      if (!plan.part.empty()) {
+      if (!plan.page.empty()) {
+        // La página de una pieza editada se sustituye en su sitio; una página nueva va al final.
         plan.texture = plan.owner + "/" + version + "/" + plan.page + ".png";
+        const OrderedJson entry{{"pageId", plan.page}, {"texture", plan.texture}, {"width", plan.width}, {"height", plan.height}, {"sha256", plan.pageSha256}};
+        const auto same = std::ranges::find_if(manifest["pages"], [&](const OrderedJson &page) { return Text(page, "pageId") == plan.page; });
+        if (same != manifest["pages"].end()) {
+          *same = entry;
+        } else {
+          manifest["pages"].push_back(entry);
+        }
+      }
+      if (!plan.part.empty() && !plan.edit) {
         if (!manifest.contains("parts")) {
           manifest["parts"] = OrderedJson::array();
         }
         manifest["parts"].push_back(PartFile(plan.part));
-        manifest["pages"].push_back(OrderedJson{{"pageId", plan.page}, {"texture", plan.texture}, {"width", plan.width}, {"height", plan.height}, {"sha256", plan.pageSha256}});
       }
       manifest["migrations"] = OrderedJson::array({MigrationFile(plan.from.catalogVersion, version)});
       plan.manifestBytes = manifest.dump(2) + "\n";
@@ -483,9 +492,9 @@ namespace AeCharacterLab {
       return base;
     }
 
-    // Lo común al terminar: lo que se copia (salvo manifiesto, pasos y registros sustituidos) y la primera MINOR libre o con estos bytes.
+    // Lo común al terminar: lo que se copia (salvo manifiesto, pasos y lo sustituido) y la primera MINOR o PATCH libre o con estos bytes.
     std::optional<PublishPlan> Finish(const fs::path &content, PublishPlan plan, const Base &base, const std::vector<std::string> &replaced,
-                                      std::vector<std::string> &problems) {
+                                      const std::vector<std::string> &replacedTextures, std::vector<std::string> &problems) {
       const std::size_t before = problems.size();
       const AeProject::CharacterCatalogRef &from = plan.from;
       std::vector<std::string> oldSteps;
@@ -502,10 +511,15 @@ namespace AeCharacterLab {
           characterFiles.push_back(name);
         }
       }
-      const std::vector<std::string> textureFiles = ListFiles(Under(content, VersionFolder("Textures", plan.owner, from.catalogVersion)));
+      std::vector<std::string> textureFiles;
+      for (const std::string &name : ListFiles(Under(content, VersionFolder("Textures", plan.owner, from.catalogVersion)))) {
+        if (std::ranges::find(replacedTextures, name) == replacedTextures.end()) {
+          textureFiles.push_back(name);
+        }
+      }
 
       for (int step = 1; step <= MAX_SKIPPED_VERSIONS + 1; ++step) {
-        const std::string version = NextVersion(from.catalogVersion, step);
+        const std::string version = plan.patch ? NextPatch(from.catalogVersion, step) : NextVersion(from.catalogVersion, step);
         if (version.empty()) {
           break;
         }
@@ -530,6 +544,91 @@ namespace AeCharacterLab {
       return std::nullopt;
     }
 
+    // Los textos de una lista de un registro; lo que no es texto no cuenta.
+    std::vector<std::string> ListOf(const OrderedJson &json, const char *key) {
+      std::vector<std::string> values;
+      if (json.contains(key) && json[key].is_array()) {
+        for (const OrderedJson &value : json[key]) {
+          if (value.is_string()) {
+            values.push_back(value.get<std::string>());
+          }
+        }
+      }
+      return values;
+    }
+
+    // El registro publicado de una pieza local: el archivo de la lista del manifiesto que la declara, y su JSON.
+    bool FindPartRecord(const fs::path &content, const PublishPlan &plan, const Base &base, std::string_view part, std::string &file, OrderedJson &record) {
+      const std::string folder = VersionFolder("Characters", plan.owner, plan.from.catalogVersion) + "/";
+      for (const std::string &entry : ListOf(base.manifest, "parts")) {
+        const std::optional<std::string> bytes = AeProject::Files::Read(Under(content, folder + entry));
+        OrderedJson json = bytes ? OrderedJson::parse(*bytes, nullptr, false) : OrderedJson();
+        if (json.is_object() && Text(json, "partId") == part) {
+          file = entry;
+          record = std::move(json);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // El contrato de una pieza editada (04 §6.3 y §10): mismo slot, nada publicado se quita ni deja de ocultarse; añadir es MINOR, si no, PATCH.
+    bool Contract(const OrderedJson &before, const OrderedJson &after, PublishPlan &plan, std::vector<std::string> &problems) {
+      const std::size_t start = problems.size();
+      if (Text(after, "slot") != Text(before, "slot")) {
+        problems.push_back("the part '" + plan.part + "' is published in the slot '" + Text(before, "slot") + "'; a part keeps its slot (give it a new ID to change it)");
+      }
+      plan.added.clear();
+      for (const char *list : {"variants", "channels"}) {
+        const std::string kind = std::string_view(list) == "variants" ? "variant" : "channel";
+        const std::vector<std::string> old = ListOf(before, list);
+        const std::vector<std::string> now = ListOf(after, list);
+        for (const std::string &value : old) {
+          if (std::ranges::find(now, value) == now.end()) {
+            problems.push_back("the part '" + plan.part + "' publishes the " + kind + " '" + value + "'; removing it is a MAJOR change");
+          }
+        }
+        for (const std::string &value : now) {
+          if (std::ranges::find(old, value) == old.end()) {
+            plan.added.push_back(value);
+          }
+        }
+      }
+      const bool hideable = before.value("visibilityEditable", false);
+      const bool stillHideable = after.value("visibilityEditable", false);
+      if (hideable && !stillHideable) {
+        problems.push_back("the part '" + plan.part + "' can be hidden in saved appearances; making it always visible is a MAJOR change");
+      }
+      plan.patch = plan.added.empty() && hideable == stillHideable;
+      return problems.size() == start;
+    }
+
+    // Antes de confirmar, el Character System valida la versión entera fuera de Content/, con su cobertura (04 §4); luego se borra.
+    std::optional<PublishPlan> Checked(const fs::path &root, std::string_view project, std::optional<PublishPlan> planned, std::string_view what,
+                                       std::vector<std::string> &problems) {
+      if (!planned) {
+        return std::nullopt;
+      }
+      CharacterProblems checked;
+      const std::string failure = Stage(root, *planned, checked);
+      (void)AeProject::Files::RemoveTree(PublishFolder(root, project));
+      if (!failure.empty()) {
+        problems.push_back(failure);
+        return std::nullopt;
+      }
+      if (!checked.empty()) {
+        problems.push_back("the new version " + Identity(planned->to) + " does not validate " + std::string(what) + "; nothing was written to Content/:");
+        for (const CharacterProblem &problem : checked) {
+          problems.push_back(DescribeCharacterProblem(problem));
+        }
+        return std::nullopt;
+      }
+      return planned;
+    }
+
+    // Las mismas claves y valores, en cualquier orden.
+    bool SameJson(const OrderedJson &a, const OrderedJson &b) { return nlohmann::json::parse(a.dump()) == nlohmann::json::parse(b.dump()); }
+
     std::optional<PublishPlan> Plan(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const ImportSheet &sheet,
                                     std::vector<std::string> &problems) {
       PublishPlan plan;
@@ -538,21 +637,47 @@ namespace AeCharacterLab {
       if (!base) {
         return std::nullopt;
       }
+      const fs::path content = root / "Content";
       const std::shared_ptr<const CharacterCatalog2D> &current = base->current;
 
-      // El catálogo de partida no puede tener ya la pieza: cambiar una pieza publicada es la ficha de pieza (5C.3).
+      // Una pieza que el catálogo ya tiene se edita con el mismo partId (5C.3): su registro se sustituye y, si su página es solo suya, también.
+      std::string recordFile;
+      OrderedJson record;
+      std::vector<std::string> replacedTextures;
+      std::string oldTexture;
       if (current->Model().FindPart(plan.part) != nullptr) {
-        problems.push_back("the catalog " + Identity(from) + " already has the part '" + plan.part + "'; choose another ID (editing a published part comes with 5C)");
-        return std::nullopt;
+        if (!FindPartRecord(content, plan, *base, plan.part, recordFile, record)) {
+          problems.push_back("the catalog " + Identity(from) + " has the part '" + plan.part + "' but not its record: choose another ID");
+          return std::nullopt;
+        }
+        plan.edit = true;
+        const CharacterPart2D *art = current->FindArt(plan.part);
+        if (art != nullptr && !art->regions.empty()) {
+          const std::size_t page = art->regions.front().page;
+          const bool single = std::ranges::all_of(art->regions, [&](const CharacterRegion2D &region) { return region.page == page; });
+          const bool shared = std::ranges::any_of(current->Model().Parts(), [&](const CharacterPart &other) {
+            const CharacterPart2D *otherArt = other.id == plan.part ? nullptr : current->FindArt(other.id);
+            return otherArt != nullptr && std::ranges::any_of(otherArt->regions, [&](const CharacterRegion2D &region) { return region.page == page; });
+          });
+          const std::string prefix = plan.owner + "/" + from.catalogVersion + "/";
+          if (single && !shared && page < current->Pages().size() && current->Pages()[page].catalog == current->Identity() &&
+              current->Pages()[page].texture.starts_with(prefix)) {
+            plan.page = current->Pages()[page].id;
+            oldTexture = current->Pages()[page].texture;
+            replacedTextures.push_back(oldTexture.substr(prefix.size()));
+          }
+        }
       }
-      // La página del atlas lleva el ID de la pieza, o con «.art» si ese ya es de otra página del catálogo.
-      const auto taken = [&](const std::string &id) {
-        return std::ranges::any_of(current->Pages(), [&](const CharacterPage2D &page) { return page.catalog == current->Identity() && page.id == id; });
-      };
-      plan.page = taken(plan.part) ? plan.part + ".art" : plan.part;
-      if (taken(plan.page)) {
-        problems.push_back("the catalog already has pages named '" + plan.part + "' and '" + plan.page + "'");
-        return std::nullopt;
+      // Una página nueva lleva el ID de la pieza, o con «.art» si ese ya es de otra página del catálogo.
+      if (plan.page.empty()) {
+        const auto taken = [&](const std::string &id) {
+          return std::ranges::any_of(current->Pages(), [&](const CharacterPage2D &page) { return page.catalog == current->Identity() && page.id == id; });
+        };
+        plan.page = taken(plan.part) ? plan.part + ".art" : plan.part;
+        if (taken(plan.page)) {
+          problems.push_back("the catalog already has pages named '" + plan.part + "' and '" + plan.page + "'");
+          return std::nullopt;
+        }
       }
 
       // La pieza, con sus regiones en un atlas propio en lugar de la hoja entera.
@@ -570,19 +695,46 @@ namespace AeCharacterLab {
         const CellRect &rect = atlas->rects.at(region.key());
         (*region)["rect"] = OrderedJson::array({rect.x, rect.y, rect.width, rect.height});
       }
-      plan.partBytes = part.dump(2) + "\n";
       const std::optional<std::string> png = PngBytes(atlas->page);
       if (!png) {
         problems.push_back("the atlas of the part could not be encoded as PNG");
         return std::nullopt;
       }
+      if (plan.edit) {
+        // Lo que la mesa no edita se conserva de la publicada: sus familias, si se puede ocultar, sus exclusiones y lo que tapa.
+        if (const std::vector<std::string> families = ListOf(record, "families"); std::ranges::find(families, sheet.Part().family) != families.end()) {
+          part["families"] = record["families"];
+        }
+        part["visibilityEditable"] = record.value("visibilityEditable", false);
+        if (record.contains("excludes")) {
+          part["excludes"] = record["excludes"];
+        }
+        const OrderedJson &oldArt = record.contains("representations") && record["representations"].contains("2d") ? record["representations"]["2d"] : OrderedJson();
+        if (oldArt.is_object() && oldArt.contains("hides")) {
+          part["representations"]["2d"]["hides"] = oldArt["hides"];
+        }
+        if (!Contract(record, part, plan, problems)) {
+          return std::nullopt;
+        }
+        // Los mismos datos y el mismo atlas que la publicada: no hay nada que publicar.
+        const std::optional<std::string> oldPage = oldTexture.empty() ? std::nullopt : AeProject::Files::Read(content / "Textures" / AeProject::Text::PathFromUtf8(oldTexture));
+        if (SameJson(part, record) && oldPage == png) {
+          problems.push_back("nothing changes in the part '" + plan.part + "': it is the published one");
+          return std::nullopt;
+        }
+        plan.partFile = recordFile;
+      }
+      plan.partBytes = part.dump(2) + "\n";
       plan.pageBytes = *png;
       plan.pageSha256 = Sha256Hex(plan.pageBytes);
       plan.width = atlas->page.Width();
       plan.height = atlas->page.Height();
       plan.regions = prepared->regions;
       plan.blocks = atlas->blocks;
-      return Finish(root / "Content", std::move(plan), *base, {}, problems);
+      if (!plan.edit) {
+        return Finish(content, std::move(plan), *base, {}, {}, problems);
+      }
+      return Checked(root, project, Finish(content, std::move(plan), *base, {recordFile}, replacedTextures, problems), "with the edited part", problems);
     }
 
     std::optional<PublishPlan> PlanDefinition(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
@@ -674,26 +826,82 @@ namespace AeCharacterLab {
       plan.definitionFile = file;
       plan.definitionBytes = record.dump(2) + "\n";
       plan.slots = slots;
-      std::optional<PublishPlan> planned = Finish(content, std::move(plan), *base, {file}, problems);
-      if (!planned) {
+      return Checked(root, project, Finish(content, std::move(plan), *base, {file}, {}, problems), "with these slots", problems);
+    }
+
+    std::optional<PublishPlan> PlanPart(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, std::string_view part,
+                                        const PartChange &change, std::vector<std::string> &problems) {
+      const std::size_t before = problems.size();
+      PublishPlan plan;
+      plan.part = part;
+      plan.edit = true;
+      if (!CharacterIds::Alias(part).empty()) {
+        problems.push_back("'" + std::string(part) + "' comes from an imported catalog: edit it in that catalog");
         return std::nullopt;
       }
-      // Antes de confirmar, el Character System valida la versión entera fuera de Content/, con su cobertura (04 §4); luego se borra.
-      CharacterProblems checked;
-      const std::string failure = Stage(root, *planned, checked);
-      (void)AeProject::Files::RemoveTree(PublishFolder(root, project));
-      if (!failure.empty()) {
-        problems.push_back(failure);
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
         return std::nullopt;
       }
-      if (!checked.empty()) {
-        problems.push_back("the new version " + Identity(planned->to) + " does not validate with these slots; nothing was written to Content/:");
-        for (const CharacterProblem &problem : checked) {
-          problems.push_back(DescribeCharacterProblem(problem));
+      const fs::path content = root / "Content";
+      std::string file;
+      OrderedJson record;
+      if (!FindPartRecord(content, plan, *base, part, file, record)) {
+        problems.push_back("the catalog " + Identity(from) + " has no part '" + std::string(part) + "'");
+        return std::nullopt;
+      }
+      // Lo nuevo va detrás de lo publicado, con IDs válidos y sin repetir.
+      OrderedJson edited = record;
+      const auto append = [&](const char *list, const char *kind, const std::vector<std::string> &values) {
+        if (!edited.contains(list) || !edited[list].is_array()) {
+          edited[list] = OrderedJson::array();
         }
+        for (const std::string &value : values) {
+          const std::vector<std::string> present = ListOf(edited, list);
+          if (!CharacterIds::IsLocal(value)) {
+            problems.push_back("'" + value + "' is not a valid " + kind + " ID");
+          } else if (std::ranges::find(present, value) != present.end()) {
+            problems.push_back("the part '" + std::string(part) + "' already has the " + kind + " '" + value + "'");
+          } else {
+            edited[list].push_back(value);
+          }
+        }
+      };
+      append("variants", "variant", change.variants);
+      append("channels", "channel", change.channels);
+      if (change.visibilityEditable) {
+        edited["visibilityEditable"] = *change.visibilityEditable;
+      }
+      // El canal de cada fragmento pedido: uno de los canales de la pieza, o ninguno.
+      const std::vector<std::string> channels = ListOf(edited, "channels");
+      for (const auto &[fragmentId, channel] : change.fragmentChannels) {
+        OrderedJson *fragments = edited.contains("representations") && edited["representations"].contains("2d") ? &edited["representations"]["2d"]["fragments"] : nullptr;
+        const auto found = fragments != nullptr && fragments->is_array()
+                               ? std::ranges::find_if(*fragments, [&](const OrderedJson &fragment) { return Text(fragment, "fragmentId") == fragmentId; })
+                               : OrderedJson::iterator();
+        if (fragments == nullptr || !fragments->is_array() || found == fragments->end()) {
+          problems.push_back("the part '" + std::string(part) + "' has no fragment '" + fragmentId + "'");
+        } else if (!channel.empty() && std::ranges::find(channels, channel) == channels.end()) {
+          problems.push_back("the channel '" + channel + "' is not one of the channels of '" + std::string(part) + "'");
+        } else if (channel.empty()) {
+          found->erase("channel");
+        } else {
+          (*found)["channel"] = channel;
+        }
+      }
+      if (problems.size() != before) {
         return std::nullopt;
       }
-      return planned;
+      if (SameJson(edited, record)) {
+        problems.push_back("nothing changes in the part '" + std::string(part) + "'");
+        return std::nullopt;
+      }
+      if (!Contract(record, edited, plan, problems)) {
+        return std::nullopt;
+      }
+      plan.partFile = file;
+      plan.partBytes = edited.dump(2) + "\n";
+      return Checked(root, project, Finish(content, std::move(plan), *base, {file}, {}, problems), "with the edited part", problems);
     }
   } // namespace
 
@@ -704,6 +912,18 @@ namespace AeCharacterLab {
     const std::vector<std::string> numbers = Split(version, '.');
     try {
       return numbers[0] + "." + std::to_string(std::stoll(numbers[1]) + step) + ".0";
+    } catch (const std::exception &) {
+      return {};
+    }
+  }
+
+  std::string NextPatch(std::string_view version, int step) {
+    if (!CharacterIds::IsVersion(version) || step < 1) {
+      return {};
+    }
+    const std::vector<std::string> numbers = Split(version, '.');
+    try {
+      return numbers[0] + "." + numbers[1] + "." + std::to_string(std::stoll(numbers[2]) + step);
     } catch (const std::exception &) {
       return {};
     }
@@ -729,6 +949,18 @@ namespace AeCharacterLab {
                                                    std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) {
     try {
       return PlanDefinition(root, project, from, definition, slots, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanPartEdit(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, std::string_view part,
+                                          const PartChange &change, std::vector<std::string> &problems) {
+    try {
+      return PlanPart(root, project, from, part, change, problems);
     } catch (const AeProject::Failure &failure) {
       problems.push_back(Describe(failure));
     } catch (const std::exception &cause) {

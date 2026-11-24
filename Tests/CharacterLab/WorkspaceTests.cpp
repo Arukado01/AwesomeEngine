@@ -685,6 +685,46 @@ int main() {
   EXPECT_TRUE(migrated.is_object() && migrated["data"]["catalogVersion"] == "1.3.0" && migrated["data"]["slots"]["head"]["partId"] == "blanca");
   EXPECT_TRUE(RootFixture::Read(root / "Games" / "Projects" / ".ae-characterlab" / "Gente" / "appearances" / "heroe@1.2.0.json") == heroeBefore);
   EXPECT_TRUE(session.Click("characterlab.appearance.tab.look"));
+
+  // 8e. Ficha de pieza (5C.3): la cabeza blanca con quién la usa; una variante nueva sale como MINOR y su arte vuelve a la mesa.
+  const auto scrollCard = [&](bool bottom) {
+    session.Run(
+        [bottom] {
+          for (ImGuiWindow *window : GImGui->Windows) {
+            if (std::string_view(window->Name).find("##part-card") != std::string_view::npos) {
+              ImGui::SetScrollY(window, bottom ? 100000.f : 0.f);
+            }
+          }
+        },
+        4);
+  };
+  session.Run([&] { app.ShowPanel(AeCharacterLab::PART_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.part.choose") && session.Click("characterlab.part.choose.blanca"));
+  EXPECT_TRUE(app.Probe().Find("characterlab.part.identity").has_value());
+  EXPECT_TRUE(session.Click("characterlab.part.variant.name"));
+  session.Type(L"pecas");
+  EXPECT_TRUE(session.Click("characterlab.part.variant.add"));
+  scrollCard(true);
+  EXPECT_TRUE(app.Probe().Find("characterlab.part.dependents").has_value());
+  EXPECT_TRUE(session.Click("characterlab.part.publish") && app.Probe().Find("characterlab.part.plan").has_value());
+  scrollCard(true);
+  EXPECT_TRUE(session.Click("characterlab.part.confirm"));
+  session.Frames(4);
+  EXPECT_TRUE(bench->Catalog().catalog != nullptr && bench->Catalog().catalog->Identity() == "people@1.4.0");
+  if (bench->Catalog().catalog != nullptr && bench->Catalog().catalog->Model().FindPart("blanca") != nullptr) {
+    EXPECT_TRUE(bench->Catalog().catalog->Model().FindPart("blanca")->variants == (std::vector<std::string>{"standard", "pecas"}));
+  }
+  EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published a MINOR of the part 'blanca' in people@1.4.0"}).empty());
+  scrollCard(true);
+  EXPECT_TRUE(session.Click("characterlab.part.edit_art"));
+  session.Frames(2);
+  EXPECT_TRUE(bench->Sheet() != nullptr && bench->SheetName() == "blanca-2" && app.IsPanelOpen(AeCharacterLab::IMPORT_PANEL));
+  if (bench->Sheet() != nullptr) {
+    EXPECT_TRUE(bench->Sheet()->Part().id == "blanca" && bench->Sheet()->Cells().size() == 3 && !bench->Sheet()->Trim());
+  }
+  scrollControls(true);
+  EXPECT_TRUE(app.Probe().Find("characterlab.publish.edits").has_value());
+  scrollControls(false);
   // De vuelta a Isla y a su dibujo, para lo que sigue.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Isla"));
