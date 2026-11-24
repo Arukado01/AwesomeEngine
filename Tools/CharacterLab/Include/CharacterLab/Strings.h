@@ -200,6 +200,9 @@
   X(FRAGMENT_ID, "ID")                                                                                            \
   X(FRAGMENT_LAYER, "Capa")                                                                                       \
   X(FRAGMENT_SOCKET, "Socket")                                                                                    \
+  X(FRAGMENT_TITLE, "Fragmento %zu")                                                                              \
+  X(FRAGMENT_NO_CHANNEL, "Sin canal")                                                                             \
+  X(FRAGMENT_CHANNEL_HINT, "Canal tintable del fragmento: uno de los Canales de la pieza. Sin canal, el fragmento no se tiñe.") \
   X(FRAGMENT_CHANNEL, "Canal")                                                                                    \
   X(NO_VALUE, "(ninguno)")                                                                                        \
   X(FIRST_FRAGMENT, "(el primero)")                                                                               \
@@ -254,6 +257,12 @@
   X(PREVIEW_ALL_VIEWS, "Todas las vistas del selector")                                                           \
   X(PREVIEW_SOCKETS, "Sockets")                                                                                   \
   X(PREVIEW_VARIANT, "Variante")                                                                                  \
+  X(PREVIEW_CHANNEL, "Canal")                                                                                     \
+  X(PREVIEW_FROM_PRIMARY, "Color principal")                                                                      \
+  X(PREVIEW_FROM_PRIMARY_HINT, "Da al canal el color principal del panel Colores; elige antes una muestra de la paleta.") \
+  X(PREVIEW_TOGETHER, "Ensamblada en su definición con:")                                                         \
+  X(PREVIEW_ASSEMBLE, "Con las otras piezas")                                                                     \
+  X(PREVIEW_ALONE, "Se ve sola; con las otras piezas de su definición no valida:")                               \
   X(PREVIEW_STALE, "Muestra una revisión anterior de la hoja: vuelve a validarla.")                              \
   X(PREVIEW_FAILED, "La última validación falló: la vista previa es la de la anterior que valió.")             \
   /* Publicar (5B.4) */                                                                                           \
@@ -269,7 +278,9 @@
   X(PUBLISH_RETRY, "Otro escritor cambió el descriptor o el catálogo: vuelve a validar y a publicar.")           \
   X(PUBLISH_INSTALLED, "La versión nueva quedó en Content/ sin usarse; repetir la publicación la aprovecha.")     \
   X(PUBLISH_NO_GENERATOR, "Este editor no tiene el catálogo de ae-project: no puede editar el descriptor.")        \
-  X(PART_FROM_CANVAS, "Crear pieza desde el lienzo")
+  X(PART_FROM_CANVAS, "Crear pieza desde el lienzo")                                                              \
+  X(PART_FROM_LAYERS, "Crear pieza por capas")                                                                    \
+  X(PART_FROM_LAYERS_HINT, "Cada capa visible pasa a ser un fragmento, en el orden del dibujo. Una capa que se llama como una capa del rig va a esa capa.")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

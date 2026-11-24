@@ -11,6 +11,7 @@
 #include <SFML/Graphics/Texture.hpp>
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -209,11 +210,22 @@ namespace AeCharacterLab {
     std::vector<Actor> actors_;
     std::shared_ptr<const CharacterCatalog2D> catalog_; // el candidato de los actores; sigue aunque la siguiente validación falle
     std::size_t page_ = 0;
+    std::shared_ptr<const CharacterCatalog2D> checked_; // el de la validación de la que salen los actores: otra validación los rehace
+    std::shared_ptr<const CharacterCatalog2D> alone_; // la pieza sola, con su página
+    std::size_t alonePage_ = 0;
+    std::shared_ptr<const CharacterCatalog2D> assembled_; // ensamblada con las otras piezas de su definición; vacío si no hay o no vale
+    std::size_t assembledPage_ = 0;
+    bool assemble_ = true; // «Con las otras piezas»: quitarla deja ver la pieza sola cuando otra la tapa
     std::uint64_t sheetSerial_ = 0; // hoja de la textura y de los actores
     sf::Texture sheet_;
+    std::map<std::size_t, sf::Texture> pages_; // las de las otras piezas en la vista ensamblada (FAB-02), por índice de página
+    std::string slot_; // slot de la pieza de la hoja: la variante y los colores elegidos van solo a ella
+    std::string together_; // con qué piezas se ve ensamblada, o por qué se ve sola
     sf::RenderTexture target_;
     std::vector<std::string> variants_;
     std::string variant_;
+    std::vector<std::string> channels_; // canales tintables de la pieza
+    std::map<std::string, CharacterColor> colors_; // color elegido por canal; sin elegir, blanco: el arte tal cual
     std::vector<std::string> actions_;
     std::vector<CharacterView> views_;
     bool playing_ = true;
@@ -223,7 +235,7 @@ namespace AeCharacterLab {
     std::string problem_;
 
     void Build(Workbench &bench); // actores nuevos: con el candidato de la última validación si valió, o con el que ya se veía
-    void Apply(); // variante elegida en todos los actores
+    void Apply(); // variante y colores de canal elegidos, en todos los actores
 
   public:
     explicit PreviewPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
