@@ -52,6 +52,15 @@ namespace AeCharacterLab {
     bool operator==(const RigJoint &) const = default;
   };
 
+  // El largo de un hueso, del padre de su socket a él, con su rango por vista (04 §18).
+  struct RigBone {
+    std::string socket; // el extremo del hueso
+    std::string track; // pista cuyas acciones lo comprueban; vacío: todas
+    std::array<std::optional<std::array<double, 2>>, CHARACTER_VIEW_COUNT> lengths; // píxeles, mínimo y máximo
+
+    bool operator==(const RigBone &) const = default;
+  };
+
   using RigFrames = std::vector<std::vector<CharacterPoint>>; // cuadro -> posición de cada socket, en el orden de sockets
 
   // El rig tal como se publica en rigs2d: los mismos campos que lee el Character System. Pistas y posturas pasan tal cual.
@@ -72,6 +81,8 @@ namespace AeCharacterLab {
     std::map<std::string, std::array<RigFrames, CHARACTER_VIEW_COUNT>> poses; // acción y vista -> cuadros; vacío: sin pose
     std::vector<RigFallback> fallbacks;
     std::vector<RigJoint> joints;
+    std::vector<RigBone> bones; // el largo de cada hueso por vista (04 §18)
+    std::map<std::string, CharacterMotion2D> motion; // acción -> su avance por vista, sus apoyos y su silueta (04 §18)
     nlohmann::ordered_json tracks; // null si no tiene: el panel no edita pistas ni posturas
     nlohmann::ordered_json postures;
 

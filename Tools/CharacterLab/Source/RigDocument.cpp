@@ -153,8 +153,25 @@ namespace AeCharacterLab {
           for (RigJoint &joint : rig.joints) {
             joint.limits[static_cast<std::size_t>(view)].reset();
           }
+          for (RigBone &bone : rig.bones) {
+            bone.lengths[static_cast<std::size_t>(view)].reset();
+          }
         }
       }
+      // Un hueso sin ningún rango no mide nada.
+      std::erase_if(rig.bones, [](const RigBone &bone) { return std::ranges::none_of(bone.lengths, [](const auto &range) { return range.has_value(); }); });
+    }
+
+    // El avance de una vista que la acción ya no dibuja se va con ella; un movimiento que no dice nada, también.
+    void DropUnusedMotion(RigDraft &rig) {
+      for (auto &[action, motion] : rig.motion) {
+        for (const CharacterView view : VIEWS) {
+          if (rig.Pose(action, view) == nullptr) {
+            motion.advance[static_cast<std::size_t>(view)].reset();
+          }
+        }
+      }
+      std::erase_if(rig.motion, [&rig](const auto &entry) { return !rig.actions.contains(entry.first) || entry.second == CharacterMotion2D{}; });
     }
 
     bool Descendant(const RigDraft &rig, std::string_view socket, std::string_view ancestor) {
@@ -230,8 +247,8 @@ namespace AeCharacterLab {
       return std::nullopt;
     }
     // Un campo que CharacterLab no conoce no se pierde en silencio al editar: se dice.
-    static constexpr std::array<std::string_view, 18> FIELDS = {"rigId",  "revision", "projection", "scale",     "canvas", "root",     "directions", "hysteresis", "template",
-                                                                "sockets", "layers",  "order",      "actions",   "poses",  "fallbacks", "tracks",    "postures",   "joints"};
+    static constexpr std::array<std::string_view, 20> FIELDS = {"rigId",   "revision", "projection", "scale",   "canvas", "root",      "directions", "hysteresis", "template", "sockets",
+                                                                "layers",  "order",    "actions",    "poses",   "fallbacks", "tracks", "postures",   "joints",     "bones",    "motion"};
     for (const auto &item : json.items()) {
       if (std::ranges::find(FIELDS, std::string_view(item.key())) == FIELDS.end()) {
         problem = "'" + item.key() + "' is not a field of a rig that CharacterLab edits";
@@ -421,6 +438,89 @@ namespace AeCharacterLab {
         rig.joints.push_back(std::move(joint));
       }
     }
+    // Un par de números [a, b], como un rango o un avance.
+    const auto pair = [](const OrderedJson &value) -> std::optional<std::array<double, 2>> {
+      if (!value.is_array() || value.size() != 2 || !value[0].is_number() || !value[1].is_number()) {
+        return std::nullopt;
+      }
+      return std::array<double, 2>{value[0].get<double>(), value[1].get<double>()};
+    };
+    // Huesos con su largo por vista.
+    if (const auto bones = json.find("bones"); bones != json.end()) {
+      if (!bones->is_array()) {
+        problem = "'bones' must be a list of bones";
+        return std::nullopt;
+      }
+      for (const OrderedJson &item : *bones) {
+        if (!item.is_object() || !OnlyKeys(item, {"socket", "track", "length"}) || !item.contains("socket") || !item["socket"].is_string() ||
+            (item.contains("track") && !item["track"].is_string()) || !item.contains("length") || !item["length"].is_object()) {
+          problem = "each bone must have socket, an optional track and its length";
+          return std::nullopt;
+        }
+        RigBone bone;
+        bone.socket = item["socket"].get<std::string>();
+        bone.track = item.value("track", std::string());
+        for (const auto &length : item["length"].items()) {
+          const std::optional<CharacterView> view = ParseCharacterView(length.key());
+          const std::optional<std::array<double, 2>> range = pair(length.value());
+          if (!view || !range) {
+            problem = "the length of the bone '" + bone.socket + "' must map each view to [minimum, maximum] in pixels";
+            return std::nullopt;
+          }
+          bone.lengths[static_cast<std::size_t>(*view)] = *range;
+        }
+        rig.bones.push_back(std::move(bone));
+      }
+    }
+    // Movimiento de cada acción: avance por vista, apoyos y silueta.
+    if (const auto motion = json.find("motion"); motion != json.end()) {
+      if (!motion->is_object()) {
+        problem = "'motion' must map each action to its advance, support and silhouette";
+        return std::nullopt;
+      }
+      for (const auto &action : motion->items()) {
+        const OrderedJson &item = action.value();
+        if (!item.is_object() || !OnlyKeys(item, {"advance", "support", "silhouette"}) || (item.contains("advance") && !item["advance"].is_object()) ||
+            (item.contains("support") && !item["support"].is_array())) {
+          problem = "'motion." + action.key() + "' must have advance, support and silhouette";
+          return std::nullopt;
+        }
+        CharacterMotion2D read;
+        if (item.contains("advance")) {
+          for (const auto &advance : item["advance"].items()) {
+            const std::optional<CharacterView> view = ParseCharacterView(advance.key());
+            const std::optional<std::array<double, 2>> vector = pair(advance.value());
+            if (!view || !vector) {
+              problem = "'motion." + action.key() + ".advance' must map each view to [x, y] pixels per cycle";
+              return std::nullopt;
+            }
+            read.advance[static_cast<std::size_t>(*view)] = *vector;
+          }
+        }
+        if (item.contains("support")) {
+          for (const OrderedJson &support : item["support"]) {
+            if (!support.is_object() || !OnlyKeys(support, {"socket", "from", "to"}) || !support.contains("socket") || !support["socket"].is_string() ||
+                !support.contains("from") || !support["from"].is_number_integer() || !support.contains("to") || !support["to"].is_number_integer()) {
+              problem = "each support of 'motion." + action.key() + "' must have socket, from and to";
+              return std::nullopt;
+            }
+            CharacterSupport2D entry;
+            entry.socket = support["socket"].get<std::string>();
+            entry.from = support["from"].get<int>();
+            entry.to = support["to"].get<int>();
+            read.support.push_back(std::move(entry));
+          }
+        }
+        if (item.contains("silhouette")) {
+          read.silhouette = pair(item["silhouette"]);
+          if (!read.silhouette) {
+            problem = "'motion." + action.key() + ".silhouette' must be [width, height] in pixels";
+            return std::nullopt;
+          }
+        }
+        rig.motion[action.key()] = std::move(read);
+      }
+    }
     if (json.contains("tracks")) {
       rig.tracks = json["tracks"];
     }
@@ -531,6 +631,56 @@ namespace AeCharacterLab {
         joints.push_back(std::move(item));
       }
       json["joints"] = std::move(joints);
+    }
+    if (!rig.bones.empty()) {
+      OrderedJson bones = OrderedJson::array();
+      for (const RigBone &bone : rig.bones) {
+        OrderedJson item = OrderedJson::object();
+        item["socket"] = bone.socket;
+        if (!bone.track.empty()) {
+          item["track"] = bone.track;
+        }
+        OrderedJson length = OrderedJson::object();
+        for (const CharacterView view : VIEWS) {
+          if (const auto &range = bone.lengths[static_cast<std::size_t>(view)]) {
+            length[ViewText(view)] = OrderedJson::array({NumberJson((*range)[0]), NumberJson((*range)[1])});
+          }
+        }
+        item["length"] = std::move(length);
+        bones.push_back(std::move(item));
+      }
+      json["bones"] = std::move(bones);
+    }
+    if (!rig.motion.empty()) {
+      OrderedJson motion = OrderedJson::object();
+      for (const auto &[action, moved] : rig.motion) {
+        OrderedJson item = OrderedJson::object();
+        OrderedJson advance = OrderedJson::object();
+        for (const CharacterView view : VIEWS) {
+          if (const auto &vector = moved.advance[static_cast<std::size_t>(view)]) {
+            advance[ViewText(view)] = OrderedJson::array({NumberJson((*vector)[0]), NumberJson((*vector)[1])});
+          }
+        }
+        if (!advance.empty()) {
+          item["advance"] = std::move(advance);
+        }
+        if (!moved.support.empty()) {
+          OrderedJson support = OrderedJson::array();
+          for (const CharacterSupport2D &entry : moved.support) {
+            OrderedJson one = OrderedJson::object();
+            one["socket"] = entry.socket;
+            one["from"] = entry.from;
+            one["to"] = entry.to;
+            support.push_back(std::move(one));
+          }
+          item["support"] = std::move(support);
+        }
+        if (moved.silhouette) {
+          item["silhouette"] = OrderedJson::array({NumberJson((*moved.silhouette)[0]), NumberJson((*moved.silhouette)[1])});
+        }
+        motion[action] = std::move(item);
+      }
+      json["motion"] = std::move(motion);
     }
     return json;
   }
@@ -800,6 +950,18 @@ namespace AeCharacterLab {
           joint.to = to;
         }
       }
+      for (RigBone &bone : rig.bones) {
+        if (bone.socket == old) {
+          bone.socket = to;
+        }
+      }
+      for (auto &[action, motion] : rig.motion) {
+        for (CharacterSupport2D &support : motion.support) {
+          if (support.socket == old) {
+            support.socket = to;
+          }
+        }
+      }
       // La unión de una pista a otra nombra el socket por su ID (04 §17).
       if (rig.tracks.is_array()) {
         for (OrderedJson &track : rig.tracks) {
@@ -878,6 +1040,11 @@ namespace AeCharacterLab {
         }
       }
       std::erase_if(rig.joints, [&](const RigJoint &joint) { return joint.socket == id || joint.to == id || joint.from == id; });
+      std::erase_if(rig.bones, [&](const RigBone &bone) { return bone.socket == id; });
+      for (auto &[action, motion] : rig.motion) {
+        std::erase_if(motion.support, [&](const CharacterSupport2D &support) { return support.socket == id; });
+      }
+      DropUnusedMotion(rig);
       return true;
     });
   }
@@ -1013,6 +1180,7 @@ namespace AeCharacterLab {
         rig.postures = std::move(kept);
       }
       DropUnusedLimits(rig);
+      DropUnusedMotion(rig);
       return true;
     });
   }
@@ -1092,6 +1260,7 @@ namespace AeCharacterLab {
         rig.poses.erase(found);
       }
       DropUnusedLimits(rig);
+      DropUnusedMotion(rig);
       return true;
     });
   }

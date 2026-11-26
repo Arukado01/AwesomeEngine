@@ -111,7 +111,7 @@ namespace AeProject {
           CheckAsset(root, asset, file, "characterCatalog.manifest", problems);
         }
       };
-      for (const char *key : {"definitions", "parts", "rigs2d", "rigTemplates", "clips2d", "migrations"}) {
+      for (const char *key : {"definitions", "parts", "rigs2d", "rigTemplates", "clips2d", "clipTemplates", "migrations"}) {
         if (const auto list = json.find(key); list != json.end() && list->is_array()) {
           for (const nlohmann::json &item : *list) {
             if (item.is_string()) {

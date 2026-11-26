@@ -83,6 +83,7 @@ struct CharacterPart2D {
   std::vector<std::string> hides; // capas que tapa mientras se ve, como el pelo bajo un sombrero
   std::vector<CharacterRegion2D> regions;
   std::vector<CharacterFragment2D> fragments;
+  std::string projection; // proyección para la que está dibujada, como la de un rig (04 §11.2); vacío: no lo dice y vale para cualquiera
 };
 
 // Socket del rig y su padre; una raíz no tiene.
@@ -136,6 +137,35 @@ struct CharacterJoint2D {
 // Cuánto se dobla una articulación, en grados de -180 a 180: 0 es recto y positivo gira como las agujas del reloj en pantalla; vacío si un hueso no tiene largo.
 std::optional<double> CharacterJointBend(CharacterPoint from, CharacterPoint joint, CharacterPoint to);
 
+// El largo de un hueso (04 §18): la distancia de un socket a su padre, con su rango por vista.
+struct CharacterBone2D {
+  std::string socket; // el extremo del hueso, como "knee.left"; el otro extremo es su padre
+  std::string track; // pista cuyas acciones lo comprueban; vacío: todas las acciones del rig
+  std::array<std::optional<std::array<double, 2>>, CHARACTER_VIEW_COUNT> lengths; // píxeles por vista, mínimo y máximo; una vista sin rango no se limita
+
+  const std::array<double, 2> *Range(CharacterView view) const; // nullptr si esa vista no tiene rango
+};
+
+inline constexpr int CHARACTER_SUPPORT_TOLERANCE = 1; // píxeles que un apoyo puede moverse en cada eje mientras dura (04 §18)
+
+// Un apoyo (04 §18): el socket que sostiene al personaje durante unos cuadros, como un pie en el suelo.
+struct CharacterSupport2D {
+  std::string socket;
+  int from = 0; // primer cuadro del apoyo
+  int to = 0; // último; menor que from si el apoyo cruza el final del ciclo
+
+  bool operator==(const CharacterSupport2D &) const = default;
+};
+
+// El movimiento de una acción (04 §18): cuánto avanza el personaje en un ciclo, qué lo apoya y cuánto puede cambiar su silueta.
+struct CharacterMotion2D {
+  std::array<std::optional<std::array<double, 2>>, CHARACTER_VIEW_COUNT> advance; // píxeles del lienzo por ciclo en cada vista dibujada; sin dato, no avanza
+  std::vector<CharacterSupport2D> support; // en el orden declarado
+  std::optional<std::array<double, 2>> silhouette; // cuánto pueden cambiar el ancho y el alto de lo dibujado a lo largo de la acción, en píxeles
+
+  bool operator==(const CharacterMotion2D &) const = default;
+};
+
 // El esqueleto 2D de autoría de una familia: lienzo, sockets por pose, capas, vistas y acciones (04 §4).
 struct CharacterRig2D {
   std::string id; // rigId
@@ -155,6 +185,8 @@ struct CharacterRig2D {
   std::vector<CharacterTrack2D> tracks; // al menos una; la primera no se une a otra y da la acción, el cuadro y los sockets por defecto
   std::vector<CharacterPosture2D> postures; // en el orden declarado: manda la primera cuya pista hace una de sus acciones
   std::vector<CharacterJoint2D> joints; // articulaciones con su rango por vista (R46), comprobadas en cada cuadro
+  std::vector<CharacterBone2D> bones; // largo de cada hueso por vista (04 §18), comprobado en cada cuadro
+  std::map<std::string, CharacterMotion2D, std::less<>> motion; // acción -> su avance, sus apoyos y su silueta; una acción sin él no se comprueba
   std::string templateId; // plantilla de la que deriva (04 §12.2); vacío si no deriva de ninguna
 
   std::optional<std::size_t> SocketIndex(std::string_view socket) const;
@@ -163,6 +195,9 @@ struct CharacterRig2D {
   const CharacterPoseFrames2D *Pose(std::string_view action, CharacterView view) const; // nullptr si esa vista no está autorada
   std::vector<CharacterView> Outputs() const; // las vistas que da el selector: cuatro u ocho
   const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // la de la vista pedida o, si no tiene, la de la autorada
+  const CharacterMotion2D *Motion(std::string_view action) const; // nullptr si la acción no declara su movimiento
+  // Lo que avanza el personaje en un ciclo de la acción, en píxeles del lienzo, visto desde una vista autorada; reflejado si se pide. Sin dato, {0, 0}.
+  std::array<double, 2> Advance(std::string_view action, CharacterView from, bool mirror) const;
 };
 
 // Un archivo del que sale una plantilla, con su huella (R37).
@@ -192,6 +227,21 @@ struct CharacterClip2D {
   bool mirror = true; // admite vistas reflejadas
   std::vector<std::string> entryMarks; // al empezar la acción, una vez
   std::vector<CharacterMark2D> marks; // al cruzar su cuadro
+  std::string templateId; // plantilla de clip de la que deriva (04 §13.2); vacío si de ninguna
+  std::string templateVersion; // "catalogId@versión" del catálogo que la publicaba cuando se derivó
+};
+
+// Plantilla de movimiento (04 §13.2): un clip con las poses de los sockets que exige, para derivarlo en otro personaje compatible.
+struct CharacterClipTemplate2D {
+  CharacterClip2D clip; // su clipId es el templateId
+  int rigRevision = 1; // revisión de rig de los personajes que pueden derivarla
+  int scale = 1; // escala de autoría de sus poses
+  CharacterPoint canvas; // el lienzo en el que están medidas
+  CharacterPoint root; // los pies, en ese lienzo
+  std::vector<std::string> sockets; // los que coloca: el rig que la derive tiene que tenerlos
+  std::array<CharacterPoseFrames2D, CHARACTER_VIEW_COUNT> poses; // vista -> cuadro -> posición de cada socket, en el orden de sockets; vacío: sin pose
+  CharacterMotion2D motion; // su avance, sus apoyos y su silueta, si los declara
+  std::vector<CharacterSource2D> sources; // de dónde sale; vacío si se hizo en CharacterLab
 };
 
 // Referencia exacta a un catálogo, la que da el registro generado (05 §4) o una prueba.
@@ -234,6 +284,8 @@ public:
   const CharacterRig2D *RigOf(std::string_view definition) const; // el rig de su representación 2D
   const std::vector<CharacterRigTemplate2D> &RigTemplates() const { return rigTemplates_; }
   const CharacterRigTemplate2D *FindRigTemplate(std::string_view id) const; // nullptr si el catálogo no publica esa plantilla
+  const std::vector<CharacterClipTemplate2D> &ClipTemplates() const { return clipTemplates_; }
+  const CharacterClipTemplate2D *FindClipTemplate(std::string_view id) const; // nullptr si el catálogo no publica esa plantilla
   const CharacterClip2D *FindClip(std::string_view id) const;
   const CharacterClip2D *ClipOf(const CharacterRig2D &rig, std::string_view action) const;
   const CharacterPart2D *FindArt(std::string_view part) const; // por la referencia de la pieza, también "alias:id"
@@ -260,6 +312,7 @@ private:
   std::vector<CharacterPage2D> pages_;
   std::vector<CharacterRig2D> rigs_;
   std::vector<CharacterRigTemplate2D> rigTemplates_;
+  std::vector<CharacterClipTemplate2D> clipTemplates_;
   std::vector<CharacterClip2D> clips_;
   std::map<std::string, CharacterPart2D, std::less<>> art_; // referencia de la pieza -> su arte 2D
   std::vector<CharacterMigrationStep> migrations_;
