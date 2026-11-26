@@ -1175,8 +1175,7 @@ namespace AeCharacterLab {
         }
         for (const auto &[from, to] : moves) {
           if (!Present(to)) {
-            fs::create_directories(to.parent_path());
-            fs::rename(from, to);
+            AeProject::Files::MoveFolder(from, to); // espera a que el antivirus suelte los archivos recién escritos (H-58)
           }
         }
       }

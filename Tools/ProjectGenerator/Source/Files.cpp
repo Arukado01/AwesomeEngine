@@ -48,6 +48,9 @@ namespace AeProject::Files {
     // Un indexador o antivirus puede tener el destino abierto un instante: se reintenta un poco.
     bool IsTransient(DWORD code) { return code == ERROR_SHARING_VIOLATION || code == ERROR_ACCESS_DENIED; }
 
+    constexpr int REMOVE_ATTEMPTS = 40; // cerca de un segundo de reintentos al borrar: lo que tarda un antivirus en soltar lo que analiza
+    constexpr int FOLDER_ATTEMPTS = 80; // cerca de dos segundos al mover una carpeta: tiene más archivos recién escritos que analizar
+
     // La ruta con el prefijo \\?\: así el sistema la acepta aunque pase de 260 caracteres.
     std::wstring ExtendedPath(const std::filesystem::path &path) {
       std::error_code ec;
@@ -180,6 +183,30 @@ namespace AeProject::Files {
 #endif
   }
 
+  void MoveFolder(const std::filesystem::path &from, const std::filesystem::path &to) {
+    CreateParent(to);
+#ifdef _WIN32
+    for (int attempt = 0;; ++attempt) {
+      // Sin MOVEFILE_REPLACE_EXISTING: un destino que ya existe no se pisa.
+      if (MoveFileExW(from.c_str(), to.c_str(), 0)) {
+        return;
+      }
+      const DWORD code = GetLastError();
+      // Una carpeta no se deja renombrar mientras otro proceso tenga abierto cualquier archivo suyo, como el antivirus que analiza los recién escritos (H-58).
+      if (!IsTransient(code) || attempt == FOLDER_ATTEMPTS) {
+        ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (Windows error " + std::to_string(code) + ")");
+      }
+      std::this_thread::sleep_for(25ms);
+    }
+#else
+    std::error_code ec;
+    std::filesystem::rename(from, to, ec);
+    if (ec) {
+      ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (" + ec.message() + ")");
+    }
+#endif
+  }
+
   bool ExistsExactCase(const std::filesystem::path &root, std::string_view relative) {
     std::filesystem::path current = root;
     while (!relative.empty()) {
@@ -207,7 +234,17 @@ namespace AeProject::Files {
   bool RemoveTree(const std::filesystem::path &path) {
 #ifdef _WIN32
     // Sin std::filesystem::remove_all: en Windows no llega a más de 260 caracteres y, si algo no se deja borrar, no vuelve.
-    return RemoveExtended(ExtendedPath(path));
+    const std::wstring extended = ExtendedPath(path);
+    for (int attempt = 0;; ++attempt) {
+      if (RemoveExtended(extended)) {
+        return true;
+      }
+      // Un archivo que otro proceso tiene abierto un instante, como el antivirus, deja la carpeta a medias: se reintenta (H-58).
+      if (attempt == REMOVE_ATTEMPTS) {
+        return false;
+      }
+      std::this_thread::sleep_for(25ms);
+    }
 #else
     std::error_code ec;
     std::filesystem::remove_all(path, ec); // no sigue enlaces simbólicos

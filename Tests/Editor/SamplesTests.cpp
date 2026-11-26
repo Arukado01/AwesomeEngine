@@ -9,12 +9,23 @@
 
 #include <chrono>
 #include <cstdlib>
+#include <fstream>
+#include <memory>
 #include <thread>
 
 namespace {
   namespace fs = std::filesystem;
   using AeEditor::SampleFailure;
   using AeEditor::SampleState;
+
+  // Un archivo abierto ya al volver, como lo abre el antivirus para analizarlo, que se cierra solo pasado ese tiempo (H-58).
+  std::thread HoldFor(const fs::path &file, std::chrono::milliseconds time) {
+    auto stream = std::make_shared<std::ifstream>(file, std::ios::binary);
+    return std::thread([stream, time] {
+      std::this_thread::sleep_for(time);
+      stream->close();
+    });
+  }
 
   const fs::path CHILD = AeProject::Text::PathFromUtf8(AE_TEST_CHILD_EXE);
   const fs::path SCRIPT = AeProject::Text::PathFromUtf8(AE_TEST_FETCH_SCRIPT);
@@ -125,11 +136,23 @@ int main() {
     EXPECT_TRUE(installer.Detail().find(std::string(40, '1')) != std::string::npos && LeftNothing(projects, "huella", manager));
   }
 
-  // 6. Por archivo: la huella del .zip; con otra huella, nada.
+  // 6. Por archivo: la huella del .zip; con otra huella, nada. Con un archivo de lo extraído abierto un instante, como lo deja el
+  // antivirus, la carpeta espera a poder pasar a su sitio en vez de fallar (H-58).
   {
     const std::string source = R"({"type": "archive", "url": ")" + remote.archiveUrl + R"(", "sha256": ")" + remote.sha256 + R"("})";
-    EXPECT_TRUE(installer.Start(Sample("archivo", source), projects, settings, AeEditor::HooksFor(manager)));
+    AeEditor::SampleHooks hooks = AeEditor::HooksFor(manager);
+    const auto validate = hooks.validate;
+    std::thread scanner;
+    hooks.validate = [&](const fs::path &root) {
+      std::string problem = validate ? validate(root) : std::string();
+      scanner = HoldFor(root / "Games" / "Projects" / "Isla.json", std::chrono::milliseconds(150));
+      return problem;
+    };
+    EXPECT_TRUE(installer.Start(Sample("archivo", source), projects, settings, hooks));
     Finish(installer);
+    if (scanner.joinable()) {
+      scanner.join();
+    }
     EXPECT_TRUE(installer.State() == SampleState::Installed && fs::exists(projects / "Samples" / "archivo" / "Games" / "Projects" / "Isla.json"));
     EXPECT_TRUE(!fs::exists(projects / "Samples" / "archivo" / "origen") && manager.Find(projects / "Samples" / "archivo") != nullptr);
     const std::string altered = R"({"type": "archive", "url": ")" + remote.archiveUrl + R"(", "sha256": ")" + std::string(64, '0') + R"("})";

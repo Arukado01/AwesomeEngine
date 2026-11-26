@@ -17,18 +17,32 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
   namespace fs = std::filesystem;
   using namespace AeCharacterLab;
   using OrderedJson = nlohmann::ordered_json;
+  using namespace std::chrono_literals;
+
+  // Un archivo abierto ya al volver, como lo abre el antivirus para analizarlo, que se cierra solo pasado ese tiempo (H-58).
+  std::thread HoldFor(const fs::path &file, std::chrono::milliseconds time) {
+    auto stream = std::make_shared<std::ifstream>(file, std::ios::binary);
+    return std::thread([stream, time] {
+      std::this_thread::sleep_for(time);
+      stream->close();
+    });
+  }
 
   constexpr Rgba STONE{120, 120, 130, 255};
   constexpr Rgba ORANGE{200, 120, 0, 255};
@@ -233,7 +247,18 @@ int main() {
   EXPECT_TRUE(!rejected.ok && !rejected.installed && !rejected.retry && Contains(rejected.message, "does not validate"));
   EXPECT_TRUE(RootFixture::Snapshot(content) == before && RootFixture::Read(descriptor) == descriptorBefore);
   std::vector<PublishStep> steps;
-  const PublishResult published = bench.PublishSheet(generator, *plan, [&](PublishStep step) { steps.push_back(step); });
+  // H-58: con un archivo de la versión preparada abierto un instante, como lo deja el antivirus recién escrito, la carpeta no se deja
+  // mover a Content/; la instalación espera a que lo suelte en vez de fallar.
+  std::thread scanner;
+  const PublishResult published = bench.PublishSheet(generator, *plan, [&](PublishStep step) {
+    steps.push_back(step);
+    if (step == PublishStep::Staged) {
+      scanner = HoldFor(PublishFolder(root, "Plaza") / "Content" / "Characters/Tiles/1.1.0/catalog.json", 150ms);
+    }
+  });
+  if (scanner.joinable()) {
+    scanner.join();
+  }
   EXPECT_TRUE(published.ok && published.installed && published.message.empty());
   if (!published.ok) {
     std::fprintf(stderr, "publish: %s\n", published.message.c_str());
