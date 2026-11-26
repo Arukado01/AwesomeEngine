@@ -45,6 +45,9 @@ namespace AeCharacterLab {
     if (!PersistSheet()) {
       std::fprintf(stderr, "CharacterLab could not save the import sheet on exit: %s\n", sheetProblem_.c_str());
     }
+    if (!PersistRig()) {
+      std::fprintf(stderr, "CharacterLab could not save the rig on exit: %s\n", rigProblem_.c_str());
+    }
   }
 
   void Workbench::Say(bool error, const std::string &text) const {
@@ -110,6 +113,10 @@ namespace AeCharacterLab {
         (void)PersistSheet();
         DropSheet();
       }
+      if (rig_) {
+        (void)PersistRig();
+        DropRig();
+      }
       root_ = root;
       selected_.clear();
       catalog_ = {};
@@ -117,6 +124,7 @@ namespace AeCharacterLab {
       drawings_.clear();
       palettes_.clear();
       imports_.clear();
+      rigDrafts_.clear();
       projects_.clear();
       viewRevision_ = -1;
     }
@@ -145,12 +153,17 @@ namespace AeCharacterLab {
         (void)PersistSheet();
         DropSheet();
       }
+      if (rig_) {
+        (void)PersistRig();
+        DropRig();
+      }
       selected_.clear();
       catalog_ = {};
       loadedRef_ = {};
       drawings_.clear();
       palettes_.clear();
       imports_.clear();
+      rigDrafts_.clear();
       return;
     }
     if (!SameReference(still->catalog, loadedRef_)) {
@@ -165,6 +178,9 @@ namespace AeCharacterLab {
     check_ = {};
     checkSerial_ = 0;
     checkRevision_ = 0;
+    rigCheck_ = {};
+    rigCheckSerial_ = 0;
+    rigCheckRevision_ = 0;
     CharacterProblems problems;
     CharacterCatalogReference reference;
     reference.catalogId = entry.catalog.catalogId;
@@ -213,6 +229,7 @@ namespace AeCharacterLab {
       RefreshDrawings();
       RefreshPalettes();
       RefreshImports();
+      RefreshRigs();
       return true;
     }
     if (document_) {
@@ -227,11 +244,18 @@ namespace AeCharacterLab {
       }
       DropSheet();
     }
+    if (rig_) {
+      if (!PersistRig()) {
+        return false; // el rig sigue abierto, igual que un dibujo
+      }
+      DropRig();
+    }
     selected_ = found->id;
     LoadCatalog(*found);
     RefreshDrawings();
     RefreshPalettes();
     RefreshImports();
+    RefreshRigs();
     return true;
   }
 
@@ -527,6 +551,16 @@ namespace AeCharacterLab {
   }
 
   void Workbench::Tick(double now) {
+    // El rig en edición también se guarda solo, en el hilo del editor: es un JSON pequeño. Nunca a mitad de un arrastre.
+    if (rig_) {
+      const std::uint64_t revision = rig_->Revision();
+      if (revision != rigSeen_) {
+        rigSeen_ = revision;
+        rigChangedAt_ = now;
+      } else if (RigDirty() && !rig_->InTransaction() && now - rigChangedAt_ >= AUTOSAVE_DELAY && !PersistRig()) {
+        rigChangedAt_ = now;
+      }
+    }
     // La hoja de la mesa se guarda sola igual que un dibujo: con cambios y unos segundos sin tocarla.
     if (sheet_) {
       const std::uint64_t revision = sheet_->Revision();
@@ -1113,5 +1147,193 @@ namespace AeCharacterLab {
       Say(true, "CharacterLab could not validate the sheet " + sheetName_ + (check_.problems.empty() ? std::string() : ": " + check_.problems.front()));
     }
     return check_.catalog != nullptr;
+  }
+
+  bool Workbench::PersistRig() {
+    if (!rig_) {
+      return true;
+    }
+    rig_->End(); // un arrastre a medias se guarda como su paso
+    if (!RigDirty()) {
+      return true;
+    }
+    const std::string problem = SaveRigDraft(RigsFolder(root_, selected_), rig_->Rig());
+    if (!problem.empty()) {
+      if (problem != rigProblem_) {
+        Say(true, "CharacterLab could not save the rig: " + problem); // una vez por causa, no en cada intento
+      }
+      rigProblem_ = problem;
+      return false;
+    }
+    rigProblem_.clear();
+    rigSaved_ = rig_->Revision();
+    return true;
+  }
+
+  void Workbench::DropRig() {
+    rig_.reset();
+    ++rigSerial_;
+    rigSaved_ = 0;
+    rigSeen_ = 0;
+    rigChangedAt_ = 0.0;
+    rigProblem_.clear();
+    rigCheck_ = {};
+    rigCheckSerial_ = 0;
+    rigCheckRevision_ = 0;
+  }
+
+  void Workbench::RefreshRigs() { rigDrafts_ = selected_.empty() ? std::vector<std::string>{} : ListRigDrafts(RigsFolder(root_, selected_)); }
+
+  bool Workbench::PlaceRig(RigDocument document, std::string &problem) {
+    if (rig_ && !PersistRig()) {
+      problem = rigProblem_;
+      return false;
+    }
+    problem = SaveRigDraft(RigsFolder(root_, selected_), document.Rig());
+    if (!problem.empty()) {
+      return false;
+    }
+    DropRig();
+    rig_ = std::move(document);
+    rigSaved_ = rig_->Revision();
+    rigSeen_ = rigSaved_;
+    RefreshRigs();
+    return true;
+  }
+
+  bool Workbench::CreateRig(std::string_view id, CharacterPoint canvas, CharacterPoint root, int directions, std::string_view projection, std::string &problem) {
+    if (Selected() == nullptr || !catalog_.catalog) {
+      problem = "choose a project with a valid catalog first";
+      return false;
+    }
+    if (!ValidRigFileName(id, problem)) {
+      return false;
+    }
+    // Un ID que ya usa un rig publicado o un borrador se abre con «Editar», no se pisa.
+    if (catalog_.catalog->FindRig(id) != nullptr || std::ranges::find(rigDrafts_, std::string(id)) != rigDrafts_.end()) {
+      problem = "the project already has a rig '" + std::string(id) + "'";
+      return false;
+    }
+    std::optional<RigDocument> document = RigDocument::Create(std::string(id), canvas, root, directions, std::string(projection), problem);
+    if (!document || !PlaceRig(std::move(*document), problem)) {
+      return false;
+    }
+    Say(false, "CharacterLab created the rig '" + std::string(id) + "' in " + selected_);
+    return true;
+  }
+
+  bool Workbench::EditRig(std::string_view id, std::string &problem) {
+    if (Selected() == nullptr || !catalog_.catalog) {
+      problem = "choose a project with a valid catalog first";
+      return false;
+    }
+    if (std::ranges::find(rigDrafts_, std::string(id)) != rigDrafts_.end()) {
+      return OpenRig(id, problem); // ya hay un borrador: se sigue donde se dejó
+    }
+    std::string file;
+    const std::optional<nlohmann::ordered_json> published = PublishedRig(root_ / "Content", loadedRef_, id, file, problem);
+    if (!published) {
+      return false;
+    }
+    std::optional<RigDraft> draft = ReadRig(*published, problem);
+    if (!draft) {
+      problem = "the rig '" + std::string(id) + "' cannot be edited in CharacterLab: " + problem;
+      return false;
+    }
+    std::optional<RigDocument> document = RigDocument::FromDraft(std::move(*draft), problem);
+    if (!document || !PlaceRig(std::move(*document), problem)) {
+      return false;
+    }
+    Say(false, "CharacterLab opened the published rig '" + std::string(id) + "' of " + loadedRef_.catalogId + "@" + loadedRef_.catalogVersion + " as a draft");
+    return true;
+  }
+
+  bool Workbench::OpenRig(std::string_view id, std::string &problem) {
+    if (Selected() == nullptr) {
+      problem = "choose a project first";
+      return false;
+    }
+    if (rig_ && rig_->Rig().id == id) {
+      return true;
+    }
+    std::optional<RigDraft> draft = LoadRigDraft(RigsFolder(root_, selected_), id, problem);
+    std::optional<RigDocument> document = draft ? RigDocument::FromDraft(std::move(*draft), problem) : std::nullopt;
+    if (!document) {
+      return false;
+    }
+    if (rig_) {
+      if (!PersistRig()) {
+        problem = rigProblem_;
+        return false;
+      }
+    }
+    DropRig();
+    rig_ = std::move(*document);
+    rigSaved_ = rig_->Revision();
+    rigSeen_ = rigSaved_;
+    return true;
+  }
+
+  bool Workbench::CloseRig(std::string &problem) {
+    if (!rig_) {
+      return true;
+    }
+    if (!PersistRig()) {
+      problem = rigProblem_;
+      return false;
+    }
+    DropRig();
+    return true;
+  }
+
+  bool Workbench::SaveRig(std::string &problem) {
+    if (!PersistRig()) {
+      problem = rigProblem_;
+      return false;
+    }
+    return true;
+  }
+
+  bool Workbench::CheckRig() {
+    if (!rig_ || Selected() == nullptr) {
+      return false;
+    }
+    rig_->End();
+    rigCheck_ = AeCharacterLab::CheckRig(root_, loadedRef_, rig_->Rig(), RigPreviewFolder(root_, selected_));
+    rigCheckSerial_ = rigSerial_;
+    rigCheckRevision_ = rig_->Revision();
+    if (rigCheck_.catalog) {
+      Say(false, "CharacterLab validated the rig '" + rig_->Rig().id + "' with the Character System");
+    } else {
+      Say(true, "CharacterLab could not validate the rig '" + rig_->Rig().id + "'" + (rigCheck_.problems.empty() ? std::string() : ": " + rigCheck_.problems.front()));
+    }
+    return rigCheck_.catalog != nullptr;
+  }
+
+  std::optional<PublishPlan> Workbench::PlanRigPublish(std::vector<std::string> &problems) const {
+    if (Selected() == nullptr || !rig_) {
+      problems.push_back("open a rig first");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanRigPublish(root_, selected_, loadedRef_, rig_->Rig(), problems);
+  }
+
+  PublishResult Workbench::PublishRig(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook) {
+    PublishResult result;
+    if (Selected() == nullptr || plan.rig.empty()) {
+      result.message = "prepare the publication of a rig first";
+      return result;
+    }
+    if (plan.project != selected_) {
+      result.message = "the publication was prepared for " + plan.project + ", not for " + selected_;
+      return result;
+    }
+    result = Publish(root_, generator, plan, hook);
+    if (result.ok) {
+      Say(false, "CharacterLab published the rig '" + plan.rig + "' in " + plan.to.catalogId + "@" + plan.to.catalogVersion + " and " + selected_ + " now uses it");
+    } else {
+      Say(true, "CharacterLab could not publish the rig '" + plan.rig + "': " + result.message);
+    }
+    return result;
   }
 } // namespace AeCharacterLab

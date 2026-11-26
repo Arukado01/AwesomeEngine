@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CharacterLab/ImportSheet.h"
+#include "CharacterLab/RigDocument.h"
 
 #include "ProjectGenerator/Descriptor.h"
 
@@ -63,6 +64,11 @@ namespace AeCharacterLab {
     std::vector<std::string> added; // variantes y canales que la edición añade, para el resumen
     std::vector<std::string> copied; // archivos de la versión de partida que pasan a la nueva, relativos a Content/, ya en la nueva
     std::vector<std::string> created; // los nuevos, relativos a Content/
+    std::string rig; // rigId que se publica (5D.2); vacío si no
+    std::string rigFile; // su archivo, relativo a la carpeta de la versión, como lo cita rigs2d
+    std::string rigBytes; // el rig tal como lo escribe CharacterLab
+    bool rigEdit = false; // sustituye al rig publicado con el mismo rigId en lugar de añadir uno
+    std::vector<std::string> users; // definiciones que usan el rig: el impacto, para el resumen
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"; vacía si no es una versión exacta
@@ -87,6 +93,10 @@ namespace AeCharacterLab {
   // Y para los metadatos de una pieza publicada (5C.3): PATCH si conserva su contrato y MINOR si añade, validada entera antes de confirmar.
   std::optional<PublishPlan> PlanPartEdit(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                           std::string_view part, const PartChange &change, std::vector<std::string> &problems);
+  // Y para un rig (5D.2, 04 §12.2): uno nuevo es MINOR; uno publicado, con el mismo rigId, es PATCH si solo cambia poses, rangos, órdenes o
+  // alternativas, y MINOR si además añade sockets, capas, acciones o vistas. Quitar algo o cambiar la cabecera o el árbol es MAJOR, fuera de F5D.
+  std::optional<PublishPlan> PlanRigPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                            const RigDraft &rig, std::vector<std::string> &problems);
 
   struct PublishResult {
     bool ok = false;
