@@ -3,11 +3,15 @@
 #include "TestSupport.h"
 #include "Utils/FileLock.h"
 
+#include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -311,6 +315,29 @@ int main() {
 
     EXPECT_TRUE(saves.Flush());
     EXPECT_TRUE(ReadJson(file)["score"].get<int>() == 2);
+  }
+
+  // 15b. Windows: otro programa tiene abierto Save.json solo un instante, como el antivirus que analiza lo recién escrito (H-59).
+  // Guardar espera a que lo suelte en vez de perder la partida.
+  {
+    TestSupport::TempWorkspace workspace("ae_save_tests");
+    const fs::path file = workspace.Content() / "Save.json";
+    WriteText(file, R"({"score":1})");
+    SaveManager saves;
+    saves.Set("score", 2);
+    auto scanned = std::make_shared<std::ifstream>(file, std::ios::binary);
+    std::thread scanner([scanned] {
+      std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      scanned->close();
+    });
+    const SaveResult saved = saves.Flush();
+    scanner.join();
+    EXPECT_TRUE(saved.status == SaveStatus::Ok);
+    if (!saved) {
+      std::fprintf(stderr, "flush: %s\n", saved.message.c_str());
+    }
+    EXPECT_TRUE(ReadJson(file)["score"].get<int>() == 2);
+    EXPECT_FALSE(fs::exists(workspace.Content() / "Save.json.tmp"));
   }
 
   // 16. Windows: si Save.json existe pero no se puede leer, tampoco se sobrescribe.

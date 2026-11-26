@@ -3,12 +3,14 @@
 #include "Utils/Log.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <exception>
 #include <fstream>
 #include <functional>
 #include <iterator>
 #include <system_error>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -19,6 +21,7 @@ namespace {
   constexpr const char *VERSION_FIELD = "schemaVersion";
   constexpr const char *DATA_FIELD = "data";
   constexpr std::size_t MAX_SLOT_NAME_LENGTH = 64;
+  constexpr int REPLACE_ATTEMPTS = 20; // cerca de medio segundo de reintentos al sustituir: lo que tarda un antivirus en soltar un archivo
 
   /* "Save.json" + ".tmp" -> "Save.json.tmp", en la misma carpeta. */
   fs::path WithSuffix(fs::path path, const char *suffix) {
@@ -85,6 +88,23 @@ namespace {
     return {};
   }
 
+  /* En Windows, otro proceso con el archivo abierto un instante, como el antivirus que analiza lo recién escrito, hace que sustituirlo
+     falle con «permiso denegado»: se puede reintentar. Un archivo de solo lectura no se va a soltar, y ese falla enseguida. */
+  bool CanRetryReplace(const std::error_code &error, const fs::path &target) {
+#ifdef _WIN32
+    if (error != std::errc::permission_denied) {
+      return false;
+    }
+    std::error_code ignored;
+    const fs::file_status status = fs::status(target, ignored);
+    return ignored || !fs::exists(status) || (status.permissions() & fs::perms::owner_write) != fs::perms::none;
+#else
+    (void)error;
+    (void)target;
+    return false;
+#endif
+  }
+
   /* Sustituye un documento sin arriesgar el anterior:
      bloquear -> escribir un temporal al lado -> cerrar -> releer y comparar -> renombrar encima.
      precondition se ejecuta con el bloqueo ya tomado y puede cancelar la escritura. */
@@ -141,7 +161,13 @@ namespace {
       return discard("Verification failed for " + temporary.string());
     }
 
-    fs::rename(temporary, target, error); // sustituye en un solo paso; si falla, target no cambia
+    for (int attempt = 0;; ++attempt) {
+      fs::rename(temporary, target, error); // sustituye en un solo paso; si falla, target no cambia
+      if (!error || attempt == REPLACE_ATTEMPTS || !CanRetryReplace(error, target)) {
+        break;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(25)); // el guardado no se pierde por un bloqueo pasajero (H-59)
+    }
     if (error) {
       return discard("Cannot replace " + target.string() + ": " + error.message());
     }
