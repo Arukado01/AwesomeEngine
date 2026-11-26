@@ -1336,4 +1336,72 @@ namespace AeCharacterLab {
     }
     return result;
   }
+
+  std::optional<PublishPlan> Workbench::PlanTemplatePublish(std::string_view templateId, std::vector<std::string> &problems,
+                                                            const std::vector<CharacterSource2D> &sources) const {
+    if (Selected() == nullptr || !rig_) {
+      problems.push_back("open a rig first");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanTemplatePublish(root_, selected_, loadedRef_, rig_->Rig(), templateId, problems, sources);
+  }
+
+  bool Workbench::DeriveRig(std::string_view templateId, std::string_view id, std::string &problem) {
+    if (Selected() == nullptr || !catalog_.catalog) {
+      problem = "choose a project with a valid catalog first";
+      return false;
+    }
+    if (!ValidRigFileName(id, problem)) {
+      return false;
+    }
+    if (catalog_.catalog->FindRig(id) != nullptr || std::ranges::find(rigDrafts_, std::string(id)) != rigDrafts_.end()) {
+      problem = "the project already has a rig '" + std::string(id) + "'";
+      return false;
+    }
+    // El borrador nace con todo lo de la plantilla publicada y la cita: la validación exige que conserve su cabecera y su árbol.
+    std::string file;
+    const std::optional<nlohmann::ordered_json> published = PublishedTemplate(root_ / "Content", loadedRef_, templateId, file, problem);
+    std::optional<RigDraft> base = published ? ReadTemplate(*published, problem) : std::nullopt;
+    if (!base) {
+      return false;
+    }
+    std::optional<RigDocument> document = RigDocument::Derive(*base, std::string(id), std::string(templateId), problem);
+    if (!document || !PlaceRig(std::move(*document), problem)) {
+      return false;
+    }
+    Say(false, "CharacterLab derived the rig '" + std::string(id) + "' from the template '" + std::string(templateId) + "' in " + selected_);
+    return true;
+  }
+
+  std::optional<PublishPlan> Workbench::PlanTemplateApply(std::string_view templateId, std::string_view definition, std::string_view rigId,
+                                                          std::vector<std::string> &problems) const {
+    if (Selected() == nullptr) {
+      problems.push_back("choose a project first");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanTemplateApply(root_, selected_, loadedRef_, templateId, definition, rigId, problems);
+  }
+
+  PublishResult Workbench::PublishTemplate(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook) {
+    PublishResult result;
+    if (Selected() == nullptr || (plan.rigTemplate.empty() && plan.appliedTemplate.empty())) {
+      result.message = "prepare the publication of a rig template first";
+      return result;
+    }
+    if (plan.project != selected_) {
+      result.message = "the publication was prepared for " + plan.project + ", not for " + selected_;
+      return result;
+    }
+    result = Publish(root_, generator, plan, hook);
+    const std::string where = plan.to.catalogId + "@" + plan.to.catalogVersion;
+    if (!result.ok) {
+      Say(true, "CharacterLab could not publish the rig template '" + (plan.rigTemplate.empty() ? plan.appliedTemplate : plan.rigTemplate) + "': " + result.message);
+    } else if (!plan.rigTemplate.empty()) {
+      Say(false, "CharacterLab published the rig template '" + plan.rigTemplate + "' in " + where + " and " + selected_ + " now uses it");
+    } else {
+      Say(false, "CharacterLab applied the rig template '" + plan.appliedTemplate + "' to the definition '" + plan.definition + "' as the rig '" + plan.appliedRig + "' in " +
+                     where + " and " + selected_ + " now uses it");
+    }
+    return result;
+  }
 } // namespace AeCharacterLab

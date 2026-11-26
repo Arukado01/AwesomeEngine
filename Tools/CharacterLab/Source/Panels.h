@@ -423,8 +423,26 @@ namespace AeCharacterLab {
     int actorFrame_ = -1;
     std::map<std::size_t, std::unique_ptr<sf::Texture>> pages_; // las páginas del candidato ya leídas; nullptr si no se pudo
     sf::RenderTexture target_;
+    // Plantillas (5D.4): una publicación pendiente, guardar el rig como plantilla o aplicar una a una definición, y cómo terminó.
+    struct Pending {
+      std::optional<PublishPlan> plan;
+      std::vector<std::string> problems; // por qué no se pudo preparar
+      std::string message; // cómo terminó la última publicación
+      PublishResult result;
+    };
+    std::string templateId_; // el ID de «Guardar como plantilla»
+    Pending template_;
+    std::uint64_t templateRevision_ = 0; // revisión del rig con la que se preparó template_.plan
+    std::string libraryTemplate_; // la plantilla elegida en la biblioteca de esqueletos
+    std::string libraryRig_; // el ID del rig que derivará de ella
+    std::string libraryDefinition_; // la definición a la que se aplica
+    std::string libraryProblem_; // por qué no se pudo derivar
+    Pending apply_;
 
     void Reset(const RigDocument *document); // otro rig: las elecciones empiezan en su primera acción y su primera vista dibujada
+    void Library(AeEditor::PanelContext &context, Workbench &bench); // las plantillas del catálogo: derivar un rig o aplicarla a una definición
+    void TemplateSave(AeEditor::PanelContext &context, Workbench &bench, const RigDocument &document); // el rig abierto, como plantilla
+    void Confirm(AeEditor::PanelContext &context, Workbench &bench, Pending &pending, const std::string &probe); // confirmar o cancelar, y el resultado
     const std::vector<OpenUnion> &Unions(Workbench &bench, const RigDocument &document); // las del borrador con el catálogo del proyecto
     bool Pieces(Workbench &bench, const RigDraft &rig); // compone el actor en target_ con el cuadro del escenario; false si no hay qué ver
     void DropActor();
