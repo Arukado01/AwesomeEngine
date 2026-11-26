@@ -1479,6 +1479,16 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_rigtemplates_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_rigtemplates_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
+    # Plantilla de rig a partir de piezas separadas (5D.5, 04 §19, CH-07): un dibujo por cuadro, sockets donde se tocan las piezas, capas de
+    # cruce donde una pasa por delante de otra y la huella de cada archivo de origen; el motor reproduce cada cuadro píxel a píxel, y su espejo.
+    # Con AE_TEST_PIECES_RECIPE lee además una receta de fuera del repositorio.
+    ae_characterlab_test(pieces PiecesTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_pieces_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_pieces_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
     # Equipamiento (5C.4, FAB-10): la linterna de 04 §4 montada desde CharacterLab, equipo a mitad de Attack, y arma, escudo, armadura y casco.
     ae_characterlab_test(equipment EquipmentTests.cpp
         LIBS awesome_engine_characterlab_core
