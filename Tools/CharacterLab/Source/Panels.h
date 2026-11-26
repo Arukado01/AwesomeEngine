@@ -3,6 +3,7 @@
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/Painter.h"
 #include "CharacterLab/PartCard.h"
+#include "CharacterLab/Review.h"
 #include "CharacterLab/RigParts.h"
 #include "CharacterLab/Workbench.h"
 
@@ -391,7 +392,6 @@ namespace AeCharacterLab {
     bool children_ = true; // arrastrar un socket lleva con él a los que cuelgan de él
     bool onion_ = true; // el cuadro anterior, en tenue
     bool playing_ = false;
-    double playedAt_ = 0.0; // cuándo avanzó el último cuadro al reproducir
     int zoom_ = 0; // 0: ajustar al panel
     std::optional<std::string> dragging_; // el socket que se arrastra; el arrastre entero es un paso
     std::string stageProblem_; // por qué el último arrastre se paró
@@ -438,6 +438,25 @@ namespace AeCharacterLab {
     std::string libraryDefinition_; // la definición a la que se aplica
     std::string libraryProblem_; // por qué no se pudo derivar
     Pending apply_;
+    // Línea de tiempo (5E.2, 04 §13.1 y §18): la reproducción con el reloj del runtime, la pose copiada y los campos de sus formularios.
+    struct CopiedPose {
+      std::string action;
+      CharacterView view = CharacterView::S;
+      int frame = 0;
+    };
+    ClipPlayer player_; // el mismo animador que usa un actor del juego
+    int playerFrame_ = -1; // el cuadro que dejó el reproductor: si el escenario enseña otro, vuelve a empezar desde él
+    std::vector<std::string> emitted_; // las últimas marcas que emitió la reproducción
+    std::optional<CopiedPose> copied_;
+    bool freshClip_ = false; // la acción nueva nace con un clip nuevo, que se llama como ella
+    int freshFrames_ = 4;
+    float freshFps_ = 8.f;
+    std::string newMark_;
+    int supportRange_[2] = {1, 1}; // del cuadro al cuadro, contando desde 1
+    float boneMargin_ = 1.f;
+    std::string reviewDefinition_; // la definición de la hoja de contacto, entre las que usan el rig
+    int reviewScale_ = 4;
+    std::string reviewFile_; // la última hoja exportada
 
     void Reset(const RigDocument *document); // otro rig: las elecciones empiezan en su primera acción y su primera vista dibujada
     void Library(AeEditor::PanelContext &context, Workbench &bench); // las plantillas del catálogo: derivar un rig o aplicarla a una definición
@@ -449,7 +468,8 @@ namespace AeCharacterLab {
     void Header(AeEditor::PanelContext &context, Workbench &bench);
     void Skeleton(AeEditor::PanelContext &context, RigDocument &document);
     void Layers(AeEditor::PanelContext &context, RigDocument &document);
-    void Actions(AeEditor::PanelContext &context, RigDocument &document);
+    void Actions(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document);
+    void Timeline(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document); // el clip de la acción elegida, su movimiento y su revisión
     void Joints(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document);
     void Publishing(AeEditor::PanelContext &context, Workbench &bench);
     void Stage(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document);

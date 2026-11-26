@@ -574,7 +574,70 @@
   X(RIG_LIBRARY_PICK, "elige una")                                                                                \
   X(RIG_APPLY, "Aplicar a la definición...")                                                                      \
   X(RIG_APPLY_PLAN, "La definición %s pasará al rig %s, que deriva de la plantilla %s, en %s@%s, una versión MINOR nueva del catálogo (ahora %s). El Character System ya validó su cobertura.") \
-  X(RIG_APPLY_NEW_RIG, "El rig %s nace con todo lo de la plantilla; después se edita como cualquier rig, sin tocarla.")
+  X(RIG_APPLY_NEW_RIG, "El rig %s nace con todo lo de la plantilla; después se edita como cualquier rig, sin tocarla.") \
+  /* Línea de tiempo (5E.2) */                                                                                    \
+  X(STEP_SET_CLIP, "Cambiar clip")                                                                                \
+  X(STEP_INSERT_FRAME, "Duplicar cuadro")                                                                         \
+  X(STEP_REMOVE_FRAME, "Quitar cuadro")                                                                           \
+  X(STEP_PASTE_FRAME, "Pegar pose")                                                                               \
+  X(STEP_SET_MOTION, "Cambiar movimiento")                                                                        \
+  X(STEP_MEASURE_BONES, "Medir huesos")                                                                           \
+  X(STEP_CLEAR_BONES, "Quitar rangos de huesos")                                                                  \
+  X(STEP_NEW_ACTION, "Acción nueva con su clip")                                                                  \
+  X(RIG_TAB_TIMELINE, "Línea de tiempo")                                                                          \
+  X(RIG_TIMELINE_CLIP, "«%s» reproduce el clip %s: %d cuadros a %s FPS, %s.")                                     \
+  X(RIG_CLIP_LOOPS, "en bucle")                                                                                   \
+  X(RIG_CLIP_ONCE, "una vez")                                                                                     \
+  X(RIG_CLIP_EDITED, "Clip en edición: se publica con el rig.")                                                   \
+  X(RIG_CLIP_PUBLISHED, "Clip como está publicado.")                                                              \
+  X(RIG_FRAMES_TITLE, "Cuadros")                                                                                  \
+  X(RIG_FRAMES_SHARED, "Duplicar o quitar un cuadro lo hace en todas las vistas de las acciones que usan el clip; las piezas lo siguen al publicar.")\
+  X(RIG_FRAME_DUPLICATE, "Duplicar cuadro")                                                                       \
+  X(RIG_FRAME_REMOVE, "Quitar cuadro")                                                                            \
+  X(RIG_POSE_COPY, "Copiar pose")                                                                                 \
+  X(RIG_POSE_PASTE, "Pegar pose")                                                                                 \
+  X(RIG_POSE_COPIED, "Copiada: %s %s, cuadro %d.")                                                                \
+  X(RIG_CLIP_FPS, "FPS")                                                                                          \
+  X(RIG_CLIP_LOOP, "En bucle")                                                                                    \
+  X(RIG_MARKS_TITLE, "Marcas")                                                                                    \
+  X(RIG_MARKS_HINT, "Una marca de entrada sale al empezar la acción; una de cruce, cada vez que la reproducción llega a su cuadro.")\
+  X(RIG_MARKS_NONE, "El clip no emite marcas.")                                                                   \
+  X(RIG_MARK_ENTRY, "al empezar: %s")                                                                             \
+  X(RIG_MARK_CROSS, "cuadro %d: %s")                                                                              \
+  X(RIG_MARK_NAME, "marca")                                                                                       \
+  X(RIG_MARK_ADD, "Marca en este cuadro")                                                                         \
+  X(RIG_MARK_ADD_ENTRY, "Marca de entrada")                                                                       \
+  X(RIG_MARKS_EMITTED, "Emitidas al reproducir: %s")                                                              \
+  X(RIG_MOTION_TITLE, "Movimiento")                                                                               \
+  X(RIG_MOTION_HINT, "El avance es lo que se mueve el personaje en la escena en un ciclo de la acción. Un apoyo es un socket que se queda quieto unos cuadros, como un pie en el suelo. La validación comprueba los dos en cada cuadro.")\
+  X(RIG_MOTION_ADVANCES, "Avanza en la vista %s")                                                                 \
+  X(RIG_MOTION_ADVANCE, "px por ciclo (x, y)")                                                                    \
+  X(RIG_SUPPORT_LINE, "%s quieto del cuadro %d al %d")                                                            \
+  X(RIG_SUPPORT_RANGE, "Del cuadro al cuadro")                                                                    \
+  X(RIG_SUPPORT_ADD, "Apoyo de %s")                                                                               \
+  X(RIG_SILHOUETTE, "Silueta estable")                                                                            \
+  X(RIG_SILHOUETTE_RANGE, "px de ancho y de alto que puede cambiar")                                              \
+  X(RIG_BONES_TITLE, "Huesos")                                                                                    \
+  X(RIG_BONES_HINT, "Medir huesos anota cuánto mide cada hueso en las poses dibujadas de cada vista, con un margen. La validación avisa del cuadro en que uno se sale.")\
+  X(RIG_BONES_COUNT, "Huesos con rango: %d.")                                                                     \
+  X(RIG_BONES_MARGIN, "Margen (px)")                                                                              \
+  X(RIG_BONES_MEASURE, "Medir huesos")                                                                            \
+  X(RIG_BONES_CLEAR, "Quitar rangos")                                                                             \
+  X(RIG_REVIEW_TITLE, "Revisión visual")                                                                          \
+  X(RIG_REVIEW_HINT, "La hoja de contacto pone en fila los cuadros de la acción en la vista del escenario. Con el rig validado sale el borrador y, encima, lo publicado, para compararlos.")\
+  X(RIG_REVIEW_OF, "Definición")                                                                                  \
+  X(RIG_REVIEW_SCALE, "Escala")                                                                                   \
+  X(RIG_REVIEW_EXPORT, "Exportar hoja de contacto")                                                               \
+  X(RIG_NEW_CLIP, "(clip nuevo)")                                                                                 \
+  X(RIG_NEW_CLIP_FRAMES, "Cuadros")                                                                               \
+  X(RIG_NEW_CLIP_HINT, "El clip nuevo se llama como la acción y se publica con el rig.")                          \
+  X(RIG_CLIP_TAKEN, "El catálogo ya tiene un clip %s: elígelo en la lista o da otro nombre a la acción.")         \
+  X(RIG_PLAN_NOTE, "Con el rig: %s")                                                                              \
+  X(STEP_PIECE_FRAMES, "Cambiar dibujo de pieza")                                                                 \
+  X(RIG_PIECE_TRACKS_TITLE, "Piezas en este cuadro")                                                              \
+  X(RIG_PIECE_TRACKS_HINT, "El dibujo que usa cada pieza en el cuadro del escenario. Lo que se elige aquí se publica en la pieza junto con el rig, y sus uniones se validan con las poses nuevas.")\
+  X(RIG_PIECE_TRACKS_NONE, "Ninguna pieza dibuja esta vista sobre el rig publicado.")                             \
+  X(RIG_PIECE_ALL, "En todos los cuadros")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

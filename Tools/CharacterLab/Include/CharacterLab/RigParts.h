@@ -27,6 +27,12 @@ namespace AeCharacterLab {
   };
   std::vector<RigFragment> FragmentsOn(const CharacterCatalog2D &catalog, std::string_view rig); // los de todas sus piezas, en su orden
 
+  // El dibujo de cada cuadro de un fragmento en una acción y una vista del rig en edición (5E.2), como quedará al publicarlo: el elegido en la
+  // línea de tiempo; si no, el publicado, siguiendo a los cuadros de su clip si cambiaron; y en una acción o una vista que el rig dibuja de
+  // nuevo, su dibujo de reposo sostenido. Vacío si el fragmento no dibuja esa vista.
+  std::vector<std::string> PieceFrames(const RigDraft &rig, const CharacterCatalog2D &catalog, std::string_view part, std::string_view fragment,
+                                       std::string_view action, CharacterView view);
+
   // Una unión abierta: en un cuadro, el extremo de una región cae a más de CHARACTER_UNION_TOLERANCE píxeles del socket que debe tocar.
   struct OpenUnion {
     std::string part;
@@ -42,7 +48,8 @@ namespace AeCharacterLab {
 
     bool operator==(const OpenUnion &) const = default;
   };
-  // Las uniones que el rig en edición abre en las piezas publicadas que dibujan sobre él, como las dirá la validación (open-union).
+  // Las uniones que el rig en edición abre en las piezas publicadas que dibujan sobre él, como las dirá la validación (open-union), con el
+  // dibujo que cada cuadro tendrá al publicarlo (PieceFrames).
   std::vector<OpenUnion> OpenUnions(const RigDraft &rig, const CharacterCatalog2D &catalog);
 
   // Une un fragmento a otro socket del rig publicado: para cada dibujo suyo, el punto que cae sobre target con su pivote en el socket del
