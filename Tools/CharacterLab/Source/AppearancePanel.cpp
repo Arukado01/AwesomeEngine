@@ -274,6 +274,7 @@ namespace AeCharacterLab {
   void AppearancePanel::ResetAccepts() {
     accepts_.clear();
     fallbacks_.clear();
+    optional_.clear();
     plan_.reset();
     publishProblems_.clear();
     const CharacterDefinition *definition = catalog_ ? catalog_->Model().FindDefinition(definition_) : nullptr;
@@ -632,14 +633,36 @@ namespace AeCharacterLab {
         AeEditor::Widgets::Hint(Strings::APPEARANCE_NO_COMPATIBLE);
       }
       // Lo que se publicaría: primero lo admitido, en su orden, y después lo marcado, en el del catálogo.
-      SlotChange change{slot.id, {}, slot.fallback};
+      SlotChange change;
+      change.slot = slot.id;
+      change.fallback = slot.fallback;
       for (const std::string &option : options) {
         if (std::ranges::find(slot.accepts, option) != slot.accepts.end() || marked.contains(option)) {
           change.accepts.push_back(option);
         }
       }
+      // Adjunto obligatorio u opcional (04 §12.1, 5D.3): un slot obligatorio puede pasar a opcional; al revés es un cambio MAJOR.
+      bool required = slot.required && !optional_.contains(slot.id);
+      ImGui::BeginDisabled(!slot.required);
+      if (ImGui::Checkbox(Strings::ACCEPT_REQUIRED, &required)) {
+        if (required) {
+          optional_.erase(slot.id);
+        } else {
+          optional_.insert(slot.id);
+        }
+        plan_.reset();
+        publishProblems_.clear();
+      }
+      ImGui::EndDisabled();
+      context.probe.MarkLastItem("characterlab.appearance.required." + slot.id);
+      if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("%s", Strings::ACCEPT_REQUIRED_HINT);
+      }
+      if (slot.required && !required) {
+        change.required = false;
+      }
       // La reserva de un slot obligatorio, entre lo que admitirá.
-      if (slot.required) {
+      if (slot.required && required) {
         std::string &fallback = fallbacks_[slot.id];
         ImGui::SetNextItemWidth(180.f * context.scale);
         if (ImGui::BeginCombo(Strings::APPEARANCE_FALLBACK, fallback.c_str())) {
@@ -656,7 +679,7 @@ namespace AeCharacterLab {
         context.probe.MarkLastItem("characterlab.appearance.fallback." + slot.id);
         change.fallback = fallback;
       }
-      if (change.accepts != slot.accepts || change.fallback != slot.fallback) {
+      if (change.accepts != slot.accepts || change.fallback != slot.fallback || change.required.has_value()) {
         changes.push_back(std::move(change));
       }
       ImGui::PopID();
@@ -693,6 +716,10 @@ namespace AeCharacterLab {
         }
         if (before != nullptr && change.fallback != before->fallback) {
           std::snprintf(line, sizeof(line), Strings::APPEARANCE_PUBLISH_FALLBACK, change.slot.c_str(), change.fallback.c_str());
+          WrappedBullet(line);
+        }
+        if (change.required && !*change.required) {
+          std::snprintf(line, sizeof(line), Strings::ACCEPT_BECOMES_OPTIONAL, change.slot.c_str());
           WrappedBullet(line);
         }
       }

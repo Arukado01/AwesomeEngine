@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <set>
 
 namespace AeCharacterLab {
   namespace {
@@ -58,6 +59,9 @@ namespace AeCharacterLab {
     plan_.reset();
     problems_.clear();
     sheetProblem_.clear();
+    poseAction_.clear();
+    poseFill_.clear();
+    unionSocket_.clear();
     card_ = catalog_ ? CardOf(bench.Root(), bench.Selected() != nullptr ? bench.Selected()->id : std::string(), *catalog_, part) : std::nullopt;
     rig_ = card_ && !card_->rigs.empty() ? card_->rigs.front() : std::string();
     variant_ = card_ && !card_->variants.empty() ? card_->variants.front() : std::string();
@@ -69,6 +73,208 @@ namespace AeCharacterLab {
     const CharacterRig2D *rig = catalog_ && !rig_.empty() ? catalog_->FindRig(rig_) : nullptr;
     if (card_ && rig != nullptr) {
       coverage_ = PartCoverage(*catalog_, *rig, card_->id, variant_);
+    }
+  }
+
+  void PartPanel::OnRig(AeEditor::PanelContext &context, const FragmentCard &fragment, const CharacterRig2D &rig, const CharacterPart2D &art) {
+    char line[512];
+    const auto published = std::ranges::find_if(art.fragments, [&](const CharacterFragment2D &candidate) { return candidate.id == fragment.id; });
+    if (published == art.fragments.end()) {
+      return;
+    }
+    const std::string probe = "characterlab.part.fragment." + fragment.id;
+    // Los dibujos que usa el fragmento y los sockets a los que ya llegan sus uniones, con lo pendiente de publicar.
+    std::set<std::string> own;
+    std::vector<std::string> joined;
+    for (const auto &[action, views] : published->poses) {
+      for (const std::vector<std::size_t> &frames : views) {
+        for (const std::size_t index : frames) {
+          if (index >= art.regions.size()) {
+            continue;
+          }
+          own.insert(art.regions[index].id);
+          for (const auto &[socket, point] : art.regions[index].ends) {
+            if (!Has(joined, socket)) {
+              joined.push_back(socket);
+            }
+          }
+        }
+      }
+    }
+    for (const EndChange &end : change_.ends) {
+      if (!own.contains(end.region)) {
+        continue;
+      }
+      if (!end.point) {
+        std::erase(joined, end.socket);
+      } else if (!Has(joined, end.socket)) {
+        joined.push_back(end.socket);
+      }
+    }
+    AeEditor::Widgets::Hint(Strings::PART_UNION_HINT);
+    std::snprintf(line, sizeof(line), Strings::PART_UNIONS, Join(joined, Strings::PART_NO_UNIONS).c_str());
+    ImGui::TextWrapped("%s", line);
+    context.probe.MarkLastItem(probe + ".unions");
+    const auto merge = [&](const std::vector<EndChange> &ends) {
+      for (const EndChange &end : ends) {
+        std::erase_if(change_.ends, [&](const EndChange &pending) { return pending.region == end.region && pending.socket == end.socket; });
+        change_.ends.push_back(end);
+      }
+      plan_.reset();
+    };
+    if (change_.fragmentSockets.contains(fragment.id)) {
+      AeEditor::Widgets::Hint(Strings::PART_UNION_AFTER_SOCKET);
+    } else {
+      // Unir a otro socket: el punto de cada dibujo que cae sobre él se mide en todos los cuadros del rig que lo usan.
+      ImGui::SetNextItemWidth(130.f * context.scale);
+      if (ImGui::BeginCombo((std::string(Strings::PART_UNION_TO) + "##union").c_str(), unionSocket_.empty() ? Strings::PART_UNION_PICK : unionSocket_.c_str())) {
+        for (const CharacterSocket2D &socket : rig.sockets) {
+          if (socket.id == fragment.socket) {
+            continue;
+          }
+          if (ImGui::Selectable(socket.id.c_str(), socket.id == unionSocket_)) {
+            unionSocket_ = socket.id;
+          }
+          context.probe.MarkLastItem(probe + ".union.to." + socket.id);
+        }
+        ImGui::EndCombo();
+      }
+      context.probe.MarkLastItem(probe + ".union");
+      ImGui::SameLine();
+      ImGui::BeginDisabled(unionSocket_.empty() || unionSocket_ == fragment.socket);
+      if (ImGui::Button((std::string(Strings::PART_UNION_ADD) + "##union-add").c_str())) {
+        std::vector<std::string> problems;
+        const std::vector<EndChange> ends = UnionEnds(*catalog_, rig, part_, fragment.id, unionSocket_, problems);
+        if (problems.empty()) {
+          merge(ends);
+        }
+        problems_ = std::move(problems);
+      }
+      ImGui::EndDisabled();
+      context.probe.MarkLastItem(probe + ".union.add");
+    }
+    for (const std::string &socket : joined) {
+      std::snprintf(line, sizeof(line), Strings::PART_UNION_DROP, socket.c_str());
+      if (ImGui::SmallButton((std::string(line) + "##drop-" + socket).c_str())) {
+        // Lo pendiente de añadir se olvida y lo publicado se quita.
+        std::erase_if(change_.ends, [&](const EndChange &pending) { return pending.socket == socket && own.contains(pending.region); });
+        merge(DropUnion(*catalog_, part_, fragment.id, socket));
+        problems_.clear();
+        break; // la lista cambió
+      }
+      context.probe.MarkLastItem(probe + ".union.drop." + socket);
+    }
+
+    // El dibujo de cada cuadro (04 §18): en una acción y una vista, cada cuadro elige una región de la pieza en vez de girar una sola.
+    ImGui::SeparatorText(Strings::PART_DRAWINGS);
+    if (poseAction_.empty() || !rig.actions.contains(poseAction_)) {
+      poseAction_ = rig.actions.empty() ? std::string() : rig.actions.begin()->first;
+    }
+    ImGui::SetNextItemWidth(130.f * context.scale);
+    if (ImGui::BeginCombo((std::string(Strings::RIG_STAGE_ACTION) + "##pose-action").c_str(), poseAction_.c_str())) {
+      for (const auto &[action, clip] : rig.actions) {
+        if (ImGui::Selectable(action.c_str(), action == poseAction_)) {
+          poseAction_ = action;
+        }
+        context.probe.MarkLastItem(probe + ".pose.action." + action);
+      }
+      ImGui::EndCombo();
+    }
+    context.probe.MarkLastItem(probe + ".pose.action");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(80.f * context.scale);
+    const std::string viewName(CharacterViewName(poseView_));
+    if (ImGui::BeginCombo((std::string(Strings::RIG_STAGE_VIEW) + "##pose-view").c_str(), viewName.c_str())) {
+      for (std::size_t v = 0; v < CHARACTER_VIEW_COUNT; ++v) {
+        const CharacterView view = static_cast<CharacterView>(v);
+        const std::string name(CharacterViewName(view));
+        if (ImGui::Selectable(name.c_str(), view == poseView_)) {
+          poseView_ = view;
+        }
+        context.probe.MarkLastItem(probe + ".pose.view." + name);
+      }
+      ImGui::EndCombo();
+    }
+    context.probe.MarkLastItem(probe + ".pose.view");
+    if (poseAction_.empty()) {
+      return;
+    }
+    // Lo publicado para esa pose y, si lo hay, lo pendiente.
+    std::vector<std::string> before;
+    if (const std::vector<std::size_t> *frames = published->Frames(poseAction_, poseView_)) {
+      for (const std::size_t index : *frames) {
+        before.push_back(index < art.regions.size() ? art.regions[index].id : std::string());
+      }
+    }
+    const auto same = [&](const PoseChange &pose) { return pose.fragment == fragment.id && pose.action == poseAction_ && pose.view == poseView_; };
+    const auto waiting = std::ranges::find_if(change_.poses, same);
+    const std::vector<std::string> now = waiting != change_.poses.end() ? waiting->regions : before;
+    const auto setPose = [&](std::vector<std::string> regions) {
+      std::erase_if(change_.poses, same);
+      if (regions != before) {
+        PoseChange pose;
+        pose.fragment = fragment.id;
+        pose.action = poseAction_;
+        pose.view = poseView_;
+        pose.regions = std::move(regions);
+        change_.poses.push_back(std::move(pose));
+      }
+      plan_.reset();
+    };
+    if (now.empty()) {
+      std::snprintf(line, sizeof(line), Strings::PART_NO_DRAWING, viewName.c_str(), poseAction_.c_str());
+      AeEditor::Widgets::Hint(line);
+    }
+    for (std::size_t f = 0; f < now.size(); ++f) {
+      ImGui::PushID(static_cast<int>(f));
+      std::snprintf(line, sizeof(line), Strings::PART_FRAME, static_cast<int>(f) + 1);
+      ImGui::SetNextItemWidth(200.f * context.scale);
+      if (ImGui::BeginCombo(line, now[f].c_str())) {
+        for (const CharacterRegion2D &region : art.regions) {
+          if (ImGui::Selectable(region.id.c_str(), region.id == now[f]) && region.id != now[f]) {
+            std::vector<std::string> next = now;
+            next[f] = region.id;
+            setPose(std::move(next));
+          }
+          context.probe.MarkLastItem(probe + ".pose.frame." + std::to_string(f) + "." + region.id);
+        }
+        ImGui::EndCombo();
+      }
+      context.probe.MarkLastItem(probe + ".pose.frame." + std::to_string(f));
+      ImGui::PopID();
+    }
+    // Un dibujo para todos los cuadros: así una acción nueva del rig se cubre con dibujos que la pieza ya tiene.
+    if (poseFill_.empty() || std::ranges::none_of(art.regions, [&](const CharacterRegion2D &region) { return region.id == poseFill_; })) {
+      poseFill_ = art.regions.empty() ? std::string() : art.regions.front().id;
+    }
+    ImGui::SetNextItemWidth(200.f * context.scale);
+    if (ImGui::BeginCombo((std::string(Strings::PART_FILL_WITH) + "##pose-fill").c_str(), poseFill_.c_str())) {
+      for (const CharacterRegion2D &region : art.regions) {
+        if (ImGui::Selectable(region.id.c_str(), region.id == poseFill_)) {
+          poseFill_ = region.id;
+        }
+        context.probe.MarkLastItem(probe + ".pose.fill." + region.id);
+      }
+      ImGui::EndCombo();
+    }
+    context.probe.MarkLastItem(probe + ".pose.fill");
+    ImGui::SameLine();
+    if (ImGui::Button((std::string(Strings::PART_FILL) + "##pose-fill-all").c_str())) {
+      const CharacterClip2D *clip = catalog_->ClipOf(rig, poseAction_);
+      if (clip == nullptr || clip->frames < 1 || poseFill_.empty()) {
+        std::snprintf(line, sizeof(line), Strings::PART_NO_CLIP, poseAction_.c_str());
+        problems_ = {line};
+      } else {
+        setPose(std::vector<std::string>(static_cast<std::size_t>(clip->frames), poseFill_));
+        problems_.clear();
+      }
+    }
+    context.probe.MarkLastItem(probe + ".pose.fill_all");
+    if (!now.empty()) {
+      if (ImGui::Button((std::string(Strings::PART_POSE_REMOVE) + "##pose-remove").c_str())) {
+        setPose({});
+      }
+      context.probe.MarkLastItem(probe + ".pose.remove");
     }
   }
 
@@ -183,6 +389,38 @@ namespace AeCharacterLab {
       context.probe.MarkLastItem("characterlab.part.hideable");
     }
 
+    // Sobre el rig (5D.3, 04 §12.1): lo que tapa de otras piezas mientras se ve, como el pelo bajo un casco. Lo publicado conserva su orden.
+    const CharacterRig2D *onRig = rig_.empty() ? nullptr : catalog_->FindRig(rig_);
+    const CharacterPart2D *art = catalog_->FindArt(card.id);
+    if (card.local && onRig != nullptr && art != nullptr) {
+      std::snprintf(line, sizeof(line), Strings::PART_ON_RIG, onRig->id.c_str());
+      ImGui::SeparatorText(line);
+      ImGui::TextUnformatted(Strings::PART_HIDES_LAYERS);
+      const std::vector<std::string> hidden = change_.hides.value_or(card.hides);
+      for (const std::string &layer : onRig->layers) {
+        bool on = Has(hidden, layer);
+        if (ImGui::Checkbox((layer + "##hides").c_str(), &on)) {
+          std::vector<std::string> next;
+          for (const std::string &old : card.hides) {
+            if (old == layer ? on : Has(hidden, old)) {
+              next.push_back(old);
+            }
+          }
+          for (const std::string &added : hidden) {
+            if (!Has(next, added) && added != layer) {
+              next.push_back(added);
+            }
+          }
+          if (on && !Has(next, layer)) {
+            next.push_back(layer);
+          }
+          change_.hides = next == card.hides ? std::nullopt : std::optional<std::vector<std::string>>(std::move(next));
+          plan_.reset();
+        }
+        context.probe.MarkLastItem("characterlab.part.hides." + layer);
+      }
+    }
+
     // Fragmentos: capa, socket, canal y variantes, y por pose sus cuadros y el pivote del primero.
     ImGui::SeparatorText(Strings::PART_FRAGMENTS);
     for (const FragmentCard &fragment : card.fragments) {
@@ -217,11 +455,45 @@ namespace AeCharacterLab {
       } else {
         ImGui::TextWrapped("%s %s", Strings::FRAGMENT_CHANNEL, channel.empty() ? Strings::FRAGMENT_NO_CHANNEL : channel.c_str());
       }
+      if (card.local && onRig != nullptr && art != nullptr) {
+        // Su socket y su capa en el rig (5D.3): reasignar la pieza no toca el rig, y lo comprueba la validación.
+        const auto binding = [&](const char *label, const std::string &published, std::map<std::string, std::string> &pending, const std::vector<std::string> &options,
+                                 const std::string &probe) {
+          const auto changed = pending.find(fragment.id);
+          const std::string current = changed != pending.end() ? changed->second : published;
+          ImGui::SetNextItemWidth(130.f * context.scale);
+          if (ImGui::BeginCombo((std::string(label) + "##" + probe).c_str(), current.c_str())) {
+            for (const std::string &option : options) {
+              if (ImGui::Selectable(option.c_str(), option == current) && option != current) {
+                if (option == published) {
+                  pending.erase(fragment.id);
+                } else {
+                  pending[fragment.id] = option;
+                }
+                plan_.reset();
+              }
+              context.probe.MarkLastItem("characterlab.part.fragment." + fragment.id + "." + probe + "." + option);
+            }
+            ImGui::EndCombo();
+          }
+          context.probe.MarkLastItem("characterlab.part.fragment." + fragment.id + "." + probe);
+        };
+        std::vector<std::string> sockets;
+        for (const CharacterSocket2D &socket : onRig->sockets) {
+          sockets.push_back(socket.id);
+        }
+        binding(Strings::FRAGMENT_SOCKET, fragment.socket, change_.fragmentSockets, sockets, "socket");
+        ImGui::SameLine();
+        binding(Strings::FRAGMENT_LAYER, fragment.layer, change_.fragmentLayers, onRig->layers, "layer");
+      }
       if (open) {
         for (const FragmentPose &pose : fragment.poses) {
           std::snprintf(line, sizeof(line), pose.varies ? Strings::PART_POSE_VARIES : Strings::PART_POSE, pose.action.c_str(),
                         std::string(CharacterViewName(pose.view)).c_str(), static_cast<int>(pose.frames), pose.pivot.x, pose.pivot.y);
           WrappedBullet(line);
+        }
+        if (card.local && onRig != nullptr && art != nullptr) {
+          OnRig(context, fragment, *onRig, *art);
         }
         ImGui::TreePop();
       }
@@ -293,8 +565,7 @@ namespace AeCharacterLab {
         ImGui::SetTooltip("%s", Strings::PART_EDIT_ART_HINT);
       }
       ImGui::SameLine();
-      const bool pending = !change_.variants.empty() || !change_.channels.empty() || change_.visibilityEditable.has_value() || !change_.fragmentChannels.empty();
-      ImGui::BeginDisabled(!pending || plan_.has_value());
+      ImGui::BeginDisabled(change_.Empty() || plan_.has_value());
       if (ImGui::Button(Strings::PART_PUBLISH)) {
         problems_.clear();
         message_.clear();

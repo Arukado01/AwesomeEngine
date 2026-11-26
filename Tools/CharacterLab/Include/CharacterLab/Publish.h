@@ -29,6 +29,7 @@ namespace AeCharacterLab {
     std::string slot;
     std::vector<std::string> accepts; // en el orden en que se ofrecen
     std::string fallback; // reserva de un slot obligatorio; vacío: la que tenga
+    std::optional<bool> required; // adjunto obligatorio u opcional (04 §12.1, 5D.3); vacío: como está. Volverlo obligatorio es MAJOR
 
     bool operator==(const SlotChange &) const = default;
   };
@@ -74,12 +75,39 @@ namespace AeCharacterLab {
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"; vacía si no es una versión exacta
   std::string NextPatch(std::string_view version, int step = 1); // "1.2.0" da "1.2.1"; vacía si no es una versión exacta
 
+  // Los dibujos de un fragmento en una acción y una vista, cuadro a cuadro (04 §18, 5D.3): cada cuadro elige una región de la pieza.
+  struct PoseChange {
+    std::string fragment;
+    std::string action;
+    CharacterView view = CharacterView::S;
+    std::vector<std::string> regions; // una por cuadro; vacío: el fragmento deja de dibujarse en esa vista de la acción
+
+    bool operator==(const PoseChange &) const = default;
+  };
+
+  // Una unión (04 §18, 5D.3): el punto de una región, en sus coordenadas como el pivote, que debe tocar otro socket del rig.
+  struct EndChange {
+    std::string region;
+    std::string socket;
+    std::optional<CharacterPoint> point; // vacío: la unión se quita
+
+    bool operator==(const EndChange &) const = default;
+  };
+
   // Lo que cambia la ficha de una pieza publicada (5C.3): solo se añade; quitar lo publicado es MAJOR, fuera de F5C.
   struct PartChange {
     std::vector<std::string> variants; // nuevas, detrás de las publicadas
     std::vector<std::string> channels; // nuevos
     std::optional<bool> visibilityEditable; // vacío: como está
     std::map<std::string, std::string> fragmentChannels; // fragmentId y su canal; vacío: sin tinte
+    // La pieza sobre el rig (5D.3, 04 §12.1): no cambia su contrato, así que es PATCH; el Character System valida el resultado entero.
+    std::map<std::string, std::string> fragmentSockets; // fragmentId y el socket del rig donde va su pivote
+    std::map<std::string, std::string> fragmentLayers; // fragmentId y la capa del rig donde se dibuja
+    std::optional<std::vector<std::string>> hides; // las capas de otras piezas que tapa; vacío: como está
+    std::vector<PoseChange> poses;
+    std::vector<EndChange> ends;
+
+    bool Empty() const; // no pide ningún cambio
   };
   std::filesystem::path PublishFolder(const std::filesystem::path &root, std::string_view project); // .ae-characterlab/<ID>/publish
 

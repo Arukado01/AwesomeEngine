@@ -7,6 +7,7 @@
 #include "Editor/Widgets.h"
 
 #include <imgui.h>
+#include <imgui-SFML.h>
 
 #include <algorithm>
 #include <array>
@@ -18,6 +19,8 @@
 namespace AeCharacterLab {
   namespace {
     constexpr int MAX_STAGE_ZOOM = 16; // «Ajustar» no pasa de aquí: un rig de 16 px se ve a 256
+    // Sockets habituales (04 §12.1): los agarres de las manos, los de respaldo para escudos y armas guardadas y uno de accesorio.
+    constexpr std::array<const char *, 5> COMMON_SOCKETS = {"hand.left", "hand.right", "back", "belt", "accessory"};
     constexpr std::array<int, 3> FIXED_ZOOMS = {2, 4, 8}; // los zooms fijos del escenario
     constexpr float PICK_RADIUS = 8.f; // píxeles de pantalla alrededor de un socket que lo toman
     constexpr std::size_t SHOWN_PROBLEMS = 10; // los primeros problemas; el resto está en la Consola
@@ -129,6 +132,9 @@ namespace AeCharacterLab {
     publishProblems_.clear();
     rename_.clear();
     jointChild_.clear();
+    unionsRevision_ = ~std::uint64_t{0}; // otro rig puede tener la misma revisión: sus uniones se vuelven a calcular
+    piecesDefinition_.clear();
+    DropActor();
     if (document == nullptr) {
       return;
     }
@@ -207,7 +213,7 @@ namespace AeCharacterLab {
       tab(Strings::RIG_TAB_SKELETON, "characterlab.rig.tab.skeleton", [&] { Skeleton(context, *document); });
       tab(Strings::RIG_TAB_LAYERS, "characterlab.rig.tab.layers", [&] { Layers(context, *document); });
       tab(Strings::RIG_TAB_ACTIONS, "characterlab.rig.tab.actions", [&] { Actions(context, *document); });
-      tab(Strings::RIG_TAB_JOINTS, "characterlab.rig.tab.joints", [&] { Joints(context, *document); });
+      tab(Strings::RIG_TAB_JOINTS, "characterlab.rig.tab.joints", [&] { Joints(context, bench, *document); });
       tab(Strings::RIG_TAB_PUBLISH, "characterlab.rig.tab.publish", [&] { Publishing(context, bench); });
       ImGui::EndTabBar();
     }
@@ -218,7 +224,7 @@ namespace AeCharacterLab {
     ImGui::EndChild();
     ImGui::SameLine();
     ImGui::BeginChild("##rig-stage", ImVec2(0.f, 0.f), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-    Stage(context, *document);
+    Stage(context, bench, *document);
     ImGui::EndChild();
   }
 
@@ -390,12 +396,41 @@ namespace AeCharacterLab {
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.rig.socket.add");
+    // Los nombres habituales de agarres, respaldo y accesorio (04 §12.1): elegir uno lo escribe en el campo.
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(110.f * context.scale);
+    if (ImGui::BeginCombo("##rig-common-sockets", Strings::RIG_COMMON_SOCKETS)) {
+      for (const char *common : COMMON_SOCKETS) {
+        if (rig.SocketIndex(common)) {
+          continue;
+        }
+        if (ImGui::Selectable(common)) {
+          newSocket_ = common;
+        }
+        context.probe.MarkLastItem(std::string("characterlab.rig.socket.common.") + common);
+      }
+      ImGui::EndCombo();
+    }
+    context.probe.MarkLastItem("characterlab.rig.socket.common");
     if (socket_.empty()) {
       return;
     }
 
     char line[256];
     ImGui::SeparatorText(socket_.c_str());
+    // Los fragmentos de las piezas publicadas que van a este socket (04 §12.1): quitarlo o renombrarlo los dejaría sin sitio.
+    std::string attached;
+    for (const RigFragment &fragment : FragmentsOn(*catalog_, rig.id)) {
+      if (fragment.socket == socket_) {
+        attached += (attached.empty() ? "" : ", ") + fragment.part + "." + fragment.fragment;
+      }
+    }
+    if (!attached.empty()) {
+      ImGui::PushTextWrapPos(0.f);
+      ImGui::Text(Strings::RIG_SOCKET_FRAGMENTS, attached.c_str());
+      ImGui::PopTextWrapPos();
+      context.probe.MarkLastItem("characterlab.rig.socket.fragments");
+    }
     // Su posición en el cuadro del escenario: escribirla es un paso, como arrastrarlo.
     const RigFrames *frames = action_.empty() ? nullptr : rig.Pose(action_, view_);
     const std::optional<std::size_t> index = rig.SocketIndex(socket_);
@@ -683,7 +718,7 @@ namespace AeCharacterLab {
     }
   }
 
-  void RigPanel::Joints(AeEditor::PanelContext &context, RigDocument &document) {
+  void RigPanel::Joints(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document) {
     const RigDraft &rig = document.Rig();
     char line[256];
     AeEditor::Widgets::Hint(Strings::RIG_JOINTS_HINT);
@@ -807,6 +842,24 @@ namespace AeCharacterLab {
     if (outside.size() > SHOWN_PROBLEMS) {
       ImGui::Text(Strings::MORE_PROBLEMS, static_cast<int>(outside.size() - SHOWN_PROBLEMS));
     }
+    // Las uniones que el borrador abre en las piezas publicadas (04 §18, 5D.3): los sockets desalineados, antes de validar.
+    ImGui::SeparatorText(Strings::RIG_UNIONS_TITLE);
+    const std::vector<OpenUnion> &open = Unions(bench, document);
+    if (open.empty()) {
+      AeEditor::Widgets::Hint(Strings::RIG_UNIONS_OK);
+    }
+    for (std::size_t i = 0; i < std::min(open.size(), SHOWN_PROBLEMS); ++i) {
+      const OpenUnion &found = open[i];
+      std::snprintf(line, sizeof(line), Strings::RIG_UNION_OPEN, found.action.c_str(), ViewText(found.view).c_str(), static_cast<int>(found.frame) + 1, found.part.c_str(),
+                    found.fragment.c_str(), found.gap, found.socket.c_str());
+      WrappedBullet(line);
+      if (i == 0) {
+        context.probe.MarkLastItem("characterlab.rig.unions.open");
+      }
+    }
+    if (open.size() > SHOWN_PROBLEMS) {
+      ImGui::Text(Strings::MORE_PROBLEMS, static_cast<int>(open.size() - SHOWN_PROBLEMS));
+    }
   }
 
   void RigPanel::Publishing(AeEditor::PanelContext &context, Workbench &bench) {
@@ -909,7 +962,7 @@ namespace AeCharacterLab {
     }
   }
 
-  void RigPanel::Stage(AeEditor::PanelContext &context, RigDocument &document) {
+  void RigPanel::Stage(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document) {
     const RigDraft &rig = document.Rig();
     char line[256];
     if (rig.actions.empty() || action_.empty()) {
@@ -996,6 +1049,36 @@ namespace AeCharacterLab {
     ImGui::SameLine();
     ImGui::Checkbox(Strings::RIG_ONION, &onion_);
     context.probe.MarkLastItem("characterlab.rig.stage.onion");
+    // Las piezas publicadas sobre el rig en edición (5D.3, 04 §12.2), compuestas por el motor con el candidato de la última validación.
+    ImGui::Checkbox(Strings::RIG_SHOW_PIECES, &pieces_);
+    context.probe.MarkLastItem("characterlab.rig.stage.pieces");
+    const bool composed = pieces_ && source != nullptr && Pieces(bench, rig);
+    if (!pieces_ && actor_) {
+      DropActor();
+    }
+    if (pieces_ && piecesUsers_.size() > 1) {
+      ImGui::SameLine();
+      ImGui::SetNextItemWidth(140.f * context.scale);
+      if (ImGui::BeginCombo(Strings::RIG_PIECES_OF, piecesDefinition_.c_str())) {
+        for (const std::string &definition : piecesUsers_) {
+          if (ImGui::Selectable(definition.c_str(), definition == piecesDefinition_)) {
+            piecesDefinition_ = definition;
+          }
+          context.probe.MarkLastItem("characterlab.rig.stage.pieces.definition." + definition);
+        }
+        ImGui::EndCombo();
+      }
+      context.probe.MarkLastItem("characterlab.rig.stage.pieces.definition");
+    }
+    const bool stale = pieces_ && !bench.RigCheckCurrent();
+    if (stale) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton(Strings::RIG_PIECES_VALIDATE)) {
+        (void)bench.CheckRig();
+      }
+      context.probe.MarkLastItem("characterlab.rig.stage.pieces.validate");
+    }
+    ImGui::SameLine();
     ImGui::RadioButton(Strings::ZOOM_FIT, &zoom_, 0);
     context.probe.MarkLastItem("characterlab.rig.stage.zoom_fit");
     for (const int zoom : FIXED_ZOOMS) {
@@ -1015,6 +1098,10 @@ namespace AeCharacterLab {
     if (!stageProblem_.empty()) {
       AeEditor::Widgets::Warning(stageProblem_);
       context.probe.MarkLastItem("characterlab.rig.stage.problem");
+    } else if (pieces_ && !composed) {
+      // Por qué no se ven las piezas: falta validar, el rig no valida o ninguna definición lo usa todavía.
+      AeEditor::Widgets::Hint(stale ? Strings::RIG_PIECES_STALE : (!bench.RigChecked().catalog ? Strings::RIG_PIECES_INVALID : Strings::RIG_PIECES_NONE));
+      context.probe.MarkLastItem("characterlab.rig.stage.pieces.note");
     } else if (own == nullptr) {
       std::snprintf(line, sizeof(line), Strings::RIG_SHOWS_FALLBACK, ViewText(view_).c_str(), action_.c_str(), ViewState(rig, action_, view_).c_str());
       AeEditor::Widgets::Hint(line);
@@ -1051,6 +1138,14 @@ namespace AeCharacterLab {
       }
     }
     draw.AddRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), IM_COL32(120, 120, 128, 255));
+    if (composed) {
+      // El actor compuesto por el motor, bajo los huesos: la imagen ocupa el lienzo y no participa en el ratón.
+      const ImVec2 after = ImGui::GetCursorScreenPos();
+      ImGui::SetCursorScreenPos(origin);
+      ImGui::Image(target_, sf::Vector2f(size.x, size.y));
+      ImGui::SetCursorScreenPos(after);
+      context.probe.Mark("characterlab.rig.stage.composed", origin, ImVec2(origin.x + size.x, origin.y + size.y));
+    }
     const ImVec2 feet = screen(rig.root);
     const float arm = std::max(3.f, scale * 2.f);
     draw.AddLine(ImVec2(feet.x - arm, feet.y), ImVec2(feet.x + arm, feet.y), IM_COL32(255, 60, 200, 255), 1.5f);
@@ -1100,6 +1195,20 @@ namespace AeCharacterLab {
         draw.AddText(ImVec2(at.x + radius + 2.f, at.y - ImGui::GetTextLineHeight() * 0.5f), IM_COL32(230, 230, 230, 200), rig.sockets[s].id.c_str());
       }
       context.probe.Mark("characterlab.rig.stage.socket." + rig.sockets[s].id, ImVec2(at.x - radius, at.y - radius), ImVec2(at.x + radius, at.y + radius));
+    }
+    // Las uniones abiertas de este cuadro (04 §18): del extremo del dibujo al socket que debía tocar, en rojo.
+    if (own != nullptr) {
+      for (const OpenUnion &open : Unions(bench, document)) {
+        if (open.action != action_ || open.view != view_ || open.frame != static_cast<std::size_t>(frame_)) {
+          continue;
+        }
+        const ImVec2 end = screen(open.end);
+        const ImVec2 target = screen(open.target);
+        draw.AddLine(end, target, IM_COL32(255, 70, 70, 255), std::max(1.5f, scale * 0.4f));
+        draw.AddRectFilled(ImVec2(end.x - radius, end.y - radius), ImVec2(end.x + radius, end.y + radius), IM_COL32(255, 70, 70, 255));
+        draw.AddCircle(target, radius * 2.f, IM_COL32(255, 70, 70, 255), 0, 2.f);
+        context.probe.Mark("characterlab.rig.stage.union." + open.socket, ImVec2(target.x - radius, target.y - radius), ImVec2(target.x + radius, target.y + radius));
+      }
     }
 
     // Arrastrar un socket: tomarlo es elegirlo; moverlo respeta los rangos; soltarlo cierra el paso; el botón derecho lo cancela.
