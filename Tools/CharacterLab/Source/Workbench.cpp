@@ -1447,6 +1447,8 @@ namespace AeCharacterLab {
       what = "the part '" + plan.imported + "' of " + plan.package;
     } else if (!plan.movedImport.empty()) {
       what = "the import '" + plan.movedImport + "' with " + plan.package;
+    } else if (!plan.newDefinition.empty()) {
+      what = "the definition '" + plan.newDefinition + "'";
     }
     if (Selected() == nullptr || what.empty()) {
       result.message = "prepare the publication of a template first";
@@ -1473,6 +1475,63 @@ namespace AeCharacterLab {
       Say(false, "CharacterLab published " + what + " in " + where + " and " + selected_ + " now uses it");
     }
     return result;
+  }
+
+  std::vector<SlotChange> Workbench::VariantSlots(std::string_view source, std::string_view rig, std::vector<std::string> &problems) const {
+    std::vector<SlotChange> slots;
+    if (Selected() == nullptr || !catalog_.catalog) {
+      problems.push_back("choose a project first");
+      return slots;
+    }
+    const CharacterCatalog2D &catalog = *catalog_.catalog;
+    const CharacterDefinition *from = catalog.Model().FindDefinition(source);
+    const CharacterRig2D *target = catalog.FindRig(rig);
+    if (from == nullptr) {
+      problems.push_back("the catalog " + catalog.Identity() + " has no definition '" + std::string(source) + "'");
+      return slots;
+    }
+    if (target == nullptr) {
+      problems.push_back("the catalog " + catalog.Identity() + " has no rig '" + std::string(rig) + "'");
+      return slots;
+    }
+    // Sin conversión entre familias de perspectiva (04 §11.2): solo cuenta el arte que dice que es de la proyección del rig.
+    for (const CharacterSlot &slot : from->slots) {
+      SlotChange change;
+      change.slot = slot.id;
+      for (const CharacterPart &part : catalog.Model().Parts()) {
+        const CharacterPart2D *art = catalog.FindArt(part.id);
+        if (part.slot == slot.id && std::ranges::find(part.families, from->family) != part.families.end() && art != nullptr && art->projection == target->projection) {
+          change.accepts.push_back(part.id);
+        }
+      }
+      if (slot.required && change.accepts.empty()) {
+        problems.push_back("the slot '" + slot.id + "' is required in '" + std::string(source) + "' and no part of the family '" + from->family + "' is drawn for the " +
+                           target->projection + " projection: draw or import it and declare its projection in its card first");
+      } else if (slot.required) {
+        change.required = true;
+        change.fallback = change.accepts.front();
+      }
+      slots.push_back(std::move(change));
+    }
+    return slots;
+  }
+
+  std::optional<PublishPlan> Workbench::PlanVariant(std::string_view source, std::string_view definition, std::string_view rig, std::vector<std::string> &problems) const {
+    const std::size_t before = problems.size();
+    const std::vector<SlotChange> slots = VariantSlots(source, rig, problems);
+    if (problems.size() != before) {
+      return std::nullopt;
+    }
+    return PlanDefinitionCreate(definition, catalog_.catalog->Model().FindDefinition(source)->family, rig, slots, problems);
+  }
+
+  std::optional<PublishPlan> Workbench::PlanDefinitionCreate(std::string_view definition, std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots,
+                                                             std::vector<std::string> &problems) const {
+    if (Selected() == nullptr) {
+      problems.push_back("choose a project first");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanDefinitionCreate(root_, selected_, loadedRef_, definition, family, rig, slots, problems);
   }
 
   std::optional<PublishPlan> Workbench::PlanClipTemplatePublish(std::string_view action, std::string_view templateId, std::vector<std::string> &problems,

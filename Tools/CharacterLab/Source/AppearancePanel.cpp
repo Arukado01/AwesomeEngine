@@ -319,6 +319,7 @@ namespace AeCharacterLab {
     }
     if (bench.Catalog().catalog != catalog_ || bench.Root() != root_) {
       Adopt(bench.Root(), bench.Catalog().catalog);
+      variant_.plan.reset(); // lo preparado era contra la versión anterior
     }
     if (definition_.empty()) {
       AeEditor::Widgets::Hint(Strings::APPEARANCE_NO_DEFINITION);
@@ -326,7 +327,7 @@ namespace AeCharacterLab {
     }
 
     ImGui::BeginChild("##appearance-controls", ImVec2(360.f * context.scale, 0.f), ImGuiChildFlags_ResizeX | ImGuiChildFlags_Borders);
-    Definitions(context);
+    Definitions(context, bench);
     // El actor que se edita; el otro sigue con lo suyo.
     for (int i = 0; i < static_cast<int>(actors_.size()); ++i) {
       char label[32];
@@ -379,7 +380,7 @@ namespace AeCharacterLab {
     ResetAccepts();
   }
 
-  void AppearancePanel::Definitions(AeEditor::PanelContext &context) {
+  void AppearancePanel::Definitions(AeEditor::PanelContext &context, Workbench &bench) {
     // Familia y definición (04 §6.2, paso 4): las definiciones con rig 2D, agrupadas por la familia que declaran.
     std::vector<std::string> families;
     for (const CharacterDefinition &definition : catalog_->Model().Definitions()) {
@@ -420,6 +421,64 @@ namespace AeCharacterLab {
       ImGui::EndCombo();
     }
     context.probe.MarkLastItem("characterlab.appearance.definition");
+
+    // Otra variante de la familia (5E.4, 04 §11): otra definición, con el rig de su proyección y las piezas dibujadas para ella.
+    const bool open = ImGui::CollapsingHeader(Strings::VARIANT_NEW);
+    context.probe.MarkLastItem("characterlab.appearance.variant");
+    if (!open) {
+      return;
+    }
+    char line[512];
+    AeEditor::Widgets::Hint(Strings::VARIANT_HINT);
+    ImGui::SetNextItemWidth(180.f * context.scale);
+    if (AeEditor::Widgets::InputString("##variant-id", variantId_, 0, Strings::VARIANT_ID)) {
+      variant_.plan.reset();
+    }
+    context.probe.MarkLastItem("characterlab.appearance.variant.id");
+    ImGui::SetNextItemWidth(220.f * context.scale);
+    if (ImGui::BeginCombo(Strings::VARIANT_RIG, variantRig_.empty() ? Strings::VARIANT_RIG_PICK : variantRig_.c_str())) {
+      for (const CharacterRig2D &rig : catalog_->Rigs()) {
+        std::snprintf(line, sizeof(line), Strings::VARIANT_RIG_LINE, rig.id.c_str(), rig.projection.c_str());
+        if (ImGui::Selectable(line, rig.id == variantRig_)) {
+          variantRig_ = rig.id;
+          variant_.plan.reset();
+        }
+        context.probe.MarkLastItem("characterlab.appearance.variant.rig." + rig.id);
+      }
+      ImGui::EndCombo();
+    }
+    context.probe.MarkLastItem("characterlab.appearance.variant.rig");
+    ImGui::BeginDisabled(variantId_.empty() || variantRig_.empty() || variant_.plan.has_value());
+    if (ImGui::Button(Strings::VARIANT_PREPARE)) {
+      variant_ = {};
+      variantLines_.clear();
+      variant_.plan = bench.PlanVariant(definition_, variantId_, variantRig_, variant_.problems);
+      if (variant_.plan) {
+        std::snprintf(line, sizeof(line), Strings::VARIANT_PLAN, variant_.plan->newDefinition.c_str(), variant_.plan->to.catalogId.c_str(),
+                      variant_.plan->to.catalogVersion.c_str(), variant_.plan->from.catalogVersion.c_str(), family_.c_str(), variantRig_.c_str());
+        variantLines_.push_back(line);
+        for (const SlotChange &slot : variant_.plan->slots) {
+          if (slot.accepts.empty()) {
+            std::snprintf(line, sizeof(line), Strings::VARIANT_SLOT_EMPTY, slot.slot.c_str());
+          } else if (slot.required.value_or(false)) {
+            std::snprintf(line, sizeof(line), Strings::VARIANT_SLOT_REQUIRED, slot.slot.c_str(), Join(slot.accepts).c_str(), slot.fallback.c_str());
+          } else {
+            std::snprintf(line, sizeof(line), Strings::VARIANT_SLOT, slot.slot.c_str(), Join(slot.accepts).c_str());
+          }
+          variantLines_.push_back(line);
+        }
+      }
+    }
+    ImGui::EndDisabled();
+    context.probe.MarkLastItem("characterlab.appearance.variant.prepare");
+    if (variant_.plan && !variantLines_.empty()) {
+      ImGui::TextWrapped("%s", variantLines_.front().c_str());
+      context.probe.MarkLastItem("characterlab.appearance.variant.plan");
+      for (std::size_t i = 1; i < variantLines_.size(); ++i) {
+        WrappedBullet(variantLines_[i]);
+      }
+    }
+    ConfirmPublish(context, *lab_, bench, variant_, "characterlab.appearance.variant");
   }
 
   void AppearancePanel::Slots(AeEditor::PanelContext &context, Actor &actor) {

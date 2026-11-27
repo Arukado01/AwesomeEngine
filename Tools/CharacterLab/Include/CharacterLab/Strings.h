@@ -695,7 +695,21 @@
   X(LIBRARY_PALETTE_COPIED, "Paleta %s copiada de %s.")                                                           \
   X(LIBRARY_UPDATE_HINT, "El proyecto importa %s@%s con el alias %s y el paquete va por la versión %s. Para tomar algo más de él, primero se actualiza la importación.")\
   X(LIBRARY_UPDATE, "Actualizar la importación...")                                                               \
-  X(LIBRARY_UPDATE_PLAN, "La importación %s pasará a %s en %s@%s, una versión MINOR nueva desde %s. La anterior sigue legible con la versión del paquete que declara.")
+  X(LIBRARY_UPDATE_PLAN, "La importación %s pasará a %s en %s@%s, una versión MINOR nueva desde %s. La anterior sigue legible con la versión del paquete que declara.")\
+  X(PART_PROJECTION, "Dibujada para")                                                                             \
+  X(PART_PROJECTION_ANY, "(cualquier proyección)")                                                                \
+  X(PART_PROJECTION_HINT, "El arte de una perspectiva no vale en un rig de otra: una pieza que dice su proyección solo se admite en definiciones con un rig de esa proyección.")\
+  X(VARIANT_NEW, "Nueva variante de perspectiva")                                                                 \
+  X(VARIANT_HINT, "Otra variante de la familia es otra definición, con el rig de su proyección. Nace con los slots de esta y, en cada uno, las piezas de la familia dibujadas para esa proyección.")\
+  X(VARIANT_ID, "ID de la definición")                                                                            \
+  X(VARIANT_RIG, "Rig de la variante")                                                                            \
+  X(VARIANT_RIG_PICK, "(elige su rig)")                                                                           \
+  X(VARIANT_RIG_LINE, "%s · %s")                                                                                  \
+  X(VARIANT_PREPARE, "Preparar la variante...")                                                                   \
+  X(VARIANT_PLAN, "La definición %s nacerá en %s@%s, una versión MINOR nueva desde %s: familia %s, con el rig %s.")\
+  X(VARIANT_SLOT, "%s admite %s.")                                                                                \
+  X(VARIANT_SLOT_REQUIRED, "%s admite %s; su reserva es %s.")                                                     \
+  X(VARIANT_SLOT_EMPTY, "%s no admite ninguna pieza todavía.")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

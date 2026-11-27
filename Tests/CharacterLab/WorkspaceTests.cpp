@@ -1170,6 +1170,62 @@ int main() {
       EXPECT_TRUE(bench->Selected() != nullptr && bench->Selected()->id == "Isla");
     }
   }
+  // 8l. Perfiles de perspectiva (5E.4, FAB-09): la ficha de pieza dice para qué proyección está dibujado el torso, un PATCH, y el panel
+  // Personaje hace otra variante del settler con el rig de ocho direcciones: nace con sus slots y, en el obligatorio, esa pieza.
+  session.Run([&] { app.ShowPanel(AeCharacterLab::PART_PANEL); }, 4);
+  scrollCard(false);
+  EXPECT_TRUE(session.Click("characterlab.part.choose") && session.Click("characterlab.part.choose.linen01"));
+  session.Frames(2);
+  EXPECT_TRUE(reveal("##part-card", "characterlab.part.projection") && session.Click("characterlab.part.projection") &&
+              session.Click("characterlab.part.projection.topdown"));
+  scrollCard(true);
+  EXPECT_TRUE(session.Click("characterlab.part.publish") && app.Probe().Find("characterlab.part.plan").has_value());
+  scrollCard(true);
+  EXPECT_TRUE(session.Click("characterlab.part.confirm"));
+  session.Frames(4);
+  {
+    const std::shared_ptr<const CharacterCatalog2D> drawn = bench->Catalog().catalog;
+    EXPECT_TRUE(drawn != nullptr && drawn->Identity() == "fixture-a@1.5.1" && drawn->FindArt("linen01") != nullptr && drawn->FindArt("linen01")->projection == "topdown" &&
+                drawn->FindArt("face01") != nullptr && drawn->FindArt("face01")->projection.empty());
+  }
+  session.Run([&] { app.ShowPanel(AeCharacterLab::APPEARANCE_PANEL); }, 4);
+  session.Run(
+      [] {
+        for (ImGuiWindow *candidate : GImGui->Windows) {
+          if (std::string_view(candidate->Name).find("##appearance-controls") != std::string_view::npos) {
+            ImGui::SetScrollY(candidate, 0.f);
+          }
+        }
+      },
+      3);
+  EXPECT_TRUE(session.Click("characterlab.appearance.definition") && session.Click("characterlab.appearance.definition.settler"));
+  session.Frames(2);
+  EXPECT_TRUE(session.Click("characterlab.appearance.variant"));
+  session.Frames(2);
+  EXPECT_TRUE(reveal("##appearance-controls", "characterlab.appearance.variant.id") && session.Click("characterlab.appearance.variant.id"));
+  session.Type(L"settler.ocho");
+  EXPECT_TRUE(reveal("##appearance-controls", "characterlab.appearance.variant.rig") && session.Click("characterlab.appearance.variant.rig") &&
+              session.Click("characterlab.appearance.variant.rig.small8.v1"));
+  EXPECT_TRUE(reveal("##appearance-controls", "characterlab.appearance.variant.prepare") && session.Click("characterlab.appearance.variant.prepare"));
+  session.Frames(2);
+  EXPECT_TRUE(reveal("##appearance-controls", "characterlab.appearance.variant.plan"));
+  EXPECT_TRUE(reveal("##appearance-controls", "characterlab.appearance.variant.confirm") && session.Click("characterlab.appearance.variant.confirm"));
+  session.Frames(4);
+  {
+    const std::shared_ptr<const CharacterCatalog2D> varied = bench->Catalog().catalog;
+    const CharacterDefinition *eight = varied != nullptr ? varied->Model().FindDefinition("settler.ocho") : nullptr;
+    const CharacterRig2D *rig = varied != nullptr ? varied->RigOf("settler.ocho") : nullptr;
+    EXPECT_TRUE(varied != nullptr && varied->Identity() == "fixture-a@1.6.0" && eight != nullptr && eight->family == "human.small" && eight->slots.size() == 5 &&
+                rig != nullptr && rig->id == "small8.v1");
+    if (eight != nullptr && eight->slots.size() == 5) {
+      // El torso, que dice su proyección, entra en su slot obligatorio; las demás piezas no la dicen y sus slots nacen vacíos.
+      EXPECT_TRUE(eight->slots[0].id == "torso" && eight->slots[0].required && eight->slots[0].fallback == "linen01" &&
+                  eight->slots[0].accepts == (std::vector<std::string>{"linen01"}) && eight->slots[1].accepts.empty() && !eight->slots[1].required);
+    }
+  }
+  EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the definition 'settler.ocho' in fixture-a@1.6.0 and Isla now uses it"}).empty());
+  EXPECT_TRUE(reveal("##appearance-controls", "characterlab.appearance.variant.result"));
+
   // Y el dibujo de Isla, para lo que sigue.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.drawing.Cabeza") && bench->Document() != nullptr && bench->DrawingName() == "Cabeza");

@@ -686,15 +686,18 @@ namespace AeCharacterLab {
     if (ImGui::Button(Strings::RIG_ADD_ACTION)) {
       problem_.clear();
       bool added = false;
+      // El clip nuevo se llama como la acción; si ese ID ya es de otro clip, como el de la misma acción en otra perspectiva (04 §11), lleva
+      // además el del rig.
+      const std::string freshId = bench.Clip(newAction_) == nullptr ? newAction_ : newAction_ + "." + rig.id;
       if (!freshClip_) {
         added = document.AddAction(newAction_, newClip_, problem_);
-      } else if (bench.Clip(newAction_) != nullptr) {
-        std::snprintf(line, sizeof(line), Strings::RIG_CLIP_TAKEN, newAction_.c_str());
+      } else if (bench.Clip(freshId) != nullptr) {
+        std::snprintf(line, sizeof(line), Strings::RIG_CLIP_TAKEN, freshId.c_str());
         problem_ = line;
       } else {
         // El clip y la acción, en un solo paso: deshacerlo se lleva los dos.
         CharacterClip2D clip;
-        clip.id = newAction_;
+        clip.id = freshId;
         clip.frames = freshFrames_;
         clip.fps = freshFps_;
         document.Begin(Strings::STEP_NEW_ACTION);

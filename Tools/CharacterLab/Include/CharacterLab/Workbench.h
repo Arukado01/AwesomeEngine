@@ -221,7 +221,8 @@ namespace AeCharacterLab {
     bool DeriveRig(std::string_view templateId, std::string_view id, std::string &problem); // un borrador nuevo con todo lo de la plantilla publicada
     std::optional<PublishPlan> PlanTemplateApply(std::string_view templateId, std::string_view definition, std::string_view rigId,
                                                  std::vector<std::string> &problems) const;
-    // Publica un plan de plantilla: guardar una de rig, aplicarla, guardar una de clip, o lo que llega de un paquete compartido (5E.3).
+    // Publica un plan de plantilla: guardar una de rig, aplicarla, guardar una de clip, lo que llega de un paquete compartido (5E.3) o una
+    // definición nueva (5E.4).
     PublishResult PublishTemplate(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
 
     // Plantillas de clip (5E.3, 04 §13.2): la acción del rig abierto, guardada como plantilla del catálogo, y una plantilla del catálogo
@@ -240,6 +241,14 @@ namespace AeCharacterLab {
                                            const std::vector<std::string> &rigTemplates, const std::vector<std::string> &clipTemplates,
                                            std::vector<std::string> &problems) const;
     PublishResult PublishPackage(const PackagePlan &plan);
+
+    // Perfiles de perspectiva (5E.4, 04 §11): otra variante de una familia es otra definición, con el rig de su proyección. VariantSlots dice
+    // qué admitiría cada slot de source con ese rig: las piezas de su familia dibujadas para esa proyección, con la primera de reserva en
+    // los obligatorios. PlanVariant la publica con esos slots; PlanDefinitionCreate, con los que se le den. Se publica con PublishTemplate.
+    std::vector<SlotChange> VariantSlots(std::string_view source, std::string_view rig, std::vector<std::string> &problems) const;
+    std::optional<PublishPlan> PlanVariant(std::string_view source, std::string_view definition, std::string_view rig, std::vector<std::string> &problems) const;
+    std::optional<PublishPlan> PlanDefinitionCreate(std::string_view definition, std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots,
+                                                    std::vector<std::string> &problems) const;
 
     // Línea de tiempo y revisión visual (5E.2, 04 §13.1 y §18).
     const CharacterClip2D *Clip(std::string_view id) const; // el clip vigente: el que edita el rig abierto o, si no lo ha tocado, el del catálogo
