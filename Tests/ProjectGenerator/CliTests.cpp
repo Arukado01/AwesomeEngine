@@ -110,8 +110,28 @@ int main() {
   EXPECT_TRUE(Contains(log, "conflict:") && Snapshot(root) == before);
   EXPECT_TRUE(Run(log, "create --root " + Quote(root) + " --id Menu --profile minimal@1") == EXIT_INVALID);
   EXPECT_TRUE(Contains(log, "'Menu' collides with the engine name"));
-  EXPECT_TRUE(Run(log, "create --root " + Quote(workspace.Root() / "hex") + " --id Hexa --profile tactical-hex@1") == EXIT_INVALID);
-  EXPECT_TRUE(Contains(log, "planned for phase 6") && !fs::exists(workspace.Root() / "hex"));
+  EXPECT_TRUE(Run(log, "create --root " + Quote(workspace.Root() / "sigilo") + " --id Sigilo --profile tactical-stealth@1") == EXIT_INVALID);
+  EXPECT_TRUE(Contains(log, "planned for phase 7") && !fs::exists(workspace.Root() / "sigilo"));
+  // 6A: tactical-hex@1 ya se puede elegir; crea su muestra hex-demo@1 y valida con sus tres capacidades de tablero.
+  const fs::path hex = workspace.Root() / "hex";
+  EXPECT_TRUE(Run(log, "describe --profile tactical-hex@1") == EXIT_OK && Contains(log, "hex-demo@1"));
+  EXPECT_TRUE(Run(log, "create --root " + Quote(hex) + " --id IslaHex --profile tactical-hex@1 --enable character-2d") == EXIT_OK);
+  EXPECT_TRUE(fs::exists(hex / "Games/Source/IslaHex.cpp") && fs::exists(hex / "Games/Projects/IslaHex.json"));
+  EXPECT_TRUE(Run(log, "validate --all --root " + Quote(hex)) == EXIT_OK && Contains(log, "1 project(s) valid"));
+  EXPECT_TRUE(Run(log, "registry --root " + Quote(hex) + " --out " + Quote(workspace.Root() / "build/Hex") + " --option AE_ENABLE_LAN=OFF") == EXIT_OK);
+  {
+    const std::string capabilities = AeProject::Files::Read(workspace.Root() / "build/Hex/IslaHexCapabilities.h").value_or("");
+    EXPECT_TRUE(capabilities.find("HAS_HEX_GRID = true") != std::string::npos && capabilities.find("HAS_WEIGHTED_SEARCH = true") != std::string::npos);
+    EXPECT_TRUE(capabilities.find("HAS_AXONO_VIEW = true") != std::string::npos && capabilities.find("HAS_CHARACTER_2D = true") != std::string::npos);
+  }
+  // La raíz de tools.project_hex_sample usa el descriptor que escribe create para HexSample: si el formato cambia, se ve aquí.
+  {
+    const fs::path sample = workspace.Root() / "muestra";
+    const fs::path fixture = CATALOG.parent_path().parent_path() / "Tests" / "ProjectGenerator" / "HexSample" / "HexSample.json";
+    EXPECT_TRUE(Run(log, "create --root " + Quote(sample) + " --id HexSample --profile tactical-hex@1") == EXIT_OK);
+    const std::string created = AeProject::Text::NormalizeNewlines(AeProject::Files::Read(sample / "Games/Projects/HexSample.json").value_or(""));
+    EXPECT_TRUE(!created.empty() && created == AeProject::Text::NormalizeNewlines(AeProject::Files::Read(fixture).value_or("")));
+  }
   EXPECT_TRUE(Run(log, "create --root " + Quote(root) + " --id IslaDemo --profile minimal@1 --option AE_ENABLE_WARP=ON") == EXIT_INVALID);
   EXPECT_TRUE(Run(log, "teleport") == EXIT_INVALID && Contains(log, "unknown command"));
 

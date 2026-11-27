@@ -118,7 +118,7 @@ namespace {
     EXPECT_FALSE(Text::RelativePathProblem("").empty());
   }
 
-  // El catálogo publicado de la fase 4: minimal@1 disponible y los perfiles tácticos planificados.
+  // El catálogo publicado: minimal@1 desde la fase 4, tactical-hex@1 desde 6A y tactical-stealth@1 aún planificado.
   void TestPublishedCatalog() {
     const Catalog catalog = LoadCatalog(CATALOG);
     const Profile *minimal = catalog.FindProfile("minimal@1");
@@ -126,9 +126,33 @@ namespace {
     if (minimal) {
       EXPECT_TRUE(minimal->required == std::vector<std::string>({"scene", "input", "render-2d"}));
     }
+    // 6A publica tactical-hex@1 con su muestra hex-demo@1; tactical-stealth@1 sigue planificado para la fase 7.
+    const Profile *hex = catalog.FindProfile("tactical-hex@1");
+    EXPECT_TRUE(hex && hex->available && hex->phase.empty() && hex->templateId == "hex-demo@1");
+    if (hex) {
+      EXPECT_TRUE(hex->required == std::vector<std::string>({"scene", "input", "render-2d", "hex-grid", "weighted-search", "axono-view"}));
+      EXPECT_TRUE(hex->acceptanceTest.starts_with("tools.project_hex_sample"));
+    }
+    const Profile *stealth = catalog.FindProfile("tactical-stealth@1");
+    EXPECT_TRUE(stealth && !stealth->available && stealth->phase == "7");
+    // La muestra hexagonal no trae contenido propio y se rellena sin dejar marcadores: sus cuatro fuentes llevan el ID del juego.
+    {
+      const Template hexTemplate = LoadTemplate(catalog.root, "hex-demo@1");
+      EXPECT_TRUE(hexTemplate.content.empty() && hexTemplate.defaultControls.find("Zoom") != std::string::npos);
+      Descriptor sample;
+      sample.id = "IslaHex";
+      sample.profile = "tactical-hex@1";
+      const std::vector<PlannedFile> files = RenderProject(hexTemplate, sample, "Archipielago");
+      EXPECT_TRUE(files.size() == 6 && files.back().path == "Games/Source/IslaHex.cpp" && files.back().role == FileRole::Source);
+      for (const PlannedFile &file : files) {
+        EXPECT_TRUE(file.bytes.find("@ID@") == std::string::npos && file.bytes.find("@TEMPLATE@") == std::string::npos);
+      }
+      EXPECT_TRUE(files.size() == 6 && files.back().bytes.find("using namespace IslaHex;") != std::string::npos);
+      EXPECT_TRUE(files.size() == 6 && files[4].bytes.find("la plantilla hex-demo@1") != std::string::npos);
+    }
     for (const char *key : {"tactical-hex@1", "tactical-stealth@1"}) {
       const Profile *tactical = catalog.FindProfile(key);
-      EXPECT_TRUE(tactical && !tactical->available && tactical->context == "tactical");
+      EXPECT_TRUE(tactical && tactical->context == "tactical");
       if (tactical) {
         // character-2d sigue siendo opcional en los dos perfiles tácticos.
         EXPECT_TRUE(std::ranges::find(tactical->optional, "character-2d") != tactical->optional.end());

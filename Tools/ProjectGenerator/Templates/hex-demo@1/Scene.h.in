@@ -1,0 +1,65 @@
+#pragma once
+
+#include "Types/@ID@Types.h"
+
+#include "Navigation/WeightedSearch.h"
+
+// Escena de @ID@ creada con la plantilla @TEMPLATE@; a partir de aquí el código es del autor.
+namespace @ID@ {
+  class Game : public Scene {
+  private:
+    std::map<HexGrid::Hex, Cell> cells; // el tablero: solo las casillas que existen
+    std::vector<HexGrid::Hex> drawOrder; // de atrás adelante; la selección lo recorre al revés
+    Axonometric2D projection = *Axonometric2D::Create(BOARD_BASIS); // casilla y altura -> píxeles del tablero; la base es fija y válida
+    sf::Vector2f boardCenter; // centro del tablero proyectado: va al centro de la ventana
+    sf::Vector2f boardSize; // ancho y alto del tablero proyectado a escala 1
+
+    Token token; // estado de partida: se reinicia en cada Start
+    std::map<HexGrid::Hex, int> reach; // casillas a las que la ficha puede ir ahora, con su coste
+    std::optional<HexGrid::Hex> hover; // casilla bajo el cursor
+    std::vector<HexGrid::Hex> preview; // ruta hasta la casilla bajo el cursor, si está al alcance
+
+    int zoom = ZOOM_START; // escala entera del tablero
+    sf::Vector2f pan; // desplazamiento del tablero, en píxeles del diseño
+
+    sf::Text hint{GetDefaultFont()}; // recordatorio de controles
+    sf::Text status{GetDefaultFont()}; // coste de la ruta hasta el cursor
+
+  public:
+    Game(EngineContext &context);
+
+    // --- Ciclo de vida de la escena (heredado de Scene) ---
+    void Start() override;
+    void Update() override;
+    void Render() const override;
+
+    // --- Consultas y órdenes del tablero: las usa la propia escena y sirven para probarla sin ratón ---
+    std::optional<HexGrid::Hex> CellAt(sf::Vector2f point) const; // casilla visible bajo un punto del diseño
+    sf::Vector2f PointOf(HexGrid::Hex cell) const; // centro de la cara superior de una casilla, en el diseño
+    bool MoveTo(HexGrid::Hex target); // ordena la ruta más barata; false si no hay, no alcanza o la ficha ya se mueve
+    void Advance(float seconds); // mueve la ficha por su ruta
+    void SetCamera(int level, sf::Vector2f offset); // fija la escala y el desplazamiento dentro de sus límites
+    HexGrid::Hex TokenCell() const { return token.cell; }
+    const std::vector<HexGrid::Hex> &Route() const { return token.route; } // lo que le queda por recorrer
+    bool Moving() const { return !token.route.empty(); }
+    int Zoom() const { return zoom; }
+
+  private:
+    void InitBoard(); // lee el mapa de la configuración y fija el orden de dibujo
+    void InitTexts(); // prepara la ayuda y el texto del coste
+    void BindInputs(); // enlaza las acciones a ratón, teclado y mando
+    void UpdateCamera(); // zoom y desplazamiento
+    void UpdateHover(); // casilla bajo el cursor, su ruta y su coste
+    void UpdateReach(); // casillas al alcance desde la de la ficha
+
+    std::optional<int> StepCost(HexGrid::Hex from, HexGrid::Hex to) const; // coste de un paso; vacío si no se puede dar
+    WeightedSearch::StepCost Costs() const; // StepCost en la forma que piden las búsquedas del motor
+    bool Covers(HexGrid::Hex cell, sf::Vector2f board) const; // la cara superior o la pared de la casilla tapa ese punto
+    sf::Vector2f ToDesign(sf::Vector2f board) const; // píxeles del tablero -> diseño, con escala y desplazamiento
+    sf::Vector2f ToBoard(sf::Vector2f design) const; // la conversión contraria
+    sf::Vector2f TokenPoint() const; // dónde se dibuja la ficha
+
+    void DrawCell(HexGrid::Hex cell) const; // pared, cara superior y marcas de alcance y de ruta
+    void DrawToken(sf::Vector2f point) const;
+  };
+} // namespace @ID@

@@ -1,0 +1,342 @@
+#include "@ID@.h"
+
+#include <limits>
+#include <string>
+#include <utility>
+
+using namespace @ID@;
+
+namespace {
+  // Esquinas de un hexágono alrededor de su centro, en casillas y en el sentido de las agujas del reloj en pantalla.
+  constexpr std::array<sf::Vector2f, 6> CORNERS = {{{2.f / 3.f, -1.f / 3.f},
+                                                    {1.f / 3.f, 1.f / 3.f},
+                                                    {-1.f / 3.f, 2.f / 3.f},
+                                                    {-2.f / 3.f, 1.f / 3.f},
+                                                    {-1.f / 3.f, -1.f / 3.f},
+                                                    {1.f / 3.f, -2.f / 3.f}}};
+
+  // La casilla como punto del mundo que proyecta el motor: x es q e y es r.
+  sf::Vector2f Axial(HexGrid::Hex cell) {
+    return {static_cast<float>(cell.q), static_cast<float>(cell.r)};
+  }
+
+  // El mismo color, más oscuro, para la pared de una casilla elevada.
+  sf::Color Shade(sf::Color color, float factor) {
+    const auto dim = [factor](std::uint8_t channel) { return static_cast<std::uint8_t>(static_cast<float>(channel) * factor); };
+    return {dim(color.r), dim(color.g), dim(color.b), color.a};
+  }
+} // namespace
+
+// El constructor lee el mapa y prepara los textos; el estado de partida se instala en Start.
+Game::Game(EngineContext &context) : Scene(context) {
+  InitBoard();
+  InitTexts();
+}
+
+// Cada letra de MAP_TERRAIN es una casilla: la columna es q, y las columnas impares bajan media casilla.
+void Game::InitBoard() {
+  for (std::size_t row = 0; row < MAP_TERRAIN.size(); ++row) {
+    for (std::size_t column = 0; column < MAP_TERRAIN[row].size(); ++column) {
+      const char letter = MAP_TERRAIN[row][column];
+      if (letter == ' ') {
+        continue; // hueco: el tablero puede tener cualquier forma
+      }
+      const int q = static_cast<int>(column);
+      const Terrain terrain = letter == 'f' ? Terrain::Forest : letter == 'm' ? Terrain::Marsh : letter == '#' ? Terrain::Rock : Terrain::Plain;
+      cells[{q, static_cast<int>(row) - q / 2}] = {terrain, MAP_HEIGHT[row][column] - '0'};
+    }
+  }
+
+  // De atrás adelante: primero las casillas cuyo suelo queda más arriba en pantalla; a igualdad, por q y por r.
+  for (const auto &entry : cells) {
+    drawOrder.push_back(entry.first);
+  }
+  std::ranges::sort(drawOrder, [this](HexGrid::Hex a, HexGrid::Hex b) {
+    const float depthA = projection.Project(Axial(a)).y;
+    const float depthB = projection.Project(Axial(b)).y;
+    return depthA != depthB ? depthA < depthB : a < b;
+  });
+
+  // La caja que ocupa el tablero proyectado, con sus paredes: su centro va al centro de la ventana.
+  sf::Vector2f low(std::numeric_limits<float>::max(), std::numeric_limits<float>::max());
+  sf::Vector2f high = -low;
+  for (const auto &[cell, data] : cells) {
+    for (const sf::Vector2f corner : CORNERS) {
+      for (const float height : {0.f, static_cast<float>(data.height)}) {
+        const sf::Vector2f point = projection.Project(Axial(cell) + corner, height);
+        low = {std::min(low.x, point.x), std::min(low.y, point.y)};
+        high = {std::max(high.x, point.x), std::max(high.y, point.y)};
+      }
+    }
+  }
+  boardCenter = (low + high) / 2.f;
+  boardSize = high - low;
+}
+
+// La ayuda va centrada abajo; el coste de la ruta se coloca arriba cada vez que cambia.
+void Game::InitTexts() {
+  hint.setString(HINT_TEXT);
+  hint.setCharacterSize(HINT_TEXT_SIZE);
+  hint.setFillColor(HINT_COLOR);
+  hint.setOrigin(hint.getLocalBounds().getCenter());
+  hint.setPosition({gConfig.windowSize.x / 2.f, gConfig.windowSize.y - TEXT_MARGIN});
+
+  status.setCharacterSize(HINT_TEXT_SIZE);
+  status.setFillColor(HINT_COLOR);
+}
+
+// Cada Start (al entrar o al pulsar R) devuelve la ficha a su casilla y la cámara a su escala inicial.
+void Game::Start() {
+  ctx.cursor.SetVisible(true); // la escena se maneja con el cursor
+  BindInputs();
+
+  token = {TOKEN_START, {}, 0.f};
+  hover.reset();
+  preview.clear();
+  SetCamera(ZOOM_START, {});
+  UpdateReach();
+}
+
+// El motor borra los bindings al cambiar de escena: se enlazan de nuevo en cada Start.
+void Game::BindInputs() {
+  ctx.input.Bind(Select, Input::Mouse{sf::Mouse::Button::Left});
+  ctx.input.Bind(Select, Input::Gamepad{GamepadButton::South});
+
+  ctx.input.Bind(ZoomIn, Input::Keyboard{sf::Keyboard::Scan::E});
+  ctx.input.Bind(ZoomIn, Input::Gamepad{GamepadButton::R1});
+  ctx.input.Bind(ZoomOut, Input::Keyboard{sf::Keyboard::Scan::Q});
+  ctx.input.Bind(ZoomOut, Input::Gamepad{GamepadButton::L1});
+
+  ctx.input.Bind(PanLeft, Input::Keyboard{sf::Keyboard::Scan::Left});
+  ctx.input.Bind(PanLeft, Input::Keyboard{sf::Keyboard::Scan::A});
+  ctx.input.Bind(PanRight, Input::Keyboard{sf::Keyboard::Scan::Right});
+  ctx.input.Bind(PanRight, Input::Keyboard{sf::Keyboard::Scan::D});
+  ctx.input.Bind(PanUp, Input::Keyboard{sf::Keyboard::Scan::Up});
+  ctx.input.Bind(PanUp, Input::Keyboard{sf::Keyboard::Scan::W});
+  ctx.input.Bind(PanDown, Input::Keyboard{sf::Keyboard::Scan::Down});
+  ctx.input.Bind(PanDown, Input::Keyboard{sf::Keyboard::Scan::S});
+}
+
+void Game::Update() {
+  UpdateCamera();
+  hover = CellAt(ctx.cursor.GetPosition());
+  if (ctx.input.JustPressed(Select) && hover) {
+    MoveTo(*hover); // una casilla fuera de alcance no cambia nada
+  }
+  Advance(ctx.time.GetDeltaTime());
+  UpdateHover();
+}
+
+// La rueda y las acciones de zoom cambian la escala; las de desplazamiento mueven la vista sobre el tablero.
+void Game::UpdateCamera() {
+  const float wheel = ctx.input.WheelDelta();
+  int level = zoom;
+  level += (wheel > 0.f || ctx.input.JustPressed(ZoomIn)) ? 1 : 0;
+  level -= (wheel < 0.f || ctx.input.JustPressed(ZoomOut)) ? 1 : 0;
+  level = std::clamp(level, ZOOM_MIN, ZOOM_MAX);
+
+  // Mirar a la izquierda lleva el tablero hacia la derecha, y lo mismo en los otros sentidos.
+  sf::Vector2f direction;
+  direction.x += ctx.input.Pressed(PanLeft) ? 1.f : 0.f;
+  direction.x -= ctx.input.Pressed(PanRight) ? 1.f : 0.f;
+  direction.y += ctx.input.Pressed(PanUp) ? 1.f : 0.f;
+  direction.y -= ctx.input.Pressed(PanDown) ? 1.f : 0.f;
+
+  // Al cambiar de escala, el desplazamiento se escala con ella: lo que estaba en el centro sigue en el centro.
+  const sf::Vector2f kept = pan * (static_cast<float>(level) / static_cast<float>(zoom));
+  SetCamera(level, kept + direction * PAN_SPEED * ctx.time.GetDeltaTime());
+}
+
+// La escala se limita a ZOOM_MIN..ZOOM_MAX y el desplazamiento, a que el centro de la ventana no salga del tablero.
+void Game::SetCamera(int level, sf::Vector2f offset) {
+  zoom = std::clamp(level, ZOOM_MIN, ZOOM_MAX);
+  const sf::Vector2f limit = boardSize * static_cast<float>(zoom) / 2.f;
+  pan = {std::clamp(offset.x, -limit.x, limit.x), std::clamp(offset.y, -limit.y, limit.y)};
+}
+
+// Ruta más barata hasta la casilla bajo el cursor, si está al alcance, y su coste en el texto de arriba.
+void Game::UpdateHover() {
+  preview.clear();
+  std::string text;
+  if (hover && *hover != token.cell && !Moving()) {
+    const auto cost = reach.find(*hover);
+    if (cost == reach.end()) {
+      text = "Out of reach";
+    } else if (const auto path = WeightedSearch::FindPath(token.cell, *hover, Costs(), MOVE_BUDGET)) {
+      preview = path->cells;
+      text = "Cost " + std::to_string(cost->second) + " of " + std::to_string(MOVE_BUDGET);
+    }
+  }
+  status.setString(text);
+  status.setOrigin(status.getLocalBounds().getCenter());
+  status.setPosition({gConfig.windowSize.x / 2.f, TEXT_MARGIN});
+}
+
+void Game::UpdateReach() {
+  reach = WeightedSearch::Reachable(token.cell, MOVE_BUDGET, Costs());
+}
+
+// Entrar en una casilla cuesta lo que su terreno; no se entra en la roca, fuera del mapa ni salvando más de MAX_CLIMB niveles.
+std::optional<int> Game::StepCost(HexGrid::Hex from, HexGrid::Hex to) const {
+  const auto origin = cells.find(from);
+  const auto target = cells.find(to);
+  if (origin == cells.end() || target == cells.end() || target->second.terrain == Terrain::Rock) {
+    return std::nullopt;
+  }
+  if (std::abs(target->second.height - origin->second.height) > MAX_CLIMB) {
+    return std::nullopt;
+  }
+  return TERRAIN_COST[static_cast<std::size_t>(target->second.terrain)];
+}
+
+WeightedSearch::StepCost Game::Costs() const {
+  return [this](HexGrid::Hex from, HexGrid::Hex to) { return StepCost(from, to); };
+}
+
+bool Game::MoveTo(HexGrid::Hex target) {
+  if (Moving() || target == token.cell) {
+    return false; // una orden cada vez
+  }
+  const auto path = WeightedSearch::FindPath(token.cell, target, Costs(), MOVE_BUDGET);
+  if (!path) {
+    return false; // no existe, está bloqueada o cuesta más que el presupuesto
+  }
+  token.route.assign(path->cells.begin() + 1, path->cells.end()); // la primera es la casilla de salida
+  token.progress = 0.f;
+  return true;
+}
+
+// Cada casilla recorrida pasa a ser la de la ficha; al llegar, el alcance se mide desde la casilla nueva.
+void Game::Advance(float seconds) {
+  if (!Moving()) {
+    return;
+  }
+  token.progress += seconds * TOKEN_SPEED;
+  while (token.progress >= 1.f && Moving()) {
+    token.cell = token.route.front();
+    token.route.erase(token.route.begin());
+    token.progress -= 1.f;
+  }
+  if (!Moving()) {
+    token.progress = 0.f;
+    UpdateReach();
+  }
+}
+
+// Del tablero al diseño: escala entera alrededor del centro del tablero, más el desplazamiento.
+sf::Vector2f Game::ToDesign(sf::Vector2f board) const {
+  return gConfig.windowSize / 2.f + pan + (board - boardCenter) * static_cast<float>(zoom);
+}
+
+sf::Vector2f Game::ToBoard(sf::Vector2f design) const {
+  return (design - gConfig.windowSize / 2.f - pan) / static_cast<float>(zoom) + boardCenter;
+}
+
+sf::Vector2f Game::PointOf(HexGrid::Hex cell) const {
+  const auto found = cells.find(cell);
+  const float height = found != cells.end() ? static_cast<float>(found->second.height) : 0.f;
+  return ToDesign(projection.Project(Axial(cell), height));
+}
+
+// Se prueban las casillas de delante atrás: gana la primera cuya cara superior o cuya pared tapa el punto.
+std::optional<HexGrid::Hex> Game::CellAt(sf::Vector2f point) const {
+  const sf::Vector2f board = ToBoard(point);
+  for (const HexGrid::Hex cell : drawOrder | std::views::reverse) {
+    if (Covers(cell, board)) {
+      return cell;
+    }
+  }
+  return std::nullopt;
+}
+
+// El punto se lleva al mundo a ras de suelo y a la altura de la casilla: si ese tramo toca su hexágono, la casilla lo tapa.
+bool Game::Covers(HexGrid::Hex cell, sf::Vector2f board) const {
+  const float top = static_cast<float>(cells.at(cell).height);
+  const sf::Vector2f low = projection.Unproject(board, 0.f) - Axial(cell);
+  const sf::Vector2f high = projection.Unproject(board, top) - Axial(cell);
+
+  // Dentro de un hexágono, las tres diferencias entre sus ejes cúbicos valen entre -1 y 1: el tramo se recorta con cada una.
+  float from = 0.f;
+  float to = 1.f;
+  for (const sf::Vector2f axis : {sf::Vector2f(1.f, -1.f), sf::Vector2f(1.f, 2.f), sf::Vector2f(2.f, 1.f)}) {
+    const float start = low.dot(axis);
+    const float change = high.dot(axis) - start;
+    if (std::abs(change) < 1e-6f) {
+      if (std::abs(start) > 1.f) {
+        return false; // el tramo entero queda fuera por este lado
+      }
+      continue;
+    }
+    const float enter = (-1.f - start) / change;
+    const float leave = (1.f - start) / change;
+    from = std::max(from, std::min(enter, leave));
+    to = std::min(to, std::max(enter, leave));
+  }
+  return from <= to;
+}
+
+// La ficha va en línea recta de la cara superior de una casilla a la de la siguiente.
+sf::Vector2f Game::TokenPoint() const {
+  const sf::Vector2f from = PointOf(token.cell);
+  return Moving() ? Lerp(from, PointOf(token.route.front()), token.progress) : from;
+}
+
+// Tablero de atrás adelante, con la ficha entre las casillas que la tapan y las que no; encima, los textos.
+void Game::Render() const {
+  const HexGrid::Hex layer = Moving() && token.progress >= 0.5f ? token.route.front() : token.cell; // casilla con la que se ordena
+  for (const HexGrid::Hex cell : drawOrder) {
+    DrawCell(cell);
+    if (cell == layer) {
+      DrawToken(TokenPoint());
+    }
+  }
+  ctx.renderer.Draw(hint);
+  ctx.renderer.Draw(status);
+}
+
+void Game::DrawCell(HexGrid::Hex cell) const {
+  const Cell &data = cells.at(cell);
+  const float height = static_cast<float>(data.height);
+  const sf::Color color = TERRAIN_COLORS[static_cast<std::size_t>(data.terrain)];
+  const auto corner = [&](std::size_t index, float level) { return ToDesign(projection.Project(Axial(cell) + CORNERS[index], level)); };
+
+  if (data.height > 0) {
+    // La pared es el contorno del prisma: la mitad de arriba de la cara superior y la de abajo de la huella en el suelo.
+    const std::array<std::pair<std::size_t, float>, 8> outline = {
+        {{4, height}, {5, height}, {0, height}, {0, 0.f}, {1, 0.f}, {2, 0.f}, {3, 0.f}, {3, height}}};
+    sf::ConvexShape wall(outline.size());
+    for (std::size_t i = 0; i < outline.size(); ++i) {
+      wall.setPoint(i, corner(outline[i].first, outline[i].second));
+    }
+    wall.setFillColor(Shade(color, WALL_SHADE));
+    ctx.renderer.Draw(wall);
+  }
+
+  sf::ConvexShape top(CORNERS.size());
+  for (std::size_t i = 0; i < CORNERS.size(); ++i) {
+    top.setPoint(i, corner(i, height));
+  }
+  top.setFillColor(color);
+  top.setOutlineColor(hover == cell ? HOVER_OUTLINE : CELL_OUTLINE);
+  top.setOutlineThickness(hover == cell ? -2.f : -1.f); // hacia dentro: no invade las casillas vecinas
+  ctx.renderer.Draw(top);
+
+  // Sobre la cara: la ruta, en curso o hasta el cursor, y las casillas al alcance mientras la ficha espera.
+  const bool onRoute = std::ranges::find(preview, cell) != preview.end() || std::ranges::find(token.route, cell) != token.route.end();
+  if (onRoute || (!Moving() && cell != token.cell && reach.contains(cell))) {
+    top.setFillColor(onRoute ? ROUTE_TINT : REACH_TINT);
+    top.setOutlineThickness(0.f);
+    ctx.renderer.Draw(top);
+  }
+}
+
+void Game::DrawToken(sf::Vector2f point) const {
+  const float radius = TOKEN_RADIUS * static_cast<float>(zoom);
+  sf::CircleShape shape(radius);
+  shape.setOrigin(shape.getGeometricCenter());
+  shape.setPosition(point - sf::Vector2f(0.f, radius * 0.6f)); // apoyada en la casilla, no centrada en ella
+  shape.setFillColor(TOKEN_COLOR);
+  shape.setOutlineColor(TOKEN_OUTLINE);
+  shape.setOutlineThickness(-2.f);
+  ctx.renderer.Draw(shape);
+}

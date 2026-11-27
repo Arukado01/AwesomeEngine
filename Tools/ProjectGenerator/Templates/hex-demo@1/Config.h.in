@@ -1,0 +1,72 @@
+#pragma once
+
+#include "@ID@Capabilities.h"
+#include "Graphics/Projection/Axonometric2D.h"
+#include "Navigation/HexGrid.h"
+#include "Scene/Scene.h"
+
+#include <array>
+#include <string>
+#include <string_view>
+
+// Constantes de @ID@: el mapa, los costes, la cámara y los colores se ajustan aquí sin tocar la lógica de la escena.
+// Las capacidades activas se consultan en @ID@::Capabilities y se cambian en Games/Projects/@ID@.json.
+namespace @ID@ {
+  // --- Mapa: una cadena por fila; cada letra es un terreno y un espacio, una casilla que no existe ---
+  // '.' llano, 'f' bosque, 'm' pantano y '#' roca, que no se pisa.
+  const std::array<std::string_view, 7> MAP_TERRAIN = {
+      "..f...#..",
+      ".ff......",
+      "..f.m....",
+      "...m.m...",
+      " ..#.f...",
+      " ....ff..",
+      "  .....  ",
+  };
+  // Altura de cada casilla, de 0 a 2 niveles, con la misma forma que MAP_TERRAIN.
+  const std::array<std::string_view, 7> MAP_HEIGHT = {
+      "000000000",
+      "000000110",
+      "000000121",
+      "000000110",
+      " 00000000",
+      " 00000000",
+      "  00000  ",
+  };
+
+  // --- Reglas de movimiento: el juego pone los costes y el motor busca la ruta ---
+  const std::array<int, 3> TERRAIN_COST = {1, 2, 3}; // coste de entrar en llano, bosque y pantano
+  const int MOVE_BUDGET = 4; // coste máximo de una orden
+  const int MAX_CLIMB = 1; // niveles que se pueden subir o bajar de un paso
+
+  // --- Ficha que mueve el jugador ---
+  const HexGrid::Hex TOKEN_START{4, 1}; // casilla (q, r) en la que empieza: la quinta columna, entre los pantanos
+  const float TOKEN_SPEED = 6.f; // casillas por segundo
+  const float TOKEN_RADIUS = 8.f; // radio a escala 1, en píxeles
+  const sf::Color TOKEN_COLOR(226, 76, 54); // relleno de la ficha
+  const sf::Color TOKEN_OUTLINE(48, 14, 10); // borde de la ficha
+
+  // --- Proyección y cámara ---
+  // Origen, eje q, eje r y altura: hexágonos de 48 x 28 píxeles y 12 píxeles por nivel a escala 1.
+  const Axonometric2D::Basis BOARD_BASIS = {{0.f, 0.f}, {36.f, 14.f}, {0.f, 28.f}, {0.f, -12.f}};
+  const int ZOOM_MIN = 1; // escala entera más pequeña
+  const int ZOOM_MAX = 3; // escala entera más grande
+  const int ZOOM_START = 2; // escala al entrar en la escena
+  const float PAN_SPEED = 360.f; // desplazamiento del tablero, en píxeles por segundo
+
+  // --- Colores del tablero ---
+  // Tonos oscuros: el posproceso del motor (bloom) aclara lo que se dibuja.
+  const std::array<sf::Color, 4> TERRAIN_COLORS = {sf::Color(74, 112, 58), sf::Color(34, 78, 48), sf::Color(44, 84, 104),
+                                                   sf::Color(84, 84, 96)}; // llano, bosque, pantano y roca
+  const float WALL_SHADE = 0.55f; // cuánto se oscurece la pared de una casilla elevada
+  const sf::Color CELL_OUTLINE(16, 22, 18); // borde de cada casilla
+  const sf::Color HOVER_OUTLINE(255, 255, 255); // borde de la casilla bajo el cursor
+  const sf::Color REACH_TINT(255, 255, 255, 30); // casillas a las que la ficha puede ir
+  const sf::Color ROUTE_TINT(255, 206, 84, 120); // ruta hasta el cursor y ruta en curso
+
+  // --- Textos ---
+  const std::string HINT_TEXT = "Move: Click   Zoom: Wheel / Q / E   Pan: Arrows / WASD   Pause: Esc"; // recordatorio de controles
+  const unsigned HINT_TEXT_SIZE = 18; // tamaño de letra de la ayuda y del coste
+  const sf::Color HINT_COLOR(200, 200, 230); // color de los textos
+  const float TEXT_MARGIN = 30.f; // distancia de los textos al borde de la ventana
+} // namespace @ID@
