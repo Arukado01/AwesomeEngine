@@ -732,35 +732,39 @@ namespace AeCharacterLab {
     if (!rig.motion.empty()) {
       OrderedJson motion = OrderedJson::object();
       for (const auto &[action, moved] : rig.motion) {
-        OrderedJson item = OrderedJson::object();
-        OrderedJson advance = OrderedJson::object();
-        for (const CharacterView view : VIEWS) {
-          if (const auto &vector = moved.advance[static_cast<std::size_t>(view)]) {
-            advance[ViewText(view)] = OrderedJson::array({NumberJson((*vector)[0]), NumberJson((*vector)[1])});
-          }
-        }
-        if (!advance.empty()) {
-          item["advance"] = std::move(advance);
-        }
-        if (!moved.support.empty()) {
-          OrderedJson support = OrderedJson::array();
-          for (const CharacterSupport2D &entry : moved.support) {
-            OrderedJson one = OrderedJson::object();
-            one["socket"] = entry.socket;
-            one["from"] = entry.from;
-            one["to"] = entry.to;
-            support.push_back(std::move(one));
-          }
-          item["support"] = std::move(support);
-        }
-        if (moved.silhouette) {
-          item["silhouette"] = OrderedJson::array({NumberJson((*moved.silhouette)[0]), NumberJson((*moved.silhouette)[1])});
-        }
-        motion[action] = std::move(item);
+        motion[action] = MotionJson(moved);
       }
       json["motion"] = std::move(motion);
     }
     return json;
+  }
+
+  OrderedJson MotionJson(const CharacterMotion2D &moved) {
+    OrderedJson item = OrderedJson::object();
+    OrderedJson advance = OrderedJson::object();
+    for (const CharacterView view : VIEWS) {
+      if (const auto &vector = moved.advance[static_cast<std::size_t>(view)]) {
+        advance[ViewText(view)] = OrderedJson::array({NumberJson((*vector)[0]), NumberJson((*vector)[1])});
+      }
+    }
+    if (!advance.empty()) {
+      item["advance"] = std::move(advance);
+    }
+    if (!moved.support.empty()) {
+      OrderedJson support = OrderedJson::array();
+      for (const CharacterSupport2D &entry : moved.support) {
+        OrderedJson one = OrderedJson::object();
+        one["socket"] = entry.socket;
+        one["from"] = entry.from;
+        one["to"] = entry.to;
+        support.push_back(std::move(one));
+      }
+      item["support"] = std::move(support);
+    }
+    if (moved.silhouette) {
+      item["silhouette"] = OrderedJson::array({NumberJson((*moved.silhouette)[0]), NumberJson((*moved.silhouette)[1])});
+    }
+    return item;
   }
 
   std::string RigBytes(const RigDraft &rig) { return RigJson(rig).dump(2) + "\n"; }

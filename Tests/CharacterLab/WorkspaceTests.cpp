@@ -1046,6 +1046,128 @@ int main() {
         EXPECT_TRUE(published != nullptr && published->Identity() == "fixture-a@1.4.1" && clip != nullptr && clip->fps == 12.f && clip->frames == 8 && clip->marks.size() == 2);
         EXPECT_TRUE(bench->Rig() != nullptr && bench->Rig()->Rig().clips.empty() && bench->Rig()->Rig().frameSources.empty());
       }
+
+      // 8k. Plantillas de clip y biblioteca (5E.3, FAB-08): la caminata se guarda como plantilla de clip, una MINOR, y de ella deriva otra
+      // acción del rig. La Biblioteca la enseña por tipo y con búsqueda y la publica, con la plantilla de rig, en un paquete compartido, del
+      // que Gente, el otro juego de la raíz, copia la plantilla de clip a su catálogo.
+      const auto seen = [&](const char *probe) { return app.Probe().Find(probe).has_value(); };
+      EXPECT_TRUE(session.Click("characterlab.rig.tab.timeline"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.template.id") && session.Click("characterlab.rig.timeline.template.id"));
+      session.Type(L"andar.base");
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.template.save") && session.Click("characterlab.rig.timeline.template.save"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.template.plan"));
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.template.confirm") && session.Click("characterlab.rig.timeline.template.confirm"));
+      session.Frames(4);
+      {
+        const std::shared_ptr<const CharacterCatalog2D> saved = bench->Catalog().catalog;
+        const CharacterClipTemplate2D *base = saved != nullptr ? saved->FindClipTemplate("andar.base") : nullptr;
+        EXPECT_TRUE(saved != nullptr && saved->Identity() == "fixture-a@1.5.0" && base != nullptr && base->clip.frames == 8 && base->clip.fps == 12.f &&
+                    base->sockets.size() == 4 && base->clip.marks.size() == 2);
+      }
+      EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the clip template 'andar.base' in fixture-a@1.5.0 and Isla now uses it"}).empty());
+      // Derivarla: en Acciones, un nombre, la plantilla y «Derivar». Nace la acción con su clip, que cita la plantilla; deshacer se la lleva.
+      scrollRig(false);
+      EXPECT_TRUE(session.Click("characterlab.rig.tab.actions"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.action.name") && session.Click("characterlab.rig.action.name"));
+      session.Type(L"paseo");
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.action.template") && session.Click("characterlab.rig.action.template") &&
+                  session.Click("characterlab.rig.action.template.andar.base"));
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.action.derive") && session.Click("characterlab.rig.action.derive"));
+      session.Frames(2);
+      EXPECT_TRUE(rig.actions.contains("paseo") && rig.actions.at("paseo") == "paseo" && rig.clips.contains("paseo") && rig.clips.at("paseo").templateId == "andar.base" &&
+                  rig.clips.at("paseo").templateVersion == "fixture-a@1.5.0" && rig.clips.at("paseo").frames == 8 && rig.Pose("paseo", CharacterView::E) != nullptr &&
+                  rig.Pose("paseo", CharacterView::E)->size() == 8);
+      scrollRig(false); // las pestañas están arriba de la columna
+      EXPECT_TRUE(session.Click("characterlab.rig.tab.timeline"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.derived"));
+      scrollRig(false);
+      EXPECT_TRUE(session.Click("characterlab.rig.undo") && !rig.actions.contains("paseo") && !rig.clips.contains("paseo"));
+
+      // La Biblioteca: por tipo, las plantillas de animación; el sombrero del paquete común, que Isla ya importa; y, con búsqueda, las dos
+      // plantillas del proyecto, que se marcan para el paquete.
+      session.Run([&] { app.ShowPanel(AeCharacterLab::LIBRARY_PANEL); }, 4);
+      EXPECT_TRUE(seen("characterlab.library.packages") && seen("characterlab.library.count"));
+      EXPECT_TRUE(session.Click("characterlab.library.kind") && session.Click("characterlab.library.kind.clip"));
+      session.Frames(2);
+      EXPECT_TRUE(seen("characterlab.library.item.clip.own.andar.base") && !seen("characterlab.library.item.rig.own.humano.base"));
+      EXPECT_TRUE(session.Click("characterlab.library.kind") && session.Click("characterlab.library.kind.all"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##library-list", "characterlab.library.item.anatomy.fixture-common.hat01") && session.Click("characterlab.library.item.anatomy.fixture-common.hat01"));
+      session.Frames(2);
+      EXPECT_TRUE(seen("characterlab.library.detail") && seen("characterlab.library.preview") && seen("characterlab.library.imported") && !seen("characterlab.library.import"));
+      EXPECT_TRUE(session.Click("characterlab.library.search"));
+      session.Type(L"base");
+      session.Frames(2);
+      EXPECT_TRUE(seen("characterlab.library.item.clip.own.andar.base") && seen("characterlab.library.item.rig.own.humano.base") &&
+                  !seen("characterlab.library.item.anatomy.fixture-common.hat01"));
+      EXPECT_TRUE(session.Click("characterlab.library.item.clip.own.andar.base"));
+      session.Frames(2);
+      EXPECT_TRUE(seen("characterlab.library.detail") && seen("characterlab.library.preview") && session.Click("characterlab.library.pack"));
+      EXPECT_TRUE(session.Click("characterlab.library.item.rig.own.humano.base"));
+      session.Frames(2);
+      EXPECT_TRUE(seen("characterlab.library.detail") && seen("characterlab.library.preview") && session.Click("characterlab.library.pack"));
+      // Publicar el paquete: su ID, su carpeta, el resumen y confirmar. Nace en su carpeta y el catálogo de Isla no cambia.
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.package") && session.Click("characterlab.library.package"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.package.id") && session.Click("characterlab.library.package.id"));
+      session.Type(L"isla-kit");
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.package.owner") && session.Click("characterlab.library.package.owner"));
+      session.Type(L"IslaKit");
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.package.prepare") && session.Click("characterlab.library.package.prepare"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.package.plan"));
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.package.confirm") && session.Click("characterlab.library.package.confirm"));
+      session.Frames(4);
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.package.result"));
+      {
+        const AeCharacterLab::SharedPackage *kit = bench->Package("isla-kit");
+        EXPECT_TRUE(kit != nullptr && kit->reference.catalogVersion == "1.0.0" && kit->catalog != nullptr && kit->catalog->Shared() &&
+                    kit->catalog->FindClipTemplate("andar.base") != nullptr && kit->catalog->FindRigTemplate("humano.base") != nullptr &&
+                    fs::exists(root / "Content" / "Characters" / "IslaKit" / "1.0.0" / "catalog.json"));
+        EXPECT_TRUE(bench->Catalog().catalog != nullptr && bench->Catalog().catalog->Identity() == "fixture-a@1.5.0");
+      }
+      EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the shared package isla-kit@1.0.0 with 0 parts and 2 templates from Isla"}).empty());
+
+      // Gente la inserta: en su Biblioteca, la plantilla de clip del paquete, «Copiar al catálogo...», el resumen y publicar.
+      session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
+      EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Gente"));
+      session.Frames(2);
+      EXPECT_TRUE(bench->Selected() != nullptr && bench->Selected()->id == "Gente" && bench->Catalog().catalog != nullptr &&
+                  bench->Catalog().catalog->Identity() == "people@1.4.0");
+      session.Run([&] { app.ShowPanel(AeCharacterLab::LIBRARY_PANEL); }, 4);
+      EXPECT_TRUE(seen("characterlab.library.item.clip.isla-kit.andar.base") && session.Click("characterlab.library.item.clip.isla-kit.andar.base"));
+      session.Frames(2);
+      EXPECT_TRUE(seen("characterlab.library.detail") && seen("characterlab.library.preview") && session.Click("characterlab.library.copy"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.plan"));
+      EXPECT_TRUE(reveal("##library-detail", "characterlab.library.insert.confirm") && session.Click("characterlab.library.insert.confirm"));
+      session.Frames(4);
+      {
+        const std::shared_ptr<const CharacterCatalog2D> copied = bench->Catalog().catalog;
+        const CharacterClipTemplate2D *base = copied != nullptr ? copied->FindClipTemplate("andar.base") : nullptr;
+        EXPECT_TRUE(copied != nullptr && copied->Identity() == "people@1.5.0" && base != nullptr && base->clip.frames == 8 && base->sources.size() == 1 &&
+                    base->sources[0].path == "isla-kit@1.0.0/cliptemplates/andar.base.json");
+      }
+      EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab copied the template 'andar.base' of isla-kit@1.0.0 to people@1.5.0 and Gente now uses it"}).empty());
+      session.Run(
+          [] {
+            for (ImGuiWindow *candidate : GImGui->Windows) {
+              if (std::string_view(candidate->Name).find("##library-detail") != std::string_view::npos) {
+                ImGui::SetScrollY(candidate, 0.f);
+              }
+            }
+          },
+          3);
+      EXPECT_TRUE(seen("characterlab.library.present") && !seen("characterlab.library.copy"));
+      // Y de vuelta a Isla, para lo que sigue.
+      session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
+      EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Isla"));
+      session.Frames(2);
+      EXPECT_TRUE(bench->Selected() != nullptr && bench->Selected()->id == "Isla");
     }
   }
   // Y el dibujo de Isla, para lo que sigue.

@@ -637,7 +637,65 @@
   X(RIG_PIECE_TRACKS_TITLE, "Piezas en este cuadro")                                                              \
   X(RIG_PIECE_TRACKS_HINT, "El dibujo que usa cada pieza en el cuadro del escenario. Lo que se elige aquí se publica en la pieza junto con el rig, y sus uniones se validan con las poses nuevas.")\
   X(RIG_PIECE_TRACKS_NONE, "Ninguna pieza dibuja esta vista sobre el rig publicado.")                             \
-  X(RIG_PIECE_ALL, "En todos los cuadros")
+  X(RIG_PIECE_ALL, "En todos los cuadros")                                                                        \
+  X(STEP_DERIVE_CLIP, "Derivar plantilla de clip")                                                                \
+  X(RIG_CLIP_TEMPLATE_TITLE, "Plantilla de clip")                                                                 \
+  X(RIG_CLIP_TEMPLATE_HINT, "Guardar la acción como plantilla la publica en el catálogo con su clip, sus poses y su movimiento, para derivarla en otros rigs con la misma revisión, la misma escala y sus sockets. La acción no cambia, y la plantilla ya no se edita.")\
+  X(RIG_CLIP_TEMPLATE_SAVE, "Guardar como plantilla de clip...")                                                  \
+  X(RIG_CLIP_TEMPLATE_PLAN, "La acción %s se guardará como la plantilla de clip %s en %s@%s, una versión MINOR nueva desde %s.")\
+  X(RIG_CLIP_DERIVED, "Deriva de la plantilla %s, de %s.")                                                        \
+  X(RIG_CLIP_DERIVE_HINT, "Nace una acción con el nombre de arriba y un clip propio que cita la plantilla. Después se edita sin tocarla.")\
+  X(RIG_CLIP_DERIVE_PICK, "(plantilla de clip)")                                                                  \
+  X(RIG_CLIP_DERIVE_LINE, "%s: %d cuadros a %s FPS, %d sockets")                                                  \
+  X(RIG_CLIP_DERIVE, "Derivar")                                                                                   \
+  X(PANEL_LIBRARY, "Biblioteca")                                                                                  \
+  X(LIBRARY_HINT, "Los recursos del catálogo del proyecto y de los paquetes compartidos de la raíz.")             \
+  X(LIBRARY_PACKAGES, "Paquetes compartidos de la raíz: %s.")                                                     \
+  X(LIBRARY_PACKAGE_BROKEN, "El paquete %s no valida: %s")                                                        \
+  X(LIBRARY_SEARCH, "Buscar")                                                                                     \
+  X(LIBRARY_KIND, "Tipo")                                                                                         \
+  X(LIBRARY_ALL, "Todos")                                                                                         \
+  X(LIBRARY_KIND_ANATOMY, "Piezas anatómicas")                                                                    \
+  X(LIBRARY_KIND_CLOTHING, "Ropa y armaduras")                                                                    \
+  X(LIBRARY_KIND_WEAPON, "Armas")                                                                                 \
+  X(LIBRARY_KIND_ACCESSORY, "Accesorios")                                                                         \
+  X(LIBRARY_KIND_RIG, "Esqueletos")                                                                               \
+  X(LIBRARY_KIND_CLIP, "Plantillas de animación")                                                                 \
+  X(LIBRARY_KIND_PALETTE, "Paletas")                                                                              \
+  X(LIBRARY_KIND_FAMILY, "Familias anatómicas")                                                                   \
+  X(LIBRARY_KIND_PERSPECTIVE, "Perfiles de perspectiva")                                                          \
+  X(LIBRARY_OWN, "del proyecto")                                                                                  \
+  X(LIBRARY_NONE, "Nada coincide con la búsqueda.")                                                               \
+  X(LIBRARY_COUNT, "%d recursos.")                                                                                \
+  X(LIBRARY_DETAIL_PART, "Pieza del slot %s: %d fragmentos y %d dibujos.")                                        \
+  X(LIBRARY_DETAIL_RIG, "Esqueleto de revisión %d y escala %d: lienzo de %d × %d, %d sockets, proyección %s.")    \
+  X(LIBRARY_DETAIL_CLIP, "Movimiento de %d cuadros a %s FPS para rigs de revisión %d y escala %d: %d sockets, %d vistas.")\
+  X(LIBRARY_DETAIL_PALETTE, "Paleta del proyecto: %d colores.")                                                   \
+  X(LIBRARY_DETAIL_FAMILY, "Familia anatómica de las definiciones: %s.")                                          \
+  X(LIBRARY_DETAIL_PERSPECTIVE, "Perfil de perspectiva de los rigs: %s.")                                         \
+  X(LIBRARY_COPY, "Copiar al catálogo...")                                                                        \
+  X(LIBRARY_COPY_PLAN, "La plantilla %s de %s se copiará a %s@%s, una versión MINOR nueva desde %s, con su procedencia.")\
+  X(LIBRARY_ALIAS, "Alias")                                                                                       \
+  X(LIBRARY_IMPORT, "Importar la pieza...")                                                                       \
+  X(LIBRARY_IMPORT_PLAN, "La pieza %s de %s quedará disponible como %s en %s@%s, una versión MINOR nueva desde %s. Después se admite en los slots, en el panel Personaje.")\
+  X(LIBRARY_PACKAGE_TITLE, "Publicar un paquete compartido")                                                      \
+  X(LIBRARY_PACKAGE_HINT, "Un paquete compartido lleva piezas y plantillas de este proyecto a los demás de la raíz. Nace en su propia carpeta de Content/Characters y no cambia este juego. Marca lo que lleva con su casilla.")\
+  X(LIBRARY_PACKAGE_ID, "ID del paquete")                                                                         \
+  X(LIBRARY_PACKAGE_OWNER, "Carpeta")                                                                             \
+  X(LIBRARY_PACKAGE_PICKED, "Marcados: %d piezas y %d plantillas.")                                               \
+  X(LIBRARY_PACKAGE_PREPARE, "Preparar el paquete...")                                                            \
+  X(LIBRARY_PACKAGE_PLAN, "Nacerá %s@%s en Content/Characters/%s, con %d piezas, %d plantillas y %d archivos.")   \
+  X(LIBRARY_PACKAGE_DONE, "Paquete %s@%s publicado.")                                                             \
+  X(LIBRARY_IN_PACKAGE, "Al paquete")                                                                             \
+  X(LIBRARY_ITEM_LINE, "%s · %s · %s")                                                                            \
+  X(LIBRARY_PICK, "Elige un recurso de la lista para ver qué es y cómo se inserta.")                              \
+  X(LIBRARY_IN_CATALOG, "El catálogo del proyecto ya publica una plantilla con este ID.")                         \
+  X(LIBRARY_IMPORTED_AS, "El proyecto ya la importa: está disponible como %s.")                                   \
+  X(LIBRARY_COPY_PALETTE, "Copiar la paleta al proyecto")                                                         \
+  X(LIBRARY_PALETTE_COPIED, "Paleta %s copiada de %s.")                                                           \
+  X(LIBRARY_UPDATE_HINT, "El proyecto importa %s@%s con el alias %s y el paquete va por la versión %s. Para tomar algo más de él, primero se actualiza la importación.")\
+  X(LIBRARY_UPDATE, "Actualizar la importación...")                                                               \
+  X(LIBRARY_UPDATE_PLAN, "La importación %s pasará a %s en %s@%s, una versión MINOR nueva desde %s. La anterior sigue legible con la versión del paquete que declara.")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

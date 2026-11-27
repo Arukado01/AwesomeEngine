@@ -146,6 +146,9 @@ namespace AeCharacterLab {
     newMark_.clear();
     reviewDefinition_.clear();
     reviewFile_.clear();
+    clipTemplate_.plan.reset();
+    clipTemplate_.problems.clear();
+    deriveTemplate_.clear();
     if (document == nullptr) {
       return;
     }
@@ -182,6 +185,7 @@ namespace AeCharacterLab {
       plan_.reset();
       template_.plan.reset();
       apply_.plan.reset();
+      clipTemplate_.plan.reset();
     }
     if (bench.RigSerial() != shownSerial_) {
       shownSerial_ = bench.RigSerial();
@@ -711,6 +715,39 @@ namespace AeCharacterLab {
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.rig.action.add");
+    // O una acción que deriva de una plantilla de clip del catálogo (5E.3, 04 §13.2): nace con su clip, sus poses y su movimiento.
+    if (!catalog_->ClipTemplates().empty()) {
+      ImGui::SetNextItemWidth(180.f * context.scale);
+      if (ImGui::BeginCombo("##rig-clip-template", deriveTemplate_.empty() ? Strings::RIG_CLIP_DERIVE_PICK : deriveTemplate_.c_str())) {
+        for (const CharacterClipTemplate2D &source : catalog_->ClipTemplates()) {
+          char fps[32];
+          std::snprintf(fps, sizeof(fps), "%.4g", static_cast<double>(source.clip.fps));
+          std::snprintf(line, sizeof(line), Strings::RIG_CLIP_DERIVE_LINE, source.clip.id.c_str(), source.clip.frames, fps, static_cast<int>(source.sockets.size()));
+          if (ImGui::Selectable(line, source.clip.id == deriveTemplate_)) {
+            deriveTemplate_ = source.clip.id;
+          }
+          context.probe.MarkLastItem("characterlab.rig.action.template." + source.clip.id);
+        }
+        ImGui::EndCombo();
+      }
+      context.probe.MarkLastItem("characterlab.rig.action.template");
+      ImGui::SameLine();
+      ImGui::BeginDisabled(newAction_.empty() || deriveTemplate_.empty());
+      if (ImGui::Button(Strings::RIG_CLIP_DERIVE)) {
+        problem_.clear();
+        // Su clip se llama como la acción; si ese ID ya es de otro clip del catálogo, lleva además el del rig.
+        const std::string clipId = bench.Clip(newAction_) == nullptr ? newAction_ : newAction_ + "." + rig.id;
+        if (bench.DeriveClip(deriveTemplate_, newAction_, clipId, problem_)) {
+          action_ = newAction_;
+          frame_ = 0;
+          newAction_.clear();
+          deriveTemplate_.clear();
+        }
+      }
+      ImGui::EndDisabled();
+      context.probe.MarkLastItem("characterlab.rig.action.derive");
+      AeEditor::Widgets::Hint(Strings::RIG_CLIP_DERIVE_HINT);
+    }
     if (action_.empty()) {
       return;
     }

@@ -1,4 +1,5 @@
 #include "CharacterLab/Workbench.h"
+#include "CharacterLab/ClipTemplate.h"
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportFile.h"
 #include "CharacterLab/PartCard.h"
@@ -127,6 +128,9 @@ namespace AeCharacterLab {
       imports_.clear();
       rigDrafts_.clear();
       projects_.clear();
+      packages_.clear();
+      packagesFor_.reset();
+      packagesRead_ = false;
       viewRevision_ = -1;
     }
     if (root_.empty() || revision == viewRevision_) {
@@ -1429,8 +1433,23 @@ namespace AeCharacterLab {
 
   PublishResult Workbench::PublishTemplate(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook) {
     PublishResult result;
-    if (Selected() == nullptr || (plan.rigTemplate.empty() && plan.appliedTemplate.empty())) {
-      result.message = "prepare the publication of a rig template first";
+    // Qué se publica, para decirlo en la Consola.
+    std::string what;
+    if (!plan.rigTemplate.empty()) {
+      what = "the rig template '" + plan.rigTemplate + "'";
+    } else if (!plan.appliedTemplate.empty()) {
+      what = "the rig template '" + plan.appliedTemplate + "'";
+    } else if (!plan.clipTemplate.empty()) {
+      what = "the clip template '" + plan.clipTemplate + "'";
+    } else if (!plan.copiedTemplate.empty()) {
+      what = "the template '" + plan.copiedTemplate + "' of " + plan.package;
+    } else if (!plan.imported.empty()) {
+      what = "the part '" + plan.imported + "' of " + plan.package;
+    } else if (!plan.movedImport.empty()) {
+      what = "the import '" + plan.movedImport + "' with " + plan.package;
+    }
+    if (Selected() == nullptr || what.empty()) {
+      result.message = "prepare the publication of a template first";
       return result;
     }
     if (plan.project != selected_) {
@@ -1440,12 +1459,129 @@ namespace AeCharacterLab {
     result = Publish(root_, generator, plan, hook);
     const std::string where = plan.to.catalogId + "@" + plan.to.catalogVersion;
     if (!result.ok) {
-      Say(true, "CharacterLab could not publish the rig template '" + (plan.rigTemplate.empty() ? plan.appliedTemplate : plan.rigTemplate) + "': " + result.message);
-    } else if (!plan.rigTemplate.empty()) {
-      Say(false, "CharacterLab published the rig template '" + plan.rigTemplate + "' in " + where + " and " + selected_ + " now uses it");
-    } else {
+      Say(true, "CharacterLab could not publish " + what + ": " + result.message);
+    } else if (!plan.appliedTemplate.empty()) {
       Say(false, "CharacterLab applied the rig template '" + plan.appliedTemplate + "' to the definition '" + plan.definition + "' as the rig '" + plan.appliedRig + "' in " +
                      where + " and " + selected_ + " now uses it");
+    } else if (!plan.copiedTemplate.empty()) {
+      Say(false, "CharacterLab copied " + what + " to " + where + " and " + selected_ + " now uses it");
+    } else if (!plan.imported.empty()) {
+      Say(false, "CharacterLab imported " + what + " in " + where + " and " + selected_ + " now uses it");
+    } else if (!plan.movedImport.empty()) {
+      Say(false, "CharacterLab updated " + what + " in " + where + " and " + selected_ + " now uses it");
+    } else {
+      Say(false, "CharacterLab published " + what + " in " + where + " and " + selected_ + " now uses it");
+    }
+    return result;
+  }
+
+  std::optional<PublishPlan> Workbench::PlanClipTemplatePublish(std::string_view action, std::string_view templateId, std::vector<std::string> &problems,
+                                                                const std::vector<CharacterSource2D> &sources) const {
+    // El clip vigente de la acción: el que edita el borrador o, si no lo ha tocado, el del catálogo.
+    const CharacterClip2D *clip = nullptr;
+    if (rig_) {
+      if (const auto used = rig_->Rig().actions.find(std::string(action)); used != rig_->Rig().actions.end()) {
+        clip = Clip(used->second);
+      }
+    }
+    if (Selected() == nullptr || clip == nullptr) {
+      problems.push_back("open a rig and choose one of its actions first");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanClipTemplatePublish(root_, selected_, loadedRef_, rig_->Rig(), *clip, action, templateId, problems, sources);
+  }
+
+  bool Workbench::DeriveClip(std::string_view templateId, std::string_view action, std::string_view clipId, std::string &problem) {
+    if (Selected() == nullptr || !catalog_.catalog || !rig_) {
+      problem = "open a rig first";
+      return false;
+    }
+    const CharacterClipTemplate2D *source = catalog_.catalog->FindClipTemplate(templateId);
+    if (source == nullptr) {
+      problem = "the catalog " + catalog_.catalog->Identity() + " publishes no clip template '" + std::string(templateId) + "'";
+      return false;
+    }
+    if (!CharacterIds::IsLocal(action) || !CharacterIds::IsLocal(clipId)) {
+      problem = "choose the action and the ID of its clip: lowercase ASCII letters, digits, '.', '_' or '-', starting with a letter";
+      return false;
+    }
+    if (Clip(clipId) != nullptr) {
+      problem = "the catalog already has a clip '" + std::string(clipId) + "': give the derived clip another ID";
+      return false;
+    }
+    if (!AeCharacterLab::DeriveClip(*rig_, *source, catalog_.catalog->Identity(), action, clipId, problem)) {
+      return false;
+    }
+    Say(false, "CharacterLab derived the action '" + std::string(action) + "' of the rig '" + rig_->Rig().id + "' from the clip template '" + std::string(templateId) + "'");
+    return true;
+  }
+
+  const std::vector<SharedPackage> &Workbench::Packages() {
+    if (!packagesRead_ || packagesFor_ != catalog_.catalog) {
+      packages_ = root_.empty() ? std::vector<SharedPackage>{} : SharedPackages(root_);
+      packagesFor_ = catalog_.catalog;
+      packagesRead_ = true;
+    }
+    return packages_;
+  }
+
+  const SharedPackage *Workbench::Package(std::string_view catalogId) {
+    const std::vector<SharedPackage> &packages = Packages();
+    const auto found = std::ranges::find_if(packages, [&](const SharedPackage &package) { return package.reference.catalogId == catalogId; });
+    return found != packages.end() ? &*found : nullptr;
+  }
+
+  std::optional<PublishPlan> Workbench::PlanTemplateCopy(std::string_view package, TemplateKind kind, std::string_view templateId, std::vector<std::string> &problems) {
+    const SharedPackage *found = Selected() != nullptr ? Package(package) : nullptr;
+    if (found == nullptr) {
+      problems.push_back("the root has no shared package '" + std::string(package) + "'");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanTemplateCopy(root_, selected_, loadedRef_, found->reference, kind, templateId, problems);
+  }
+
+  std::optional<PublishPlan> Workbench::PlanPartImport(std::string_view package, std::string_view alias, std::string_view part, std::vector<std::string> &problems) {
+    const SharedPackage *found = Selected() != nullptr ? Package(package) : nullptr;
+    if (found == nullptr) {
+      problems.push_back("the root has no shared package '" + std::string(package) + "'");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanPartImport(root_, selected_, loadedRef_, found->reference, alias, part, problems);
+  }
+
+  std::optional<PublishPlan> Workbench::PlanImportUpdate(std::string_view package, std::vector<std::string> &problems) {
+    const SharedPackage *found = Selected() != nullptr ? Package(package) : nullptr;
+    if (found == nullptr) {
+      problems.push_back("the root has no shared package '" + std::string(package) + "'");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanImportUpdate(root_, selected_, loadedRef_, found->reference, problems);
+  }
+
+  std::optional<PackagePlan> Workbench::PlanPackage(std::string_view packageId, std::string_view owner, const std::vector<std::string> &parts,
+                                                    const std::vector<std::string> &rigTemplates, const std::vector<std::string> &clipTemplates,
+                                                    std::vector<std::string> &problems) const {
+    if (Selected() == nullptr) {
+      problems.push_back("choose a project first");
+      return std::nullopt;
+    }
+    return AeCharacterLab::PlanPackage(root_, selected_, loadedRef_, packageId, owner, parts, rigTemplates, clipTemplates, problems);
+  }
+
+  PublishResult Workbench::PublishPackage(const PackagePlan &plan) {
+    PublishResult result;
+    if (Selected() == nullptr || plan.project != selected_) {
+      result.message = "prepare the package for the chosen project first";
+      return result;
+    }
+    result = AeCharacterLab::PublishPackage(root_, plan);
+    packagesRead_ = false; // la raíz tiene otro paquete, o una versión nueva de uno
+    const std::string where = plan.to.catalogId + "@" + plan.to.catalogVersion;
+    if (result.ok) {
+      Say(false, "CharacterLab published the shared package " + where + " with " + std::to_string(plan.parts.size()) + " parts and " +
+                     std::to_string(plan.rigTemplates.size() + plan.clipTemplates.size()) + " templates from " + selected_);
+    } else {
+      Say(true, "CharacterLab could not publish the shared package " + where + ": " + result.message);
     }
     return result;
   }

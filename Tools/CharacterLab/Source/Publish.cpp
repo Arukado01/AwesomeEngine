@@ -1,4 +1,5 @@
 #include "CharacterLab/Publish.h"
+#include "CharacterLab/ClipTemplate.h"
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/RigFile.h"
 
@@ -14,6 +15,8 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cmath>
 #include <exception>
 #include <map>
@@ -331,6 +334,27 @@ namespace AeCharacterLab {
       return any ? Presence::Same : Presence::Absent;
     }
 
+    // Una lista del manifiesto que aún no existe nace detrás de la que le corresponde: el archivo se sigue leyendo en su orden de siempre.
+    void EnsureList(OrderedJson &manifest, const std::string &list, const char *after) {
+      if (manifest.contains(list) && manifest[list].is_array()) {
+        return;
+      }
+      OrderedJson ordered = OrderedJson::object();
+      for (const auto &item : manifest.items()) {
+        if (item.key() == list) {
+          continue;
+        }
+        ordered[item.key()] = item.value();
+        if (item.key() == after) {
+          ordered[list] = OrderedJson::array();
+        }
+      }
+      if (!ordered.contains(list)) {
+        ordered[list] = OrderedJson::array();
+      }
+      manifest = std::move(ordered);
+    }
+
     // Lo que depende de la versión elegida: su referencia, la clave del atlas, el manifiesto, la migración y las listas de archivos.
     void Shape(PublishPlan &plan, const std::string &version, const OrderedJson &base, const std::string &manifestName,
                const std::vector<std::string> &characterFiles, const std::vector<std::string> &textureFiles) {
@@ -394,6 +418,14 @@ namespace AeCharacterLab {
           manifest = std::move(ordered);
         }
         manifest["rigTemplates"].push_back(plan.templateFile);
+      }
+      // Lo que llega con la biblioteca (5E.3): una plantilla de clip, o de rig, en su lista, y las importaciones tal como quedan.
+      for (const ManifestEntry &entry : plan.listed) {
+        EnsureList(manifest, entry.list, entry.list == "clipTemplates" ? "clips2d" : "rigs2d");
+        manifest[entry.list].push_back(entry.file);
+      }
+      if (!plan.imports.empty()) {
+        manifest["imports"] = OrderedJson::parse(plan.imports, nullptr, false);
       }
       manifest["migrations"] = OrderedJson::array({MigrationFile(plan.from.catalogVersion, version)});
       plan.manifestBytes = manifest.dump(2) + "\n";
@@ -1414,6 +1446,306 @@ namespace AeCharacterLab {
       plan.patch = false;
       return Checked(root, project, Finish(content, std::move(plan), *base, {file}, {}, problems), "with the template applied", problems);
     }
+
+    // Un archivo que la versión gana, citado en una lista del manifiesto; false si ya hay otro con esa ruta.
+    bool Listed(const fs::path &content, PublishPlan &plan, const char *list, const std::string &path, std::string bytes, std::vector<std::string> &problems) {
+      if (fs::exists(Under(content, VersionFolder("Characters", plan.owner, plan.from.catalogVersion) + "/" + path))) {
+        problems.push_back(path + ": the catalog " + Identity(plan.from) + " already has this file");
+        return false;
+      }
+      CatalogFile file;
+      file.path = path;
+      file.bytes = std::move(bytes);
+      plan.files.push_back(std::move(file));
+      ManifestEntry entry;
+      entry.list = list;
+      entry.file = path;
+      plan.listed.push_back(std::move(entry));
+      return true;
+    }
+
+    std::optional<PublishPlan> PlanClipTemplate(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
+                                                const CharacterClip2D &clip, std::string_view action, std::string_view templateId,
+                                                const std::vector<CharacterSource2D> &sources, std::vector<std::string> &problems) {
+      PublishPlan plan;
+      plan.clipTemplate = templateId;
+      std::string problem;
+      if (!CharacterIds::IsLocal(templateId)) {
+        problems.push_back("a clip template ID uses lowercase ASCII letters, digits, '.', '_' or '-', starts with a letter and has at most 64 characters");
+        return std::nullopt;
+      }
+      if (!ValidRigFileName(templateId, problem)) {
+        problems.push_back(problem); // un nombre que Windows reserva no puede ser el de su archivo
+        return std::nullopt;
+      }
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      // Como la de rig (04 §13.2): una plantilla publicada no se sustituye; otra plantilla lleva otro ID.
+      if (base->current->FindClipTemplate(templateId) != nullptr) {
+        problems.push_back("the catalog " + Identity(from) + " already publishes the clip template '" + std::string(templateId) +
+                           "'; a published template does not change: give this one another ID");
+        return std::nullopt;
+      }
+      std::optional<std::string> bytes = ClipTemplateBytes(rig, clip, action, templateId, sources, problem);
+      if (!bytes) {
+        problems.push_back(problem);
+        return std::nullopt;
+      }
+      const fs::path content = root / "Content";
+      if (!Listed(content, plan, "clipTemplates", "cliptemplates/" + std::string(templateId) + ".json", std::move(*bytes), problems)) {
+        return std::nullopt;
+      }
+      plan.patch = false;
+      return Checked(root, project, Finish(content, std::move(plan), *base, {}, {}, problems), "with the clip template", problems);
+    }
+
+    // Un paquete compartido, cargado: tiene que validar y ser compartido.
+    std::shared_ptr<const CharacterCatalog2D> LoadPackage(const fs::path &content, const AeProject::CharacterCatalogRef &package, std::vector<std::string> &problems) {
+      CharacterProblems loading;
+      std::shared_ptr<const CharacterCatalog2D> loaded = CharacterCatalog2D::Load(content, Engine(package), loading);
+      if (!loaded) {
+        problems.push_back("the package " + Identity(package) + " does not validate: " + Describe(loading));
+        return nullptr;
+      }
+      if (!loaded->Shared()) {
+        problems.push_back(Identity(package) + " is the catalog of a game, not a shared package");
+        return nullptr;
+      }
+      return loaded;
+    }
+
+    std::optional<PublishPlan> PlanCopy(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                        const AeProject::CharacterCatalogRef &package, TemplateKind kind, std::string_view templateId, std::vector<std::string> &problems) {
+      PublishPlan plan;
+      plan.copiedTemplate = templateId;
+      plan.package = Identity(package);
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      const fs::path content = root / "Content";
+      const bool rig = kind == TemplateKind::Rig;
+      const char *list = rig ? "rigTemplates" : "clipTemplates";
+      const char *what = rig ? "rig" : "clip";
+      if (!LoadPackage(content, package, problems)) {
+        return std::nullopt;
+      }
+      if (rig ? base->current->FindRigTemplate(templateId) != nullptr : base->current->FindClipTemplate(templateId) != nullptr) {
+        problems.push_back("the catalog " + Identity(from) + " already publishes the " + what + " template '" + std::string(templateId) + "'");
+        return std::nullopt;
+      }
+      // Su archivo en el paquete: el de su lista que declara ese ID.
+      const std::optional<std::string> manifestBytes = AeProject::Files::Read(Under(content, package.manifest));
+      const OrderedJson manifest = manifestBytes ? OrderedJson::parse(*manifestBytes, nullptr, false) : OrderedJson();
+      const std::string folder = package.manifest.substr(0, package.manifest.rfind('/') + 1);
+      std::string file;
+      std::string bytes;
+      OrderedJson record;
+      for (const std::string &entry : ListOf(manifest, list)) {
+        const std::optional<std::string> read = AeProject::Files::Read(Under(content, folder + entry));
+        OrderedJson json = read ? OrderedJson::parse(*read, nullptr, false) : OrderedJson();
+        if (json.is_object() && Text(json, "templateId") == templateId) {
+          file = entry;
+          bytes = *read;
+          record = std::move(json);
+          break;
+        }
+      }
+      if (file.empty()) {
+        problems.push_back("the package " + Identity(package) + " publishes no " + what + " template '" + std::string(templateId) + "'");
+        return std::nullopt;
+      }
+      // La copia dice de dónde sale (04 §14.2): el archivo del paquete, con su huella, detrás de los orígenes que ya traía.
+      if (!record.contains("sources") || !record["sources"].is_array()) {
+        record["sources"] = OrderedJson::array();
+      }
+      OrderedJson source = OrderedJson::object();
+      source["path"] = Identity(package) + "/" + file;
+      source["sha256"] = Sha256Hex(bytes);
+      record["sources"].push_back(std::move(source));
+      if (!Listed(content, plan, list, std::string(rig ? "templates/" : "cliptemplates/") + std::string(templateId) + ".json", record.dump(2) + "\n", problems)) {
+        return std::nullopt;
+      }
+      // Una plantilla de rig nombra el clip de cada acción: los que el catálogo no tiene llegan con ella, tal como los publica el paquete.
+      if (rig && record.contains("actions") && record["actions"].is_object()) {
+        for (const auto &action : record["actions"].items()) {
+          const std::string clip = action.value().is_string() ? action.value().get<std::string>() : std::string();
+          const std::string path = "clips/" + clip + ".json";
+          if (clip.empty() || base->current->FindClip(clip) != nullptr || std::ranges::find(plan.newClips, path) != plan.newClips.end()) {
+            continue;
+          }
+          std::optional<std::string> found;
+          for (const std::string &entry : ListOf(manifest, "clips2d")) {
+            const std::optional<std::string> read = AeProject::Files::Read(Under(content, folder + entry));
+            const OrderedJson json = read ? OrderedJson::parse(*read, nullptr, false) : OrderedJson();
+            if (json.is_object() && Text(json, "clipId") == clip) {
+              found = read;
+              break;
+            }
+          }
+          if (!found) {
+            continue; // el paquete no lo trae: la validación de abajo dice qué clip falta
+          }
+          if (fs::exists(Under(content, VersionFolder("Characters", plan.owner, plan.from.catalogVersion) + "/" + path))) {
+            problems.push_back(path + ": the catalog " + Identity(plan.from) + " already has this file for another clip");
+            return std::nullopt;
+          }
+          CatalogFile file;
+          file.path = path;
+          file.bytes = std::move(*found);
+          plan.files.push_back(std::move(file));
+          plan.newClips.push_back(path);
+          plan.notes.push_back("clip " + clip + ": comes with the template");
+        }
+      }
+      plan.patch = false;
+      return Checked(root, project, Finish(content, std::move(plan), *base, {}, {}, problems), "with the copied template", problems);
+    }
+
+    std::optional<PublishPlan> PlanImport(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                          const AeProject::CharacterCatalogRef &package, std::string_view alias, std::string_view part, std::vector<std::string> &problems) {
+      PublishPlan plan;
+      plan.package = Identity(package);
+      if (!CharacterIds::IsLocal(alias) || !CharacterIds::IsLocal(part)) {
+        problems.push_back("choose a part of the package and the alias it is imported with: lowercase ASCII letters, digits, '.', '_' or '-'");
+        return std::nullopt;
+      }
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      const fs::path content = root / "Content";
+      const std::shared_ptr<const CharacterCatalog2D> loaded = LoadPackage(content, package, problems);
+      if (!loaded) {
+        return std::nullopt;
+      }
+      if (loaded->Model().FindPart(part) == nullptr || loaded->FindArt(part) == nullptr) {
+        problems.push_back("the package " + Identity(package) + " has no part '" + std::string(part) + "'");
+        return std::nullopt;
+      }
+      // La importación de ese paquete: se amplía con la pieza, o nace con su alias. Un alias es de un solo paquete.
+      OrderedJson imports = base->manifest.contains("imports") && base->manifest["imports"].is_array() ? base->manifest["imports"] : OrderedJson::array();
+      OrderedJson *declared = nullptr;
+      for (OrderedJson &item : imports) {
+        if (Text(item, "catalogId") == package.catalogId) {
+          declared = &item;
+        } else if (Text(item, "alias") == alias) {
+          problems.push_back("the alias '" + std::string(alias) + "' already imports " + Text(item, "catalogId") + "@" + Text(item, "catalogVersion"));
+          return std::nullopt;
+        }
+      }
+      if (declared != nullptr) {
+        if (Text(*declared, "catalogVersion") != package.catalogVersion) {
+          problems.push_back("the catalog " + Identity(from) + " already imports " + package.catalogId + "@" + Text(*declared, "catalogVersion") +
+                             "; update that import to " + package.catalogVersion + " first");
+          return std::nullopt;
+        }
+        if (Text(*declared, "alias") != alias) {
+          problems.push_back("the catalog " + Identity(from) + " already imports " + Identity(package) + " with the alias '" + Text(*declared, "alias") + "'");
+          return std::nullopt;
+        }
+        const std::vector<std::string> exports = ListOf(*declared, "exports");
+        if (std::ranges::find(exports, std::string(part)) != exports.end()) {
+          problems.push_back("the catalog " + Identity(from) + " already imports '" + std::string(alias) + ":" + std::string(part) + "'");
+          return std::nullopt;
+        }
+        (*declared)["exports"].push_back(std::string(part));
+      } else {
+        OrderedJson item = OrderedJson::object();
+        item["alias"] = std::string(alias);
+        item["catalogId"] = package.catalogId;
+        item["catalogVersion"] = package.catalogVersion;
+        item["manifest"] = package.manifest;
+        item["exports"] = OrderedJson::array({std::string(part)});
+        imports.push_back(std::move(item));
+      }
+      plan.imports = imports.dump();
+      plan.imported = std::string(alias) + ":" + std::string(part);
+      plan.patch = false;
+      return Checked(root, project, Finish(content, std::move(plan), *base, {}, {}, problems), "with the imported part", problems);
+    }
+
+    std::optional<PublishPlan> PlanUpdate(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                          const AeProject::CharacterCatalogRef &package, std::vector<std::string> &problems) {
+      PublishPlan plan;
+      plan.package = Identity(package);
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      const fs::path content = root / "Content";
+      const std::shared_ptr<const CharacterCatalog2D> loaded = LoadPackage(content, package, problems);
+      if (!loaded) {
+        return std::nullopt;
+      }
+      OrderedJson imports = base->manifest.contains("imports") && base->manifest["imports"].is_array() ? base->manifest["imports"] : OrderedJson::array();
+      const auto declared = std::ranges::find_if(imports, [&](const OrderedJson &item) { return Text(item, "catalogId") == package.catalogId; });
+      if (declared == imports.end()) {
+        problems.push_back("the catalog " + Identity(from) + " does not import " + package.catalogId);
+        return std::nullopt;
+      }
+      if (Text(*declared, "catalogVersion") == package.catalogVersion) {
+        problems.push_back("the catalog " + Identity(from) + " already imports " + Identity(package));
+        return std::nullopt;
+      }
+      // Una dependencia ausente bloquea al consumidor (04 §14.2): lo que toma del paquete tiene que seguir en esa versión.
+      const std::string alias = Text(*declared, "alias");
+      const std::size_t before = problems.size();
+      for (const std::string &part : ListOf(*declared, "exports")) {
+        if (loaded->Model().FindPart(part) == nullptr) {
+          problems.push_back("the package " + Identity(package) + " no longer has the part '" + part + "', which the catalog imports as '" + alias + ":" + part + "'");
+        }
+      }
+      if (problems.size() != before) {
+        return std::nullopt;
+      }
+      (*declared)["catalogVersion"] = package.catalogVersion;
+      (*declared)["manifest"] = package.manifest;
+      plan.imports = imports.dump();
+      plan.movedImport = alias;
+      plan.patch = false;
+      return Checked(root, project, Finish(content, std::move(plan), *base, {}, {}, problems), "with the updated import", problems);
+    }
+
+    // Los tres números de una versión exacta, para ordenarlas; vacío si no lo es.
+    std::optional<std::array<long long, 3>> VersionNumbers(std::string_view version) {
+      if (!CharacterIds::IsVersion(version)) {
+        return std::nullopt;
+      }
+      const std::vector<std::string> numbers = Split(version, '.');
+      try {
+        return std::array<long long, 3>{std::stoll(numbers[0]), std::stoll(numbers[1]), std::stoll(numbers[2])};
+      } catch (const std::exception &) {
+        return std::nullopt;
+      }
+    }
+
+    // Dónde se prepara un paquete antes de instalarlo: .ae-characterlab/<ID>/package/.
+    fs::path PackageFolder(const fs::path &root, std::string_view project) {
+      return root / "Games" / "Projects" / ".ae-characterlab" / AeProject::Text::PathFromUtf8(project) / "package";
+    }
+
+    // El paquete del plan, entero y solo, fuera de Content/, y lo que dice de él el Character System.
+    std::string StagePackage(const fs::path &root, const PackagePlan &plan, CharacterProblems &checked) {
+      const fs::path stage = PackageFolder(root, plan.project);
+      if (!AeProject::Files::RemoveTree(stage)) {
+        return AeProject::Text::PathToUtf8(stage) + ": the previous attempt could not be removed";
+      }
+      for (const CatalogFile &file : plan.files) {
+        AeProject::Files::Write(Under(stage / "Content", file.path), file.bytes);
+      }
+      CharacterProblems loading;
+      const std::shared_ptr<const CharacterCatalog2D> loaded = CharacterCatalog2D::Load(stage / "Content", Engine(plan.to), loading);
+      if (!loaded || !loaded->Shared()) {
+        if (loading.empty()) {
+          loading.push_back(CharacterProblem{"invalid-catalog", Identity(plan.to), "", "", "", "does not validate as a shared package"});
+        }
+        checked = std::move(loading);
+      }
+      return {};
+    }
   } // namespace
 
   bool PartChange::Empty() const {
@@ -1519,6 +1851,382 @@ namespace AeCharacterLab {
       problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
     }
     return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanClipTemplatePublish(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
+                                                     const CharacterClip2D &clip, std::string_view action, std::string_view templateId, std::vector<std::string> &problems,
+                                                     const std::vector<CharacterSource2D> &sources) {
+    try {
+      return PlanClipTemplate(root, project, from, rig, clip, action, templateId, sources, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanTemplateCopy(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                              const AeProject::CharacterCatalogRef &package, TemplateKind kind, std::string_view templateId, std::vector<std::string> &problems) {
+    try {
+      return PlanCopy(root, project, from, package, kind, templateId, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanPartImport(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                            const AeProject::CharacterCatalogRef &package, std::string_view alias, std::string_view part, std::vector<std::string> &problems) {
+    try {
+      return PlanImport(root, project, from, package, alias, part, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanImportUpdate(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                              const AeProject::CharacterCatalogRef &package, std::vector<std::string> &problems) {
+    try {
+      return PlanUpdate(root, project, from, package, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::vector<SharedPackage> SharedPackages(const fs::path &root) {
+    // Cada manifiesto compartido de Characters/<dueño>/<versión>/; de cada catalogId, la versión más alta.
+    std::map<std::string, AeProject::CharacterCatalogRef> latest;
+    const fs::path characters = root / "Content" / "Characters";
+    std::error_code error;
+    for (const fs::directory_entry &owner : fs::directory_iterator(characters, error)) {
+      std::error_code kind;
+      if (!owner.is_directory(kind) || AeProject::Files::IsLink(owner.path())) {
+        continue;
+      }
+      for (const fs::directory_entry &version : fs::directory_iterator(owner.path(), kind)) {
+        const std::string number = AeProject::Text::PathToUtf8(version.path().filename());
+        std::error_code inner;
+        if (!version.is_directory(inner) || !VersionNumbers(number)) {
+          continue;
+        }
+        for (const fs::directory_entry &file : fs::directory_iterator(version.path(), inner)) {
+          std::error_code regular;
+          if (!file.is_regular_file(regular) || file.path().extension() != ".json") {
+            continue;
+          }
+          const std::optional<std::string> bytes = AeProject::Files::Read(file.path());
+          const OrderedJson manifest = bytes ? OrderedJson::parse(*bytes, nullptr, false) : OrderedJson();
+          if (!manifest.is_object() || !manifest.contains("shared") || !manifest["shared"].is_boolean() || !manifest["shared"].get<bool>() ||
+              Text(manifest, "catalogId").empty() || Text(manifest, "catalogVersion") != number) {
+            continue;
+          }
+          AeProject::CharacterCatalogRef reference;
+          reference.catalogId = Text(manifest, "catalogId");
+          reference.catalogVersion = number;
+          reference.manifest = "Characters/" + AeProject::Text::PathToUtf8(owner.path().filename()) + "/" + number + "/" + AeProject::Text::PathToUtf8(file.path().filename());
+          const auto known = latest.find(reference.catalogId);
+          if (known == latest.end() || *VersionNumbers(known->second.catalogVersion) < *VersionNumbers(number)) {
+            latest[reference.catalogId] = reference;
+          }
+        }
+      }
+    }
+    std::vector<SharedPackage> packages;
+    for (const auto &[id, reference] : latest) {
+      SharedPackage package;
+      package.reference = reference;
+      CharacterProblems loading;
+      package.catalog = CharacterCatalog2D::Load(root / "Content", Engine(reference), loading);
+      for (const CharacterProblem &problem : loading) {
+        package.problems.push_back(DescribeCharacterProblem(problem));
+      }
+      packages.push_back(std::move(package));
+    }
+    return packages;
+  }
+
+  std::optional<PackagePlan> PlanPackage(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, std::string_view packageId,
+                                         std::string_view owner, const std::vector<std::string> &parts, const std::vector<std::string> &rigTemplates,
+                                         const std::vector<std::string> &clipTemplates, std::vector<std::string> &problems) {
+    try {
+      PackagePlan plan;
+      plan.project = project;
+      plan.from = from;
+      plan.owner = owner;
+      plan.parts = parts;
+      plan.rigTemplates = rigTemplates;
+      plan.clipTemplates = clipTemplates;
+      const std::size_t before = problems.size();
+      std::string reserved;
+      if (!CharacterIds::IsLocal(packageId) || !ValidRigFileName(packageId, reserved)) {
+        problems.push_back("a package ID uses lowercase ASCII letters, digits, '.', '_' or '-', starts with a letter and has at most 64 characters");
+        return std::nullopt;
+      }
+      // Su carpeta en Characters/ y en Textures/: letras y dígitos ASCII, empezando por una letra, como las de los catálogos de los juegos.
+      const bool named = !owner.empty() && owner.size() <= 64 && std::isalpha(static_cast<unsigned char>(owner.front())) &&
+                         std::ranges::all_of(owner, [](unsigned char c) { return c < 128 && std::isalnum(c); });
+      if (!named || !ValidRigFileName(AeProject::Text::Lower(owner), reserved)) {
+        problems.push_back("the folder of a package uses ASCII letters and digits, starts with a letter and has at most 64 characters");
+        return std::nullopt;
+      }
+      if (parts.empty() && rigTemplates.empty() && clipTemplates.empty()) {
+        problems.push_back("choose at least one part or template for the package");
+        return std::nullopt;
+      }
+      const fs::path content = root / "Content";
+      const std::vector<std::string> steps = Split(from.manifest, '/');
+      if (steps.size() != 4 || steps[0] != "Characters") {
+        problems.push_back("the catalog manifest '" + from.manifest + "' is not Characters/<owner>/" + from.catalogVersion + "/<file>.json");
+        return std::nullopt;
+      }
+      if (AeProject::Text::Lower(steps[1]) == AeProject::Text::Lower(owner)) {
+        problems.push_back("Characters/" + std::string(owner) + " is the folder of the catalog of the game: a package needs its own");
+        return std::nullopt;
+      }
+      CharacterProblems loading;
+      const std::shared_ptr<const CharacterCatalog2D> current = CharacterCatalog2D::Load(content, Engine(from), loading);
+      if (!current) {
+        problems.push_back("the catalog " + Identity(from) + " does not validate: " + Describe(loading));
+        return std::nullopt;
+      }
+      const std::optional<std::string> manifestBytes = AeProject::Files::Read(Under(content, from.manifest));
+      const OrderedJson source = manifestBytes ? OrderedJson::parse(*manifestBytes, nullptr, false) : OrderedJson();
+      const std::string sourceFolder = "Characters/" + steps[1] + "/" + steps[2] + "/";
+
+      // La versión: 1.0.0 la primera vez; con el paquete ya publicado, la MINOR siguiente a la más alta. La carpeta es de un solo paquete.
+      std::string highest;
+      std::error_code error;
+      for (const fs::directory_entry &version : fs::directory_iterator(Under(content, "Characters/" + std::string(owner)), error)) {
+        const std::string number = AeProject::Text::PathToUtf8(version.path().filename());
+        if (!VersionNumbers(number)) {
+          continue;
+        }
+        const std::optional<std::string> bytes = AeProject::Files::Read(version.path() / "catalog.json");
+        const OrderedJson manifest = bytes ? OrderedJson::parse(*bytes, nullptr, false) : OrderedJson();
+        if (Text(manifest, "catalogId") != packageId || !manifest.contains("shared") || !manifest["shared"].is_boolean() || !manifest["shared"].get<bool>()) {
+          problems.push_back("Characters/" + std::string(owner) + "/" + number + " is not a version of the shared package '" + std::string(packageId) + "': choose another folder");
+          return std::nullopt;
+        }
+        if (highest.empty() || *VersionNumbers(highest) < *VersionNumbers(number)) {
+          highest = number;
+        }
+      }
+      const std::string version = highest.empty() ? std::string("1.0.0") : NextVersion(highest);
+      const std::string characters = "Characters/" + std::string(owner) + "/" + version + "/";
+      const std::string textures = std::string(owner) + "/" + version + "/";
+      plan.to = {std::string(packageId), version, characters + "catalog.json"};
+      const auto add = [&plan](std::string path, std::string bytes) {
+        CatalogFile file;
+        file.path = std::move(path);
+        file.bytes = std::move(bytes);
+        plan.files.push_back(std::move(file));
+      };
+      // Un registro de una lista del manifiesto de partida, por su ID: sus bytes tal cual.
+      const auto record = [&](const char *list, const char *key, const std::string &id, std::string &bytes, OrderedJson &json) {
+        for (const std::string &entry : ListOf(source, list)) {
+          const std::optional<std::string> read = AeProject::Files::Read(Under(content, sourceFolder + entry));
+          OrderedJson parsed = read ? OrderedJson::parse(*read, nullptr, false) : OrderedJson();
+          if (parsed.is_object() && Text(parsed, key) == id) {
+            bytes = *read;
+            json = std::move(parsed);
+            return true;
+          }
+        }
+        return false;
+      };
+      OrderedJson manifest = OrderedJson::object();
+      manifest["schemaVersion"] = 1;
+      manifest["catalogId"] = std::string(packageId);
+      manifest["catalogVersion"] = version;
+      manifest["shared"] = true;
+      manifest["imports"] = OrderedJson::array();
+      manifest["definitions"] = OrderedJson::array();
+      manifest["parts"] = OrderedJson::array();
+      manifest["rigs2d"] = OrderedJson::array();
+      if (!rigTemplates.empty()) {
+        manifest["rigTemplates"] = OrderedJson::array();
+      }
+      manifest["clips2d"] = OrderedJson::array();
+      if (!clipTemplates.empty()) {
+        manifest["clipTemplates"] = OrderedJson::array();
+      }
+      manifest["pages"] = OrderedJson::array();
+      manifest["migrations"] = OrderedJson::array();
+      // Las piezas, propias del proyecto, con su registro tal cual y las páginas enteras de sus dibujos.
+      std::vector<std::string> pages;
+      for (std::size_t i = 0; i < parts.size(); ++i) {
+        const std::string &part = parts[i];
+        std::string bytes;
+        OrderedJson json;
+        if (std::find(parts.begin(), parts.begin() + static_cast<std::ptrdiff_t>(i), part) != parts.begin() + static_cast<std::ptrdiff_t>(i)) {
+          problems.push_back("the part '" + part + "' is listed twice");
+        } else if (!CharacterIds::Alias(part).empty()) {
+          problems.push_back("'" + part + "' comes from an imported catalog: a package only carries parts of this catalog");
+        } else if (!record("parts", "partId", part, bytes, json)) {
+          problems.push_back("the catalog " + Identity(from) + " has no part '" + part + "'");
+        } else {
+          add(characters + PartFile(part), std::move(bytes));
+          manifest["parts"].push_back(PartFile(part));
+          if (json.contains("representations") && json["representations"].is_object() && json["representations"].contains("2d") &&
+              json["representations"]["2d"].is_object() && json["representations"]["2d"].contains("regions") && json["representations"]["2d"]["regions"].is_object()) {
+            for (const auto &region : json["representations"]["2d"]["regions"].items()) {
+              const std::string page = Text(region.value(), "page");
+              if (!page.empty() && std::ranges::find(pages, page) == pages.end()) {
+                pages.push_back(page);
+              }
+            }
+          }
+        }
+      }
+      for (const std::string &page : pages) {
+        const OrderedJson *declared = nullptr;
+        if (source.contains("pages") && source["pages"].is_array()) {
+          for (const OrderedJson &item : source["pages"]) {
+            if (Text(item, "pageId") == page) {
+              declared = &item;
+            }
+          }
+        }
+        const std::optional<std::string> image = declared != nullptr ? AeProject::Files::Read(Under(content, "Textures/" + Text(*declared, "texture"))) : std::nullopt;
+        if (!image) {
+          problems.push_back("the page '" + page + "' of the catalog " + Identity(from) + " could not be read");
+          continue;
+        }
+        OrderedJson item = *declared;
+        item["texture"] = textures + page + ".png";
+        manifest["pages"].push_back(std::move(item));
+        add("Textures/" + textures + page + ".png", *image);
+      }
+      // Las plantillas, con su archivo tal cual.
+      const auto templates = [&](const std::vector<std::string> &ids, const char *list, const char *folder, const char *what) {
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+          std::string bytes;
+          OrderedJson json;
+          if (std::find(ids.begin(), ids.begin() + static_cast<std::ptrdiff_t>(i), ids[i]) != ids.begin() + static_cast<std::ptrdiff_t>(i)) {
+            problems.push_back(std::string("the ") + what + " template '" + ids[i] + "' is listed twice");
+          } else if (!record(list, "templateId", ids[i], bytes, json)) {
+            problems.push_back("the catalog " + Identity(from) + " publishes no " + what + " template '" + ids[i] + "'");
+          } else {
+            add(characters + folder + ids[i] + ".json", std::move(bytes));
+            manifest[list].push_back(std::string(folder) + ids[i] + ".json");
+          }
+        }
+      };
+      templates(rigTemplates, "rigTemplates", "templates/", "rig");
+      templates(clipTemplates, "clipTemplates", "cliptemplates/", "clip");
+      // Una plantilla de rig nombra el clip de cada acción, y el paquete tiene que validar solo: esos clips viajan con ella, tal cual.
+      for (const std::string &id : rigTemplates) {
+        std::string bytes;
+        OrderedJson json;
+        if (!record("rigTemplates", "templateId", id, bytes, json) || !json.contains("actions") || !json["actions"].is_object()) {
+          continue;
+        }
+        for (const auto &action : json["actions"].items()) {
+          const std::string clip = action.value().is_string() ? action.value().get<std::string>() : std::string();
+          std::string clipBytes;
+          OrderedJson clipJson;
+          if (clip.empty() || std::ranges::find(plan.clips, clip) != plan.clips.end() || !record("clips2d", "clipId", clip, clipBytes, clipJson)) {
+            continue;
+          }
+          plan.clips.push_back(clip);
+          add(characters + "clips/" + clip + ".json", std::move(clipBytes));
+          manifest["clips2d"].push_back("clips/" + clip + ".json");
+        }
+      }
+      if (problems.size() != before) {
+        return std::nullopt;
+      }
+      add(plan.to.manifest, manifest.dump(2) + "\n");
+      // Antes de confirmar, el Character System lo valida solo, fuera de Content/: un paquete no depende de ningún juego.
+      CharacterProblems checked;
+      const std::string failure = StagePackage(root, plan, checked);
+      (void)AeProject::Files::RemoveTree(PackageFolder(root, project));
+      if (!failure.empty()) {
+        problems.push_back(failure);
+        return std::nullopt;
+      }
+      if (!checked.empty()) {
+        problems.push_back("the package " + Identity(plan.to) + " does not validate; nothing was written to Content/:");
+        for (const CharacterProblem &problem : checked) {
+          problems.push_back(DescribeCharacterProblem(problem));
+        }
+        return std::nullopt;
+      }
+      return plan;
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the package could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  PublishResult PublishPackage(const fs::path &root, const PackagePlan &plan) {
+    PublishResult result;
+    const fs::path stage = PackageFolder(root, plan.project);
+    const fs::path staged = stage / "Content";
+    try {
+      // 1. El paquete, entero, fuera de Content/, y validado por el Character System.
+      CharacterProblems checked;
+      if (const std::string failure = StagePackage(root, plan, checked); !failure.empty()) {
+        result.message = failure;
+        return result;
+      }
+      if (!checked.empty()) {
+        result.message = "the package " + Identity(plan.to) + " does not validate; nothing was installed: " + Describe(checked);
+        return result;
+      }
+      // 2. Instalarlo bajo el bloqueo de autoría: sus páginas y después sus registros, cada carpeta entera. Una versión publicada nunca
+      // se sobrescribe: si ya está, tiene que ser igual byte a byte.
+      const std::string charactersFolder = VersionFolder("Characters", plan.owner, plan.to.catalogVersion);
+      const std::string texturesFolder = VersionFolder("Textures", plan.owner, plan.to.catalogVersion);
+      {
+        const AeProject::Files::ExclusiveLock lock(AeProject::AuthoringLockPath(root), "characterlab package", AeProject::DEFAULT_LOCK_WAIT);
+        std::vector<std::pair<fs::path, fs::path>> moves;
+        if (Present(Under(staged, texturesFolder))) {
+          moves.emplace_back(Under(staged, texturesFolder), Under(root / "Content", texturesFolder));
+        }
+        moves.emplace_back(Under(staged, charactersFolder), Under(root / "Content", charactersFolder));
+        for (const auto &[from, to] : moves) {
+          if (Present(to) && (AeProject::Files::IsLink(to) || !SameTree(from, to))) {
+            result.retry = true;
+            result.message = AeProject::Text::PathToUtf8(to.lexically_relative(root)) +
+                             " appeared with other contents; a published version is never overwritten; nothing was installed; prepare the package again";
+            return result;
+          }
+        }
+        for (const auto &[from, to] : moves) {
+          if (!Present(to)) {
+            fs::create_directories(to.parent_path());
+            AeProject::Files::MoveFolder(from, to);
+          }
+        }
+      }
+      result.installed = true;
+      // 3. Releerlo donde lo leerá quien lo importe.
+      CharacterProblems installed;
+      if (!CharacterCatalog2D::Load(root / "Content", Engine(plan.to), installed)) {
+        result.message = "the installed package " + Identity(plan.to) + " does not validate: " + Describe(installed);
+        return result;
+      }
+      result.ok = true;
+      (void)AeProject::Files::RemoveTree(stage);
+    } catch (const AeProject::Failure &failure) {
+      result.message = Describe(failure);
+      result.retry = failure.Kind() == AeProject::FailureKind::Conflict;
+    } catch (const std::exception &cause) {
+      result.message = cause.what();
+    }
+    return result;
   }
 
   PublishResult Publish(const fs::path &root, const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook) {
