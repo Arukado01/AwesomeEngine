@@ -1,0 +1,2043 @@
+{
+  "templateId": "mannequin.iso.crouch",
+  "rigRevision": 1,
+  "scale": 1,
+  "canvas": [
+    48,
+    64
+  ],
+  "root": [
+    24,
+    56
+  ],
+  "sockets": [
+    "root",
+    "pelvis",
+    "neck",
+    "head",
+    "shoulder.left",
+    "elbow.left",
+    "hand.left",
+    "shoulder.right",
+    "elbow.right",
+    "hand.right",
+    "hip.left",
+    "knee.left",
+    "foot.left",
+    "hip.right",
+    "knee.right",
+    "foot.right"
+  ],
+  "frames": 6,
+  "fps": 6.667,
+  "mode": "once",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [],
+  "poses": {
+    "N": [
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          39
+        ],
+        "neck": [
+          24,
+          26
+        ],
+        "head": [
+          24,
+          21
+        ],
+        "shoulder.left": [
+          18,
+          28
+        ],
+        "elbow.left": [
+          18,
+          36
+        ],
+        "hand.left": [
+          18,
+          41
+        ],
+        "shoulder.right": [
+          30,
+          28
+        ],
+        "elbow.right": [
+          30,
+          36
+        ],
+        "hand.right": [
+          30,
+          41
+        ],
+        "hip.left": [
+          21,
+          39
+        ],
+        "knee.left": [
+          21,
+          47
+        ],
+        "foot.left": [
+          21,
+          54
+        ],
+        "hip.right": [
+          27,
+          39
+        ],
+        "knee.right": [
+          27,
+          47
+        ],
+        "foot.right": [
+          27,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          42
+        ],
+        "neck": [
+          24,
+          28
+        ],
+        "head": [
+          24,
+          22
+        ],
+        "shoulder.left": [
+          18,
+          30
+        ],
+        "elbow.left": [
+          18,
+          37
+        ],
+        "hand.left": [
+          18,
+          41
+        ],
+        "shoulder.right": [
+          30,
+          30
+        ],
+        "elbow.right": [
+          30,
+          37
+        ],
+        "hand.right": [
+          30,
+          41
+        ],
+        "hip.left": [
+          21,
+          42
+        ],
+        "knee.left": [
+          21,
+          47
+        ],
+        "foot.left": [
+          21,
+          54
+        ],
+        "hip.right": [
+          27,
+          42
+        ],
+        "knee.right": [
+          27,
+          47
+        ],
+        "foot.right": [
+          27,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          44
+        ],
+        "neck": [
+          24,
+          29
+        ],
+        "head": [
+          24,
+          24
+        ],
+        "shoulder.left": [
+          18,
+          31
+        ],
+        "elbow.left": [
+          18,
+          39
+        ],
+        "hand.left": [
+          18,
+          41
+        ],
+        "shoulder.right": [
+          30,
+          31
+        ],
+        "elbow.right": [
+          30,
+          39
+        ],
+        "hand.right": [
+          30,
+          41
+        ],
+        "hip.left": [
+          21,
+          44
+        ],
+        "knee.left": [
+          21,
+          47
+        ],
+        "foot.left": [
+          21,
+          54
+        ],
+        "hip.right": [
+          27,
+          44
+        ],
+        "knee.right": [
+          27,
+          47
+        ],
+        "foot.right": [
+          27,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          46
+        ],
+        "neck": [
+          24,
+          32
+        ],
+        "head": [
+          24,
+          26
+        ],
+        "shoulder.left": [
+          18,
+          34
+        ],
+        "elbow.left": [
+          18,
+          41
+        ],
+        "hand.left": [
+          18,
+          42
+        ],
+        "shoulder.right": [
+          30,
+          34
+        ],
+        "elbow.right": [
+          30,
+          41
+        ],
+        "hand.right": [
+          30,
+          42
+        ],
+        "hip.left": [
+          21,
+          46
+        ],
+        "knee.left": [
+          21,
+          47
+        ],
+        "foot.left": [
+          21,
+          54
+        ],
+        "hip.right": [
+          27,
+          46
+        ],
+        "knee.right": [
+          27,
+          47
+        ],
+        "foot.right": [
+          27,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          48
+        ],
+        "neck": [
+          24,
+          34
+        ],
+        "head": [
+          24,
+          28
+        ],
+        "shoulder.left": [
+          18,
+          36
+        ],
+        "elbow.left": [
+          18,
+          43
+        ],
+        "hand.left": [
+          18,
+          43
+        ],
+        "shoulder.right": [
+          30,
+          36
+        ],
+        "elbow.right": [
+          30,
+          43
+        ],
+        "hand.right": [
+          30,
+          43
+        ],
+        "hip.left": [
+          21,
+          48
+        ],
+        "knee.left": [
+          21,
+          47
+        ],
+        "foot.left": [
+          21,
+          54
+        ],
+        "hip.right": [
+          27,
+          48
+        ],
+        "knee.right": [
+          27,
+          47
+        ],
+        "foot.right": [
+          27,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          47
+        ],
+        "neck": [
+          24,
+          33
+        ],
+        "head": [
+          24,
+          27
+        ],
+        "shoulder.left": [
+          18,
+          35
+        ],
+        "elbow.left": [
+          18,
+          42
+        ],
+        "hand.left": [
+          18,
+          42
+        ],
+        "shoulder.right": [
+          30,
+          35
+        ],
+        "elbow.right": [
+          30,
+          42
+        ],
+        "hand.right": [
+          30,
+          42
+        ],
+        "hip.left": [
+          21,
+          47
+        ],
+        "knee.left": [
+          21,
+          47
+        ],
+        "foot.left": [
+          21,
+          54
+        ],
+        "hip.right": [
+          27,
+          47
+        ],
+        "knee.right": [
+          27,
+          47
+        ],
+        "foot.right": [
+          27,
+          54
+        ]
+      }
+    ],
+    "NE": [
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          39
+        ],
+        "neck": [
+          24,
+          26
+        ],
+        "head": [
+          24,
+          21
+        ],
+        "shoulder.left": [
+          20,
+          27
+        ],
+        "elbow.left": [
+          18,
+          34
+        ],
+        "hand.left": [
+          20,
+          39
+        ],
+        "shoulder.right": [
+          29,
+          30
+        ],
+        "elbow.right": [
+          27,
+          37
+        ],
+        "hand.right": [
+          29,
+          42
+        ],
+        "hip.left": [
+          22,
+          38
+        ],
+        "knee.left": [
+          22,
+          46
+        ],
+        "foot.left": [
+          22,
+          53
+        ],
+        "hip.right": [
+          26,
+          40
+        ],
+        "knee.right": [
+          26,
+          48
+        ],
+        "foot.right": [
+          26,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          41
+        ],
+        "neck": [
+          25,
+          28
+        ],
+        "head": [
+          26,
+          23
+        ],
+        "shoulder.left": [
+          20,
+          28
+        ],
+        "elbow.left": [
+          18,
+          35
+        ],
+        "hand.left": [
+          21,
+          40
+        ],
+        "shoulder.right": [
+          29,
+          31
+        ],
+        "elbow.right": [
+          27,
+          38
+        ],
+        "hand.right": [
+          30,
+          43
+        ],
+        "hip.left": [
+          21,
+          41
+        ],
+        "knee.left": [
+          24,
+          47
+        ],
+        "foot.left": [
+          22,
+          53
+        ],
+        "hip.right": [
+          26,
+          42
+        ],
+        "knee.right": [
+          29,
+          48
+        ],
+        "foot.right": [
+          26,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          43
+        ],
+        "neck": [
+          26,
+          30
+        ],
+        "head": [
+          26,
+          24
+        ],
+        "shoulder.left": [
+          21,
+          30
+        ],
+        "elbow.left": [
+          19,
+          37
+        ],
+        "hand.left": [
+          23,
+          41
+        ],
+        "shoulder.right": [
+          30,
+          33
+        ],
+        "elbow.right": [
+          28,
+          40
+        ],
+        "hand.right": [
+          32,
+          44
+        ],
+        "hip.left": [
+          21,
+          43
+        ],
+        "knee.left": [
+          26,
+          47
+        ],
+        "foot.left": [
+          22,
+          53
+        ],
+        "hip.right": [
+          26,
+          44
+        ],
+        "knee.right": [
+          30,
+          49
+        ],
+        "foot.right": [
+          26,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          46
+        ],
+        "neck": [
+          26,
+          32
+        ],
+        "head": [
+          28,
+          27
+        ],
+        "shoulder.left": [
+          22,
+          33
+        ],
+        "elbow.left": [
+          20,
+          40
+        ],
+        "hand.left": [
+          24,
+          42
+        ],
+        "shoulder.right": [
+          31,
+          36
+        ],
+        "elbow.right": [
+          29,
+          43
+        ],
+        "hand.right": [
+          33,
+          45
+        ],
+        "hip.left": [
+          20,
+          45
+        ],
+        "knee.left": [
+          26,
+          47
+        ],
+        "foot.left": [
+          22,
+          53
+        ],
+        "hip.right": [
+          25,
+          46
+        ],
+        "knee.right": [
+          30,
+          49
+        ],
+        "foot.right": [
+          26,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          48
+        ],
+        "neck": [
+          26,
+          34
+        ],
+        "head": [
+          28,
+          29
+        ],
+        "shoulder.left": [
+          22,
+          35
+        ],
+        "elbow.left": [
+          20,
+          42
+        ],
+        "hand.left": [
+          24,
+          43
+        ],
+        "shoulder.right": [
+          31,
+          38
+        ],
+        "elbow.right": [
+          29,
+          45
+        ],
+        "hand.right": [
+          33,
+          46
+        ],
+        "hip.left": [
+          20,
+          47
+        ],
+        "knee.left": [
+          26,
+          48
+        ],
+        "foot.left": [
+          22,
+          53
+        ],
+        "hip.right": [
+          25,
+          48
+        ],
+        "knee.right": [
+          31,
+          49
+        ],
+        "foot.right": [
+          26,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          47
+        ],
+        "neck": [
+          26,
+          33
+        ],
+        "head": [
+          28,
+          28
+        ],
+        "shoulder.left": [
+          22,
+          34
+        ],
+        "elbow.left": [
+          20,
+          41
+        ],
+        "hand.left": [
+          24,
+          42
+        ],
+        "shoulder.right": [
+          31,
+          37
+        ],
+        "elbow.right": [
+          29,
+          44
+        ],
+        "hand.right": [
+          33,
+          45
+        ],
+        "hip.left": [
+          20,
+          46
+        ],
+        "knee.left": [
+          26,
+          47
+        ],
+        "foot.left": [
+          22,
+          53
+        ],
+        "hip.right": [
+          25,
+          47
+        ],
+        "knee.right": [
+          30,
+          49
+        ],
+        "foot.right": [
+          26,
+          55
+        ]
+      }
+    ],
+    "E": [
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          39
+        ],
+        "neck": [
+          24,
+          26
+        ],
+        "head": [
+          24,
+          21
+        ],
+        "shoulder.left": [
+          24,
+          25
+        ],
+        "elbow.left": [
+          22,
+          32
+        ],
+        "hand.left": [
+          25,
+          38
+        ],
+        "shoulder.right": [
+          24,
+          31
+        ],
+        "elbow.right": [
+          22,
+          38
+        ],
+        "hand.right": [
+          25,
+          44
+        ],
+        "hip.left": [
+          24,
+          38
+        ],
+        "knee.left": [
+          24,
+          46
+        ],
+        "foot.left": [
+          24,
+          53
+        ],
+        "hip.right": [
+          24,
+          41
+        ],
+        "knee.right": [
+          24,
+          49
+        ],
+        "foot.right": [
+          24,
+          56
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          41
+        ],
+        "neck": [
+          25,
+          28
+        ],
+        "head": [
+          26,
+          23
+        ],
+        "shoulder.left": [
+          25,
+          27
+        ],
+        "elbow.left": [
+          22,
+          33
+        ],
+        "hand.left": [
+          26,
+          39
+        ],
+        "shoulder.right": [
+          25,
+          33
+        ],
+        "elbow.right": [
+          22,
+          39
+        ],
+        "hand.right": [
+          26,
+          45
+        ],
+        "hip.left": [
+          23,
+          40
+        ],
+        "knee.left": [
+          27,
+          47
+        ],
+        "foot.left": [
+          24,
+          53
+        ],
+        "hip.right": [
+          23,
+          43
+        ],
+        "knee.right": [
+          27,
+          50
+        ],
+        "foot.right": [
+          24,
+          56
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          43
+        ],
+        "neck": [
+          26,
+          30
+        ],
+        "head": [
+          27,
+          25
+        ],
+        "shoulder.left": [
+          26,
+          29
+        ],
+        "elbow.left": [
+          23,
+          35
+        ],
+        "hand.left": [
+          28,
+          40
+        ],
+        "shoulder.right": [
+          26,
+          35
+        ],
+        "elbow.right": [
+          23,
+          41
+        ],
+        "hand.right": [
+          28,
+          46
+        ],
+        "hip.left": [
+          23,
+          42
+        ],
+        "knee.left": [
+          29,
+          48
+        ],
+        "foot.left": [
+          24,
+          53
+        ],
+        "hip.right": [
+          23,
+          45
+        ],
+        "knee.right": [
+          29,
+          51
+        ],
+        "foot.right": [
+          24,
+          56
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          22,
+          45
+        ],
+        "neck": [
+          27,
+          33
+        ],
+        "head": [
+          29,
+          28
+        ],
+        "shoulder.left": [
+          27,
+          32
+        ],
+        "elbow.left": [
+          24,
+          38
+        ],
+        "hand.left": [
+          30,
+          42
+        ],
+        "shoulder.right": [
+          27,
+          38
+        ],
+        "elbow.right": [
+          24,
+          44
+        ],
+        "hand.right": [
+          30,
+          48
+        ],
+        "hip.left": [
+          22,
+          44
+        ],
+        "knee.left": [
+          29,
+          48
+        ],
+        "foot.left": [
+          24,
+          53
+        ],
+        "hip.right": [
+          22,
+          47
+        ],
+        "knee.right": [
+          29,
+          51
+        ],
+        "foot.right": [
+          24,
+          56
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          22,
+          47
+        ],
+        "neck": [
+          27,
+          35
+        ],
+        "head": [
+          29,
+          30
+        ],
+        "shoulder.left": [
+          27,
+          34
+        ],
+        "elbow.left": [
+          24,
+          40
+        ],
+        "hand.left": [
+          30,
+          43
+        ],
+        "shoulder.right": [
+          27,
+          40
+        ],
+        "elbow.right": [
+          24,
+          46
+        ],
+        "hand.right": [
+          30,
+          49
+        ],
+        "hip.left": [
+          22,
+          46
+        ],
+        "knee.left": [
+          30,
+          49
+        ],
+        "foot.left": [
+          24,
+          53
+        ],
+        "hip.right": [
+          22,
+          49
+        ],
+        "knee.right": [
+          30,
+          52
+        ],
+        "foot.right": [
+          24,
+          56
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          22,
+          46
+        ],
+        "neck": [
+          27,
+          34
+        ],
+        "head": [
+          29,
+          29
+        ],
+        "shoulder.left": [
+          27,
+          33
+        ],
+        "elbow.left": [
+          24,
+          39
+        ],
+        "hand.left": [
+          30,
+          42
+        ],
+        "shoulder.right": [
+          27,
+          39
+        ],
+        "elbow.right": [
+          24,
+          45
+        ],
+        "hand.right": [
+          30,
+          48
+        ],
+        "hip.left": [
+          22,
+          45
+        ],
+        "knee.left": [
+          29,
+          48
+        ],
+        "foot.left": [
+          24,
+          53
+        ],
+        "hip.right": [
+          22,
+          48
+        ],
+        "knee.right": [
+          29,
+          51
+        ],
+        "foot.right": [
+          24,
+          56
+        ]
+      }
+    ],
+    "SE": [
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          39
+        ],
+        "neck": [
+          24,
+          26
+        ],
+        "head": [
+          24,
+          21
+        ],
+        "shoulder.left": [
+          29,
+          27
+        ],
+        "elbow.left": [
+          27,
+          33
+        ],
+        "hand.left": [
+          29,
+          40
+        ],
+        "shoulder.right": [
+          20,
+          30
+        ],
+        "elbow.right": [
+          18,
+          36
+        ],
+        "hand.right": [
+          20,
+          43
+        ],
+        "hip.left": [
+          26,
+          38
+        ],
+        "knee.left": [
+          26,
+          46
+        ],
+        "foot.left": [
+          26,
+          53
+        ],
+        "hip.right": [
+          22,
+          40
+        ],
+        "knee.right": [
+          22,
+          48
+        ],
+        "foot.right": [
+          22,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          41
+        ],
+        "neck": [
+          25,
+          28
+        ],
+        "head": [
+          26,
+          24
+        ],
+        "shoulder.left": [
+          29,
+          29
+        ],
+        "elbow.left": [
+          27,
+          34
+        ],
+        "hand.left": [
+          30,
+          41
+        ],
+        "shoulder.right": [
+          20,
+          32
+        ],
+        "elbow.right": [
+          18,
+          37
+        ],
+        "hand.right": [
+          21,
+          44
+        ],
+        "hip.left": [
+          26,
+          40
+        ],
+        "knee.left": [
+          29,
+          48
+        ],
+        "foot.left": [
+          26,
+          53
+        ],
+        "hip.right": [
+          21,
+          42
+        ],
+        "knee.right": [
+          24,
+          50
+        ],
+        "foot.right": [
+          22,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          43
+        ],
+        "neck": [
+          26,
+          31
+        ],
+        "head": [
+          26,
+          26
+        ],
+        "shoulder.left": [
+          30,
+          31
+        ],
+        "elbow.left": [
+          28,
+          36
+        ],
+        "hand.left": [
+          32,
+          43
+        ],
+        "shoulder.right": [
+          21,
+          34
+        ],
+        "elbow.right": [
+          19,
+          39
+        ],
+        "hand.right": [
+          23,
+          46
+        ],
+        "hip.left": [
+          26,
+          42
+        ],
+        "knee.left": [
+          30,
+          50
+        ],
+        "foot.left": [
+          26,
+          53
+        ],
+        "hip.right": [
+          21,
+          44
+        ],
+        "knee.right": [
+          26,
+          51
+        ],
+        "foot.right": [
+          22,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          45
+        ],
+        "neck": [
+          26,
+          34
+        ],
+        "head": [
+          28,
+          29
+        ],
+        "shoulder.left": [
+          31,
+          34
+        ],
+        "elbow.left": [
+          29,
+          40
+        ],
+        "hand.left": [
+          33,
+          45
+        ],
+        "shoulder.right": [
+          22,
+          37
+        ],
+        "elbow.right": [
+          20,
+          43
+        ],
+        "hand.right": [
+          24,
+          48
+        ],
+        "hip.left": [
+          25,
+          44
+        ],
+        "knee.left": [
+          30,
+          50
+        ],
+        "foot.left": [
+          26,
+          53
+        ],
+        "hip.right": [
+          20,
+          45
+        ],
+        "knee.right": [
+          26,
+          51
+        ],
+        "foot.right": [
+          22,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          47
+        ],
+        "neck": [
+          26,
+          36
+        ],
+        "head": [
+          28,
+          31
+        ],
+        "shoulder.left": [
+          31,
+          36
+        ],
+        "elbow.left": [
+          29,
+          42
+        ],
+        "hand.left": [
+          33,
+          46
+        ],
+        "shoulder.right": [
+          22,
+          39
+        ],
+        "elbow.right": [
+          20,
+          45
+        ],
+        "hand.right": [
+          24,
+          49
+        ],
+        "hip.left": [
+          25,
+          46
+        ],
+        "knee.left": [
+          31,
+          51
+        ],
+        "foot.left": [
+          26,
+          53
+        ],
+        "hip.right": [
+          20,
+          47
+        ],
+        "knee.right": [
+          26,
+          52
+        ],
+        "foot.right": [
+          22,
+          55
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          23,
+          46
+        ],
+        "neck": [
+          26,
+          35
+        ],
+        "head": [
+          28,
+          30
+        ],
+        "shoulder.left": [
+          31,
+          35
+        ],
+        "elbow.left": [
+          29,
+          41
+        ],
+        "hand.left": [
+          33,
+          45
+        ],
+        "shoulder.right": [
+          22,
+          38
+        ],
+        "elbow.right": [
+          20,
+          44
+        ],
+        "hand.right": [
+          24,
+          48
+        ],
+        "hip.left": [
+          25,
+          45
+        ],
+        "knee.left": [
+          30,
+          50
+        ],
+        "foot.left": [
+          26,
+          53
+        ],
+        "hip.right": [
+          20,
+          46
+        ],
+        "knee.right": [
+          26,
+          51
+        ],
+        "foot.right": [
+          22,
+          55
+        ]
+      }
+    ],
+    "S": [
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          39
+        ],
+        "neck": [
+          24,
+          26
+        ],
+        "head": [
+          24,
+          21
+        ],
+        "shoulder.left": [
+          30,
+          28
+        ],
+        "elbow.left": [
+          30,
+          34
+        ],
+        "hand.left": [
+          30,
+          42
+        ],
+        "shoulder.right": [
+          18,
+          28
+        ],
+        "elbow.right": [
+          18,
+          34
+        ],
+        "hand.right": [
+          18,
+          42
+        ],
+        "hip.left": [
+          27,
+          39
+        ],
+        "knee.left": [
+          27,
+          47
+        ],
+        "foot.left": [
+          27,
+          54
+        ],
+        "hip.right": [
+          21,
+          39
+        ],
+        "knee.right": [
+          21,
+          47
+        ],
+        "foot.right": [
+          21,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          41
+        ],
+        "neck": [
+          24,
+          29
+        ],
+        "head": [
+          24,
+          24
+        ],
+        "shoulder.left": [
+          30,
+          31
+        ],
+        "elbow.left": [
+          30,
+          35
+        ],
+        "hand.left": [
+          30,
+          43
+        ],
+        "shoulder.right": [
+          18,
+          31
+        ],
+        "elbow.right": [
+          18,
+          35
+        ],
+        "hand.right": [
+          18,
+          43
+        ],
+        "hip.left": [
+          27,
+          41
+        ],
+        "knee.left": [
+          27,
+          50
+        ],
+        "foot.left": [
+          27,
+          54
+        ],
+        "hip.right": [
+          21,
+          41
+        ],
+        "knee.right": [
+          21,
+          50
+        ],
+        "foot.right": [
+          21,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          43
+        ],
+        "neck": [
+          24,
+          31
+        ],
+        "head": [
+          24,
+          27
+        ],
+        "shoulder.left": [
+          30,
+          33
+        ],
+        "elbow.left": [
+          30,
+          38
+        ],
+        "hand.left": [
+          30,
+          45
+        ],
+        "shoulder.right": [
+          18,
+          33
+        ],
+        "elbow.right": [
+          18,
+          38
+        ],
+        "hand.right": [
+          18,
+          45
+        ],
+        "hip.left": [
+          27,
+          43
+        ],
+        "knee.left": [
+          27,
+          52
+        ],
+        "foot.left": [
+          27,
+          54
+        ],
+        "hip.right": [
+          21,
+          43
+        ],
+        "knee.right": [
+          21,
+          52
+        ],
+        "foot.right": [
+          21,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          44
+        ],
+        "neck": [
+          24,
+          35
+        ],
+        "head": [
+          24,
+          31
+        ],
+        "shoulder.left": [
+          30,
+          37
+        ],
+        "elbow.left": [
+          30,
+          41
+        ],
+        "hand.left": [
+          30,
+          48
+        ],
+        "shoulder.right": [
+          18,
+          37
+        ],
+        "elbow.right": [
+          18,
+          41
+        ],
+        "hand.right": [
+          18,
+          48
+        ],
+        "hip.left": [
+          27,
+          44
+        ],
+        "knee.left": [
+          27,
+          52
+        ],
+        "foot.left": [
+          27,
+          54
+        ],
+        "hip.right": [
+          21,
+          44
+        ],
+        "knee.right": [
+          21,
+          52
+        ],
+        "foot.right": [
+          21,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          46
+        ],
+        "neck": [
+          24,
+          37
+        ],
+        "head": [
+          24,
+          33
+        ],
+        "shoulder.left": [
+          30,
+          39
+        ],
+        "elbow.left": [
+          30,
+          43
+        ],
+        "hand.left": [
+          30,
+          49
+        ],
+        "shoulder.right": [
+          18,
+          39
+        ],
+        "elbow.right": [
+          18,
+          43
+        ],
+        "hand.right": [
+          18,
+          49
+        ],
+        "hip.left": [
+          27,
+          46
+        ],
+        "knee.left": [
+          27,
+          53
+        ],
+        "foot.left": [
+          27,
+          54
+        ],
+        "hip.right": [
+          21,
+          46
+        ],
+        "knee.right": [
+          21,
+          53
+        ],
+        "foot.right": [
+          21,
+          54
+        ]
+      },
+      {
+        "root": [
+          24,
+          56
+        ],
+        "pelvis": [
+          24,
+          45
+        ],
+        "neck": [
+          24,
+          36
+        ],
+        "head": [
+          24,
+          32
+        ],
+        "shoulder.left": [
+          30,
+          38
+        ],
+        "elbow.left": [
+          30,
+          42
+        ],
+        "hand.left": [
+          30,
+          48
+        ],
+        "shoulder.right": [
+          18,
+          38
+        ],
+        "elbow.right": [
+          18,
+          42
+        ],
+        "hand.right": [
+          18,
+          48
+        ],
+        "hip.left": [
+          27,
+          45
+        ],
+        "knee.left": [
+          27,
+          52
+        ],
+        "foot.left": [
+          27,
+          54
+        ],
+        "hip.right": [
+          21,
+          45
+        ],
+        "knee.right": [
+          21,
+          52
+        ],
+        "foot.right": [
+          21,
+          54
+        ]
+      }
+    ]
+  },
+  "motion": {
+    "support": [
+      {
+        "socket": "foot.left",
+        "from": 0,
+        "to": 5
+      },
+      {
+        "socket": "foot.right",
+        "from": 0,
+        "to": 5
+      }
+    ]
+  }
+}

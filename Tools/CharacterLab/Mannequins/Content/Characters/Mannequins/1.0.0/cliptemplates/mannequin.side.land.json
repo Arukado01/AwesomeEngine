@@ -1,0 +1,187 @@
+{
+  "templateId": "mannequin.side.land",
+  "rigRevision": 1,
+  "scale": 1,
+  "canvas": [
+    64,
+    64
+  ],
+  "root": [
+    32,
+    60
+  ],
+  "sockets": [
+    "root",
+    "pelvis",
+    "neck",
+    "head",
+    "shoulder.left",
+    "elbow.left",
+    "hand.left",
+    "shoulder.right",
+    "elbow.right",
+    "hand.right",
+    "hip.left",
+    "knee.left",
+    "foot.left",
+    "hip.right",
+    "knee.right",
+    "foot.right"
+  ],
+  "frames": 2,
+  "fps": 10,
+  "mode": "once",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [],
+  "poses": {
+    "E": [
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          31,
+          49
+        ],
+        "neck": [
+          36,
+          38
+        ],
+        "head": [
+          38,
+          33
+        ],
+        "shoulder.left": [
+          36,
+          40
+        ],
+        "elbow.left": [
+          32,
+          46
+        ],
+        "hand.left": [
+          39,
+          46
+        ],
+        "shoulder.right": [
+          36,
+          40
+        ],
+        "elbow.right": [
+          31,
+          45
+        ],
+        "hand.right": [
+          38,
+          47
+        ],
+        "hip.left": [
+          31,
+          49
+        ],
+        "knee.left": [
+          37,
+          54
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          31,
+          49
+        ],
+        "knee.right": [
+          37,
+          54
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      },
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          46
+        ],
+        "neck": [
+          34,
+          33
+        ],
+        "head": [
+          35,
+          28
+        ],
+        "shoulder.left": [
+          34,
+          35
+        ],
+        "elbow.left": [
+          31,
+          42
+        ],
+        "hand.left": [
+          36,
+          47
+        ],
+        "shoulder.right": [
+          34,
+          35
+        ],
+        "elbow.right": [
+          31,
+          42
+        ],
+        "hand.right": [
+          36,
+          47
+        ],
+        "hip.left": [
+          32,
+          46
+        ],
+        "knee.left": [
+          36,
+          53
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          32,
+          46
+        ],
+        "knee.right": [
+          36,
+          53
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      }
+    ]
+  },
+  "motion": {
+    "support": [
+      {
+        "socket": "foot.left",
+        "from": 0,
+        "to": 1
+      },
+      {
+        "socket": "foot.right",
+        "from": 0,
+        "to": 1
+      }
+    ]
+  }
+}
