@@ -1560,41 +1560,58 @@ namespace AeCharacterLab {
       return Checked(root, project, Finish(content, std::move(plan), *base, {}, {}, problems), "with the new definition", problems);
     }
 
-    std::optional<PublishPlan> PlanClipTemplate(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
-                                                const CharacterClip2D &clip, std::string_view action, std::string_view templateId,
-                                                const std::vector<CharacterSource2D> &sources, std::vector<std::string> &problems) {
+    std::optional<PublishPlan> PlanClipTemplates(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
+                                                 const std::vector<ClipTemplateRequest> &requests, const std::vector<CharacterClip2D> &clips,
+                                                 const std::vector<CharacterSource2D> &sources, std::vector<std::string> &problems) {
       PublishPlan plan;
-      plan.clipTemplate = templateId;
-      std::string problem;
-      if (!CharacterIds::IsLocal(templateId)) {
-        problems.push_back("a clip template ID uses lowercase ASCII letters, digits, '.', '_' or '-', starts with a letter and has at most 64 characters");
+      if (requests.empty() || requests.size() != clips.size()) {
+        problems.push_back("choose at least one action to save as a clip template");
         return std::nullopt;
       }
-      if (!ValidRigFileName(templateId, problem)) {
-        problems.push_back(problem); // un nombre que Windows reserva no puede ser el de su archivo
-        return std::nullopt;
+      plan.clipTemplate = requests.front().templateId;
+      plan.clipTemplates = requests.size();
+      std::string problem;
+      for (std::size_t i = 0; i < requests.size(); ++i) {
+        const std::string &templateId = requests[i].templateId;
+        if (!CharacterIds::IsLocal(templateId)) {
+          problems.push_back("a clip template ID uses lowercase ASCII letters, digits, '.', '_' or '-', starts with a letter and has at most 64 characters");
+          return std::nullopt;
+        }
+        if (!ValidRigFileName(templateId, problem)) {
+          problems.push_back(problem); // un nombre que Windows reserva no puede ser el de su archivo
+          return std::nullopt;
+        }
+        if (std::find_if(requests.begin(), requests.begin() + static_cast<std::ptrdiff_t>(i), [&](const ClipTemplateRequest &other) { return other.templateId == templateId; }) !=
+            requests.begin() + static_cast<std::ptrdiff_t>(i)) {
+          problems.push_back("the clip template '" + templateId + "' is listed twice");
+          return std::nullopt;
+        }
       }
       const std::optional<Base> base = Begin(root, project, from, plan, problems);
       if (!base) {
         return std::nullopt;
       }
-      // Como la de rig (04 §13.2): una plantilla publicada no se sustituye; otra plantilla lleva otro ID.
-      if (base->current->FindClipTemplate(templateId) != nullptr) {
-        problems.push_back("the catalog " + Identity(from) + " already publishes the clip template '" + std::string(templateId) +
-                           "'; a published template does not change: give this one another ID");
-        return std::nullopt;
-      }
-      std::optional<std::string> bytes = ClipTemplateBytes(rig, clip, action, templateId, sources, problem);
-      if (!bytes) {
-        problems.push_back(problem);
-        return std::nullopt;
-      }
       const fs::path content = root / "Content";
-      if (!Listed(content, plan, "clipTemplates", "cliptemplates/" + std::string(templateId) + ".json", std::move(*bytes), problems)) {
-        return std::nullopt;
+      for (std::size_t i = 0; i < requests.size(); ++i) {
+        const std::string &templateId = requests[i].templateId;
+        // Como la de rig (04 §13.2): una plantilla publicada no se sustituye; otra plantilla lleva otro ID.
+        if (base->current->FindClipTemplate(templateId) != nullptr) {
+          problems.push_back("the catalog " + Identity(from) + " already publishes the clip template '" + templateId +
+                             "'; a published template does not change: give this one another ID");
+          return std::nullopt;
+        }
+        std::optional<std::string> bytes = ClipTemplateBytes(rig, clips[i], requests[i].action, templateId, sources, problem);
+        if (!bytes) {
+          problems.push_back(problem);
+          return std::nullopt;
+        }
+        if (!Listed(content, plan, "clipTemplates", "cliptemplates/" + templateId + ".json", std::move(*bytes), problems)) {
+          return std::nullopt;
+        }
       }
       plan.patch = false;
-      return Checked(root, project, Finish(content, std::move(plan), *base, {}, {}, problems), "with the clip template", problems);
+      return Checked(root, project, Finish(content, std::move(plan), *base, {}, {}, problems), requests.size() == 1 ? "with the clip template" : "with the clip templates",
+                     problems);
     }
 
     // Un paquete compartido, cargado: tiene que validar y ser compartido.
@@ -1964,8 +1981,17 @@ namespace AeCharacterLab {
   std::optional<PublishPlan> PlanClipTemplatePublish(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
                                                      const CharacterClip2D &clip, std::string_view action, std::string_view templateId, std::vector<std::string> &problems,
                                                      const std::vector<CharacterSource2D> &sources) {
+    ClipTemplateRequest request;
+    request.action = action;
+    request.templateId = templateId;
+    return PlanClipTemplatesPublish(root, project, from, rig, std::vector<ClipTemplateRequest>(1, request), std::vector<CharacterClip2D>(1, clip), problems, sources);
+  }
+
+  std::optional<PublishPlan> PlanClipTemplatesPublish(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
+                                                      const std::vector<ClipTemplateRequest> &requests, const std::vector<CharacterClip2D> &clips,
+                                                      std::vector<std::string> &problems, const std::vector<CharacterSource2D> &sources) {
     try {
-      return PlanClipTemplate(root, project, from, rig, clip, action, templateId, sources, problems);
+      return PlanClipTemplates(root, project, from, rig, requests, clips, sources, problems);
     } catch (const AeProject::Failure &failure) {
       problems.push_back(Describe(failure));
     } catch (const std::exception &cause) {

@@ -230,6 +230,9 @@ namespace AeCharacterLab {
     std::optional<PublishPlan> PlanClipTemplatePublish(std::string_view action, std::string_view templateId, std::vector<std::string> &problems,
                                                        const std::vector<CharacterSource2D> &sources = {}) const;
     bool DeriveClip(std::string_view templateId, std::string_view action, std::string_view clipId, std::string &problem);
+    // Varias acciones del rig abierto, cada una como plantilla de clip, en una sola versión (5E.5): la biblioteca de clips de un personaje.
+    std::optional<PublishPlan> PlanClipTemplatesPublish(const std::vector<ClipTemplateRequest> &requests, std::vector<std::string> &problems,
+                                                        const std::vector<CharacterSource2D> &sources = {}) const;
 
     // Biblioteca de recursos (5E.3, 04 §14.2): los paquetes compartidos de la raíz, lo que se trae de ellos y publicar uno con lo del proyecto.
     const std::vector<SharedPackage> &Packages();

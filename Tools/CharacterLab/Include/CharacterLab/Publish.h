@@ -99,6 +99,7 @@ namespace AeCharacterLab {
     std::string imported; // «alias:pieza» que pasa a estar disponible para los slots
     std::string movedImport; // el alias cuya importación pasa a otra versión de su paquete
     std::string newDefinition; // la definición que nace (5E.4, 04 §11): otra variante de una familia, con su rig y sus slots
+    std::size_t clipTemplates = 0; // cuántas plantillas de clip nacen (5E.5); clipTemplate es la primera
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"; vacía si no es una versión exacta
@@ -177,6 +178,16 @@ namespace AeCharacterLab {
   std::optional<PublishPlan> PlanClipTemplatePublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                                      const RigDraft &rig, const CharacterClip2D &clip, std::string_view action, std::string_view templateId,
                                                      std::vector<std::string> &problems, const std::vector<CharacterSource2D> &sources = {});
+
+  // Varias acciones del mismo rig, cada una como plantilla de clip, en una sola versión (5E.5, 04 §19): la biblioteca de clips de un
+  // personaje. clips lleva el clip vigente de cada acción, en el orden de requests.
+  struct ClipTemplateRequest {
+    std::string action;
+    std::string templateId;
+  };
+  std::optional<PublishPlan> PlanClipTemplatesPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                      const RigDraft &rig, const std::vector<ClipTemplateRequest> &requests, const std::vector<CharacterClip2D> &clips,
+                                                      std::vector<std::string> &problems, const std::vector<CharacterSource2D> &sources = {});
 
   // Un paquete compartido de la raíz (04 §14.2): su referencia y, si valida, su catálogo.
   struct SharedPackage {

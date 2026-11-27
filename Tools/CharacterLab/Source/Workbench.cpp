@@ -1440,7 +1440,7 @@ namespace AeCharacterLab {
     } else if (!plan.appliedTemplate.empty()) {
       what = "the rig template '" + plan.appliedTemplate + "'";
     } else if (!plan.clipTemplate.empty()) {
-      what = "the clip template '" + plan.clipTemplate + "'";
+      what = plan.clipTemplates > 1 ? std::to_string(plan.clipTemplates) + " clip templates" : "the clip template '" + plan.clipTemplate + "'";
     } else if (!plan.copiedTemplate.empty()) {
       what = "the template '" + plan.copiedTemplate + "' of " + plan.package;
     } else if (!plan.imported.empty()) {
@@ -1548,6 +1548,26 @@ namespace AeCharacterLab {
       return std::nullopt;
     }
     return AeCharacterLab::PlanClipTemplatePublish(root_, selected_, loadedRef_, rig_->Rig(), *clip, action, templateId, problems, sources);
+  }
+
+  std::optional<PublishPlan> Workbench::PlanClipTemplatesPublish(const std::vector<ClipTemplateRequest> &requests, std::vector<std::string> &problems,
+                                                                 const std::vector<CharacterSource2D> &sources) const {
+    if (Selected() == nullptr || !rig_) {
+      problems.push_back("open a rig and choose one of its actions first");
+      return std::nullopt;
+    }
+    // El clip vigente de cada acción: el que edita el borrador o, si no lo ha tocado, el del catálogo.
+    std::vector<CharacterClip2D> clips;
+    for (const ClipTemplateRequest &request : requests) {
+      const auto used = rig_->Rig().actions.find(request.action);
+      const CharacterClip2D *clip = used != rig_->Rig().actions.end() ? Clip(used->second) : nullptr;
+      if (clip == nullptr) {
+        problems.push_back("open a rig and choose one of its actions first: '" + request.action + "' is not one");
+        return std::nullopt;
+      }
+      clips.push_back(*clip);
+    }
+    return AeCharacterLab::PlanClipTemplatesPublish(root_, selected_, loadedRef_, rig_->Rig(), requests, clips, problems, sources);
   }
 
   bool Workbench::DeriveClip(std::string_view templateId, std::string_view action, std::string_view clipId, std::string &problem) {
