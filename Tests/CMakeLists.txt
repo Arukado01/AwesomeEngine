@@ -267,6 +267,37 @@ set_tests_properties(core.display_settings PROPERTIES
 
 ##################################################################################################
 
+add_executable(ae_window_manager_tests
+    Core/WindowManagerTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/WindowManager.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/DisplaySettings.cpp
+)
+
+target_include_directories(ae_window_manager_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_window_manager_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_window_manager_tests PRIVATE
+    SFML::System
+    nlohmann_json::nlohmann_json
+)
+
+if(MSVC)
+    target_compile_options(ae_window_manager_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_window_manager_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Lo que una escena pide de la ventana y lo que el motor le cuenta: sin ventana, el motor lo simula la prueba.
+add_test(NAME core.window_manager COMMAND ae_window_manager_tests)
+set_tests_properties(core.window_manager PROPERTIES
+    LABELS "core;headless;display"
+)
+
+##################################################################################################
+
 add_executable(ae_view_fit_tests
     Graphics/ViewFitTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/ViewFit.cpp
