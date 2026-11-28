@@ -34,6 +34,8 @@ bool SceneManager::ChangeScene(std::string_view name) {
 
 void SceneManager::RestartCurrentScene() { ChangeScene(currentScene_); }
 
+bool SceneManager::FetchQuit() { return std::exchange(quitRequested_, false); }
+
 void SceneManager::SetRegisteredScenes(const std::vector<std::string> &names) {
   registered_ = std::set<std::string, std::less<>>(names.begin(), names.end());
 }

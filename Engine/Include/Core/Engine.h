@@ -76,6 +76,7 @@ private:
   std::vector<std::string> SceneNames() const; // escenas que existen, ordenadas
   std::string HomeScene() const; // a dónde se vuelve al pedir el menú
   void EventWindowClose();
+  void CloseWindow(); // cierra el juego sin preguntar a la escena
   void EventWindowResized(sf::Vector2u size);
   void EventWindowFocusLost();
   void EventWindowFocusGained();
