@@ -15,6 +15,12 @@ namespace {
   }
 } // namespace
 
+std::string ResolveFirstScene(std::string_view hostScene, std::string_view projectScene, std::span<const std::string> registered) {
+  const std::string_view wanted = hostScene.empty() ? projectScene : hostScene;
+  const bool known = std::ranges::find(registered, wanted) != registered.end();
+  return known ? std::string(wanted) : std::string("Menu");
+}
+
 sf::Event ToTargetCoordinates(const sf::Event &event, sf::Vector2i origin) {
   if (const auto *moved = event.getIf<sf::Event::MouseMoved>()) {
     return sf::Event::MouseMoved{moved->position - origin};

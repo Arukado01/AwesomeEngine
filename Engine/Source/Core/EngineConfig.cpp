@@ -201,5 +201,13 @@ void EngineConfig::Read(std::istream &input) {
   if (const auto deadzone = ReadNumber(json, "joystickDeadzone", 0.0, 1.0, true, issues)) {
     joystickDeadzone = static_cast<float>(*deadzone);
   }
+  if (const auto *scene = Find(json, "firstScene", false, issues)) {
+    // Opcional: un proyecto que abre en su propia portada la nombra aquí; si falta, el menú del motor.
+    if (scene->is_string() && !scene->get_ref<const std::string &>().empty()) {
+      firstScene = scene->get<std::string>();
+    } else {
+      Report(issues, "firstScene", std::format("must be the name of a scene (found {})", scene->is_string() ? "an empty string" : scene->type_name()));
+    }
+  }
   ReadGames(json, games, issues);
 }

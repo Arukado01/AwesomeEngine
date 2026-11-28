@@ -78,11 +78,7 @@ void Engine::ApplyWindowSettings() {
 
 /** Registra las escenas que existen y avisa de los botones del menú que apuntan a una que no existe */
 void Engine::RegisterScenes() {
-  std::vector<std::string> names;
-  for (const auto &entry : scenes_) {
-    names.push_back(entry.first);
-  }
-  std::ranges::sort(names); // El mapa no tiene orden: ordenadas, el log es igual en cada arranque
+  const std::vector<std::string> names = SceneNames(); // El mapa no tiene orden: ordenadas, el log es igual en cada arranque
   context_.scenes.SetRegisteredScenes(names);
 
   std::string list;
@@ -105,13 +101,27 @@ void Engine::RegisterScenes() {
   }
 }
 
-// La escena inicial es la que pida el anfitrión; si no está registrada, el menú de siempre.
-void Engine::StartFirstScene() {
-  const std::string first = host_->FirstScene();
-  if (!context_.scenes.ChangeScene(first) && first != "Menu") {
-    context_.scenes.ChangeScene("Menu");
+// Nombres de las escenas que existen, ordenados.
+std::vector<std::string> Engine::SceneNames() const {
+  std::vector<std::string> names;
+  for (const auto &entry : scenes_) {
+    names.push_back(entry.first);
   }
+  std::ranges::sort(names);
+  return names;
 }
+
+// La escena inicial es la que pida el anfitrión o, si no pide ninguna, la del proyecto; si no está registrada, el menú de siempre.
+void Engine::StartFirstScene() {
+  const std::vector<std::string> names = SceneNames();
+  if (std::ranges::find(names, gConfig.firstScene) == names.end()) {
+    LOG_ERROR("Content/Config.json: field 'firstScene' names an unknown scene '{}'; the menu is used instead", gConfig.firstScene);
+  }
+  context_.scenes.ChangeScene(ResolveFirstScene(host_->FirstScene(), gConfig.firstScene, names));
+}
+
+// A dónde se vuelve al pedir el menú: la escena inicial del proyecto o, si no declara ninguna, el menú del motor.
+std::string Engine::HomeScene() const { return ResolveFirstScene({}, gConfig.firstScene, SceneNames()); }
 
 /** Aplica el modo de pantalla que el jugador confirmó en una sesión anterior, sin volver a preguntar */
 void Engine::ApplySavedDisplayMode() {
@@ -451,11 +461,11 @@ void Engine::EventSceneRestart() {
   context_.scenes.RestartCurrentScene();
 }
 
-/** Evento: volver al menú principal */
+/** Evento: volver al menú principal (o a la escena inicial del proyecto, si declara una) */
 void Engine::EventSceneMenuReturn() {
   // Cierra el overlay de pausa antes de cambiar de escena
   overlay_.SetVisible(false);
-  context_.scenes.ChangeScene("Menu");
+  context_.scenes.ChangeScene(HomeScene());
 
   // Restaura el cursor del juego para navegar el menú
   context_.cursor.SetVisible(true);

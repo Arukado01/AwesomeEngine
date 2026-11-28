@@ -27,6 +27,7 @@ struct EngineConfig {
   float cursorSize = 24.f;
   float cursorSpeed = 800.f;
   float joystickDeadzone = 0.1f;
+  std::string firstScene = "Menu"; // escena con la que arranca el ejecutable y a la que se vuelve al pedir el menú; por defecto, el menú del motor
   std::vector<GameEntry> games;
   std::size_t configuredGames = 0; // las primeras entradas de games vienen de Config.json; las siguientes, del registro generado
   std::vector<std::string> issues; // un mensaje por problema (archivo, campo y causa); el motor los registra al arrancar

@@ -2,6 +2,8 @@
 #include "TestSupport.h"
 
 #include <initializer_list>
+#include <string>
+#include <vector>
 
 namespace {
   // Pulsación de una tecla tal como la entrega SFML.
@@ -41,7 +43,7 @@ int main() {
   {
     EngineHost host;
     EXPECT_TRUE(host.Window() == nullptr);
-    EXPECT_TRUE(host.FirstScene() == "Menu");
+    EXPECT_TRUE(host.FirstScene().empty()); // no pide ninguna: decide el proyecto
     EXPECT_TRUE(host.Target() == PresentTarget::Window);
     EXPECT_FALSE(host.Surface({1280, 720}).has_value());
     EXPECT_TRUE(host.GameHasFocus(true));
@@ -67,6 +69,18 @@ int main() {
     EXPECT_TRUE(editor.closeRequests == 1 && editor.displayRequests == 1);
     EXPECT_TRUE(host.ConfineMouse(true) && editor.confined == true);
     EXPECT_TRUE(host.ConfineMouse(false) && editor.confined == false);
+  }
+
+  // Escena inicial: manda el anfitrión; si no pide ninguna, el proyecto; y una que no existe acaba en el menú.
+  {
+    const std::vector<std::string> scenes = {"Cover", "Menu", "Runner"};
+    EXPECT_TRUE(ResolveFirstScene("", "Menu", scenes) == "Menu"); // nadie declara nada: el menú de siempre
+    EXPECT_TRUE(ResolveFirstScene("", "Cover", scenes) == "Cover"); // el proyecto abre en su portada
+    EXPECT_TRUE(ResolveFirstScene("Runner", "Cover", scenes) == "Runner"); // el anfitrión elige otra
+    EXPECT_TRUE(ResolveFirstScene("Menu", "Cover", scenes) == "Menu"); // también puede pedir el menú a propósito
+    EXPECT_TRUE(ResolveFirstScene("", "Missing", scenes) == "Menu");
+    EXPECT_TRUE(ResolveFirstScene("Missing", "Cover", scenes) == "Menu");
+    EXPECT_TRUE(ResolveFirstScene("", "", scenes) == "Menu");
   }
 
   // 3. Con los valores por defecto la pausa es la de siempre: escena y entrada se paran juntas con ventana modal o sin foco.

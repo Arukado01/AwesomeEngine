@@ -9,6 +9,7 @@
   "cursorSize": 32,
   "cursorSpeed": 500,
   "joystickDeadzone": 0.2,
+  "firstScene": "B",
   "games": [
     {"name": "A", "title": "Game A", "controls": "A controls"},
     {"name": "B", "title": "Game B", "controls": "B controls"}

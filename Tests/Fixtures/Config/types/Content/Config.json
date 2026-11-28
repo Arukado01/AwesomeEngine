@@ -8,6 +8,7 @@
   "backgroundColor": [10, 20, "x"],
   "cursorSize": 64,
   "cursorSpeed": -5,
+  "firstScene": 7,
   "games": [
     {"name": "A", "title": "Game A", "controls": "A controls"},
     {"name": 7, "title": "Broken", "controls": "-"},
