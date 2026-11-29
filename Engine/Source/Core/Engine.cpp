@@ -49,6 +49,8 @@ bool Engine::HasFocus() const {
 
 /** Procesa todos los eventos de la ventana pendientes en este frame */
 void Engine::ProcessEvent() {
+  context_.input.BeginFrame(); // Los flancos y la rueda solo valen durante un frame
+
   if (const auto nextScene = context_.scenes.FetchNextScene()) { // Si hay un cambio de escena pendiente, lo aplica antes de procesar eventos
     EventSceneChange(*nextScene);
   }
@@ -59,6 +61,7 @@ void Engine::ProcessEvent() {
     context_.gui.ProcessEvent(*event); // La GUI procesa el evento para sus propios widgets
 
     if (!overlay_.IsVisible()) { // Reenviamos los eventos a la escena actual solo si el overlay está oculto (durante la pausa la GUI consume la interacción)
+      context_.input.ProcessEvent(*event); // La entrada solo anota lo que la escena va a recibir
       currentScene_->OnEvent(*event); // La escena actual reacciona al evento
     }
   }
@@ -79,6 +82,7 @@ void Engine::Update() {
   context_.cursor.Update(context_.time.GetDeltaTime()); // Actualiza el cursor con el delta time del frame
 
   if (!overlay_.IsVisible()) { // Actualizamos la escena solo si el overlay está oculto (con la pausa abierta el juego se congela)
+    context_.input.Update(); // Calcula los flancos justo antes de que la escena los consulte
     currentScene_->Update(); // Actualiza la lógica de la escena actual
   }
 }
@@ -138,6 +142,7 @@ void Engine::EventWindowFocusGained() {
 /* Pausa o reanuda la escena activa solo cuando su estado cambia. */
 void Engine::SetScenePaused(bool paused) {
   context_.time.SetPaused(paused);
+  context_.input.SetPaused(paused); // Sin foco o con la pausa abierta, la entrada responde en neutro
   if (currentScene_ && scenePaused_ != paused) {
     scenePaused_ = paused;
     // Cada escena pausa o reanuda sus propios sonidos.
