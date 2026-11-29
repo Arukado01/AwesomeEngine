@@ -70,8 +70,16 @@ namespace AeProject {
         problems.push_back({file, "menu", "must be an object with visible, title and controls"});
         return;
       }
-      JsonFields::RejectUnknown(*menu, {"visible", "title", "controls"}, file, "menu", problems);
+      JsonFields::RejectUnknown(*menu, {"visible", "order", "title", "controls"}, file, "menu", problems);
       descriptor.menu.visible = JsonFields::Boolean(*menu, "visible", file, "menu", problems).value_or(true);
+      if (const Json *order = JsonFields::Field(*menu, "order", false, file, "menu", problems)) {
+        // Opcional: fija la posición del botón para conservar un orden histórico como el de las demos.
+        if (order->is_number_integer() && order->get<long long>() >= 1 && order->get<long long>() <= MAX_MENU_ORDER) {
+          descriptor.menu.order = order->get<int>();
+        } else {
+          problems.push_back({file, "menu.order", "must be a whole number between 1 and " + std::to_string(MAX_MENU_ORDER)});
+        }
+      }
       descriptor.menu.title = JsonFields::String(*menu, "title", true, file, "menu", problems).value_or("");
       descriptor.menu.controls = JsonFields::String(*menu, "controls", true, file, "menu", problems).value_or("");
     }
@@ -238,6 +246,9 @@ namespace AeProject {
 
     ValidateText(descriptor.menu.title, 1, MAX_TITLE_LENGTH, file, "menu.title", problems);
     ValidateText(descriptor.menu.controls, 0, MAX_CONTROLS_LENGTH, file, "menu.controls", problems);
+    if (descriptor.menu.order && (*descriptor.menu.order < 1 || *descriptor.menu.order > MAX_MENU_ORDER)) {
+      problems.push_back({file, "menu.order", "must be a whole number between 1 and " + std::to_string(MAX_MENU_ORDER)});
+    }
 
     std::map<std::string, std::string> lowered; // nombre en minúsculas -> nombre declarado
     for (std::size_t i = 0; i < descriptor.parts.size(); ++i) {
@@ -295,6 +306,9 @@ namespace AeProject {
       json["assets"] = descriptor.assets;
     }
     json["menu"]["visible"] = descriptor.menu.visible;
+    if (descriptor.menu.order) {
+      json["menu"]["order"] = *descriptor.menu.order;
+    }
     json["menu"]["title"] = descriptor.menu.title;
     json["menu"]["controls"] = descriptor.menu.controls;
     if (const auto &reference = descriptor.characterCatalog) {

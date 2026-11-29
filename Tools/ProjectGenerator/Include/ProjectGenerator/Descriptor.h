@@ -15,12 +15,14 @@ namespace AeProject {
   constexpr int SCHEMA_VERSION = 1; // única versión de descriptor que lee esta herramienta
   constexpr std::size_t MAX_TITLE_LENGTH = 64; // caracteres; el botón del menú parte el título por espacios
   constexpr std::size_t MAX_CONTROLS_LENGTH = 1000; // caracteres de la pantalla de ayuda del menú
+  constexpr int MAX_MENU_ORDER = 999; // posición más alta que admite menu.order
 
   // Botón del menú: menu.visible=false registra la escena sin botón, como Bounce.
   struct MenuEntry {
     bool visible = true; // si aparece en el menú principal
     std::string title; // texto del botón, en UTF-8
     std::string controls; // ayuda de la pantalla de controles, en UTF-8
+    std::optional<int> order = std::nullopt; // posición del botón (1 = primero); sin valor va detrás de los ordenados, por ID
   };
 
   // Catálogo de personajes que declara el proyecto; lo abre el Character System desde la fase 5.

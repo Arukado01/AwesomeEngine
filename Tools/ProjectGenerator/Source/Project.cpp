@@ -92,6 +92,7 @@ namespace AeProject {
 
     std::map<std::string, std::string> lowered; // ID en minúsculas -> descriptor que lo reclamó primero
     std::map<std::string, std::string> artCatalogs; // catalogId@versión -> manifiesto declarado
+    std::map<int, std::string> positions; // menu.order -> descriptor visible que ya ocupa esa posición
     for (const auto &path : DescriptorFiles(root)) {
       const std::string file = "Games/Projects/" + Text::PathToUtf8(path.filename());
       const std::string bytes = Files::Read(path).value_or("");
@@ -108,6 +109,12 @@ namespace AeProject {
       ValidateDescriptor(*descriptor, catalog, problems);
       if (const auto [it, inserted] = lowered.emplace(Text::Lower(descriptor->id), file); !inserted) {
         problems.push_back({file, "id", "'" + descriptor->id + "' collides with " + it->second + " on case-insensitive file systems"});
+      }
+      // Dos botones en la misma posición harían el orden ambiguo; un proyecto oculto no ocupa posición.
+      if (descriptor->menu.visible && descriptor->menu.order) {
+        if (const auto [it, inserted] = positions.emplace(*descriptor->menu.order, file); !inserted) {
+          problems.push_back({file, "menu.order", "position " + std::to_string(*descriptor->menu.order) + " is already used by " + it->second});
+        }
       }
 
       const std::size_t beforeResolve = problems.size();
