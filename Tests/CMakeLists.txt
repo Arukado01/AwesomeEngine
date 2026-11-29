@@ -61,6 +61,7 @@ set_tests_properties(core.sprite_animator PROPERTIES
 add_executable(ae_save_manager_tests
     Core/SaveManagerTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/SaveManager.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp
 )
 
 target_include_directories(ae_save_manager_tests PRIVATE
@@ -69,7 +70,10 @@ target_include_directories(ae_save_manager_tests PRIVATE
 )
 
 target_compile_features(ae_save_manager_tests PRIVATE cxx_std_20)
-target_link_libraries(ae_save_manager_tests PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(ae_save_manager_tests PRIVATE
+    nlohmann_json::nlohmann_json
+    spdlog::spdlog
+)
 
 if(MSVC)
     target_compile_options(ae_save_manager_tests PRIVATE /W4)
