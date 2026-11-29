@@ -15,7 +15,7 @@
 
 **Un motor de videojuegos 2D en C++20, construido sobre SFML, con escenas, renderizado, audio y servicios compartidos que puedes estudiar desde el código.**
 
-Desarrollado por **Carlos Cortina**. Este repositorio reúne el núcleo y siete juegos de ejemplo en un ejecutable. La [web oficial](https://awesomeengine.tech/) conecta la documentación con las fuentes, muestra la evolución del proyecto y presenta capturas y videos de juegos ejecutándose realmente.
+Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la biblioteca `awesome_engine`, el runner reutilizable, la herramienta `ae-project` y sus pruebas. Los juegos son proyectos propios que consumen el motor, como **AwesomeDemos**, que reúne las nueve demos. La [web oficial](https://awesomeengine.tech/) conecta la documentación con las fuentes, muestra la evolución del proyecto y presenta capturas y videos de juegos ejecutándose realmente.
 
 **[Empezar](#compilar-y-ejecutar)** · **[Documentación](https://awesomeengine.tech/docs/)** · **[Capturas](#capturas-de-pantalla)** · **[Showcase y videos](https://awesomeengine.tech/showcase/)** · **[Evolución](https://awesomeengine.tech/evolucion/)**
 
@@ -44,7 +44,7 @@ Carrera entre plataformas y obstáculos, con ciudad en parallax, animación de s
 
 [![Runner en ejecución: personaje corriendo sobre plataformas, obstáculos y ciudad nocturna en varias capas.](Content/Media/runner-city.png)](https://awesomeengine.tech/showcase/#runner)
 
-*Captura nativa de 800 × 800. Runner es una de las escenas incluidas en este repositorio.*
+*Captura nativa de 800 × 800. Runner es una de las demos del proyecto AwesomeDemos.*
 
 **[▶ Ver gameplay y galería de Runner](https://awesomeengine.tech/showcase/#runner)**
 
@@ -65,19 +65,21 @@ Un proyecto independiente construido sobre Awesome Engine: tácticas por turnos,
 
 El showcase completo contiene **10 capturas y cuatro videos H.264 a 30 FPS**: dos de Runner y dos de Plaguefront. Mantienen la velocidad real del gameplay. Los videos publicados no incluyen audio; esta limitación de la captura no describe la capacidad de audio del motor. Las demostraciones corresponden al código local registrado, no a una release binaria certificada.
 
-## 🎮 Juegos incluidos
+## 🎮 Demos
 
-La [fábrica de escenas](Engine/Source/Scene/SceneFactory.cpp) registra estos siete nombres:
+Las nueve demos forman el proyecto **AwesomeDemos**, generado con `ae-project` y compilado contra este motor como dependencia fijada. Cada demo tiene su descriptor en `Games/Projects/`; el menú muestra ocho en este orden y Bounce queda registrada sin botón.
 
-| Escena | Qué demuestra |
+| Demo | Qué demuestra |
 | --- | --- |
-| [Runner](Games/Source/Runner.cpp) | Plataformas, carrera, salto, deslizamiento, parallax y sprites. |
-| [Tetris](Games/Source/Tetris.cpp) | Piezas, rotación, caída, líneas y puntuación. Es la escena inicial actual. |
-| [MineSweeper](Games/Source/MineSweeper.cpp) | Tablero, minas, banderas y revelado de casillas. |
-| [TicTacToe](Games/Source/TicTacToe.cpp) | Turnos locales y rival controlado por el juego. |
-| [MemoryCard](Games/Source/MemoryCard.cpp) | Pares de cartas, mezcla y progresión de rondas. |
-| [Clicker](Games/Source/Clicker.cpp) | Objetivos, tiempo, entrada de ratón/gamepad y récord persistente. |
-| [Bounce](Games/Source/Bounce.cpp) | Paleta, rebotes, vidas, audio y guardado de récord. |
+| Clicker | Objetivos, tiempo, entrada de ratón/gamepad y récord persistente. |
+| Memory Card | Pares de cartas, mezcla y progresión de rondas. |
+| Tic-Tac-Toe | Turnos locales y rival controlado por el juego. |
+| Minesweeper | Tablero, minas, banderas y revelado de casillas. |
+| Runner | Plataformas, carrera, salto, deslizamiento, parallax y sprites. |
+| Tetris | Piezas, rotación, caída, líneas y puntuación. |
+| Pong | Contra la máquina o a dos jugadores locales, con vidas, rebotes y música. |
+| Breakout | Paleta, ladrillos, bonus, vidas y récord persistente. |
+| Bounce | Paleta, rebotes, vidas, audio y guardado de récord (sin botón: se abre por nombre). |
 
 **Plaguefront se desarrolla en [otro repositorio](https://github.com/Arukado01/Plagefront)** y se presenta como ejemplo de un juego construido sobre el motor.
 
@@ -99,23 +101,24 @@ cmake -S . -B Build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build Build --parallel
 ```
 
-Ejecuta desde la **raíz del repositorio**, junto a la carpeta `Content`:
+El build del motor produce la biblioteca `awesome_engine`, la herramienta `ae-project` (`Build/ae-project.exe`), las pruebas (`ctest --test-dir Build`) y un ejecutable mínimo. Ejecútalo desde la **raíz del repositorio**, junto a la carpeta `Content`:
 
 ```powershell
 .\Build\AwesomeEngine.exe
 ```
 
-No cambies antes al directorio `Build`: la configuración y los recursos utilizan rutas relativas. CMake construye un único ejecutable con las fuentes de `Engine/Source` y `Games/Source`; no hay un paso de instalación que copie automáticamente `Content` junto a un paquete distribuible.
+Sin proyectos, su menú muestra «Sin juegos disponibles»: sirve para comprobar ventana, menú, pausa, capturas y pantalla completa. No cambies antes al directorio `Build`: la configuración y los recursos utilizan rutas relativas.
+
+Para jugar las demos, compila el proyecto AwesomeDemos contra este checkout y ejecuta `demos.exe` desde su carpeta `Build`, donde el build deja su `Content/`:
+
+```powershell
+cmake -S <AwesomeDemos> -B <AwesomeDemos>/Build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAE_ENGINE_DIR=<este repositorio>
+cmake --build <AwesomeDemos>/Build
+```
 
 Para otra configuración puedes emplear un directorio separado, por ejemplo `-B BuildRelease -DCMAKE_BUILD_TYPE=Release`. No mezcles generadores ni compiladores en la misma caché. Las rutas absolutas que puedan aparecer en `.vscode` deben adaptarse al equipo.
 
-La selección inicial está en el constructor de [Engine](Engine/Source/Core/Engine.cpp):
-
-```cpp
-context_.scenes.ChangeScene("Tetris");
-```
-
-Para explorar otra escena en tu copia de desarrollo, usa uno de los nombres registrados —por ejemplo, `Runner`— y recompila. La revisión documentada no incluye un selector de juegos operativo.
+El motor arranca siempre en la escena `Menu`. Cada proyecto añade sus escenas y sus botones desde sus descriptores (`Games/Projects/*.json`); `ae-project create` crea un proyecto nuevo con su propio ejecutable.
 
 **[Guía de instalación](https://awesomeengine.tech/docs/instalacion/)** · **[Solución de problemas](https://awesomeengine.tech/docs/problemas/)**
 
@@ -153,7 +156,7 @@ flowchart LR
 
 Este diagrama resume el pipeline de [RenderManager](Engine/Source/Managers/RenderManager.cpp). Los efectos se activan cuando hay soporte de shaders; Glitch e inversión tienen código existente, pero no forman parte de la cadena activa documentada.
 
-[Content/Config.json](Content/Config.json) controla tamaño y título de ventana, límite de frames, delta máximo, volumen y cursor. Se lee al arrancar; no hay recarga automática. Los parámetros de cada juego están en `Games/Include/Config` y requieren recompilación. `Content/Save.json` contiene el guardado local.
+[Content/Config.json](Content/Config.json) controla tamaño y título de ventana, límite de frames, delta máximo, volumen y cursor. Se lee al arrancar; no hay recarga automática. Los parámetros de cada juego están en el `Games/Include/Config` de su proyecto y requieren recompilación. `Content/Save.json` contiene el guardado local.
 
 El límite configurado de 120 FPS es un objetivo de la ventana, **no un resultado de benchmark**. La pérdida de foco pausa la escena y el bucle omite el renderizado hasta recuperarlo.
 
@@ -177,11 +180,12 @@ SFML Network y TGUI GUI Builder están deshabilitados en esta configuración.
 AwesomeEngine/
 ├── Engine/
 │   ├── Include/         Contratos, contexto, gestores y utilidades
-│   └── Source/          Bucle, escenas, renderizado y servicios
-├── Games/
-│   ├── Include/         Juegos, tipos y configuración por escena
-│   └── Source/          Implementaciones de los siete juegos
-├── Content/             Configuración, texturas, shaders, audio y temas
+│   └── Source/          Bucle, escenas, menú, renderizado y servicios
+├── Tools/
+│   └── ProjectGenerator/  ae-project: catálogo, plantillas y generador de proyectos
+├── cmake/               ae_add_project para los proyectos que consumen el motor
+├── Tests/               Pruebas CTest del motor y del generador
+├── Content/             Base del motor: configuración, fuente, tema, shaders, icono, fondo y audio del menú
 │   └── Media/           Portada y capturas reales de este README
 ├── CMakeLists.txt       Compilación y dependencias
 └── LICENSE.md           Licencia del código
@@ -201,6 +205,6 @@ Para proponer una mejora, trabaja en una rama, limita el cambio a un problema co
 
 ## 📄 Licencia y recursos
 
-El código del proyecto se distribuye bajo [MIT](LICENSE.md), copyright © 2026 Carlos Cortina. Conserva también los avisos específicos presentes en las fuentes, incluido el de `Games/Include/Tetris.h`.
+El código del proyecto se distribuye bajo [MIT](LICENSE.md), copyright © 2026 Carlos Cortina. Conserva también los avisos específicos presentes en las fuentes, incluido el de `Games/Include/Tetris.h` en AwesomeDemos.
 
 Las capturas muestran recursos de los videojuegos; no conceden una licencia adicional sobre cada textura, fuente, música o material de terceros. Consulta el [registro de procedencia y atribuciones](https://github.com/Arukado01/awesome-engine-website/blob/main/docs/ASSETS.md) y el [registro de captura](https://github.com/Arukado01/awesome-engine-website/blob/main/docs/CAPTURE.md). La portada reutiliza el logo A y el diseño aprobados para la web oficial.
