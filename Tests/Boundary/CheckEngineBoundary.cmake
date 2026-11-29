@@ -1,0 +1,42 @@
+# Frontera R15 (GEN-04): el árbol del motor no contiene fuentes de juego ni assets fuera de su base.
+# Uso: cmake -DROOT=<checkout del motor> -P CheckEngineBoundary.cmake
+if(NOT DEFINED ROOT)
+  message(FATAL_ERROR "pass -DROOT=<engine checkout>")
+endif()
+
+# Los juegos y las muestras viven en proyectos externos: el motor no tiene carpeta Games.
+file(GLOB_RECURSE games LIST_DIRECTORIES false "${ROOT}/Games/*")
+if(games)
+  message(FATAL_ERROR "the engine tree contains game files: ${games}")
+endif()
+
+# Content/ del motor es solo su base: fuente, tema, shaders, icono, fondo, música del menú, sonido de captura e imágenes del README.
+set(base Config.json Fonts/Relidux.otf Musics/Music.mp3 Sounds/screenshot.mp3 Textures/Background.png Textures/Icon.png Themes/Dark.txt)
+file(GLOB_RECURSE content LIST_DIRECTORIES false RELATIVE "${ROOT}/Content" "${ROOT}/Content/*")
+set(foreign "")
+foreach(item IN LISTS content)
+  if(item MATCHES "^(Shaders|Media)/" OR item MATCHES "^(Save\\.json|Screenshots/|Slots/)")
+    continue() # shaders y media del motor; Save.json, capturas y slots son archivos locales del usuario
+  endif()
+  if(NOT item IN_LIST base)
+    list(APPEND foreign "${item}")
+  endif()
+endforeach()
+if(foreign)
+  message(FATAL_ERROR "Content/ holds files outside the engine base: ${foreign}")
+endif()
+
+# Ninguna fuente del motor incluye la cabecera de un juego.
+file(GLOB_RECURSE sources LIST_DIRECTORIES false "${ROOT}/Engine/*.h" "${ROOT}/Engine/*.cpp")
+set(leaks "")
+foreach(source IN LISTS sources)
+  file(STRINGS "${source}" includes REGEX "#include \"(Types/|Config/)?(Bounce|Breakout|Clicker|MemoryCard|MineSweeper|Pong|Runner|Tetris|TicTacToe)(Types|Config)?\\.h\"")
+  if(includes)
+    list(APPEND leaks "${source}")
+  endif()
+endforeach()
+if(leaks)
+  message(FATAL_ERROR "engine sources include game headers: ${leaks}")
+endif()
+
+message(STATUS "engine boundary OK: no game sources and only base content")

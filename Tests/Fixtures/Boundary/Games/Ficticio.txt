@@ -1,0 +1,1 @@
+Archivo de juego ficticio: la prueba de frontera debe rechazar un árbol que lo contenga.
