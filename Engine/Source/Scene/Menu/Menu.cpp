@@ -13,51 +13,28 @@ Game::Game(EngineContext &context) : Scene(context),
 
 /* Distribuye los botones en una grilla dentro de la zona media de la ventana,
    dejando arriba el título y abajo el pie con la ayuda. Los juegos vienen de
-   Content/Config.json (gConfig.games). */
+   Content/Config.json y del registro generado (gConfig.games). */
 void Game::InitButtons() {
-  int count = (int)gConfig.games.size();
-  if (count == 0) {
-    InitEmptyMessage(); // sin juegos no hay columnas: calcularlas dividiría entre cero
+  const ButtonGrid grid = LayoutButtons(gConfig.games.size(), gConfig.windowSize);
+  if (grid.centers.empty()) {
+    InitEmptyMessage(); // sin juegos no hay rejilla que dibujar
     return;
   }
 
-  int cols = std::min(BUTTONS_PER_ROW, count);
-  int rows = (count + cols - 1) / cols;
-
-  const float top = gConfig.windowSize.y * MENU_HEADER_HEIGHT_RATIO;
-  const float availableHeight =
-      gConfig.windowSize.y * (1.f - MENU_HEADER_HEIGHT_RATIO - MENU_FOOTER_HEIGHT_RATIO);
-
-  sf::Vector2f size(gConfig.windowSize.x / (cols + BUTTONS_PADDING_RATIO),
-                    availableHeight / (rows + BUTTONS_PADDING_RATIO));
-
-  sf::Vector2f spacing(size.x * BUTTONS_PADDING_RATIO / (cols + 1),
-                       size.y * BUTTONS_PADDING_RATIO / (rows + 1));
-
-  sf::Vector2f start(spacing.x + size.x / 2.f, top + spacing.y + size.y / 2.f);
-  sf::Vector2f step(spacing.x + size.x, spacing.y + size.y);
-
   // Tarjeta detrás de la grilla, al estilo del panel de pausa: mismo fondo y
   // borde lavanda, con un margen de CARD_PADDING alrededor de los botones.
-  const sf::Vector2f gridSize(step.x * (cols - 1) + size.x,
-                              step.y * (rows - 1) + size.y);
-  menuCard.setSize(gridSize + sf::Vector2f(CARD_PADDING * 2, CARD_PADDING * 2));
+  menuCard.setSize(grid.card.size);
   menuCard.setRadius(CARD_CORNER_RADIUS);
   menuCard.setFillColor(CARD_COLOR);
   menuCard.setOutlineColor(CARD_BORDER_COLOR);
   menuCard.setOutlineThickness(CARD_OUTLINE_THICKNESS);
   menuCard.setOrigin(menuCard.getGeometricCenter());
-  menuCard.setPosition(start - size / 2.f + gridSize / 2.f);
+  menuCard.setPosition(grid.card.getCenter());
 
-  buttons.reserve(count);
-
-  for (int i = 0; i < count; i++) {
-    sf::Vector2f position(start.x + step.x * (i % cols),
-                          start.y + step.y * (i / cols));
-
+  buttons.reserve(grid.centers.size());
+  for (std::size_t i = 0; i < grid.centers.size(); i++) {
     auto &button = buttons.emplace_back();
-
-    InitButton(button, {position, size}, gConfig.games[i]);
+    InitButton(button, {grid.centers[i], grid.buttonSize}, gConfig.games[i]); // el botón se posiciona por su centro
   }
 }
 

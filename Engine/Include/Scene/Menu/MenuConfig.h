@@ -1,11 +1,10 @@
 #pragma once
 
+#include "Scene/Menu/MenuLayout.h"
 #include "Scene/Scene.h"
 
+// La geometría de la rejilla (columnas, márgenes, encabezado y pie) vive en MenuLayout.h.
 namespace Menu {
-  const int BUTTONS_PER_ROW = 2;
-  const float BUTTONS_PADDING_RATIO = 0.5f;
-
   const int BUTTON_TEXT_SIZE = 24;
 
   // Botones al estilo del overlay de pausa: azul oscuro con borde lavanda
@@ -21,7 +20,6 @@ namespace Menu {
   const sf::Color CARD_COLOR(18, 23, 37, 235);
   const sf::Color CARD_BORDER_COLOR(150, 150, 225);
   constexpr float CARD_OUTLINE_THICKNESS = -2.f;
-  constexpr float CARD_PADDING = 24.f;
   constexpr float CARD_CORNER_RADIUS = 8.f;
 
   // Pantalla de controles: panel central con borde sobre un fondo oscurecido
@@ -46,8 +44,6 @@ namespace Menu {
   const sf::Color MENU_HINT_COLOR(120, 130, 145);
   constexpr unsigned MENU_TITLE_TEXT_SIZE = 44;
   constexpr unsigned MENU_HINT_TEXT_SIZE = 16;
-  constexpr float MENU_HEADER_HEIGHT_RATIO = 0.14f;
-  constexpr float MENU_FOOTER_HEIGHT_RATIO = 0.06f;
 
   // Proyecto sin juegos visibles: en lugar de la grilla se muestra este aviso
   const std::string MENU_EMPTY_TEXT = "Sin juegos disponibles";
