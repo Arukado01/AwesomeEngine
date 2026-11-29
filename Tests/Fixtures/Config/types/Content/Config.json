@@ -1,0 +1,16 @@
+{
+  "windowTitle": 5,
+  "windowSize": [800],
+  "frameRateLimit": "fast",
+  "disableSfmlLogs": "yes",
+  "maximumDeltaTime": 0,
+  "globalVolume": 250,
+  "backgroundColor": [10, 20, "x"],
+  "cursorSize": 64,
+  "cursorSpeed": -5,
+  "games": [
+    {"name": "A", "title": "Game A", "controls": "A controls"},
+    {"name": 7, "title": "Broken", "controls": "-"},
+    "text"
+  ]
+}
