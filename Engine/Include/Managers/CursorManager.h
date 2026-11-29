@@ -13,6 +13,8 @@ private:
   sf::RectangleShape shape_;
   float speed_;
   bool visible_;
+  bool captureRequested_ = false; // la escena pide encerrar el ratón dentro de la ventana
+  bool captureApplied_ = false; // estado real de la ventana: el motor lo suelta en pausa o sin foco
 
 public:
   CursorManager(sf::RenderWindow &window, ResourceManager &resources,
@@ -28,8 +30,13 @@ public:
   sf::Vector2f GetPosition() const;
   sf::Vector2f GetPosition(const sf::View &view) const;
 
+  void SetCaptured(bool captured); // pide o suelta la captura; el motor decide cuándo aplicarla
+  bool IsCaptured() const; // lo que pidió la escena, aunque ahora esté suelta por la pausa
+
 private:
   friend class Engine;
   void Update(float deltaTime);
   void Render() const;
+  void ApplyCapture(bool allowed); // aplica la petición si está permitido; solo llama a SFML cuando cambia
+  void ForgetCapture(); // la ventana recreada nace sin captura
 };
