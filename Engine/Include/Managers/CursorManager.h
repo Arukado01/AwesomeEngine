@@ -13,6 +13,8 @@ private:
   sf::RectangleShape shape_;
   float speed_;
   bool visible_;
+  bool captureRequested_ = false; // la escena pide encerrar el ratón dentro de la ventana
+  bool captureApplied_ = false; // captura aplicada a la ventana
 
 public:
   CursorManager(sf::RenderWindow &window, ResourceManager &resources,
@@ -28,8 +30,13 @@ public:
   sf::Vector2f GetPosition() const;
   sf::Vector2f GetPosition(const sf::View &view) const;
 
+  void SetCaptured(bool captured); // pide o suelta la captura
+  bool IsCaptured() const; // captura pedida por la escena
+
 private:
   friend class Engine;
   void Update(float deltaTime);
   void Render() const;
+  void ApplyCapture(bool allowed); // aplica la captura si está permitida
+  void ForgetCapture(); // la ventana recreada nace sin captura
 };

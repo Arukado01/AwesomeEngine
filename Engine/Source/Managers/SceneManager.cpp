@@ -19,10 +19,21 @@ std::optional<std::string> SceneManager::FetchNextScene() {
   return std::nullopt;
 }
 
-void SceneManager::ChangeScene(std::string_view name) {
-  if (!nextScene_) {
-    nextScene_ = name;
+bool SceneManager::ChangeScene(std::string_view name) {
+  // Rechaza los nombres de escena desconocidos.
+  if (!registered_.empty() && !registered_.contains(name)) {
+    LOG_ERROR("Scene '{}' is not registered; staying in '{}'", name, currentScene_);
+    return false;
   }
+  if (nextScene_) {
+    return false; // gana el primer cambio del frame
+  }
+  nextScene_ = name;
+  return true;
 }
 
 void SceneManager::RestartCurrentScene() { ChangeScene(currentScene_); }
+
+void SceneManager::SetRegisteredScenes(const std::vector<std::string> &names) {
+  registered_ = std::set<std::string, std::less<>>(names.begin(), names.end());
+}

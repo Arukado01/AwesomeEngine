@@ -12,20 +12,22 @@ struct GameEntry {
   std::string controls; // controles mostrados en la pantalla de ayuda
 };
 
+// Valores por defecto de Content/Config.json.
 struct EngineConfig {
-  std::string windowTitle;
-  sf::Vector2f windowSize;
-  unsigned int frameRateLimit;
-  bool disableSfmlLogs;
-  sf::Time maximumDeltaTime;
-  float globalVolume;
-  sf::Color backgroundColor;
-  float cursorSize;
-  float cursorSpeed;
-  float joystickDeadzone;
+  std::string windowTitle = "Awesome Engine";
+  sf::Vector2f windowSize = {800.f, 800.f};
+  unsigned int frameRateLimit = 120;
+  bool disableSfmlLogs = true;
+  sf::Time maximumDeltaTime = sf::seconds(0.03f);
+  float globalVolume = 100.f;
+  sf::Color backgroundColor = {100, 100, 100};
+  float cursorSize = 24.f;
+  float cursorSpeed = 800.f;
+  float joystickDeadzone = 0.1f;
   std::vector<GameEntry> games;
+  std::vector<std::string> issues; // un mensaje por problema
 
-  EngineConfig();
+  EngineConfig(); // nunca lanza
 };
 
 inline const EngineConfig gConfig;

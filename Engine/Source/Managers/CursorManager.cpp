@@ -72,3 +72,17 @@ sf::Vector2f CursorManager::GetPosition() const {
 sf::Vector2f CursorManager::GetPosition(const sf::View &view) const {
   return window_.mapPixelToCoords(sf::Mouse::getPosition(window_), view);
 }
+
+void CursorManager::SetCaptured(bool captured) { captureRequested_ = captured; }
+
+bool CursorManager::IsCaptured() const { return captureRequested_; }
+
+void CursorManager::ApplyCapture(bool allowed) {
+  const bool grab = captureRequested_ && allowed;
+  if (grab != captureApplied_) {
+    window_.setMouseCursorGrabbed(grab); // encierra o libera el ratón en la ventana
+    captureApplied_ = grab;
+  }
+}
+
+void CursorManager::ForgetCapture() { captureApplied_ = false; }

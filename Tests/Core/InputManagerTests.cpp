@@ -374,6 +374,26 @@ int main() {
     EXPECT_FALSE(input.Pressed(Jump));
   }
 
+  // El movimiento del ratón se suma por frame.
+  {
+    FakeDevice device;
+    InputManager input(device);
+
+    Frame(input, {sf::Event::MouseMovedRaw{{3, -2}}, sf::Event::MouseMovedRaw{{4, 1}}});
+    EXPECT_NEAR(input.MouseDelta().x, 7.0, 0.0001);
+    EXPECT_NEAR(input.MouseDelta().y, -1.0, 0.0001);
+
+    Frame(input);
+    EXPECT_NEAR(input.MouseDelta().length(), 0.0, 0.0001);
+
+    input.SetPaused(true);
+    input.BeginFrame();
+    input.ProcessEvent(sf::Event::MouseMovedRaw{{50, 50}}); // llega con el menú de pausa abierto
+    input.SetPaused(false);
+    input.Update();
+    EXPECT_NEAR(input.MouseDelta().length(), 0.0, 0.0001);
+  }
+
   // El constructor por defecto lee el hardware real.
   {
     InputManager input;

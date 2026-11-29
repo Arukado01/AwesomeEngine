@@ -71,11 +71,14 @@ float InputManager::WheelDelta(sf::Mouse::Wheel wheel) const {
   return wheel == sf::Mouse::Wheel::Vertical ? wheelVertical_ : wheelHorizontal_;
 }
 
+sf::Vector2f InputManager::MouseDelta() const { return paused_ ? sf::Vector2f{} : mouseDelta_; }
+
 void InputManager::BeginFrame() {
   pressEvents_.clear();
   releaseEvents_.clear();
   wheelVertical_ = 0.f;
   wheelHorizontal_ = 0.f;
+  mouseDelta_ = {};
 
   for (auto &entry : actions_) {
     entry.second.pressed = false; // un flanco solo vale durante el frame en que ocurrió
@@ -110,6 +113,8 @@ void InputManager::ProcessEvent(const sf::Event &event) {
     });
   } else if (const auto *wheel = event.getIf<sf::Event::MouseWheelScrolled>()) {
     (wheel->wheel == sf::Mouse::Wheel::Vertical ? wheelVertical_ : wheelHorizontal_) += wheel->delta;
+  } else if (const auto *moved = event.getIf<sf::Event::MouseMovedRaw>()) {
+    mouseDelta_ += sf::Vector2f(moved->delta); // movimiento físico, sin aceleración ni tope del borde
   }
 }
 

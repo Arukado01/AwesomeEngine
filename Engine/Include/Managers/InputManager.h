@@ -34,6 +34,7 @@ private:
   std::unordered_set<int> releaseEvents_; // acciones soltadas en este frame
   float wheelVertical_ = 0.f; // giro vertical acumulado en este frame (+ hacia arriba)
   float wheelHorizontal_ = 0.f; // giro horizontal acumulado en este frame (+ hacia la izquierda)
+  sf::Vector2f mouseDelta_; // movimiento crudo del ratón en este frame
   bool paused_ = false; // en pausa o sin foco toda consulta responde en neutro
 
 public:
@@ -47,6 +48,7 @@ public:
   bool JustPressed(int action) const; // la acción se activó en este frame
   bool JustReleased(int action) const; // la acción se soltó en este frame
   float WheelDelta(sf::Mouse::Wheel wheel = sf::Mouse::Wheel::Vertical) const; // giro de la rueda en este frame
+  sf::Vector2f MouseDelta() const; // movimiento relativo del ratón, para cámaras
 
   // Ciclo de cada frame, también paso a paso en las pruebas.
   void BeginFrame(); // descarta los flancos y la rueda del frame anterior
