@@ -88,8 +88,10 @@ set_tests_properties(core.save_manager PROPERTIES
 
 ##################################################################################################
 
+# Un doble sustituye al registro generado.
 add_executable(ae_engine_config_tests
     Core/EngineConfigTests.cpp
+    Core/ProjectRegistryStub.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Core/EngineConfig.cpp
 )
 
@@ -368,4 +370,48 @@ endif()
 add_test(NAME graphics.axonometric2d COMMAND ae_axonometric_tests)
 set_tests_properties(graphics.axonometric2d PROPERTIES
     LABELS "graphics;headless;navigation"
+)
+
+##################################################################################################
+
+# Generador de proyectos sin el motor.
+foreach(suite IN ITEMS generator publish cli)
+    if(suite STREQUAL "generator")
+        set(source ProjectGenerator/GeneratorTests.cpp)
+    elseif(suite STREQUAL "publish")
+        set(source ProjectGenerator/PublishTests.cpp)
+    else()
+        set(source ProjectGenerator/CliTests.cpp)
+    endif()
+    add_executable(ae_project_${suite}_tests ${source})
+    target_include_directories(ae_project_${suite}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ae_project_${suite}_tests PRIVATE cxx_std_20)
+    target_compile_definitions(ae_project_${suite}_tests PRIVATE
+        AE_PROJECT_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+    )
+    target_link_libraries(ae_project_${suite}_tests PRIVATE ae_project_core)
+    if(MSVC)
+        target_compile_options(ae_project_${suite}_tests PRIVATE /W4 /utf-8)
+    else()
+        target_compile_options(ae_project_${suite}_tests PRIVATE -Wall -Wextra)
+    endif()
+endforeach()
+
+# Lanza ae-project y lo corta con el gancho de pruebas.
+target_compile_definitions(ae_project_cli_tests PRIVATE AE_PROJECT_EXE="$<TARGET_FILE:ae-project>")
+add_dependencies(ae_project_cli_tests ae-project)
+
+add_test(NAME tools.project_generator COMMAND ae_project_generator_tests)
+set_tests_properties(tools.project_generator PROPERTIES
+    LABELS "tools;headless;generator"
+)
+
+add_test(NAME tools.project_publish COMMAND ae_project_publish_tests)
+set_tests_properties(tools.project_publish PROPERTIES
+    LABELS "tools;headless;generator;persistence"
+)
+
+add_test(NAME tools.project_cli COMMAND ae_project_cli_tests)
+set_tests_properties(tools.project_cli PROPERTIES
+    LABELS "tools;integration;generator"
 )

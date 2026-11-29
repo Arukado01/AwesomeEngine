@@ -131,6 +131,13 @@ namespace {
 } // namespace
 
 EngineConfig::EngineConfig() {
+  ReadFile();
+  configuredGames = games.size();
+  // Añade los juegos de los proyectos generados.
+  GeneratedProjects::AppendMenuEntries(games);
+}
+
+void EngineConfig::ReadFile() {
   std::ifstream file{std::string(CONFIG_PATH)};
   if (!file) {
     issues.push_back(std::format("{}: cannot open the file; using default settings", CONFIG_PATH));

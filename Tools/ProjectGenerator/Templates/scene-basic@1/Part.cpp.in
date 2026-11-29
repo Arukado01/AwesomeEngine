@@ -1,0 +1,7 @@
+#include "@ID@/@PART@.h"
+
+namespace @ID@::@PART@ {
+  std::string_view Name() {
+    return "@PART@";
+  }
+} // namespace @ID@::@PART@

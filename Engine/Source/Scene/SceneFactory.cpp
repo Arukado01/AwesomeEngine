@@ -10,8 +10,10 @@
 #include "Pong.h"
 #include "Breakout.h"
 
-#include "Menu.h"
+#include "Scene/Menu/Menu.h"
+#include "Scene/ProjectRegistry.h"
 
+// Fábrica del showcase con las nueve demos de transición.
 namespace SceneFactory {
   Scenes CreateScenes(EngineContext &context) {
     Scenes scenes;
@@ -27,6 +29,8 @@ namespace SceneFactory {
     scenes.emplace("Breakout", std::make_unique<Breakout::Game>(context));
 
     scenes.emplace("Menu", std::make_unique<Menu::Game>(context));
+
+    GeneratedProjects::RegisterScenes(scenes, context); // escenas de Games/Projects, falla si se repite un nombre
 
     return scenes;
   }

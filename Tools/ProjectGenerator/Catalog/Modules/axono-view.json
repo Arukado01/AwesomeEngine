@@ -1,0 +1,13 @@
+{
+  "id": "axono-view",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": ["render-2d"],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "Graphics/Projection/Axonometric2D",
+  "summary": "Proyección afín con altura, inversa a altura conocida y rechazo de bases degeneradas.",
+  "example": "Axonometric2D::Create(basis);",
+  "acceptanceTest": "graphics.axonometric2d"
+}

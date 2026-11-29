@@ -1,0 +1,13 @@
+{
+  "id": "resources",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": [],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "ctx.resources",
+  "summary": "Texturas, fuentes y sonidos en caché, con reintento tras un fallo.",
+  "example": "ctx.resources.FetchTexture(\"Isla/Mapa.png\");",
+  "acceptanceTest": "core.resource_manager"
+}
