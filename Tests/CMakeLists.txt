@@ -374,6 +374,75 @@ set_tests_properties(graphics.axonometric2d PROPERTIES
 
 ##################################################################################################
 
+# Rejilla del menú sin juegos.
+add_executable(ae_menu_layout_tests
+    Core/MenuLayoutTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Scene/Menu/MenuLayout.cpp
+)
+
+target_include_directories(ae_menu_layout_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_menu_layout_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_menu_layout_tests PRIVATE SFML::Graphics)
+
+if(MSVC)
+    target_compile_options(ae_menu_layout_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_menu_layout_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME core.menu_layout COMMAND ae_menu_layout_tests)
+set_tests_properties(core.menu_layout PROPERTIES
+    LABELS "core;headless;menu"
+)
+
+##################################################################################################
+
+# Registro de proyectos sin ventana.
+add_executable(ae_project_registry_tests
+    Core/ProjectRegistryTests.cpp
+    Core/ProjectRegistryStub.cpp
+)
+
+target_include_directories(ae_project_registry_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(ae_project_registry_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_project_registry_tests PRIVATE awesome_engine)
+
+if(MSVC)
+    target_compile_options(ae_project_registry_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_project_registry_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME core.project_registry COMMAND ae_project_registry_tests)
+set_tests_properties(core.project_registry PROPERTIES
+    LABELS "core;headless;generator"
+)
+
+##################################################################################################
+
+# El motor no contiene juegos ni sus assets.
+add_test(NAME engine.boundary
+    COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
+)
+set_tests_properties(engine.boundary PROPERTIES
+    LABELS "engine;headless;boundary"
+)
+
+# Algo en Games/ debe hacer fallar la frontera.
+add_test(NAME engine.boundary.detects_failure
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Boundary -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
+)
+set_tests_properties(engine.boundary.detects_failure PROPERTIES
+    WILL_FAIL TRUE
+    LABELS "engine;headless;boundary;negative"
+)
+
+##################################################################################################
+
 # Generador de proyectos sin el motor.
 foreach(suite IN ITEMS generator publish cli)
     if(suite STREQUAL "generator")

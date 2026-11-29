@@ -1,5 +1,15 @@
 include_guard(GLOBAL)
 
+# Los mismos avisos que el motor.
+function(_ae_warnings target)
+  target_compile_features(${target} PRIVATE cxx_std_20)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra)
+  endif()
+endfunction()
+
 # Falla al configurar y dice qué descriptor y campo están mal.
 function(_ae_descriptor_error descriptor field cause)
   message(FATAL_ERROR "${descriptor}: field '${field}': ${cause}")
@@ -90,7 +100,7 @@ endfunction()
 
 # Crea el ejecutable de un proyecto y los paneles de su editor.
 function(ae_add_project target)
-  cmake_parse_arguments(PARSE_ARGV 1 AE "SHOWCASE;NO_CONTENT" "ROOT" "SOURCES")
+  cmake_parse_arguments(PARSE_ARGV 1 AE "NO_CONTENT" "ROOT" "SOURCES")
   if(AE_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "ae_add_project(${target}): unknown arguments '${AE_UNPARSED_ARGUMENTS}'")
   endif()
@@ -140,32 +150,21 @@ function(ae_add_project target)
     VERBATIM
   )
 
-  # El showcase usa su fábrica, un proyecto la del motor.
-  if(AE_SHOWCASE)
-    set(factory "${engine}/Engine/Source/Scene/SceneFactory.cpp")
-  else()
-    set(factory "")
-  endif()
   # Escenas y registro, compilados una vez para el juego y sus pruebas.
-  add_executable(${target}
-    ${factory}
+  add_library(${target}_scenes OBJECT
     ${AE_SOURCES}
     ${sources}
     "${generated}/ProjectRegistry.cpp"
     "${generated}/ProjectRegistry.h"
     ${capabilities}
   )
-  target_link_libraries(${target} PRIVATE awesome_engine_runner awesome_engine)
-  if(NOT AE_SHOWCASE)
-    target_link_libraries(${target} PRIVATE awesome_engine_project_factory)
-  endif()
-  target_include_directories(${target} PRIVATE "${root}/Games/Include" "${generated}")
-  target_compile_features(${target} PRIVATE cxx_std_20)
-  if(MSVC)
-    target_compile_options(${target} PRIVATE /W4)
-  else()
-    target_compile_options(${target} PRIVATE -Wall -Wextra)
-  endif()
+  target_include_directories(${target}_scenes PUBLIC "${root}/Games/Include" "${generated}")
+  target_link_libraries(${target}_scenes PUBLIC awesome_engine)
+  _ae_warnings(${target}_scenes)
+
+  # Une el runner, la fábrica del motor y las escenas.
+  add_executable(${target})
+  target_link_libraries(${target} PRIVATE ${target}_scenes awesome_engine_project_factory awesome_engine_runner awesome_engine)
 
   if(NOT AE_NO_CONTENT)
     # El ejecutable corre desde su carpeta, junto a su Content/.
@@ -174,4 +173,23 @@ function(ae_add_project target)
       VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     _ae_copy_content("${engine}" "${root}" "${CMAKE_CURRENT_BINARY_DIR}")
   endif()
+endfunction()
+
+# Prueba de un proyecto con sus escenas y su registro.
+function(ae_add_project_test name)
+  cmake_parse_arguments(PARSE_ARGV 1 AE "" "PROJECT" "SOURCES;LABELS")
+  if(AE_UNPARSED_ARGUMENTS OR NOT AE_PROJECT OR NOT AE_SOURCES)
+    message(FATAL_ERROR "ae_add_project_test(${name}): usage is ae_add_project_test(<name> PROJECT <target> SOURCES <cpp>...)")
+  endif()
+  if(NOT TARGET ${AE_PROJECT}_scenes)
+    message(FATAL_ERROR "ae_add_project_test(${name}): call ae_add_project(${AE_PROJECT}) first")
+  endif()
+  get_filename_component(engine "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
+  string(REPLACE "." "_" executable "${name}")
+  add_executable(${executable} ${AE_SOURCES})
+  target_link_libraries(${executable} PRIVATE ${AE_PROJECT}_scenes)
+  target_include_directories(${executable} PRIVATE "${engine}/Tests") # TestSupport.h y TempWorkspace.h del motor
+  _ae_warnings(${executable})
+  add_test(NAME ${name} COMMAND ${executable} WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+  set_tests_properties(${name} PROPERTIES LABELS "${AE_LABELS}")
 endfunction()

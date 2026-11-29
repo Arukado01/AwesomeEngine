@@ -120,6 +120,12 @@ namespace AeProject::Text {
     return true;
   }
 
+  bool IsTargetName(std::string_view name) {
+    const auto letter = [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); };
+    return !name.empty() && name.size() <= MAX_ID_LENGTH && letter(name.front()) &&
+           std::ranges::all_of(name, [&](char c) { return letter(c) || (c >= '0' && c <= '9') || c == '_' || c == '-'; });
+  }
+
   bool IsWindowsDeviceName(std::string_view name) {
     const std::string lower = Lower(name);
     if (lower == "con" || lower == "prn" || lower == "aux" || lower == "nul") {

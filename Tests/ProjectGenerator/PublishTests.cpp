@@ -103,6 +103,52 @@ namespace {
     EXPECT_TRUE(std::ranges::find(kept.kept, "CMakeLists.txt") != kept.kept.end());
   }
 
+  // --project nombra el proyecto y --order fija el menú.
+  void TestProjectNameAndOrder() {
+    TestSupport::TempWorkspace workspace("ae_publish_project");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const fs::path root = workspace.Root() / "demos";
+    const auto request = [&](const std::string &id, std::optional<int> order) {
+      CreateRequest created = IslaRequest(root, catalog);
+      created.descriptor.id = id;
+      created.descriptor.file = DescriptorPath(id);
+      created.descriptor.parts.clear();
+      created.descriptor.menu = {true, id, "", order};
+      created.projectName = "demos";
+      return created;
+    };
+
+    Create(catalog, request("Alfa", 1));
+    const std::string cmake = ReadText(root / "CMakeLists.txt");
+    EXPECT_TRUE(cmake.find("project(demos CXX)") != std::string::npos && cmake.find("ae_add_project(demos)") != std::string::npos);
+    EXPECT_TRUE(ReadText(root / "Content/Config.json").find("\"windowTitle\": \"demos\"") != std::string::npos);
+    EXPECT_TRUE(ReadText(root / "Games/Projects/Alfa.json").find("\"order\": 1") != std::string::npos);
+
+    // Una posición repetida da conflicto.
+    const auto before = Snapshot(root);
+    FailureKind kind = FailureKind::Invalid;
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, request("Beta", 1)); }, &kind),
+                           {"Games/Projects/Alfa.json", "menu.order", "already uses position 1"}));
+    EXPECT_TRUE(kind == FailureKind::Conflict && Snapshot(root) == before);
+    EXPECT_TRUE(Create(catalog, request("Beta", 2)).outcome == Outcome::Created);
+
+    // Se detecta una posición repetida editada a mano.
+    std::string beta = ReadText(root / "Games/Projects/Beta.json");
+    beta.replace(beta.find("\"order\": 2"), 10, "\"order\": 1");
+    WriteText(root / "Games/Projects/Beta.json", beta);
+    std::vector<Problem> problems;
+    LoadProjects(catalog, root, OFF, ResolveMode::Strict, problems);
+    EXPECT_TRUE(HasProblem(problems, {"Games/Projects/Beta.json", "menu.order", "position 1 is already used by Games/Projects/Alfa.json"}));
+
+    // Nombres que CMake, el motor o Windows rechazan.
+    for (const char *name : {"all", "AE-PROJECT", "awesome_engine", "Con", "2demos", "de mos"}) {
+      CreateRequest invalid = request("Gamma", std::nullopt);
+      invalid.projectName = name;
+      EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, invalid); }, &kind), {"--project"}));
+      EXPECT_TRUE(kind == FailureKind::Invalid);
+    }
+  }
+
   // Otro perfil para el mismo ID da conflicto.
   void TestProfileConflict() {
     TestSupport::TempWorkspace workspace("ae_publish_profile");
@@ -433,6 +479,7 @@ namespace {
 
 int main() {
   TestCreateIdempotence();
+  TestProjectNameAndOrder();
   TestProfileConflict();
   TestInterruptionAtEachStep();
   TestConcurrentCreate();
