@@ -1,0 +1,444 @@
+#include "GeneratorSupport.h"
+#include "ProjectGenerator/Project.h"
+#include "ProjectGenerator/Registry.h"
+#include "TempWorkspace.h"
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <latch>
+#include <optional>
+#include <thread>
+
+using namespace AeProject;
+using namespace GeneratorSupport;
+
+namespace {
+  const Options OFF = {{"AE_ENABLE_LAN", false}}; // configuración por defecto del motor
+
+  // Rutas que create publica para IslaDemo, en su orden; el descriptor es el último (paso 9).
+  constexpr int DESCRIPTOR_STEP = 9;
+  constexpr int LAST_CREATE_STEP = 10;
+
+  bool Exists(const fs::path &path) { return fs::exists(path); }
+
+  // Sin restos de trabajo: ni diario ni preparación tras una publicación completa.
+  bool Clean(const fs::path &root) {
+    return !Exists(root / "Games/Projects/.ae-journal") && !Exists(root / "Games/Projects/.ae-staging");
+  }
+
+  // Otro escritor puede tomar el bloqueo sin esperar: nadie se lo quedó tras un corte.
+  bool LockIsFree(const fs::path &root) {
+    try {
+      Files::ExclusiveLock lock(root / "Games/Projects/.ae-authoring.lock", "authoring", std::chrono::milliseconds(0));
+      return true;
+    } catch (const Failure &) {
+      return false;
+    }
+  }
+
+  std::size_t CompleteProjects(const Catalog &catalog, const fs::path &root) {
+    std::vector<Problem> problems;
+    const ProjectSet set = LoadProjects(catalog, root, OFF, ResolveMode::Strict, problems);
+    EXPECT_TRUE(problems.empty());
+    return set.projects.size();
+  }
+
+  // Las seis fuentes del autor de IslaDemo: las cuatro entradas y el par Rules.
+  std::map<std::string, std::string> AuthorHashes(const fs::path &root) {
+    std::map<std::string, std::string> hashes;
+    const SourcePaths paths = PathsFor("IslaDemo");
+    const auto [header, source] = PartPaths("IslaDemo", "Rules");
+    for (const std::string &path : {paths.config, paths.types, paths.header, paths.source, header, source}) {
+      hashes[path] = Sha256Hex(ReadText(root / path));
+    }
+    return hashes;
+  }
+
+  void EditAuthorFiles(const fs::path &root) {
+    for (const auto &[path, hash] : AuthorHashes(root)) {
+      AppendText(root / path, "// cambio del autor\n");
+    }
+  }
+
+  // Crear, editar el CPP, repetir: las fuentes conservan el estado anterior al segundo intento.
+  void TestCreateIdempotence() {
+    TestSupport::TempWorkspace workspace("ae_publish_create");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const fs::path root = workspace.Root() / "isla";
+
+    const PublishReport created = Create(catalog, IslaRequest(root, catalog));
+    EXPECT_TRUE(created.outcome == Outcome::Created && created.published.size() == 9);
+    EXPECT_TRUE(ReadText(root / "Games/Projects/IslaDemo.json") == ISLA_DESCRIPTOR); // bytes del ejemplo de 05 §4
+    EXPECT_TRUE(Clean(root) && LockIsFree(root));
+    EXPECT_TRUE(CompleteProjects(catalog, root) == 1);
+
+    AppendText(root / "Games/Source/IslaDemo.cpp", "// el autor sigue trabajando\n");
+    const auto before = Snapshot(root);
+    const PublishReport again = Create(catalog, IslaRequest(root, catalog));
+    EXPECT_TRUE(again.outcome == Outcome::Unchanged && again.published.empty());
+    EXPECT_TRUE(Snapshot(root) == before);
+
+    // Mismo ID con otras opciones: conflicto explicado y nada cambia.
+    CreateRequest retitled = IslaRequest(root, catalog);
+    retitled.descriptor.menu.title = "Otra isla";
+    FailureKind kind = FailureKind::Invalid;
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, retitled); }, &kind),
+                           {"Games/Projects/IslaDemo.json", "already exists", "menu"}));
+    EXPECT_TRUE(kind == FailureKind::Conflict && Snapshot(root) == before);
+
+    // Un archivo ajeno en una ruta reclamada: conflicto sin escribir nada.
+    const fs::path foreign = workspace.Root() / "ajeno";
+    WriteText(foreign / "Games/Source/IslaDemo.cpp", "// de otro proyecto\n");
+    const auto foreignBefore = Snapshot(foreign);
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, IslaRequest(foreign, catalog)); }, &kind),
+                           {"Games/Source/IslaDemo.cpp", "does not belong to project 'IslaDemo'"}));
+    EXPECT_TRUE(kind == FailureKind::Conflict && Snapshot(foreign) == foreignBefore);
+
+    // Una raíz con CMakeLists.txt propio lo conserva: solo se añaden las rutas del proyecto.
+    const fs::path existing = workspace.Root() / "raiz";
+    WriteText(existing / "CMakeLists.txt", "# del autor\n");
+    const PublishReport kept = Create(catalog, IslaRequest(existing, catalog));
+    EXPECT_TRUE(kept.outcome == Outcome::Created && ReadText(existing / "CMakeLists.txt") == "# del autor\n");
+    EXPECT_TRUE(std::ranges::find(kept.kept, "CMakeLists.txt") != kept.kept.end());
+  }
+
+  // Otro perfil para el mismo ID devuelve conflicto (catálogo de prueba con un segundo perfil disponible).
+  void TestProfileConflict() {
+    TestSupport::TempWorkspace workspace("ae_publish_profile");
+    const fs::path catalogRoot = CopyCatalog(workspace.Root() / "catalog");
+    WriteText(catalogRoot / "Catalog/Profiles/minimal-alt@1.json",
+              ProfileJson("minimal-alt", 1, {"scene", "input", "render-2d"}));
+    const Catalog catalog = LoadCatalog(catalogRoot);
+    const fs::path root = workspace.Root() / "isla";
+    Create(catalog, IslaRequest(root, catalog));
+    const auto before = Snapshot(root);
+
+    CreateRequest other = IslaRequest(root, catalog);
+    other.descriptor.profile = "minimal-alt@1";
+    FailureKind kind = FailureKind::Invalid;
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, other); }, &kind),
+                           {"already exists", "profile \"minimal@1\" -> \"minimal-alt@1\""}));
+    EXPECT_TRUE(kind == FailureKind::Conflict && Snapshot(root) == before);
+  }
+
+  // Interrupción tras cada paso de publicación y reintento: siempre un único proyecto completo.
+  void TestInterruptionAtEachStep() {
+    TestSupport::TempWorkspace workspace("ae_publish_steps");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const fs::path reference = workspace.Root() / "referencia";
+    Create(catalog, IslaRequest(reference, catalog));
+    const auto expected = Snapshot(reference);
+
+    for (int step = 0; step <= LAST_CREATE_STEP; ++step) {
+      const fs::path root = workspace.Root() / ("paso" + std::to_string(step));
+      bool interrupted = false;
+      try {
+        Create(catalog, IslaRequest(root, catalog), InterruptAfter(step));
+      } catch (const Interrupted &) {
+        interrupted = true;
+      }
+      EXPECT_TRUE(interrupted);
+      const bool marked = Exists(root / "Games/Projects/IslaDemo.json");
+      EXPECT_TRUE(marked == (step >= DESCRIPTOR_STEP));
+      // Antes de la marca ningún CPP parcial entra en el build: el conjunto publicado sigue vacío.
+      EXPECT_TRUE(CompleteProjects(catalog, root) == (marked ? 1u : 0u));
+      EXPECT_TRUE(LockIsFree(root));
+
+      const PublishReport retry = Create(catalog, IslaRequest(root, catalog));
+      EXPECT_TRUE(retry.outcome == (step >= DESCRIPTOR_STEP ? Outcome::Unchanged : Outcome::Recovered));
+      EXPECT_TRUE(Snapshot(root) == expected && Clean(root));
+      if (Snapshot(root) != expected) {
+        std::fprintf(stderr, "  paso %d: el reintento no reproduce la publicación de referencia\n", step);
+      }
+    }
+
+    // El autor edita un archivo ya publicado por el intento cortado: el reintento conserva sus bytes.
+    const fs::path edited = workspace.Root() / "editado";
+    try {
+      Create(catalog, IslaRequest(edited, catalog), InterruptAfter(5));
+    } catch (const Interrupted &) {
+    }
+    AppendText(edited / "Games/Include/IslaDemo.h", "// el autor ya empezó\n");
+    const auto before = Snapshot(edited);
+    FailureKind kind = FailureKind::Invalid;
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, IslaRequest(edited, catalog)); }, &kind),
+                           {"Games/Include/IslaDemo.h", "changed after the interrupted create"}));
+    EXPECT_TRUE(kind == FailureKind::Conflict && Snapshot(edited) == before);
+
+    // Reintentar con otras opciones mientras hay un diario pendiente: conflicto que explica cómo seguir.
+    const fs::path changed = workspace.Root() / "opciones";
+    try {
+      Create(catalog, IslaRequest(changed, catalog), InterruptAfter(3));
+    } catch (const Interrupted &) {
+    }
+    CreateRequest other = IslaRequest(changed, catalog);
+    other.descriptor.menu.title = "Otra isla";
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, other); }), {".ae-journal", "with different options"}));
+  }
+
+  // Dos autores crean el mismo ID a la vez: un proyecto completo, o un conflicto explicado si piden otra cosa.
+  void TestConcurrentCreate() {
+    TestSupport::TempWorkspace workspace("ae_publish_concurrent");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const fs::path reference = workspace.Root() / "referencia";
+    Create(catalog, IslaRequest(reference, catalog));
+    const auto expected = Snapshot(reference);
+
+    for (int round = 0; round < 4; ++round) {
+      const fs::path root = workspace.Root() / ("igual" + std::to_string(round));
+      const bool different = round % 2 == 1; // las rondas impares piden otro título
+      std::latch start(2);
+      std::array<std::optional<Outcome>, 2> outcomes;
+      std::array<std::optional<FailureKind>, 2> failures;
+      const auto author = [&](int index) {
+        CreateRequest request = IslaRequest(root, catalog);
+        if (different && index == 1) {
+          request.descriptor.menu.title = "Isla rival";
+        }
+        start.arrive_and_wait();
+        try {
+          outcomes[index] = Create(catalog, request).outcome;
+        } catch (const Failure &failure) {
+          failures[index] = failure.Kind();
+        }
+      };
+      std::thread first(author, 0);
+      std::thread second(author, 1);
+      first.join();
+      second.join();
+
+      const int created = (outcomes[0] == Outcome::Created) + (outcomes[1] == Outcome::Created);
+      EXPECT_TRUE(created == 1); // exactamente uno publica
+      if (different) {
+        const int conflicts = (failures[0] == FailureKind::Conflict) + (failures[1] == FailureKind::Conflict);
+        EXPECT_TRUE(conflicts == 1);
+      } else {
+        const int unchanged = (outcomes[0] == Outcome::Unchanged) + (outcomes[1] == Outcome::Unchanged);
+        EXPECT_TRUE(unchanged == 1 && !failures[0] && !failures[1]);
+        EXPECT_TRUE(Snapshot(root) == expected);
+      }
+      EXPECT_TRUE(Clean(root) && CompleteProjects(catalog, root) == 1);
+    }
+  }
+
+  // add-part: solo añade el nombre a parts, conserva las ediciones y detecta escritores concurrentes.
+  void TestAddPart() {
+    TestSupport::TempWorkspace workspace("ae_publish_parts");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const fs::path root = workspace.Root() / "isla";
+    Create(catalog, IslaRequest(root, catalog));
+    EditAuthorFiles(root);
+    const auto authored = AuthorHashes(root);
+    const auto readDescriptor = [&] { return nlohmann::ordered_json::parse(ReadText(root / "Games/Projects/IslaDemo.json")); };
+    const nlohmann::ordered_json original = readDescriptor();
+
+    const PublishReport added = AddPart(catalog, root, "IslaDemo", "Extra");
+    EXPECT_TRUE(added.outcome == Outcome::Created && added.published.size() == 3);
+    EXPECT_TRUE(Exists(root / "Games/Include/IslaDemo/Extra.h") && Exists(root / "Games/Source/IslaDemo/Extra.cpp"));
+    nlohmann::ordered_json withExtra = readDescriptor();
+    EXPECT_TRUE(withExtra["parts"] == nlohmann::ordered_json({"Rules", "Extra"}));
+    withExtra["parts"] = original["parts"];
+    EXPECT_TRUE(withExtra.dump() == original.dump()); // el resto de campos y su orden, intactos
+    EXPECT_TRUE(AuthorHashes(root) == authored && Clean(root));
+
+    const auto before = Snapshot(root);
+    EXPECT_TRUE(AddPart(catalog, root, "IslaDemo", "Extra").outcome == Outcome::Unchanged && Snapshot(root) == before);
+
+    // Archivo ajeno en una ruta reclamada por un par nuevo.
+    WriteText(root / "Games/Include/IslaDemo/Ajeno.h", "// de otra persona\n");
+    const auto withForeign = Snapshot(root);
+    FailureKind kind = FailureKind::Invalid;
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { AddPart(catalog, root, "IslaDemo", "Ajeno"); }, &kind),
+                           {"Games/Include/IslaDemo/Ajeno.h", "already exists"}));
+    EXPECT_TRUE(kind == FailureKind::Conflict && Snapshot(root) == withForeign);
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { AddPart(catalog, root, "IslaDemo", "RULES"); }, &kind), {"same file on Windows"}));
+    EXPECT_TRUE(kind == FailureKind::Invalid);
+
+    // Dos escritores desde la misma huella, en ambos órdenes: el segundo recibe conflicto y reintenta.
+    for (const bool reversed : {false, true}) {
+      const std::string a = reversed ? "Delta" : "Alpha";
+      const std::string b = reversed ? "Gamma" : "Beta";
+      const PreparedPart first = PrepareAddPart(catalog, root, "IslaDemo", a);
+      const PreparedPart second = PrepareAddPart(catalog, root, "IslaDemo", b);
+      const PreparedPart &winner = reversed ? second : first;
+      const PreparedPart &loser = reversed ? first : second;
+      EXPECT_TRUE(CommitAddPart(winner).outcome == Outcome::Created);
+      EXPECT_TRUE(HasProblem(ProblemsOf([&] { CommitAddPart(loser); }, &kind), {"Games/Projects/IslaDemo.json", "changed since add-part read it"}));
+      EXPECT_TRUE(kind == FailureKind::Conflict && !Exists(root / ("Games/Include/IslaDemo/" + loser.part + ".h")));
+      EXPECT_TRUE(CommitAddPart(PrepareAddPart(catalog, root, "IslaDemo", loser.part)).outcome == Outcome::Created);
+    }
+    EXPECT_TRUE(readDescriptor()["parts"] == nlohmann::ordered_json({"Rules", "Extra", "Alpha", "Beta", "Gamma", "Delta"}));
+    EXPECT_TRUE(AuthorHashes(root) == authored && CompleteProjects(catalog, root) == 1);
+  }
+
+  // add-part interrumpido antes y después de publicar el par y durante el cambio del descriptor.
+  void TestAddPartInterruption() {
+    TestSupport::TempWorkspace workspace("ae_publish_part_steps");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const fs::path reference = workspace.Root() / "referencia";
+    Create(catalog, IslaRequest(reference, catalog));
+    AddPart(catalog, reference, "IslaDemo", "Extra");
+    const auto expected = Snapshot(reference);
+
+    for (int step = 0; step <= 4; ++step) { // 0 diario, 1 cabecera, 2 fuente, 3 descriptor, 4 limpieza
+      const fs::path root = workspace.Root() / ("paso" + std::to_string(step));
+      Create(catalog, IslaRequest(root, catalog));
+      bool interrupted = false;
+      try {
+        AddPart(catalog, root, "IslaDemo", "Extra", InterruptAfter(step));
+      } catch (const Interrupted &) {
+        interrupted = true;
+      }
+      EXPECT_TRUE(interrupted && LockIsFree(root));
+      const std::string descriptor = ReadText(root / "Games/Projects/IslaDemo.json");
+      EXPECT_TRUE((descriptor.find("\"Extra\"") != std::string::npos) == (step >= 3));
+      EXPECT_TRUE(CompleteProjects(catalog, root) == 1); // antes de la marca el build anterior sigue compilando
+
+      AddPart(catalog, root, "IslaDemo", "Extra");
+      EXPECT_TRUE(Snapshot(root) == expected && Clean(root));
+      const nlohmann::ordered_json parts = nlohmann::ordered_json::parse(ReadText(root / "Games/Projects/IslaDemo.json"))["parts"];
+      EXPECT_TRUE(parts == nlohmann::ordered_json({"Rules", "Extra"})); // una sola entrada
+    }
+  }
+
+  // registry: bytes estables, visibilidad desde el descriptor y fallo antes de publicar un conjunto inválido.
+  void TestRegistry() {
+    TestSupport::TempWorkspace workspace("ae_publish_registry");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const fs::path root = workspace.Root() / "isla";
+    const fs::path out = workspace.Root() / "build/Generated";
+    Create(catalog, IslaRequest(root, catalog));
+    CreateRequest hidden = IslaRequest(root, catalog);
+    hidden.descriptor.id = "IslaOculta";
+    hidden.descriptor.file = DescriptorPath("IslaOculta");
+    hidden.descriptor.enable.clear();
+    hidden.descriptor.parts.clear();
+    hidden.descriptor.menu = {false, "Isla oculta", "Solo por nombre"};
+    Create(catalog, hidden);
+
+    const RegistryReport first = WriteRegistry(catalog, {root, out, OFF});
+    EXPECT_TRUE(first.projects == 2 && first.written.size() == 4 && Exists(out / "registry.stamp"));
+    const auto generated = Snapshot(out);
+    const RegistryReport second = WriteRegistry(catalog, {root, out, OFF});
+    EXPECT_TRUE(second.written.empty() && second.unchanged.size() == 4 && Snapshot(out) == generated);
+    const std::string source = ReadText(out / "ProjectRegistry.cpp");
+    EXPECT_TRUE(source.find("AddScene(scenes, \"IslaOculta\"") != std::string::npos);
+    EXPECT_TRUE(source.find("games.push_back({\"IslaDemo\"") != std::string::npos);
+    EXPECT_TRUE(source.find("games.push_back({\"IslaOculta\"") == std::string::npos);
+
+    // El autor oculta IslaDemo en su descriptor: desaparece el botón, la escena sigue y sus fuentes no se tocan.
+    const auto authored = AuthorHashes(root);
+    const fs::path descriptor = root / "Games/Projects/IslaDemo.json";
+    std::string text = ReadText(descriptor);
+    text.replace(text.find("\"visible\": true"), 15, "\"visible\": false");
+    WriteText(descriptor, text);
+    const RegistryReport hiddenNow = WriteRegistry(catalog, {root, out, OFF});
+    EXPECT_TRUE(std::ranges::find(hiddenNow.written, "ProjectRegistry.cpp") != hiddenNow.written.end());
+    const std::string updated = ReadText(out / "ProjectRegistry.cpp");
+    EXPECT_TRUE(updated.find("void AppendMenuEntries(std::vector<GameEntry> &) {}") != std::string::npos);
+    EXPECT_TRUE(updated.find("AddScene(scenes, \"IslaDemo\"") != std::string::npos);
+    const auto regenerated = Snapshot(out);
+    EXPECT_TRUE(WriteRegistry(catalog, {root, out, OFF}).written.empty() && Snapshot(out) == regenerated);
+    EXPECT_TRUE(AuthorHashes(root) == authored);
+
+    // Módulo planificado o descriptor duplicado: falla antes de publicar; los derivados anteriores quedan y la marca se invalida.
+    const fs::path secret = root / "Games/Projects/IslaOculta.json";
+    const std::string secretText = ReadText(secret);
+    std::string broken = secretText;
+    broken.replace(broken.find("\"enable\": []"), 12, "\"enable\": [\"lan\"]");
+    WriteText(secret, broken);
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { WriteRegistry(catalog, {root, out, OFF}); }), {"Games/Projects/IslaOculta.json", "enable[0]", "planned"}));
+    auto withoutStamp = regenerated;
+    withoutStamp.erase("registry.stamp");
+    EXPECT_TRUE(Snapshot(out) == withoutStamp);
+    WriteText(secret, secretText);
+    WriteText(root / "Games/Projects/IslaCopia.json", ReadText(descriptor)); // otro archivo con el id IslaDemo
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { WriteRegistry(catalog, {root, out, OFF}); }), {"Games/Projects/IslaCopia.json", "id"}));
+    fs::remove(root / "Games/Projects/IslaCopia.json");
+
+    // Retirar un descriptor elimina su cabecera de capacidades derivada.
+    fs::remove(secret);
+    const RegistryReport removed = WriteRegistry(catalog, {root, out, OFF});
+    EXPECT_TRUE(removed.projects == 1 && removed.removed == std::vector<std::string>({"IslaOcultaCapabilities.h"}));
+    EXPECT_TRUE(!Exists(out / "IslaOcultaCapabilities.h") && Exists(out / "registry.stamp"));
+
+    // Interrupción dentro de registry: la marca solo aparece al final y el reintento la repone.
+    std::string visible = ReadText(descriptor);
+    visible.replace(visible.find("\"visible\": false"), 16, "\"visible\": true");
+    WriteText(descriptor, visible);
+    for (int step = 0; step <= 1; ++step) { // 0 tras preparar, 1 tras sustituir ProjectRegistry.cpp
+      try {
+        WriteRegistry(catalog, {root, out, OFF}, InterruptAfter(step));
+      } catch (const Interrupted &) {
+      }
+      EXPECT_TRUE(!Exists(out / "registry.stamp"));
+    }
+    WriteRegistry(catalog, {root, out, OFF});
+    EXPECT_TRUE(Exists(out / "registry.stamp"));
+    EXPECT_TRUE(ReadText(out / "ProjectRegistry.cpp").find("games.push_back({\"IslaDemo\"") != std::string::npos);
+  }
+
+  // Un proyecto ajeno a ambos juegos elige perfil, añade Rules y después declara su catálogo de personajes.
+  void TestCharacterCatalogRule() {
+    TestSupport::TempWorkspace workspace("ae_publish_characters");
+    const fs::path catalogRoot = CopyCatalog(workspace.Root() / "catalog");
+    // Fixture técnico: character-2d disponible, con una integración ya existente para el registro.
+    WriteText(catalogRoot / "Catalog/Modules/character-2d.json",
+              ModuleJson("character-2d", "available", {"render-2d", "animation", "resources"}, {}, {}, "ctx.resources"));
+    const Catalog fixture = LoadCatalog(catalogRoot);
+    const fs::path root = workspace.Root() / "atlas";
+
+    CreateRequest atlas = IslaRequest(root, fixture);
+    atlas.descriptor.id = "Atlas";
+    atlas.descriptor.file = DescriptorPath("Atlas");
+    atlas.descriptor.enable = {"character-2d"};
+    atlas.descriptor.parts = {};
+    atlas.descriptor.menu = {true, "Atlas", ""};
+    Create(fixture, atlas);
+    AddPart(fixture, root, "Atlas", "Rules");
+    CreateRequest compass = atlas;
+    compass.descriptor.id = "Brujula";
+    compass.descriptor.file = DescriptorPath("Brujula");
+    compass.descriptor.enable = {};
+    Create(fixture, compass);
+
+    const auto declare = [&](const std::string &id, const std::string &catalogId) {
+      nlohmann::ordered_json json = nlohmann::ordered_json::parse(ReadText(root / DescriptorPath(id)));
+      json["characterCatalog"] = {{"catalogId", catalogId}, {"catalogVersion", "1.0.0"},
+                                  {"manifest", "Characters/" + id + "/1.0.0/catalog.json"}};
+      WriteText(root / DescriptorPath(id), json.dump(2) + "\n");
+    };
+    declare("Atlas", "atlas");
+    std::vector<Problem> problems;
+    const ProjectSet set = LoadProjects(fixture, root, OFF, ResolveMode::Strict, problems);
+    EXPECT_TRUE(problems.empty() && set.projects.size() == 2);
+    const std::string source = RenderRegistry(fixture, set.projects)[2].bytes;
+    EXPECT_TRUE(source.find("{\"Atlas\", \"atlas\", \"1.0.0\", \"Characters/Atlas/1.0.0/catalog.json\"},") != std::string::npos);
+    EXPECT_TRUE(source.find("std::array<CatalogReference, 1>") != std::string::npos); // Brujula no tiene fila
+
+    // characterCatalog no activa módulos: sin character-2d en el conjunto resuelto se rechaza.
+    declare("Brujula", "brujula");
+    problems.clear();
+    LoadProjects(fixture, root, OFF, ResolveMode::Strict, problems);
+    EXPECT_TRUE(HasProblem(problems, {"Games/Projects/Brujula.json", "characterCatalog", "resolved set"}));
+
+    // Con el catálogo publicado, character-2d sigue planificada (fase 5): la referencia no se puede publicar.
+    problems.clear();
+    LoadProjects(LoadCatalog(CATALOG), root, OFF, ResolveMode::Strict, problems);
+    EXPECT_TRUE(HasProblem(problems, {"Games/Projects/Atlas.json", "characterCatalog", "planned for phase 5"}));
+    EXPECT_TRUE(HasProblem(problems, {"Games/Projects/Atlas.json", "enable[0]", "planned"}));
+  }
+} // namespace
+
+int main() {
+  TestCreateIdempotence();
+  TestProfileConflict();
+  TestInterruptionAtEachStep();
+  TestConcurrentCreate();
+  TestAddPart();
+  TestAddPartInterruption();
+  TestRegistry();
+  TestCharacterCatalogRule();
+  return TestSupport::Result();
+}

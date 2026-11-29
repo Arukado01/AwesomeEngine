@@ -1,9 +1,10 @@
-#include "Menu.h"
+#include "Scene/Menu/Menu.h"
 
 using namespace Menu;
 
+// Sin el archivo de música, FetchMusic devuelve vacío: antes se desreferenciaba igualmente (H-09).
 Game::Game(EngineContext &context) : Scene(context),
-                                     music(*ctx.resources.FetchMusic(MUSIC_FILENAME)) {
+                                     music(ctx.resources.FetchMusic(MUSIC_FILENAME)) {
   InitButtons();
   InitHeader();
   InitControls();
@@ -15,6 +16,10 @@ Game::Game(EngineContext &context) : Scene(context),
    Content/Config.json (gConfig.games). */
 void Game::InitButtons() {
   int count = (int)gConfig.games.size();
+  if (count == 0) {
+    InitEmptyMessage(); // sin juegos no hay columnas: calcularlas dividiría entre cero
+    return;
+  }
 
   int cols = std::min(BUTTONS_PER_ROW, count);
   int rows = (count + cols - 1) / cols;
@@ -56,6 +61,15 @@ void Game::InitButtons() {
   }
 }
 
+// Aviso centrado en la zona de los botones cuando el proyecto no tiene juegos visibles.
+void Game::InitEmptyMessage() {
+  emptyMessage.setString(MENU_EMPTY_TEXT);
+  emptyMessage.setCharacterSize(MENU_EMPTY_TEXT_SIZE);
+  emptyMessage.setFillColor(MENU_EMPTY_COLOR);
+  emptyMessage.setOrigin(emptyMessage.getLocalBounds().getCenter());
+  emptyMessage.setPosition(gConfig.windowSize / 2.f);
+}
+
 /* Da a un botón su estilo: azul oscuro con borde lavanda y etiqueta centrada. */
 void Game::InitButton(Button &button, sf::FloatRect bounds, const GameEntry &game) {
   button.shape.setFillColor(BUTTON_COLOR);
@@ -72,7 +86,7 @@ void Game::InitButton(Button &button, sf::FloatRect bounds, const GameEntry &gam
   std::ranges::replace(name, ' ', '\n'); // Nombres largos parten en dos líneas
 
   button.text.setFillColor(BUTTON_TEXT_COLOR);
-  button.text.setString(name);
+  button.text.setString(sf::String::fromUtf8(name.begin(), name.end())); // Config.json y los descriptores son UTF-8
   button.text.setCharacterSize(BUTTON_TEXT_SIZE);
   button.text.setOrigin(button.text.getLocalBounds().getCenter());
   button.text.setPosition(bounds.position);
@@ -139,8 +153,10 @@ void Game::InitControls() {
 
 /* Música de fondo con volumen y tono configurados. */
 void Game::InitMusic() {
-  music.setVolume(MUSIC_VOLUME);
-  music.setPitch(MUSIC_PITCH);
+  if (music) {
+    music->setVolume(MUSIC_VOLUME);
+    music->setPitch(MUSIC_PITCH);
+  }
 }
 
 /* Al entrar en la escena se cierra la pantalla de controles y suena la música. */
@@ -154,7 +170,9 @@ void Game::StartControls() {
 }
 
 void Game::StartMusic() {
-  music.play();
+  if (music) {
+    music->play();
+  }
 }
 
 /* Reparte cada evento al manejador que le corresponde. */
@@ -234,13 +252,13 @@ void Game::EventControlsShow() {
 
       const GameEntry &game = buttons[i].game;
 
-      controls.title.setString(game.title);
+      controls.title.setString(sf::String::fromUtf8(game.title.begin(), game.title.end()));
       controls.title.setOrigin(controls.title.getLocalBounds().getCenter());
       controls.title.setPosition({controls.panel.getPosition().x,
                                   controls.panel.getPosition().y -
                                       controls.panel.getSize().y / 2.f + 60.f});
 
-      controls.body.setString(game.controls);
+      controls.body.setString(sf::String::fromUtf8(game.controls.begin(), game.controls.end()));
       controls.body.setOrigin(controls.body.getLocalBounds().getCenter());
       controls.body.setPosition(controls.panel.getPosition());
 
@@ -269,7 +287,11 @@ void Game::Render() const {
 }
 
 void Game::RenderMenu() const {
-  ctx.renderer.Draw(menuCard); // la tarjeta va primero, detrás de todo
+  if (buttons.empty()) {
+    ctx.renderer.Draw(emptyMessage); // sin juegos visibles no hay tarjeta ni botones
+  } else {
+    ctx.renderer.Draw(menuCard); // la tarjeta va primero, detrás de todo
+  }
 
   if (menuLogo.getTexture()) {
     ctx.renderer.Draw(menuLogo);
@@ -295,14 +317,19 @@ void Game::RenderControls() const {
 
 /* La música sigue el estado de pausa de la ventana. */
 void Game::OnPause(bool paused) {
+  if (!music) {
+    return;
+  }
   if (paused) {
-    music.pause();
+    music->pause();
   } else {
-    music.play();
+    music->play();
   }
 }
 
 /* Al salir de la escena detiene la música. */
 void Game::OnCleanup() {
-  music.stop();
+  if (music) {
+    music->stop();
+  }
 }

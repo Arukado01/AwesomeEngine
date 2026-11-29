@@ -1,6 +1,8 @@
 #pragma once
 
-#include "Types/MenuTypes.h"
+#include "Scene/Menu/MenuTypes.h"
+
+#include <optional>
 
 namespace Menu {
   class Game : public Scene {
@@ -11,7 +13,8 @@ namespace Menu {
     sf::RectangleShape menuLogo;
     sf::Text menuTitle{GetDefaultFont()};
     sf::Text menuHint{GetDefaultFont()};
-    sf::Music music;
+    sf::Text emptyMessage{GetDefaultFont()}; // aviso cuando el proyecto no tiene juegos visibles
+    std::optional<sf::Music> music; // vacía si falta el archivo: el menú funciona en silencio
 
   public:
     Game(EngineContext &);
@@ -25,6 +28,7 @@ namespace Menu {
 
   private:
     void InitButtons();
+    void InitEmptyMessage();
     void InitButton(Button &button, sf::FloatRect bounds, const GameEntry &game);
     void InitHeader();
     void InitControls();

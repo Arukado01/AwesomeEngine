@@ -1,0 +1,13 @@
+{
+  "id": "input",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": ["scene"],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "ctx.input",
+  "summary": "Acciones con nivel (Pressed), flancos (JustPressed/JustReleased), rueda y entrada neutra en pausa.",
+  "example": "if (ctx.input.JustPressed(Jump)) { ... }",
+  "acceptanceTest": "core.input_manager"
+}

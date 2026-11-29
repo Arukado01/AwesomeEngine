@@ -1,0 +1,14 @@
+{
+  "id": "tactical-stealth",
+  "version": 1,
+  "status": "planned",
+  "phase": "7",
+  "context": "tactical",
+  "template": "stealth-demo@1",
+  "required": ["scene", "input", "render-2d", "axono-view"],
+  "defaults": [],
+  "optional": ["character-2d", "lan"],
+  "summary": "Escenario axonométrico con altura y oclusión local (muestra en la fase 7).",
+  "example": "Se publica cuando la muestra proyecte dos alturas con un obstáculo.",
+  "acceptanceTest": "pendiente: muestra stealth-demo@1"
+}

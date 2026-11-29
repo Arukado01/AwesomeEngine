@@ -1,0 +1,13 @@
+{
+  "id": "hex-grid",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": [],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "Navigation/HexGrid",
+  "summary": "Casillas axiales (q, r), vecinos en orden estable, distancia y giros de 60 grados.",
+  "example": "HexGrid::Neighbors({0, 0});",
+  "acceptanceTest": "navigation.hex_grid"
+}

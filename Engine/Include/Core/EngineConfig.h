@@ -2,6 +2,7 @@
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/System/Time.hpp>
 #include <SFML/System/Vector2.hpp>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -25,9 +26,18 @@ struct EngineConfig {
   float cursorSpeed = 800.f;
   float joystickDeadzone = 0.1f;
   std::vector<GameEntry> games;
+  std::size_t configuredGames = 0; // las primeras entradas de games vienen de Config.json; las siguientes, del registro generado
   std::vector<std::string> issues; // un mensaje por problema (archivo, campo y causa); el motor los registra al arrancar
 
   EngineConfig(); // nunca lanza: un archivo dañado deja diagnóstico y valores por defecto
+
+private:
+  void ReadFile(); // lee Content/Config.json campo a campo
 };
+
+namespace GeneratedProjects {
+  // La define el registro generado de cada ejecutable; solo añade datos porque corre mientras se construye gConfig.
+  void AppendMenuEntries(std::vector<GameEntry> &games);
+} // namespace GeneratedProjects
 
 inline const EngineConfig gConfig;

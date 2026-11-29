@@ -3,6 +3,7 @@
 #include "Core/Overlay.h"
 #include "Utils/Log.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -58,12 +59,25 @@ void Engine::RegisterScenes() {
   for (const auto &entry : scenes_) {
     names.push_back(entry.first);
   }
+  std::ranges::sort(names); // El mapa no tiene orden: ordenadas, el log es igual en cada arranque
   context_.scenes.SetRegisteredScenes(names);
 
+  std::string list;
+  for (const std::string &name : names) {
+    list += (list.empty() ? "" : ", ") + name;
+  }
+  LOG_INFO("Scenes registered: {} ({}); menu entries: {}", names.size(), list, gConfig.games.size());
+
+  // Se comprueba antes de la primera transición: el log nombra el botón y de dónde salió.
   for (std::size_t i = 0; i < gConfig.games.size(); ++i) {
-    if (!scenes_.contains(gConfig.games[i].name)) {
-      LOG_ERROR("Content/Config.json: field 'games[{}].name' names an unknown scene '{}'; its button will do nothing",
-                i, gConfig.games[i].name);
+    const std::string &name = gConfig.games[i].name;
+    if (scenes_.contains(name)) {
+      continue;
+    }
+    if (i < gConfig.configuredGames) {
+      LOG_ERROR("Content/Config.json: field 'games[{}].name' names an unknown scene '{}'; its button will do nothing", i, name);
+    } else {
+      LOG_ERROR("Generated registry: menu entry '{}' has no registered scene; its button will do nothing", name);
     }
   }
 }

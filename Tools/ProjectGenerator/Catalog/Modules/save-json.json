@@ -1,0 +1,13 @@
+{
+  "id": "save-json",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": [],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "ctx.save",
+  "summary": "Claves JSON con Flush explícito, sustitución segura y slots versionados.",
+  "example": "ctx.save.Set(\"Isla:Record\", 10);",
+  "acceptanceTest": "core.save_manager"
+}

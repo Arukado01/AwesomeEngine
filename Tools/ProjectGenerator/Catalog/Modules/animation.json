@@ -1,0 +1,13 @@
+{
+  "id": "animation",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": [],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "ctx.animations",
+  "summary": "Clips de sprites Loop/Once con eventos por cuadro.",
+  "example": "ctx.animations.Play(...);",
+  "acceptanceTest": "core.sprite_animator"
+}
