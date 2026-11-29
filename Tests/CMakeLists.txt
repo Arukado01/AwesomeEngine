@@ -124,6 +124,28 @@ set_tests_properties(core.engine_config.minimal PROPERTIES
     LABELS "core;headless;config"
 )
 
+add_test(NAME core.engine_config.invalid COMMAND ae_engine_config_tests)
+set_tests_properties(core.engine_config.invalid PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Config/invalid"
+    ENVIRONMENT "AE_CONFIG_CASE=invalid"
+    LABELS "core;headless;config"
+)
+
+add_test(NAME core.engine_config.types COMMAND ae_engine_config_tests)
+set_tests_properties(core.engine_config.types PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Config/types"
+    ENVIRONMENT "AE_CONFIG_CASE=types"
+    LABELS "core;headless;config"
+)
+
+# Fixtures/Config no tiene Content/: simula que falta Config.json.
+add_test(NAME core.engine_config.missing COMMAND ae_engine_config_tests)
+set_tests_properties(core.engine_config.missing PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Config"
+    ENVIRONMENT "AE_CONFIG_CASE=missing"
+    LABELS "core;headless;config"
+)
+
 ##################################################################################################
 
 add_executable(ae_resource_manager_tests
@@ -184,4 +206,166 @@ endif()
 add_test(NAME core.input_manager COMMAND ae_input_manager_tests)
 set_tests_properties(core.input_manager PROPERTIES
     LABELS "core;headless;input"
+)
+
+##################################################################################################
+
+add_executable(ae_scene_manager_tests
+    Core/SceneManagerTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/SceneManager.cpp
+)
+
+target_include_directories(ae_scene_manager_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_scene_manager_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_scene_manager_tests PRIVATE spdlog::spdlog)
+
+if(MSVC)
+    target_compile_options(ae_scene_manager_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_scene_manager_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME core.scene_manager COMMAND ae_scene_manager_tests)
+set_tests_properties(core.scene_manager PROPERTIES
+    LABELS "core;headless;config"
+)
+
+##################################################################################################
+
+add_executable(ae_display_settings_tests
+    Core/DisplaySettingsTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/DisplaySettings.cpp
+)
+
+target_include_directories(ae_display_settings_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_display_settings_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_display_settings_tests PRIVATE
+    SFML::System
+    nlohmann_json::nlohmann_json
+)
+
+if(MSVC)
+    target_compile_options(ae_display_settings_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_display_settings_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME core.display_settings COMMAND ae_display_settings_tests)
+set_tests_properties(core.display_settings PROPERTIES
+    LABELS "core;headless;display"
+)
+
+##################################################################################################
+
+add_executable(ae_view_fit_tests
+    Graphics/ViewFitTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/ViewFit.cpp
+)
+
+target_include_directories(ae_view_fit_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_view_fit_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_view_fit_tests PRIVATE SFML::Graphics)
+
+if(MSVC)
+    target_compile_options(ae_view_fit_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_view_fit_tests PRIVATE -Wall -Wextra)
+endif()
+
+# sf::View es solo matemática: no necesita ventana ni contexto OpenGL.
+add_test(NAME graphics.view_fit COMMAND ae_view_fit_tests)
+set_tests_properties(graphics.view_fit PROPERTIES
+    LABELS "graphics;headless;display"
+)
+
+##################################################################################################
+
+add_executable(ae_hex_grid_tests
+    Navigation/HexGridTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Navigation/HexGrid.cpp
+)
+
+target_include_directories(ae_hex_grid_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_hex_grid_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_hex_grid_tests PRIVATE SFML::System)
+
+if(MSVC)
+    target_compile_options(ae_hex_grid_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_hex_grid_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME navigation.hex_grid COMMAND ae_hex_grid_tests)
+set_tests_properties(navigation.hex_grid PROPERTIES
+    LABELS "navigation;headless"
+)
+
+##################################################################################################
+
+add_executable(ae_weighted_search_tests
+    Navigation/WeightedSearchTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Navigation/HexGrid.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Navigation/WeightedSearch.cpp
+)
+
+target_include_directories(ae_weighted_search_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_weighted_search_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_weighted_search_tests PRIVATE SFML::System)
+
+if(MSVC)
+    target_compile_options(ae_weighted_search_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_weighted_search_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME navigation.weighted_search COMMAND ae_weighted_search_tests)
+set_tests_properties(navigation.weighted_search PROPERTIES
+    LABELS "navigation;headless"
+)
+
+##################################################################################################
+
+add_executable(ae_axonometric_tests
+    Graphics/Axonometric2DTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Projection/Axonometric2D.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Navigation/HexGrid.cpp
+)
+
+target_include_directories(ae_axonometric_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_axonometric_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_axonometric_tests PRIVATE SFML::System)
+
+if(MSVC)
+    target_compile_options(ae_axonometric_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_axonometric_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME graphics.axonometric2d COMMAND ae_axonometric_tests)
+set_tests_properties(graphics.axonometric2d PROPERTIES
+    LABELS "graphics;headless;navigation"
 )

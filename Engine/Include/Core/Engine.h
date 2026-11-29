@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Core/DisplayPrompt.h"
+#include "Core/DisplaySettings.h"
 #include "Core/EngineContext.h"
 #include "Core/EngineVisitor.h"
 #include "Core/Overlay.h"
@@ -16,7 +18,10 @@ private:
   Scene *currentScene_;
 
   Overlay overlay_;
+  DisplayPrompt displayPrompt_; // pregunta si se mantiene un cambio de pantalla
+  DisplayConfirmation displayConfirmation_; // plazo en reloj real para responder esa pregunta
   bool cursorWasVisible_;
+  bool promptCursorWasVisible_ = true; // visibilidad del cursor antes de abrir la pregunta de pantalla
   bool scenePaused_ = false;
 
   bool fullscreen_ = false; // Estado actual: ventana normal o pantalla completa
@@ -49,5 +54,13 @@ private:
   void EventOverlayPauseToggle();
   void EventOverlaySelect(OverlaySelection selection);
   void EventFullscreenToggle();
+  void EventDisplayConfirm();
+  void EventDisplayCancel();
   void ApplyWindowSettings();
+  void ApplyDisplayMode(DisplayMode mode);
+  void ApplySavedDisplayMode();
+  void UpdateDisplayConfirmation();
+  void SetDisplayPromptVisible(bool visible);
+  void RegisterScenes();
+  bool IsModalOpen() const;
 };

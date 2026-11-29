@@ -48,6 +48,11 @@ void EngineVisitor::operator()(const sf::Event::KeyPressed &key) {
                        key.scancode == sf::Keyboard::Scan::NumpadEnter)) {
     engine.EventFullscreenToggle(); // Alt + Enter: alternar pantalla completa
   }
+
+  else if (key.scancode == sf::Keyboard::Scan::Enter ||
+           key.scancode == sf::Keyboard::Scan::NumpadEnter) {
+    engine.EventDisplayConfirm(); // Enter confirma un cambio de pantalla pendiente; si no hay, no hace nada
+  }
 }
 
 void EngineVisitor::operator()(
