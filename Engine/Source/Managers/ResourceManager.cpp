@@ -1,15 +1,23 @@
 #include "Managers/ResourceManager.h"
 #include "Utils/Log.h"
 
+#include <utility>
+
+/* Cada recurso se carga en una variable local y solo entra en la caché si la carga funciona.
+   Un fallo no deja rastro, así que el siguiente intento vuelve a leer el disco.
+   unordered_map no cambia de sitio sus elementos al crecer: los punteros entregados siguen valiendo. */
 sf::Texture *ResourceManager::FetchTexture(const std::string &filename) {
-  if (!textures_.contains(filename)) {
-    if (!textures_[filename].loadFromFile("Content/Textures/" + filename)) {
-      LOG_ERROR("Failed to load texture: {}", filename);
-      return nullptr;
-    }
+  if (const auto cached = textures_.find(filename); cached != textures_.end()) {
+    return &cached->second;
   }
 
-  return &textures_.at(filename);
+  sf::Texture texture;
+  if (!texture.loadFromFile("Content/Textures/" + filename)) {
+    LOG_ERROR("Failed to load texture: {}", filename);
+    return nullptr;
+  }
+
+  return &textures_.emplace(filename, std::move(texture)).first->second;
 }
 
 sf::SoundBuffer *ResourceManager::FetchSound(const std::string &filename) {
@@ -30,14 +38,18 @@ std::shared_ptr<sf::SoundBuffer> ResourceManager::AcquireSound(const std::string
 }
 
 sf::Font *ResourceManager::FetchFont(const std::string &filename) {
-  if (!fonts_.contains(filename)) {
-    if (!fonts_[filename].openFromFile("Content/Fonts/" + filename)) {
-      LOG_ERROR("Failed to load font: {}", filename);
-      return nullptr;
-    }
+  if (const auto cached = fonts_.find(filename); cached != fonts_.end()) {
+    return &cached->second;
   }
 
-  return &fonts_.at(filename);
+  sf::Font font;
+  if (!font.openFromFile("Content/Fonts/" + filename)) {
+    LOG_ERROR("Failed to load font: {}", filename);
+    return nullptr;
+  }
+
+  // Mover es seguro: FreeType lee de un flujo en memoria dinámica que viaja con la fuente.
+  return &fonts_.emplace(filename, std::move(font)).first->second;
 }
 
 std::optional<sf::Music>
