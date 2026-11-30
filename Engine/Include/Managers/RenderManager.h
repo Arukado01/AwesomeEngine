@@ -13,6 +13,7 @@ struct RenderPolicy {
   bool effects = true; // posproceso activo (bloom y monitor)
   bool smooth = true; // filtro lineal del frame compuesto; false deja los píxeles nítidos
   bool integerScale = false; // escala entera del diseño cuando cabe; si no, el encaje fraccionario de siempre
+  bool extend = false; // el diseño ocupa toda la superficie: el lado que sobra enseña más escena en lugar de fondo (ver GetDesignSize)
 
   bool operator==(const RenderPolicy &) const = default;
 };
@@ -39,6 +40,13 @@ public:
       (escala uniforme, centrada, con bandas negras en el sobrante). */
   sf::View GetFitView(sf::Vector2u windowSize) const;
   sf::View GetPresentationView(sf::Vector2u windowSize) const; // el encaje dentro de la superficie, con el viewport relativo a la ventana: ratón, GUI y cursor
+  // Lo mismo, siempre con bandas: donde el motor coloca su pausa y sus preguntas, también si la escena extiende su diseño.
+  sf::View GetInterfaceFitView(sf::Vector2u windowSize) const;
+  sf::View GetInterfacePresentationView(sf::Vector2u windowSize) const;
+
+  sf::Vector2u GetSurfaceSize() const; // píxeles del frame: la superficie donde se presenta el juego
+  sf::Vector2f GetDesignSize() const; // lo que la escena ve ahora, en unidades de diseño: el tamaño de diseño o, con extend, más por un lado
+  float GetDesignScale() const; // píxeles que ocupa una unidad de diseño
 
   void SetPolicy(const RenderPolicy &policy); // la escena elige efectos, filtro y escala; no toca texturas de recursos
   const RenderPolicy &GetPolicy() const { return policy_; }

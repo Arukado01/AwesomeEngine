@@ -330,7 +330,8 @@ void Engine::ComposeWindow() {
 
   const sf::View fitView = context_.renderer.GetPresentationView(window_.getSize());
 
-  context_.gui.UpdateView(fitView); // La GUI se alinea al área de contenido (mismo viewport y coordenadas de diseño)
+  // La GUI se alinea al área de diseño (mismo viewport y coordenadas que la escena, salvo que esta extienda su diseño)
+  context_.gui.UpdateView(context_.renderer.GetInterfacePresentationView(window_.getSize()));
   context_.gui.Render(); // Encima de la escena se dibuja la GUI (TGUI guarda y restaura la vista por su cuenta)
 
   if (host_->DrawEngineCursor()) { // Con un anfitrión que pone su propio cursor no se dibuja este: nunca dos (R22)
@@ -358,7 +359,7 @@ void Engine::ComposeTexture() {
   surface_.draw(sf::Sprite(frame));
 
   const sf::View fitView = context_.renderer.GetFitView(size); // Dentro de la textura el viewport es relativo a ella
-  context_.gui.UpdateView(fitView);
+  context_.gui.UpdateView(context_.renderer.GetInterfaceFitView(size));
   context_.gui.Render(); // TGUI dibuja en la textura desde que SyncSurface se la dio
 
   if (host_->DrawEngineCursor()) {

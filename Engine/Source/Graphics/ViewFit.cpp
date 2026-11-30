@@ -3,7 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
-sf::View FitDesignView(sf::Vector2f designSize, sf::Vector2u windowSize, bool integerScale) {
+float DesignScale(const sf::View &view, sf::Vector2u windowSize) {
+  const float width = view.getSize().x;
+  return width > 0.f ? view.getViewport().size.x * static_cast<float>(windowSize.x) / width : 0.f;
+}
+
+sf::View FitDesignView(sf::Vector2f designSize, sf::Vector2u windowSize, bool integerScale, bool extend) {
   // El mundo de la vista es siempre el rectángulo de diseño; solo cambia dónde se dibuja (el viewport).
   sf::View view(sf::FloatRect({0.f, 0.f}, designSize));
 
@@ -13,6 +18,11 @@ sf::View FitDesignView(sf::Vector2f designSize, sf::Vector2u windowSize, bool in
   }
 
   const float scale = std::min(size.x / designSize.x, size.y / designSize.y);
+  if (extend) {
+    // Toda la ventana es contenido: el lado que encaja mide lo que el diseño y el otro, lo que dé la ventana a esa escala.
+    const float factor = integerScale && scale >= 1.f ? std::floor(scale) : scale;
+    return sf::View(sf::FloatRect({0.f, 0.f}, size / factor));
+  }
   if (integerScale && scale >= 1.f) {
     // Cada píxel de diseño ocupa k×k píxeles exactos y el contenido empieza en un píxel entero: pixel art nítido.
     const float factor = std::floor(scale);
