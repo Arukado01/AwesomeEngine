@@ -1,5 +1,6 @@
 #include "Editor/EditorApp.h"
 #include "Editor/EditorHome.h"
+#include "Editor/ProjectPanels.h"
 #include "Editor/RootEditor.h"
 #include "Platform.h"
 
@@ -32,8 +33,12 @@ int main(int argc, char **argv) {
     } else {
       options.showProjects = true; // se abre con el gestor de proyectos, en su propia ventana (Docs 12 §8)
     }
+    const bool root = !options.root.empty();
     AeEditor::EditorApp app(std::move(options));
     AeEditor::AddBuiltinPanels(app);
+    if (root) {
+      AeEditor::AddProjectPanels(app); // los que aporta el proyecto (R31), registrados como los del editor antes de arrancar
+    }
     return app.Run();
   } catch (const std::exception &cause) {
     std::fprintf(stderr, "AwesomeEditor: %s\n", cause.what()); // sin ventana ni consola propia donde decirlo

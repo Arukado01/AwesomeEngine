@@ -98,12 +98,19 @@ function(_ae_copy_content engine root run)
   endforeach()
 endfunction()
 
-# ae_add_project(<target> [ROOT <dir>] [SOURCES <cpp>...] [NO_CONTENT])
+# ae_add_project(<target> [ROOT <dir>] [SOURCES <cpp>...] [NO_CONTENT] [EDITOR_SOURCES <cpp>... EDITOR_REGISTER <función>])
 # Crea el ejecutable de un proyecto: runner del motor + registro generado + fuentes publicadas en sus descriptores.
+# EDITOR_SOURCES son paneles que el proyecto aporta a su <target>_editor (R31); EDITOR_REGISTER, la función que los añade.
 function(ae_add_project target)
-  cmake_parse_arguments(PARSE_ARGV 1 AE "NO_CONTENT" "ROOT" "SOURCES")
+  cmake_parse_arguments(PARSE_ARGV 1 AE "NO_CONTENT" "ROOT;EDITOR_REGISTER" "SOURCES;EDITOR_SOURCES")
   if(AE_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "ae_add_project(${target}): unknown arguments '${AE_UNPARSED_ARGUMENTS}'")
+  endif()
+  if(AE_EDITOR_SOURCES AND NOT AE_EDITOR_REGISTER)
+    message(FATAL_ERROR "ae_add_project(${target}): EDITOR_SOURCES needs EDITOR_REGISTER <function> to add its panels")
+  endif()
+  if(AE_EDITOR_REGISTER AND NOT AE_EDITOR_REGISTER MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+    message(FATAL_ERROR "ae_add_project(${target}): EDITOR_REGISTER '${AE_EDITOR_REGISTER}' is not a C++ function name")
   endif()
   if(NOT AE_ROOT)
     set(AE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -178,9 +185,23 @@ function(ae_add_project target)
 
   # Editor de la raíz (Docs 12 §4): solo si el motor se configuró con AE_BUILD_EDITOR, que el gestor activa al abrirla.
   if(NOT AE_NO_CONTENT AND TARGET awesome_engine_editor_runner)
+    # Paneles del proyecto (R31): sus fuentes y la función que los añade, aparte del juego, que nunca enlaza el editor.
+    set(declare "")
+    set(call "")
+    if(AE_EDITOR_REGISTER)
+      set(declare "void ${AE_EDITOR_REGISTER}(AeEditor::EditorApp &app); // la del proyecto, en sus EDITOR_SOURCES\n\n")
+      set(call "    ${AE_EDITOR_REGISTER}(app);\n")
+    endif()
+    file(GENERATE OUTPUT "${generated}/ProjectPanels.cpp" CONTENT
+      "// Generado por ae_add_project: los paneles que ${target} aporta a su editor (R31).\n#include \"Editor/ProjectPanels.h\"\n\n${declare}namespace AeEditor {\n  void AddProjectPanels([[maybe_unused]] EditorApp &app) {\n${call}  }\n} // namespace AeEditor\n")
+    add_library(${target}_editor_panels OBJECT "${generated}/ProjectPanels.cpp" ${AE_EDITOR_SOURCES})
+    target_link_libraries(${target}_editor_panels PUBLIC ${target}_scenes awesome_engine_editor)
+    _ae_warnings(${target}_editor_panels)
+
     set(editor "${CMAKE_CURRENT_BINARY_DIR}/Editor")
     add_executable(${target}_editor)
-    target_link_libraries(${target}_editor PRIVATE ${target}_scenes awesome_engine_project_factory awesome_engine_editor_runner awesome_engine_editor awesome_engine)
+    target_link_libraries(${target}_editor PRIVATE ${target}_scenes ${target}_editor_panels awesome_engine_project_factory awesome_engine_editor_runner
+                                                   awesome_engine_editor awesome_engine)
     # Su propia carpeta de ejecución: el Save.json de lo que se juega en el editor no es el del juego independiente.
     set_target_properties(${target}_editor PROPERTIES
       RUNTIME_OUTPUT_DIRECTORY "${editor}"

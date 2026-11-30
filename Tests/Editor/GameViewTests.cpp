@@ -1,4 +1,5 @@
 // Vista de juego (ED-08, 4C.7) con el juego Probe: panel, reproducción, foco, cursor (R29), Alt+Enter, selector y sesión.
+#include "Editor/ProjectPanels.h"
 #include "Editor/RootEditor.h"
 #include "EditorSession.h"
 #include "Probe.h"
@@ -54,6 +55,10 @@ int main() {
   options.home = home;
   options.root = root;
   options.game = AeEditor::MakeEngineGameView;
+  options.panels = [](AeEditor::EditorApp &app) {
+    AeEditor::AddBuiltinPanels(app);
+    AeEditor::AddProjectPanels(app); // el que aporta Probe (R31), como en ae_game_root_editor
+  };
   {
     Session session(options);
     EXPECT_TRUE(session.Start());
@@ -72,6 +77,8 @@ int main() {
     EXPECT_TRUE(Visible(session, "game.view") && Visible(session, "play.play") && Visible(session, "play.game"));
     EXPECT_FALSE(Visible(session, "explorer.selector")); // con vista de juego, el selector está en la barra de reproducción
     EXPECT_FALSE(app.GameFocused());
+    // El panel que aporta el proyecto (R31) se registra como los del editor, se abre con la raíz y lee la escena.
+    EXPECT_TRUE(app.IsPanelOpen("probe.counters") && Visible(session, "probe.counters.updates"));
 
     // 2. La textura mide lo mismo que la imagen del panel y está donde se ve: 1:1, sin estirarse.
     const std::optional<AeEditor::UiRect> rect = ViewRect(session);
