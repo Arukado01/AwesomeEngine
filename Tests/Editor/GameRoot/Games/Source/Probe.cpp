@@ -62,7 +62,18 @@ void Game::BindInputs() {
 }
 
 void Game::Update() {
+  ++counters.updates;
   UpdateMarker();
+}
+
+// Lo que llega a la escena, para la prueba de la vista de juego del editor.
+void Game::OnEvent(const sf::Event &event) {
+  if (event.is<sf::Event::KeyPressed>()) {
+    ++counters.keys;
+  } else if (const auto *pressed = event.getIf<sf::Event::MouseButtonPressed>()) {
+    ++counters.clicks;
+    counters.lastClick = pressed->position;
+  }
 }
 
 // Mueve el marcador según las acciones, lo mantiene dentro del tablero y alterna su color.

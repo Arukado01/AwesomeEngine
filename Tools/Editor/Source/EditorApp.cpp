@@ -2,6 +2,7 @@
 
 #include "Editor/BuildInfo.h"
 #include "Editor/DockLayout.h"
+#include "Editor/Panels/GamePanel.h"
 #include "Editor/RootEditor.h"
 #include "Editor/Strings.h"
 #include "Platform.h"
@@ -234,8 +235,12 @@ namespace AeEditor {
     }
     if (restored) {
       ApplyLayout(session.layout);
+      savedScene_ = session.scene;
     } else {
       resetLayout_ = true; // primer arranque, o sesión inservible: la distribución predeterminada
+    }
+    if (HostsGame()) {
+      StartGame();
     }
     sessionDirty_ = false;
     started_ = running_ = true;
@@ -278,15 +283,39 @@ namespace AeEditor {
     // Foco de la aplicación (R27): que cualquiera de sus ventanas esté en primer plano. No se usan sus eventos de foco.
     const bool focused = options_.focus ? *options_.focus : (Viewports::Active() ? Viewports::AppFocused() : window_.hasFocus());
     input_.Focus(focused, io);
+    // El juego recibe sus eventos y aplica la superficie medida en el frame anterior antes de construir la interfaz (4C.0).
+    if (game_) {
+      game_->SetAppFocus(focused);
+      game_->SetGameFocus(gameInput_.Focused());
+      game_->SetPauseWithoutGameFocus(preferences_.Value().pauseWithoutGameFocus);
+      game_->BeginFrame(gameEvents_);
+      gameEvents_.clear();
+      if (game_->TakeMaximizeRequest()) {
+        viewMaximized_ = !viewMaximized_; // Alt+Enter en el juego: la vista ocupa el área de acoplamiento, sin recrear la ventana
+      }
+    }
     // La ventana bajo el ratón (varias ventanas): la del sistema o, en las pruebas, la del último punto entregado.
     const ImVec2 lastMouse = input_.LastPosition();
     Viewports::NewFrame(options_.realMouse ? nullptr : &lastMouse);
 
     ImGui::NewFrame();
+    drawnArea_ = {};
     for (std::function<void()> &task : std::exchange(deferred_, {})) {
       task();
     }
     BuildInterface();
+    if (game_) {
+      SyncGameSelection();
+      game_->Update();
+      if (!minimized && drawnArea_.window != 0) {
+        game_->Compose(); // antes de dibujar Dear ImGui: la imagen de la vista es la de este frame
+      }
+      if (drawnArea_.window == 0 && gameInput_.Focused()) {
+        gameInput_.SetFocus(false); // la vista se cerró o no se ve: el foco vuelve al editor
+      }
+      viewArea_ = drawnArea_;
+      UpdateGameCursor();
+    }
     probe_.EndFrame();
 
     if (minimized) {
@@ -580,6 +609,9 @@ namespace AeEditor {
     if (options_.acceptEvent && !options_.acceptEvent(window, event)) {
       return; // pruebas: el ratón y el teclado de quien usa el equipo no cuentan
     }
+    if (game_ && !RouteToGame(window, event)) {
+      return; // solo para el juego (el teclado con foco de juego) o para nadie (una repetición)
+    }
     if (event.is<sf::Event::FocusGained>() || event.is<sf::Event::FocusLost>() || event.is<sf::Event::Closed>() || event.is<sf::Event::Resized>()) {
       return; // el foco se decide una vez por frame; cerrar y redimensionar un panel lo gestiona su ventana
     }
@@ -639,8 +671,12 @@ namespace AeEditor {
     }
     DrawMenuBar();
     const float statusHeight = ImGui::GetFrameHeight();
-    DrawDockSpace(statusHeight);
+    const float top = menuBarHeight_ + (game_ ? DrawPlayBar() : 0.f);
+    DrawDockSpace(top, statusHeight);
     DrawPanels();
+    if (game_ && viewMaximized_) {
+      DrawMaximizedView(top, statusHeight);
+    }
     DrawStatusBar(statusHeight);
     DrawSaveLayoutDialog();
     DrawAboutDialog();
@@ -831,7 +867,11 @@ namespace AeEditor {
     for (const AeProject::Descriptor &game : view_.Games()) {
       const std::string label = game.menu.title + "  (" + game.id + ")" + (game.menu.visible ? "" : std::string("  ") + Strings::PROJECTS_HIDDEN_GAME);
       if (ImGui::Selectable(label.c_str(), view_.CurrentGame() == game.id, 0, ImVec2(420.f * scale_, 0.f))) {
-        (void)view_.SelectGame(game.id);
+        if (game_) {
+          ChooseScene(game.id); // con vista de juego también lo abre en ella, aunque ya fuera el juego activo
+        } else {
+          (void)view_.SelectGame(game.id);
+        }
         ImGui::CloseCurrentPopup();
       }
       probe_.MarkLastItem("opengame." + game.id);
@@ -1058,12 +1098,12 @@ namespace AeEditor {
     ImGui::EndMainMenuBar();
   }
 
-  void EditorApp::DrawDockSpace(float statusHeight) {
-    // Anfitrión del área de acoplamiento: el viewport principal menos la barra de menús y la de estado.
+  void EditorApp::DrawDockSpace(float top, float statusHeight) {
+    // Anfitrión del área de acoplamiento: el viewport principal menos las barras de arriba (menús y reproducción) y la de estado.
     // Se mide desde la posición del viewport y con alturas propias: la predeterminada sale igual en el primer frame que después.
     const ImGuiViewport *viewport = ImGui::GetMainViewport();
-    const ImVec2 size(viewport->Size.x, std::max(1.f, viewport->Size.y - menuBarHeight_ - statusHeight));
-    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + menuBarHeight_));
+    const ImVec2 size(viewport->Size.x, std::max(1.f, viewport->Size.y - top - statusHeight));
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + top));
     ImGui::SetNextWindowSize(size);
     ImGui::SetNextWindowViewport(viewport->ID);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
@@ -1089,12 +1129,12 @@ namespace AeEditor {
       resetLayout_ = false;
     }
     ImGui::DockSpace(dockspace_, ImVec2(0.f, 0.f), ImGuiDockNodeFlags_None);
-    // Donde se verá el juego: mientras no haya nada acoplado ahí, el área lo dice.
+    // El centro es el de la vista de juego en el editor de una raíz: mientras no haya nada acoplado ahí, el área lo dice.
     ImGui::PushFont(contentFont_);
     if (currentRoot_) {
       char hint[512];
       std::snprintf(hint, sizeof(hint), Strings::STATUS_PROJECT, currentRoot_->name.c_str());
-      DockLayout::DrawCentralHint(dockspace_, hint); // la vista de juego llega en 4C.7
+      DockLayout::DrawCentralHint(dockspace_, hint);
     } else {
       DockLayout::DrawCentralHint(dockspace_, Strings::STATUS_NO_PROJECT);
     }
@@ -1127,7 +1167,15 @@ namespace AeEditor {
       const bool front = std::exchange(state.front, false);
 
       bool open = true;
-      if (ImGui::Begin(state.window.c_str(), &open)) {
+      if (info.fill) {
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f)); // la vista de juego llega hasta el borde del panel
+      }
+      const ImGuiWindowFlags flags = info.fill ? ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse : 0;
+      const bool visible = ImGui::Begin(state.window.c_str(), &open, flags);
+      if (info.fill) {
+        ImGui::PopStyleVar();
+      }
+      if (visible) {
         // En un monitor con otra escala el texto conserva su tamaño físico: la fuente está hecha para el de la principal.
         const float mainScale = ImGui::GetMainViewport()->DpiScale, ownScale = ImGui::GetWindowViewport()->DpiScale;
         ImGui::SetWindowFontScale(mainScale > 0.f && ownScale > 0.f ? ownScale / mainScale : 1.f);
@@ -1179,6 +1227,249 @@ namespace AeEditor {
     ImGui::SameLine(std::max(0.f, ImGui::GetWindowSize().x - ImGui::CalcTextSize(right.c_str()).x - ImGui::GetStyle().FramePadding.x * 2.f));
     ImGui::TextDisabled("%s", right.c_str());
 
+    ImGui::PopFont();
+    ImGui::End();
+  }
+
+  // --- Juego de la raíz (4C.7, Docs 12 §5 y §10) ----------------------------------------------------------------------------
+
+  void EditorApp::StartGame() {
+    // La escena de la sesión; si no hay, el juego activo de la raíz; si tampoco, el menú. Una que ya no exista acaba en el menú.
+    const std::string first = !savedScene_.empty() ? savedScene_ : !view_.CurrentGame().empty() ? view_.CurrentGame() : std::string("Menu");
+    // El motor abre Content/ desde el directorio de trabajo, como el juego independiente: tiene que ser la carpeta del editor.
+    std::error_code ec;
+    if (!std::filesystem::equivalent(std::filesystem::current_path(ec), options_.runDirectory, ec)) {
+      LOG_WARNING("The working directory is not {}: the game reads Content/ from the working directory; start this editor from its folder",
+                  Utf8(options_.runDirectory));
+    }
+    try {
+      game_ = options_.game(*this, first);
+    } catch (const std::exception &cause) {
+      game_.reset();
+      LOG_ERROR("{}: the game could not start: {}", Utf8(view_.Root()), cause.what()); // el editor sigue, sin vista de juego
+      return;
+    }
+    if (game_) {
+      lastViewGame_ = view_.CurrentGame();
+      LOG_INFO("{}: game view started in '{}'", Utf8(view_.Root()), first);
+    }
+  }
+
+  bool EditorApp::RouteToGame(std::uintptr_t window, const sf::Event &event) {
+    const std::uintptr_t main = Viewports::WindowId(window_);
+    // El motor espera el ratón en el área cliente de la principal, también si sale de otra ventana del editor (Docs 12 §5).
+    const ImVec2 origin = Viewports::ClientOrigin(window);
+    const ImVec2 mainOrigin = Viewports::ClientOrigin(main);
+    const sf::Event translated = ToTargetCoordinates(
+        event, {static_cast<int>(std::lround(mainOrigin.x - origin.x)), static_cast<int>(std::lround(mainOrigin.y - origin.y))});
+    const bool focusBefore = gameInput_.Focused();
+    const GameRoute route = gameInput_.Route(event, OverView(window, translated), window == main);
+    if (focusBefore != gameInput_.Focused()) {
+      LOG_INFO(gameInput_.Focused() ? "Game focus: the game receives the keyboard and the mouse" : "Game focus: back to the editor");
+    }
+    if (route == GameRoute::Game || route == GameRoute::Both) {
+      gameEvents_.push_back(translated);
+    }
+    return route == GameRoute::Editor || route == GameRoute::Both;
+  }
+
+  bool EditorApp::OverView(std::uintptr_t window, const sf::Event &event) const {
+    if (!viewArea_.hovered || window != viewArea_.window) {
+      return false; // otra ventana, o algo de Dear ImGui encima de la imagen (un menú, un panel flotante)
+    }
+    std::optional<sf::Vector2i> at;
+    if (const auto *moved = event.getIf<sf::Event::MouseMoved>()) {
+      at = moved->position;
+    } else if (const auto *pressed = event.getIf<sf::Event::MouseButtonPressed>()) {
+      at = pressed->position;
+    } else if (const auto *released = event.getIf<sf::Event::MouseButtonReleased>()) {
+      at = released->position;
+    } else if (const auto *wheel = event.getIf<sf::Event::MouseWheelScrolled>()) {
+      at = wheel->position;
+    } else if (const auto *touch = event.getIf<sf::Event::TouchBegan>()) {
+      at = touch->position;
+    }
+    return at && static_cast<float>(at->x) >= viewArea_.min.x && static_cast<float>(at->y) >= viewArea_.min.y &&
+           static_cast<float>(at->x) < viewArea_.max.x && static_cast<float>(at->y) < viewArea_.max.y;
+  }
+
+  void EditorApp::SyncGameSelection() {
+    // El juego cambió de escena por su cuenta (un botón de su menú, la tecla M): el selector y los paneles de la raíz lo siguen.
+    const std::string scene = game_->Scene();
+    if (scene != lastScene_) {
+      lastScene_ = scene;
+      if (view_.Game(scene) != nullptr && view_.CurrentGame() != scene) {
+        (void)view_.SelectGame(scene);
+      }
+      lastViewGame_ = view_.CurrentGame();
+      return;
+    }
+    // La interfaz eligió otro juego (selector, Explorador, «Abrir juego»): el motor pasa a esa escena.
+    if (view_.CurrentGame() != lastViewGame_) {
+      lastViewGame_ = view_.CurrentGame();
+      if (!lastViewGame_.empty() && lastViewGame_ != scene && game_->ChangeScene(lastViewGame_)) {
+        LOG_INFO("Game view: changing to '{}'", lastViewGame_);
+      }
+    }
+  }
+
+  void EditorApp::ChooseScene(const std::string &scene) {
+    if (!game_) {
+      return;
+    }
+    if (view_.Game(scene) != nullptr) {
+      (void)view_.SelectGame(scene); // Explorador, Contenido y Detalles siguen al juego elegido
+      lastViewGame_ = scene; // ya atendido: SyncGameSelection no lo vuelve a pedir
+    }
+    // Aunque ya fuera el juego activo de la raíz: el motor puede estar en el menú tras Detener o la tecla M.
+    if (scene != game_->Scene() && game_->ChangeScene(scene)) {
+      LOG_INFO("Game view: changing to '{}'", scene);
+    }
+  }
+
+  void EditorApp::UpdateGameCursor() {
+    // R29: sobre la vista y con foco de juego manda la escena; si oculta su cursor o captura el ratón, no se ve ninguno.
+    const bool overMain = viewArea_.hovered && viewArea_.window == Viewports::WindowId(window_); // la vista en otra ventana es de 4E.4
+    const bool hide = gameInput_.Focused() && overMain && game_->CursorHidden();
+    if (hide != cursorHidden_) {
+      window_.setMouseCursorVisible(!hide);
+      cursorHidden_ = hide;
+    }
+  }
+
+  void EditorApp::ReportViewArea(const ImGuiViewport &viewport, ImVec2 min, ImVec2 size, bool hovered) {
+    const std::uintptr_t main = Viewports::WindowId(window_);
+    const std::uintptr_t window = Viewports::Active() && viewport.ID != ImGui::GetMainViewport()->ID ? Viewports::WindowOf(viewport) : main;
+    if (window == 0) {
+      return; // su ventana todavía no existe: el próximo frame
+    }
+    // La superficie se expresa en el área cliente de la principal, aunque la imagen esté en otra ventana (Docs 12 §5).
+    const ImVec2 mainOrigin = Viewports::ClientOrigin(main);
+    drawnArea_.window = window;
+    drawnArea_.min = ImVec2(min.x - mainOrigin.x, min.y - mainOrigin.y);
+    drawnArea_.max = ImVec2(drawnArea_.min.x + size.x, drawnArea_.min.y + size.y);
+    drawnArea_.hovered = hovered;
+    if (game_) {
+      game_->SetSurface({{static_cast<int>(std::lround(drawnArea_.min.x)), static_cast<int>(std::lround(drawnArea_.min.y))},
+                         {static_cast<unsigned>(std::max(1L, std::lround(size.x))), static_cast<unsigned>(std::max(1L, std::lround(size.y)))}});
+    }
+  }
+
+  float EditorApp::DrawPlayBar() {
+    const ImGuiViewport *viewport = ImGui::GetMainViewport();
+    const ImGuiStyle &style = ImGui::GetStyle();
+    ImGui::PushFont(contentFont_); // sus botones llevan la fuente de contenido: el alto se mide con ella
+    const float height = ImGui::GetFrameHeight() + style.FramePadding.y * 2.f;
+    ImGui::PopFont();
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + menuBarHeight_));
+    ImGui::SetNextWindowSize(ImVec2(viewport->Size.x, height));
+    ImGui::SetNextWindowViewport(viewport->ID);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.f, 1.f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(style.FramePadding.x * 2.f, style.FramePadding.y));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
+    ImGui::Begin("##AePlayBar", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(4);
+    ImGui::PushFont(contentFont_);
+
+    // Jugar, Pausa, Paso y Detener (Docs 12 §10): lo que no tiene sentido en el estado actual se ve apagado.
+    const PlaybackState state = game_->Playback();
+    const auto button = [this](const char *label, const char *id, bool enabled) {
+      ImGui::BeginDisabled(!enabled);
+      const bool pressed = ImGui::Button(label);
+      ImGui::EndDisabled();
+      probe_.MarkLastItem(id);
+      ImGui::SameLine();
+      return pressed;
+    };
+    if (button(Strings::PLAY_PLAY, "play.play", state != PlaybackState::Playing)) {
+      game_->Play();
+    }
+    if (button(Strings::PLAY_PAUSE, "play.pause", state == PlaybackState::Playing)) {
+      game_->Pause();
+    }
+    if (button(Strings::PLAY_STEP, "play.step", true)) {
+      game_->Step();
+    }
+    if (button(Strings::PLAY_STOP, "play.stop", state != PlaybackState::Stopped)) {
+      game_->Stop();
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(state == PlaybackState::Playing  ? Strings::PLAY_STATE_PLAYING
+                           : state == PlaybackState::Paused ? Strings::PLAY_STATE_PAUSED
+                                                            : Strings::PLAY_STATE_STOPPED);
+    ImGui::SameLine();
+    ImGui::TextDisabled("|");
+    ImGui::SameLine();
+
+    // Selector de juego: el menú del motor y los juegos de la raíz; sigue a la escena aunque la cambie el juego.
+    const std::string scene = game_->Scene();
+    const auto title = [](const AeProject::Descriptor &game) { return game.menu.title.empty() ? game.id : game.menu.title; }; // los ocultos pueden no tenerlo
+    const AeProject::Descriptor *current = view_.Game(scene);
+    ImGui::TextUnformatted(Strings::PLAY_GAME);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(220.f * scale_);
+    const bool open = ImGui::BeginCombo("##game", current != nullptr ? title(*current).c_str() : Strings::PLAY_MENU, ImGuiComboFlags_HeightLarge);
+    probe_.MarkLastItem("play.game");
+    if (open) {
+      if (ImGui::Selectable(Strings::PLAY_MENU, scene == "Menu")) {
+        ChooseScene("Menu");
+      }
+      probe_.MarkLastItem("play.game.Menu");
+      for (const AeProject::Descriptor &game : view_.Games()) {
+        if (ImGui::Selectable((title(game) + "  (" + game.id + ")").c_str(), game.id == scene)) {
+          ChooseScene(game.id);
+        }
+        probe_.MarkLastItem("play.game." + game.id);
+      }
+      ImGui::EndCombo();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(viewMaximized_ ? Strings::PLAY_RESTORE : Strings::PLAY_MAXIMIZE)) {
+      viewMaximized_ = !viewMaximized_;
+    }
+    probe_.MarkLastItem("play.maximize");
+    // Estado de la compilación (Docs 12 §6): el detalle está en el panel Compilación.
+    if (build_.State() == BuildState::Running) {
+      ImGui::SameLine();
+      ImGui::TextDisabled("%s", Strings::PLAY_BUILD_RUNNING);
+    } else if (build_.State() == BuildState::Failed) {
+      ImGui::SameLine();
+      ImGui::TextColored(ImVec4(1.f, 0.45f, 0.4f, 1.f), "%s", Strings::PLAY_BUILD_FAILED);
+    }
+
+    // A la derecha si cabe, quién tiene el teclado y cómo devolverlo.
+    const char *focus = gameInput_.Focused() ? Strings::PLAY_FOCUS_GAME : Strings::PLAY_FOCUS_EDITOR;
+    ImGui::SameLine();
+    const float right = ImGui::GetWindowSize().x - style.FramePadding.x * 2.f - ImGui::CalcTextSize(focus).x;
+    if (right > ImGui::GetCursorPosX()) {
+      ImGui::SetCursorPosX(right);
+    }
+    ImGui::TextDisabled("%s", focus);
+
+    ImGui::PopFont();
+    ImGui::End();
+    return height;
+  }
+
+  void EditorApp::DrawMaximizedView(float top, float statusHeight) {
+    const ImGuiViewport *viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + top));
+    ImGui::SetNextWindowSize(ImVec2(viewport->Size.x, std::max(1.f, viewport->Size.y - top - statusHeight)));
+    ImGui::SetNextWindowViewport(viewport->ID);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
+    ImGui::Begin("##AeGameMaximized", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking |
+                     ImGuiWindowFlags_NoSavedSettings);
+    ImGui::PopStyleVar(3);
+    ImGui::PushFont(contentFont_);
+    DrawGameView(*this, probe_);
     ImGui::PopFont();
     ImGui::End();
   }
@@ -1313,6 +1604,7 @@ namespace AeEditor {
     Session session;
     session.layout = CaptureLayout();
     session.window = {normalSize_.x, normalSize_.y, Platform::IsMaximized(Native(window_))};
+    session.scene = game_ ? game_->Scene() : savedScene_; // «Compilar y reabrir» vuelve a la misma escena
     const DocumentResult result = layouts_.SaveSession(session);
     Report(result, "session");
     if (!result) {
@@ -1366,6 +1658,7 @@ namespace AeEditor {
       if (started_) {
         SaveSession(); // con Dear ImGui todavía vivo: la distribución sale de él
       }
+      game_.reset(); // el motor antes que la ventana que le prestó el editor
       Viewports::Shutdown(); // primero las ventanas de los paneles, que tienen por dueña a la principal
       ImGui::SFML::Shutdown();
       imgui_ = false;

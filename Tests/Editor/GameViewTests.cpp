@@ -1,0 +1,232 @@
+// Vista de juego (ED-08, 4C.7) con el juego Probe: panel, reproducción, foco, cursor (R29), Alt+Enter, selector y sesión.
+#include "Editor/RootEditor.h"
+#include "EditorSession.h"
+#include "Probe.h"
+#include "TempWorkspace.h"
+#include "TestSupport.h"
+
+#include <cstdlib>
+
+namespace {
+  using namespace EditorTest;
+
+  // La imagen de la vista en el área cliente de la principal, según lo que marcó su panel en el último frame.
+  std::optional<AeEditor::UiRect> ViewRect(Session &session) {
+    std::optional<AeEditor::UiRect> rect = session.App().Probe().Find("game.view");
+    if (rect) {
+      const ImVec2 origin = session.Origin();
+      rect->min = ImVec2(rect->min.x - origin.x, rect->min.y - origin.y);
+      rect->max = ImVec2(rect->max.x - origin.x, rect->max.y - origin.y);
+    }
+    return rect;
+  }
+
+  // Cuántos Update da la escena de Probe en ese número de frames.
+  int UpdatesIn(Session &session, int frames) {
+    const int before = Probe::counters.updates;
+    session.Frames(frames);
+    return Probe::counters.updates - before;
+  }
+
+  bool Visible(Session &session, const char *probe) { return session.App().Probe().Find(probe).has_value(); }
+
+  // El cursor que pone la ventana principal está oculto: la escena manda dentro de la vista (R29).
+  bool CursorHidden(Session &session) { return ProbeCursor(session.Window()).handle == nullptr; }
+} // namespace
+
+int main() {
+  if (std::getenv("AE_TEST_FORCE_FAIL")) {
+    EXPECT_TRUE(false);
+  }
+  _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT); // una comprobación interna fallida termina la prueba sin abrir un diálogo
+  SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+
+  const TestSupport::TempWorkspace workspace("ae_editor_game_view");
+  const fs::path home = workspace.Root() / "editor-home";
+  const fs::path run = AeProject::Text::PathFromUtf8(AE_TEST_EDITOR_RUN_DIR);
+  const bool hadSave = fs::exists(run / "Content" / "Save.json");
+  fs::current_path(run); // TempWorkspace trabaja en su carpeta; el motor, como el juego independiente, lee Content/ del directorio de trabajo
+  // Una copia de la raíz de prueba: el editor solo la lee, pero la del repositorio no se abre.
+  const fs::path root = workspace.Root() / "Raiz de prueba";
+  fs::copy(AeProject::Text::PathFromUtf8(AE_TEST_GAME_ROOT), root, fs::copy_options::recursive);
+
+  SessionOptions options;
+  options.home = home;
+  options.root = root;
+  options.game = AeEditor::MakeEngineGameView;
+  {
+    Session session(options);
+    EXPECT_TRUE(session.Start());
+    AeEditor::EditorApp &app = session.App();
+    AeEditor::GameView *game = app.Game();
+    EXPECT_TRUE(app.HostsGame() && game != nullptr);
+    if (game == nullptr) {
+      return TestSupport::Result();
+    }
+
+    // 1. Sin sesión arranca en el juego activo de la raíz, jugando, con la vista en su panel y la barra de reproducción.
+    session.Frames(4);
+    EXPECT_TRUE(game->Scene() == "Probe");
+    EXPECT_TRUE(game->Playback() == PlaybackState::Playing);
+    EXPECT_TRUE(app.IsPanelOpen("game"));
+    EXPECT_TRUE(Visible(session, "game.view") && Visible(session, "play.play") && Visible(session, "play.game"));
+    EXPECT_FALSE(Visible(session, "explorer.selector")); // con vista de juego, el selector está en la barra de reproducción
+    EXPECT_FALSE(app.GameFocused());
+
+    // 2. La textura mide lo mismo que la imagen del panel y está donde se ve: 1:1, sin estirarse.
+    const std::optional<AeEditor::UiRect> rect = ViewRect(session);
+    const std::optional<PresentationSurface> surface = game->Surface();
+    EXPECT_TRUE(rect && surface);
+    if (rect && surface) {
+      EXPECT_TRUE(Near(rect->min.x, static_cast<float>(surface->position.x), 1.f) && Near(rect->min.y, static_cast<float>(surface->position.y), 1.f));
+      EXPECT_TRUE(Near(rect->max.x - rect->min.x, static_cast<float>(surface->size.x), 1.f) &&
+                  Near(rect->max.y - rect->min.y, static_cast<float>(surface->size.y), 1.f));
+      EXPECT_TRUE(game->Texture().getSize() == surface->size);
+    }
+
+    // 3. Sin foco de juego la escena sigue avanzando: es lo predeterminado (Docs 12 §10).
+    EXPECT_TRUE(UpdatesIn(session, 10) == 10);
+
+    // 4. En pausa no avanza y cada Paso es exactamente un Update; Jugar la reanuda.
+    EXPECT_TRUE(session.Click("play.pause"));
+    EXPECT_TRUE(game->Playback() == PlaybackState::Paused);
+    EXPECT_TRUE(UpdatesIn(session, 10) == 0);
+    {
+      const int before = Probe::counters.updates;
+      EXPECT_TRUE(session.Click("play.step"));
+      EXPECT_TRUE(Probe::counters.updates - before == 1);
+    }
+    EXPECT_TRUE(session.Click("play.play"));
+    EXPECT_TRUE(game->Playback() == PlaybackState::Playing);
+    EXPECT_TRUE(UpdatesIn(session, 10) == 10);
+
+    // 5. Detener vuelve al menú con el cambio de escena ordinario y nada avanza hasta jugar. El menú no es un juego de la raíz.
+    EXPECT_TRUE(session.Click("play.stop"));
+    EXPECT_TRUE(game->Playback() == PlaybackState::Stopped);
+    EXPECT_TRUE(game->Scene() == "Menu");
+    EXPECT_TRUE(app.View().CurrentGame() == "Probe");
+
+    // 6. El selector lleva la vista al juego aunque ya fuera el activo de la raíz; detenida, la escena no avanza.
+    EXPECT_TRUE(session.Click("play.game"));
+    EXPECT_TRUE(session.Click("play.game.Probe"));
+    EXPECT_TRUE(game->Scene() == "Probe");
+    EXPECT_TRUE(UpdatesIn(session, 10) == 0);
+    EXPECT_TRUE(session.Click("play.play"));
+    EXPECT_TRUE(UpdatesIn(session, 10) == 10);
+
+    // 7. Un clic en la vista da el foco de juego y también llega al juego, en las coordenadas de su textura.
+    {
+      const std::optional<AeEditor::UiRect> view = ViewRect(session);
+      const std::optional<PresentationSurface> now = game->Surface();
+      const int clicks = Probe::counters.clicks;
+      EXPECT_TRUE(session.Click("game.view"));
+      EXPECT_TRUE(app.GameFocused());
+      EXPECT_TRUE(Probe::counters.clicks == clicks + 1);
+      EXPECT_TRUE(view && now);
+      if (view && now) {
+        const ImVec2 center((view->min.x + view->max.x) * 0.5f, (view->min.y + view->max.y) * 0.5f);
+        EXPECT_TRUE(Near(static_cast<float>(Probe::counters.lastClick.x), center.x - static_cast<float>(now->position.x), 1.5f));
+        EXPECT_TRUE(Near(static_cast<float>(Probe::counters.lastClick.y), center.y - static_cast<float>(now->position.y), 1.5f));
+      }
+    }
+
+    // 8. R29: con foco de juego y el ratón sobre la vista manda la escena. Probe oculta su cursor: no se ve ninguno.
+    EXPECT_TRUE(CursorHidden(session));
+
+    // 9. Con foco, el teclado va solo al juego y sin las repeticiones que genera la ventana del editor.
+    {
+      const int keys = Probe::counters.keys;
+      session.Key('A', sf::Keyboard::Scan::A);
+      EXPECT_TRUE(Probe::counters.keys == keys + 1);
+      session.Key('A', sf::Keyboard::Scan::A, false, false, 3); // mantenida: una pulsación y dos repeticiones
+      EXPECT_TRUE(Probe::counters.keys == keys + 2);
+    }
+
+    // 10. Esc abre la pausa del propio juego: no avanza y el cursor se ve para usarla. Otro Esc la cierra.
+    session.Key(VK_ESCAPE, sf::Keyboard::Scan::Escape);
+    EXPECT_TRUE(game->PauseMenuOpen());
+    EXPECT_TRUE(UpdatesIn(session, 10) == 0);
+    EXPECT_FALSE(CursorHidden(session));
+    session.Key(VK_ESCAPE, sf::Keyboard::Scan::Escape);
+    EXPECT_FALSE(game->PauseMenuOpen());
+    EXPECT_TRUE(UpdatesIn(session, 10) == 10);
+
+    // 11. Alt+Enter maximiza la vista sin recrear la ventana, y la textura pasa a medir el área entera; otro la devuelve.
+    {
+      const std::optional<AeEditor::UiRect> before = ViewRect(session);
+      session.Key(VK_RETURN, sf::Keyboard::Scan::Enter, false, true);
+      session.Frames(4);
+      EXPECT_TRUE(app.ViewMaximized());
+      const std::optional<AeEditor::UiRect> maximized = ViewRect(session);
+      EXPECT_TRUE(before && maximized);
+      if (before && maximized) {
+        EXPECT_TRUE(Near(maximized->max.x - maximized->min.x, session.Display().x, 1.f));
+        EXPECT_TRUE(maximized->max.y - maximized->min.y > before->max.y - before->min.y);
+        EXPECT_TRUE(Near(static_cast<float>(game->Texture().getSize().x), maximized->max.x - maximized->min.x, 1.f));
+      }
+      session.Key(VK_RETURN, sf::Keyboard::Scan::Enter, false, true);
+      session.Frames(4);
+      EXPECT_FALSE(app.ViewMaximized());
+      const std::optional<AeEditor::UiRect> restored = ViewRect(session);
+      EXPECT_TRUE(before && restored && Near(restored->max.x - restored->min.x, before->max.x - before->min.x, 1.f));
+    }
+
+    // 12. Mayús+F1 devuelve el foco al editor sin llegar al juego: el teclado ya no le llega y el cursor vuelve a verse.
+    {
+      const int keys = Probe::counters.keys;
+      session.Key(VK_F1, sf::Keyboard::Scan::F1, true);
+      EXPECT_FALSE(app.GameFocused());
+      session.Key('A', sf::Keyboard::Scan::A);
+      EXPECT_TRUE(Probe::counters.keys == keys);
+      EXPECT_FALSE(CursorHidden(session));
+    }
+
+    // 13. Un clic fuera de la vista también lo devuelve: aquí, en el Explorador.
+    EXPECT_TRUE(session.Click("game.view"));
+    EXPECT_TRUE(app.GameFocused());
+    EXPECT_TRUE(session.Click("explorer.game.Probe"));
+    EXPECT_FALSE(app.GameFocused());
+
+    // 14. Con la preferencia de pausar sin foco de juego, la escena solo avanza con él.
+    session.Run([&app] { app.PreferencesState().SetPauseWithoutGameFocus(true); }, 2);
+    EXPECT_TRUE(UpdatesIn(session, 10) == 0);
+    EXPECT_TRUE(session.Click("game.view"));
+    EXPECT_TRUE(app.GameFocused());
+    EXPECT_TRUE(UpdatesIn(session, 10) == 10);
+    session.Key(VK_F1, sf::Keyboard::Scan::F1, true);
+    session.Run([&app] { app.PreferencesState().SetPauseWithoutGameFocus(false); }, 2);
+    EXPECT_TRUE(UpdatesIn(session, 10) == 10);
+
+    // 15. «Archivo → Abrir juego» también lleva el juego a la vista desde el menú.
+    EXPECT_TRUE(session.Click("play.stop"));
+    EXPECT_TRUE(game->Scene() == "Menu");
+    session.Run([&app] { app.OpenGameDialog(); }, 4);
+    EXPECT_TRUE(session.Click("opengame.Probe"));
+    EXPECT_TRUE(game->Scene() == "Probe");
+
+    // 16. Se deja en el menú, elegido en el selector, y se cierra el editor: la sesión de la raíz guarda la escena.
+    EXPECT_TRUE(session.Click("play.game"));
+    EXPECT_TRUE(session.Click("play.game.Menu"));
+    EXPECT_TRUE(game->Scene() == "Menu");
+  }
+  {
+    AeEditor::LayoutStore store(home, AeEditor::RootSessionFile(home, root));
+    AeEditor::Session saved;
+    EXPECT_TRUE(store.LoadSession(saved).status == AeEditor::DocumentStatus::Ok);
+    EXPECT_TRUE(saved.scene == "Menu");
+  }
+
+  // 17. Al reabrir arranca en la escena guardada, aunque el juego activo de la raíz sea otro.
+  {
+    Session session(options);
+    EXPECT_TRUE(session.Start());
+    AeEditor::GameView *game = session.App().Game();
+    EXPECT_TRUE(game != nullptr && game->Scene() == "Menu");
+    EXPECT_TRUE(session.App().View().CurrentGame() == "Probe");
+  }
+
+  // La prueba no deja archivos del jugador en la carpeta del editor de la raíz de prueba.
+  EXPECT_TRUE(hadSave || !fs::exists(run / "Content" / "Save.json"));
+
+  return TestSupport::Result();
+}

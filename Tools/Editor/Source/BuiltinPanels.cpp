@@ -2,6 +2,7 @@
 #include "Editor/Panels/BuildPanel.h"
 #include "Editor/Panels/CatalogPanel.h"
 #include "Editor/Panels/ConsolePanel.h"
+#include "Editor/Panels/GamePanel.h"
 #include "Editor/Panels/PreferencesPanel.h"
 #include "Editor/Panels/RootPanels.h"
 
@@ -15,5 +16,8 @@ namespace AeEditor {
     app.AddPanel(std::make_unique<ContentPanel>(app));
     app.AddPanel(std::make_unique<DetailsPanel>(app));
     app.AddPanel(std::make_unique<BuildPanel>(app)); // Compilación (4C.4): también solo con una raíz abierta
+    if (app.HostsGame()) {
+      app.AddPanel(std::make_unique<GamePanel>(app)); // Vista de juego (4C.7): solo en el editor de una raíz
+    }
   }
 } // namespace AeEditor

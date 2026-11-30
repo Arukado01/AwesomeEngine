@@ -911,5 +911,25 @@ if(AE_BUILD_EDITOR)
             TIMEOUT 300
             RUN_SERIAL TRUE
         )
+
+        ##################################################################################################
+
+        # Vista de juego (ED-08): el motor en un panel con las escenas de la raíz de prueba, la barra de reproducción, el foco
+        # de juego, el cursor, Alt+Enter, el selector y la escena de la sesión. Corre en la carpeta de ae_game_root_editor,
+        # con su Content/: el motor lee Content/Config.json del directorio de trabajo antes de main.
+        ae_editor_test(game_view GameViewTests.cpp
+            LIBS awesome_engine_editor ae_game_root_scenes awesome_engine_project_factory psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_game_view_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="$<TARGET_FILE_DIR:ae_game_root_editor>"
+            AE_TEST_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/GameRoot"
+        )
+        add_dependencies(ae_editor_game_view_tests ae_game_root_editor)
+        set_tests_properties(editor.game_view PROPERTIES
+            WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_game_root_editor>"
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
     endif()
 endif()
