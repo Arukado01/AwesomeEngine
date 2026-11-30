@@ -675,6 +675,21 @@ if(AE_BUILD_EDITOR)
         )
         target_compile_definitions(ae_editor_process_runner_tests PRIVATE AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>")
         add_dependencies(ae_editor_process_runner_tests ae_test_child)
+
+        # Muestras opcionales sin ventana (ED-06): el manifiesto fijado y la descarga verificada con remotos locales (file://).
+        # Con AE_TEST_NETWORK=1, además las demos de verdad desde GitHub.
+        ae_editor_test(samples SamplesTests.cpp
+            LIBS awesome_engine_editor
+            LABELS headless
+        )
+        target_compile_definitions(ae_editor_samples_tests PRIVATE
+            AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_FETCH_SCRIPT="${PROJECT_SOURCE_DIR}/Tools/Editor/Scripts/FetchSample.cmake"
+            AE_TEST_SAMPLES_MANIFEST="${PROJECT_SOURCE_DIR}/Tools/Editor/Samples/samples.json"
+        )
+        add_dependencies(ae_editor_samples_tests ae_test_child)
+        set_tests_properties(editor.samples PROPERTIES TIMEOUT 300)
     endif()
 
     ##################################################################################################
