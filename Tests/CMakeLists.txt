@@ -694,5 +694,22 @@ if(AE_BUILD_EDITOR)
             TIMEOUT 300
             RUN_SERIAL TRUE
         )
+
+        ##################################################################################################
+
+        # Explorador, Contenido y Detalles con ventana (ED-14). Con AE_TEST_DEMOS_ROOT recorre también AwesomeDemos.
+        ae_editor_test(explorer ExplorerTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_explorer_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
+        )
+        set_tests_properties(editor.explorer PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
     endif()
 endif()

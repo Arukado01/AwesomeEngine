@@ -50,4 +50,7 @@ namespace AeEditor::DockLayout {
   // Escribe un aviso centrado en el nodo central mientras esté vacío, con la fuente y el color de texto apagado vigentes.
   // Se dibuja en el propio fondo del área de acoplamiento: cualquier panel, acoplado o flotante, queda por encima.
   void DrawCentralHint(ImGuiID dockspace, const char *text);
+  // En una zona con pestañas, elige la de esa ventana: enfocarla no lo hace en Dear ImGui 1.91.9. Va después de su Begin.
+  void SelectTab(const char *window);
+  bool TabSelected(const char *window); // su pestaña es la elegida en su zona (o no comparte zona)
 } // namespace AeEditor::DockLayout

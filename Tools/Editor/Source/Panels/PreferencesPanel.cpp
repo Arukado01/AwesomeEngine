@@ -2,6 +2,7 @@
 
 #include "Editor/Strings.h"
 #include "Editor/UiProbe.h"
+#include "Editor/Widgets.h"
 #include "ProjectGenerator/Text.h"
 
 #include <algorithm>
@@ -37,6 +38,25 @@ namespace AeEditor {
       model_.RestoreDefaults();
     }
     context.probe.MarkLastItem("preferences.defaults");
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    // Editor de código (4C.2B): se aplica al terminar de escribir, como la escala al soltar.
+    if (!ImGui::IsWindowFocused() || !editingCode_) {
+      codeEditor_ = model_.Value().codeEditor;
+    }
+    ImGui::TextUnformatted(Strings::PREFERENCES_CODE_EDITOR);
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    Widgets::InputString("##code-editor", codeEditor_);
+    context.probe.MarkLastItem("preferences.code-editor");
+    editingCode_ = ImGui::IsItemActive();
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+      model_.SetCodeEditor(codeEditor_);
+    }
+    ImGui::PushStyleColor(ImGuiCol_Text, quiet);
+    ImGui::TextWrapped("%s", Strings::PREFERENCES_CODE_EDITOR_HELP);
+    ImGui::PopStyleColor();
 
     ImGui::Spacing();
     ImGui::Separator();

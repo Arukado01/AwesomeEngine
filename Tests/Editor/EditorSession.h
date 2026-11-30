@@ -152,6 +152,8 @@ namespace EditorTest {
     bool viewports = true; // los paneles pueden salir de la principal, si el build lo admite
     sf::Vector2i position{60, 60}; // esquina de la ventana principal
     bool showProjects = false; // arranca como AwesomeEditor: solo con el gestor de proyectos
+    std::function<bool(const fs::path &file, int line)> openFile; // en lugar del editor de código: la prueba anota lo que se abriría
+    std::function<std::optional<fs::path>(const std::string &title)> pickFile; // en lugar del selector del sistema: la prueba elige
     std::function<void(AeEditor::EditorApp &)> panels; // registra los paneles de la prueba; vacío: los del editor y tres de muestra
   };
 
@@ -251,6 +253,8 @@ namespace EditorTest {
       editor.verticalSync = false; // la prueba no espera a la pantalla
       editor.viewports = options_.viewports;
       editor.showProjects = options_.showProjects;
+      editor.openFile = options_.openFile;
+      editor.pickFile = options_.pickFile;
       editor.focus = options_.focus;
       editor.fixedDelta = FRAME_SECONDS;
       editor.probeWidgets = true;
@@ -347,6 +351,23 @@ namespace EditorTest {
         return false;
       }
       Click(rect->Center());
+      return true;
+    }
+
+    // Doble clic sobre un control marcado: dos pulsaciones seguidas, dentro del intervalo de doble clic (0,3 s).
+    bool DoubleClick(const std::string &probe) {
+      const std::optional<AeEditor::UiRect> rect = app_->Probe().Find(probe);
+      if (!rect) {
+        std::fprintf(stderr, "control no visible: %s\n", probe.c_str());
+        return false;
+      }
+      const ImVec2 at = rect->Center();
+      Move(at, 3);
+      Press(at);
+      Release(at);
+      Press(at);
+      Release(at);
+      Frames(CLICK_GAP);
       return true;
     }
 

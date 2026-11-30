@@ -34,7 +34,7 @@ Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la bibl
 
 La arquitectura organiza estos servicios en **15 gestores dentro de `EngineContext`**. Las colisiones y reglas de juego se implementan en las escenas y sus utilidades. El alcance actual es 2D: no hay un ECS, un sistema físico general ni un backend de red.
 
-El **editor** está en desarrollo. Hoy ofrece su marco de ventanas, con paneles acoplables que también pueden salir de la ventana principal, distribuciones guardadas, consola, preferencias y el cursor del motor. Se abre con el **gestor de proyectos**, en su propia ventana: lista las raíces con su estado, añade una que ya existe y crea juegos con un asistente que produce lo mismo que `ae-project create`. La vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
+El **editor** está en desarrollo. Hoy ofrece su marco de ventanas, con paneles acoplables que también pueden salir de la ventana principal, distribuciones guardadas, consola, preferencias y el cursor del motor. Se abre con el **gestor de proyectos**, en su propia ventana: lista las raíces con su estado, añade una que ya existe y crea juegos con un asistente que produce lo mismo que `ae-project create`. Al abrir una raíz, el **Explorador** muestra los archivos de cada juego, **Contenido** reúne sus texturas, sonidos, músicas y fuentes con su vista previa, y **Detalles** edita el menú del juego en su descriptor. Un doble clic abre el archivo en el editor de código que se configure en Preferencias. La vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
 
 ## Capturas de pantalla
 

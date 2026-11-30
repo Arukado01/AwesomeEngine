@@ -163,6 +163,59 @@
   X(WIZARD_CREATED, "Creado %s en %s.")                                                               \
   X(WIZARD_NOT_CREATED, "No se creó: %s")                                                             \
   X(WIZARD_START_OVER, "Crear otro")                                                                  \
+  /* Raíz abierta (4C.2B) */                                                                          \
+  X(ROOT_NONE, "Sin raíz abierta. Ábrela desde Archivo > Proyectos.")                                 \
+  X(STATUS_GAME, "· Juego: %s")                                                                       \
+  X(OPEN_GAME_TITLE, "Abrir juego")                                                                   \
+  X(PANEL_EXPLORER, "Explorador")                                                                     \
+  X(PANEL_CONTENT, "Contenido")                                                                       \
+  X(PANEL_DETAILS, "Detalles")                                                                        \
+  X(EXPLORER_COMMON, "Comunes de la raíz")                                                            \
+  X(EXPLORER_LINKS, "Enlaces (no se siguen)")                                                         \
+  X(EXPLORER_ENGINE, "Base del motor (solo lectura)")                                                 \
+  X(FILE_DESCRIPTOR, "[descriptor]")                                                                  \
+  X(FILE_SOURCE, "[fuente]")                                                                          \
+  X(FILE_PART, "[par]")                                                                               \
+  X(FILE_GAME, "[archivo]")                                                                           \
+  X(FILE_ASSET, "[asset]")                                                                            \
+  X(FILE_COMMON, "[común]")                                                                           \
+  X(ASSET_TEXTURE, "Textura")                                                                         \
+  X(ASSET_SOUND, "Sonido")                                                                            \
+  X(ASSET_MUSIC, "Música")                                                                            \
+  X(ASSET_FONT, "Fuente")                                                                             \
+  X(ASSET_DATA, "Datos")                                                                              \
+  X(ASSET_OTHER, "Otro")                                                                              \
+  X(ASSET_UNASSIGNED, "Sin asignar")                                                                  \
+  X(ORIGIN_DECLARED, "declarado")                                                                     \
+  X(ORIGIN_FOLDER, "carpeta")                                                                         \
+  X(ORIGIN_DETECTED, "detectado")                                                                     \
+  X(CONTENT_ALL_GAMES, "Todos los juegos")                                                            \
+  X(CONTENT_SHARED, "Compartidos")                                                                    \
+  X(CONTENT_ALL_TYPES, "Todos los tipos")                                                             \
+  X(CONTENT_SEARCH, "Buscar por nombre")                                                              \
+  X(CONTENT_IMPORT, "Importar...")                                                                    \
+  X(CONTENT_IMPORTED, "Importado: %s")                                                                \
+  X(CONTENT_IMPORT_HINT, "Copia un archivo a Content/. Con un juego en el filtro, va a su carpeta y queda declarado en él. Con el tipo «Música» en el filtro, el audio entra como música.") \
+  X(CONTENT_COLUMN_ASSET, "Asset")                                                                    \
+  X(CONTENT_COLUMN_TYPE, "Tipo")                                                                      \
+  X(CONTENT_COLUMN_SIZE, "Tamaño")                                                                    \
+  X(CONTENT_COLUMN_USES, "Juegos")                                                                    \
+  X(CONTENT_PICK, "Elige un asset para verlo.")                                                       \
+  X(CONTENT_FONT_SAMPLE, "Áé Ññ ¿Qué? 0123")                                                          \
+  X(CONTENT_PLAY, "Reproducir")                                                                       \
+  X(CONTENT_STOP, "Detener")                                                                          \
+  X(CONTENT_ASSIGN, "Asignar a %s")                                                                   \
+  X(CONTENT_ASSIGNED, "Declarado en %s.")                                                             \
+  X(DETAILS_FILE, "Archivo")                                                                          \
+  X(DETAILS_OPEN_FILE, "Abrir en el editor de código")                                                \
+  X(DETAILS_SAVE, "Guardar en el descriptor")                                                         \
+  X(DETAILS_SAVED, "Guardado en el descriptor.")                                                      \
+  X(DETAILS_ENABLE, "Capacidades pedidas")                                                            \
+  X(DETAILS_DISABLE, "Desactivadas")                                                                  \
+  X(DETAILS_PARTS, "Partes")                                                                          \
+  X(DETAILS_ASSETS, "Assets declarados")                                                              \
+  X(PREFERENCES_CODE_EDITOR, "Editor de código")                                                      \
+  X(PREFERENCES_CODE_EDITOR_HELP, "Vacío: la aplicación asociada al archivo. Ejemplo: code -g \"{file}:{line}\"") \
   /* Catálogo */                                                                                      \
   X(PANEL_CATALOG, "Catálogo")                                                                        \
   X(CATALOG_HEADER, "Catálogo v%d: %s")                                                               \

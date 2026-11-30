@@ -132,4 +132,21 @@ namespace AeEditor::DockLayout {
     const ImVec2 position(ImTrunc(node->Pos.x + (node->Size.x - size.x) * 0.5f), ImTrunc(node->Pos.y + (node->Size.y - size.y) * 0.5f));
     node->HostWindow->DrawList->AddText(position, ImGui::GetColorU32(ImGuiCol_TextDisabled), text);
   }
+
+  void SelectTab(const char *window) {
+    ImGuiWindow *found = ImGui::FindWindowByName(window);
+    if (found == nullptr || found->DockNode == nullptr) {
+      return;
+    }
+    // La pestaña elegida del nodo y la próxima de su barra: la barra la aplica en su siguiente actualización.
+    found->DockNode->SelectedTabId = found->TabId;
+    if (found->DockNode->TabBar != nullptr) {
+      found->DockNode->TabBar->NextSelectedTabId = found->TabId;
+    }
+  }
+
+  bool TabSelected(const char *window) {
+    const ImGuiWindow *found = ImGui::FindWindowByName(window);
+    return found != nullptr && (found->DockNode == nullptr || found->DockNode->Windows.Size < 2 || found->DockNode->SelectedTabId == found->TabId);
+  }
 } // namespace AeEditor::DockLayout
