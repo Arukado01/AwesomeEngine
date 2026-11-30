@@ -1,6 +1,7 @@
 {
   "windowTitle": "Fixture",
   "windowSize": [800, 600],
+  "minimumWindowSize": [640, 480],
   "frameRateLimit": 60,
   "disableSfmlLogs": true,
   "maximumDeltaTime": 0.25,

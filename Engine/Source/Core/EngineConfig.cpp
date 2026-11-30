@@ -75,8 +75,8 @@ namespace {
   // Lista fija de números, como [ancho, alto] o [rojo, verde, azul].
   template <std::size_t N>
   std::optional<std::array<double, N>> ReadNumbers(const nlohmann::json &json, std::string_view field, double min,
-                                                   double max, std::vector<std::string> &issues) {
-    const auto *value = Find(json, field, true, issues);
+                                                   double max, std::vector<std::string> &issues, bool required = true) {
+    const auto *value = Find(json, field, required, issues);
     if (!value) {
       return std::nullopt;
     }
@@ -172,6 +172,15 @@ void EngineConfig::Read(std::istream &input) {
   ReadString(json, "windowTitle", windowTitle, issues);
   if (const auto size = ReadNumbers<2>(json, "windowSize", 1, 16384, issues)) {
     windowSize = {static_cast<float>((*size)[0]), static_cast<float>((*size)[1])};
+  }
+  minimumWindowSize = sf::Vector2u(windowSize) / 2u; // sin declararlo, el de siempre: la mitad del tamaño de diseño
+  if (const auto minimum = ReadNumbers<2>(json, "minimumWindowSize", 1, 16384, issues, false)) {
+    // Opcional: un proyecto cuya interfaz no cabe en la mitad de su diseño pide un mínimo mayor.
+    if ((*minimum)[0] <= windowSize.x && (*minimum)[1] <= windowSize.y) {
+      minimumWindowSize = {static_cast<unsigned int>(std::lround((*minimum)[0])), static_cast<unsigned int>(std::lround((*minimum)[1]))};
+    } else {
+      Report(issues, "minimumWindowSize", "must not be larger than windowSize");
+    }
   }
   if (const auto *limit = Find(json, "frameRateLimit", false, issues)) {
     // Entero no negativo: 0 desactiva el límite de SFML.

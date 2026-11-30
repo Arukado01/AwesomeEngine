@@ -106,14 +106,14 @@ void Engine::ApplyWindowSettings() {
   if (display_.fullscreen) { // En pantalla completa el tamaño es el del monitor: sin límites
     window_.setMinimumSize(std::nullopt);
   } else {
-    window_.setMinimumSize(sf::Vector2u(gConfig.windowSize) / 2u); // Mitad del tamaño de diseño como mínimo
+    window_.setMinimumSize(gConfig.minimumWindowSize); // El que declare el proyecto; si no, la mitad del tamaño de diseño
   }
 }
 
 /** Le cuenta al servicio de ventana qué tamaños ofrece el sistema a la ventana propia */
 void Engine::SetWindowCapabilities() {
   const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
-  const sf::Vector2u minimum = sf::Vector2u(gConfig.windowSize) / 2u; // El mismo mínimo que tiene la ventana
+  const sf::Vector2u minimum = gConfig.minimumWindowSize; // El mismo mínimo que tiene la ventana
   std::vector<sf::Vector2u> system;
   for (const sf::VideoMode &mode : sf::VideoMode::getFullscreenModes()) {
     if (mode.bitsPerPixel == desktop.bitsPerPixel) { // Con otra profundidad de color la ventana no sería la misma
@@ -203,7 +203,7 @@ void Engine::ApplySavedDisplayMode() {
   }
   if (const auto mode = DisplayModeFromJson(saved)) {
     persistDisplaySizes_ = *mode != DisplayMode{mode->fullscreen}; // Si traía tamaños, se siguen guardando
-    ApplyDisplayMode(SanitizeDisplayMode(*mode, context_.window.Resolutions(true), sf::Vector2u(gConfig.windowSize) / 2u));
+    ApplyDisplayMode(SanitizeDisplayMode(*mode, context_.window.Resolutions(true), gConfig.minimumWindowSize));
   } else {
     LOG_WARNING("Save.json: '{}' has an unknown format; starting windowed", DISPLAY_SAVE_KEY);
   }
