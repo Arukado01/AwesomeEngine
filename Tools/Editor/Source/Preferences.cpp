@@ -1,5 +1,7 @@
 #include "Editor/Preferences.h"
 
+#include "ProjectGenerator/Text.h"
+
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -9,6 +11,7 @@ namespace AeEditor {
   namespace {
     constexpr const char *FILE_NAME = "preferences.json";
     constexpr const char *TEXT_SCALE_FIELD = "textScale";
+    constexpr const char *PROJECTS_FOLDER_FIELD = "projectsFolder";
   } // namespace
 
   float ClampTextScale(float scale) {
@@ -23,6 +26,9 @@ namespace AeEditor {
       document = nlohmann::json::object();
     }
     document[TEXT_SCALE_FIELD] = ClampTextScale(value.textScale);
+    if (!value.projectsFolder.empty()) {
+      document[PROJECTS_FOLDER_FIELD] = AeProject::Text::PathToUtf8(value.projectsFolder);
+    }
   }
 
   Preferences ReadPreferences(const nlohmann::json &document, std::vector<std::string> &problems) {
@@ -37,6 +43,13 @@ namespace AeEditor {
       } else {
         problems.push_back(std::format("field '{}': expected a number between {} and {}; the default is used", TEXT_SCALE_FIELD,
                                        MIN_TEXT_SCALE, MAX_TEXT_SCALE));
+      }
+    }
+    if (const auto folder = document.find(PROJECTS_FOLDER_FIELD); folder != document.end()) {
+      if (folder->is_string() && !folder->get<std::string>().empty()) {
+        value.projectsFolder = AeProject::Text::PathFromUtf8(folder->get<std::string>());
+      } else {
+        problems.push_back(std::format("field '{}': expected the path of a folder; it is chosen again", PROJECTS_FOLDER_FIELD));
       }
     }
     return value;
@@ -73,7 +86,14 @@ namespace AeEditor {
     }
   }
 
-  void PreferencesModel::RestoreDefaults() { SetTextScale(Preferences().textScale); }
+  void PreferencesModel::SetProjectsFolder(const std::filesystem::path &folder) {
+    if (folder != value_.projectsFolder) {
+      value_.projectsFolder = folder;
+      changed_ = true;
+    }
+  }
+
+  void PreferencesModel::RestoreDefaults() { SetTextScale(Preferences().textScale); } // la carpeta de proyectos no es un aspecto
 
   bool PreferencesModel::TakeChanged() { return std::exchange(changed_, false); }
 } // namespace AeEditor

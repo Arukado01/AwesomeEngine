@@ -6,6 +6,7 @@
 #include "Editor/EditorPanel.h"
 #include "Editor/LayoutStore.h"
 #include "Editor/Preferences.h"
+#include "Editor/ProjectManager.h"
 #include "Editor/UiProbe.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -25,6 +26,8 @@
 #include <vector>
 
 namespace AeEditor {
+  class ProjectWindow;
+
   struct EditorOptions {
     std::filesystem::path home; // carpeta del editor, vacía no guarda nada
     std::filesystem::path runDirectory; // carpeta con Content/ y EditorAssets/, vacía la del ejecutable
@@ -32,6 +35,8 @@ namespace AeEditor {
     std::optional<sf::Vector2i> windowPosition; // esquina de la ventana, sin valor decide el sistema
     bool verticalSync = true; // la ventana principal espera a la pantalla
     bool viewports = true; // paneles fuera de la principal si el build lo admite
+    bool showProjects = false; // arranca solo con el gestor, como AwesomeEditor
+    EngineInfo engine = EngineInfo::FromBuild(); // motor y catálogo contra los que trabaja el gestor
 
     // Para pruebas sin depender del foco ni del ratón.
     std::optional<bool> focus; // fija el foco, sin valor deciden las ventanas
@@ -100,6 +105,13 @@ namespace AeEditor {
     bool sessionWritable_ = true; // false tras un fallo, sin reintento ni aviso repetido
     std::vector<std::function<void()>> deferred_; // tareas para el próximo frame, dentro de él
 
+    // Gestor de proyectos con su ventana y la raíz abierta.
+    std::unique_ptr<ProjectManager> projects_;
+    std::unique_ptr<ProjectWindow> projectWindow_;
+    bool projectsOpen_ = false;
+    bool mainHidden_ = false; // principal oculta mientras solo se ve el gestor
+    std::optional<RootEntry> currentRoot_;
+
   public:
     explicit EditorApp(EditorOptions options);
     ~EditorApp();
@@ -137,6 +149,15 @@ namespace AeEditor {
     float Scale() const { return scale_; }
     bool ViewportsActive() const; // los paneles pueden salir de la principal ahora
 
+    // Gestor de proyectos.
+    ProjectManager *Projects() { return projects_.get(); } // nullptr antes de Start
+    void OpenProjects(bool newProject = false); // muestra el gestor, en Recientes o en Nuevo proyecto
+    bool ProjectsOpen() const { return projectsOpen_; }
+    bool MainVisible() const { return !mainHidden_; }
+    void OpenRoot(const std::filesystem::path &root); // abre la raíz en el editor y lo anota
+    const std::optional<RootEntry> &CurrentRoot() const { return currentRoot_; }
+    const EngineInfo &Engine() const { return options_.engine; }
+
   private:
     void PrepareHome();
     void LoadPreferences();
@@ -159,6 +180,8 @@ namespace AeEditor {
     void DrawStatusBar(float height);
     void DrawSaveLayoutDialog();
     void DrawAboutDialog();
+    void DrawProjects(); // la ventana del gestor, si está abierta
+    void ShowEditor(); // muestra la principal y cierra el gestor
     bool BeginMenu(const char *label, const char *probeId); // BeginMenu que además marca su título para las pruebas
 
     Layout CaptureLayout() const; // la distribución tal como está ahora
@@ -172,5 +195,5 @@ namespace AeEditor {
     void Shutdown();
   };
 
-  void AddBuiltinPanels(EditorApp &app); // paneles propios, Consola y Preferencias
+  void AddBuiltinPanels(EditorApp &app); // paneles propios, Consola, Preferencias y Catálogo
 } // namespace AeEditor

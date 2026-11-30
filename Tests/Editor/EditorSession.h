@@ -149,6 +149,7 @@ namespace EditorTest {
     bool focus = true; // fija el foco sin depender del real
     bool viewports = true; // paneles fuera de la principal si se admite
     sf::Vector2i position{60, 60}; // esquina de la ventana principal
+    bool showProjects = false; // arranca solo con el gestor de proyectos
     std::function<void(AeEditor::EditorApp &)> panels; // paneles de la prueba, o los del editor
   };
 
@@ -244,6 +245,7 @@ namespace EditorTest {
       editor.windowPosition = options_.position;
       editor.verticalSync = false; // la prueba no espera a la pantalla
       editor.viewports = options_.viewports;
+      editor.showProjects = options_.showProjects;
       editor.focus = options_.focus;
       editor.fixedDelta = FRAME_SECONDS;
       editor.probeWidgets = true;
@@ -405,6 +407,7 @@ namespace EditorTest {
     }
 
     Placement Where(const char *panel) const { return AeEditor::DockLayout::Describe(app_->PanelWindow(panel).c_str()); }
+    Placement Projects() const { return AeEditor::DockLayout::Describe("###AeProjects"); } // la ventana del gestor de proyectos
     std::string WindowName(const char *panel) const { return app_->PanelWindow(panel); }
 
     ImVec2 Display() const { return ImGui::GetIO().DisplaySize; }

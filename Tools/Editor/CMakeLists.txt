@@ -34,6 +34,7 @@ add_library(awesome_engine_editor STATIC
     Source/BuildInfo.cpp
     Source/BuiltinPanels.cpp
     Source/ConsoleLog.cpp
+    Source/CreateWizard.cpp
     Source/CursorImage.cpp
     Source/DockLayout.cpp
     Source/Document.cpp
@@ -43,8 +44,14 @@ add_library(awesome_engine_editor STATIC
     Source/LayoutStore.cpp
     Source/Platform.cpp
     Source/Preferences.cpp
+    Source/ProjectManager.cpp
+    Source/ProjectStore.cpp
+    Source/ProjectWindow.cpp
+    Source/RootStatus.cpp
     Source/Storage.cpp
     Source/UiProbe.cpp
+    Source/Widgets.cpp
+    Source/Panels/CatalogPanel.cpp
     Source/Panels/ConsolePanel.cpp
     Source/Panels/PreferencesPanel.cpp
 )
@@ -81,10 +88,17 @@ target_compile_features(awesome_engine_editor PUBLIC cxx_std_20)
 # El editor une motor, generador y marco de ventanas.
 target_link_libraries(awesome_engine_editor PUBLIC awesome_engine ae_project_core ImGui-SFML::ImGui-SFML)
 
-# Commit y configuración en una unidad para no recompilar el editor.
+# Commit y configuración en una unidad aparte.
+if(AE_ENABLE_LAN)
+  set(_ae_editor_lan ON)
+else()
+  set(_ae_editor_lan OFF)
+endif()
 set_property(SOURCE Source/BuildInfo.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     AE_ENGINE_COMMIT="${AE_ENGINE_COMMIT}"
     AE_BUILD_CONFIGURATION="$<CONFIG>"
+    AE_EDITOR_ENGINE_DIR="${AE_ENGINE_SOURCE_DIR}"
+    AE_EDITOR_BUILD_OPTIONS="AE_ENABLE_LAN=${_ae_editor_lan}"
 )
 
 # Main del editor compilado una vez para todos los editores.

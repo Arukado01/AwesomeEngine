@@ -8,6 +8,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,22 @@ namespace AeProject {
   // El nombre sirve de target y de ejecutable.
   void ValidateProjectName(std::string_view name, std::vector<Problem> &problems);
 
+  // Petición del autor, que CLI y asistente convierten igual.
+  struct AuthorRequest {
+    std::string id; // --id
+    std::string profile; // --profile, por ejemplo "minimal@1"
+    std::vector<std::string> enable; // --enable, en cualquier orden
+    std::vector<std::string> disable; // --disable
+    std::vector<std::string> parts; // --part
+    bool hidden = false; // --hidden registra sin botón en el menú
+    std::optional<int> order; // --order
+    std::optional<std::string> title; // --title, sin valor el botón muestra el ID
+    std::optional<std::string> controls; // --controls, sin valor la ayuda de la plantilla
+  };
+
+  // Descriptor de create con listas ordenadas y sin repetidos.
+  Descriptor DescriptorFromRequest(const AuthorRequest &request, const Catalog &catalog);
+
   // Estado de cada destino antes de publicar.
   enum class FileStatus {
     New, // no existe, se publicará
@@ -44,6 +61,7 @@ namespace AeProject {
     PlannedFile file; // ruta, bytes y papel
     FileStatus status; // qué hará la publicación con él
   };
+  std::string FileStatusLabel(FileStatus status); // palabra que imprime plan para cada estado
 
   // Simulación de create que plan muestra y create repite.
   struct CreatePlan {

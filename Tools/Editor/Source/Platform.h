@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <string>
 
 // Lo que el editor pide al sistema y SFML no ofrece.
 namespace AeEditor::Platform {
@@ -12,5 +13,8 @@ namespace AeEditor::Platform {
   // El HWND en Windows, sin efecto en otros sistemas.
   bool IsMaximized(void *nativeWindow);
   bool IsMinimized(void *nativeWindow); // en la barra de tareas, SFML no lo dice
+  std::filesystem::path DocumentsFolder(); // Documentos del usuario, vacía si el sistema no la da
+  // Diálogo modal para elegir una carpeta, vacío si se cancela.
+  std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start);
   void Maximize(void *nativeWindow);
 } // namespace AeEditor::Platform

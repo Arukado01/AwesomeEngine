@@ -590,6 +590,29 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Gestor de proyectos sin ventana.
+    ae_editor_test(project_store ProjectStoreTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless persistence
+    )
+    target_compile_definitions(ae_editor_project_store_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
+    )
+
+    ##################################################################################################
+
+    # El asistente «Nuevo proyecto» hace lo mismo que ae-project.
+    ae_editor_test(create_wizard CreateWizardTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless persistence
+    )
+    target_compile_definitions(ae_editor_create_wizard_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+    )
+
+    ##################################################################################################
+
     # Marco de ventanas con mensajes, sin foco ni ratón.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
@@ -625,6 +648,22 @@ if(AE_BUILD_EDITOR)
             AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
         )
         set_tests_properties(editor.viewports PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Gestor de proyectos con ventana.
+        ae_editor_test(projects ProjectsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_projects_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        )
+        set_tests_properties(editor.projects PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

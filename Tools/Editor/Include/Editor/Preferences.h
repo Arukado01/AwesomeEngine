@@ -16,6 +16,7 @@ namespace AeEditor {
   // Preferencias del usuario, cada campo llega con su código.
   struct Preferences {
     float textScale = 1.f; // escala fuentes y cursor, SFML no ve la de pantalla
+    std::filesystem::path projectsFolder; // donde nacen las raíces, vacía si no se eligió
   };
 
   float ClampTextScale(float scale); // dentro de los límites y con dos decimales
@@ -51,6 +52,7 @@ namespace AeEditor {
     void Reset(const Preferences &value); // valor del disco, no cuenta como cambio
 
     void SetTextScale(float scale); // acota el valor y marca cambio solo si difiere
+    void SetProjectsFolder(const std::filesystem::path &folder); // solo marca el cambio si es otra carpeta
     void RestoreDefaults();
     bool TakeChanged(); // true una sola vez por cambio
   };
