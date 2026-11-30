@@ -22,6 +22,8 @@ namespace AeEditor::Platform {
   // Diálogo modal para elegir una carpeta, vacío si se cancela.
   std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start);
   void Maximize(void *nativeWindow);
+  unsigned long CurrentProcessId();
+  bool ProcessRunning(unsigned long id); // false si ya terminó o no existe
 
   // Eliminar del disco va solo a la papelera.
   std::filesystem::path UserFolder(); // carpeta del usuario, vacía si el sistema no la da

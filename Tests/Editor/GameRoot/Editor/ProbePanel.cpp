@@ -1,0 +1,30 @@
+// Panel de Probe con lo que recibió la escena.
+#include "Editor/EditorApp.h"
+#include "Editor/EditorPanel.h"
+#include "Editor/UiProbe.h"
+#include "Probe.h"
+
+#include <imgui.h>
+
+#include <memory>
+
+namespace {
+  class CountersPanel final : public AeEditor::EditorPanel {
+  public:
+    const AeEditor::PanelInfo &Info() const override {
+      // A la derecha y solo con la raíz abierta.
+      static const AeEditor::PanelInfo info{"probe.counters", "Contadores de Probe", AeEditor::DockSlot::Right, AeEditor::EVERY_WORKSPACE,
+                                            ImVec2(200.f, 120.f), true};
+      return info;
+    }
+
+    void Draw(AeEditor::PanelContext &context) override {
+      ImGui::Text("Update: %d", Probe::counters.updates);
+      context.probe.MarkLastItem("probe.counters.updates");
+      ImGui::Text("Teclas: %d  Clics: %d", Probe::counters.keys, Probe::counters.clicks);
+    }
+  };
+} // namespace
+
+// Registro que nombra EDITOR_REGISTER en la raíz.
+void RegisterProbePanels(AeEditor::EditorApp &app) { app.AddPanel(std::make_unique<CountersPanel>()); }

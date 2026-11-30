@@ -3,9 +3,13 @@
 #include "Editor/EditorPanel.h"
 
 #include <cstddef>
+#include <string>
 
 namespace AeEditor {
+  class BuildRunner;
   class EditorApp;
+
+  std::string BuildRefusalText(const BuildRunner &runner); // por qué no empezó, vacío si empezó
 
   // Panel Compilación con salida y errores de la raíz abierta.
   class BuildPanel final : public EditorPanel {

@@ -505,6 +505,15 @@ set_tests_properties(engine.boundary.detects_editor_header PROPERTIES
     LABELS "engine;headless;boundary;negative"
 )
 
+# Incluir CharacterLab en el motor falla.
+add_test(NAME engine.boundary.detects_characterlab
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryCharacterLab -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
+)
+set_tests_properties(engine.boundary.detects_characterlab PROPERTIES
+    PASS_REGULAR_EXPRESSION "the engine tree contains CharacterLab sources:.*Tools/CharacterLab/PixelCanvas\\.cpp"
+    LABELS "engine;headless;boundary;negative"
+)
+
 ##################################################################################################
 
 # Generador de proyectos sin el motor.
@@ -562,6 +571,9 @@ set_tests_properties(tools.project_cli PROPERTIES
 # Suites del editor, solo con AE_BUILD_EDITOR.
 if(AE_BUILD_EDITOR)
     set(AE_EDITOR_DIR ${PROJECT_SOURCE_DIR}/Tools/Editor)
+
+    # Raíz de prueba con un juego mínimo.
+    add_subdirectory(Editor/GameRoot)
 
     # Suite del editor con sus fuentes, bibliotecas y etiquetas.
     function(ae_editor_test topic file)
@@ -627,6 +639,15 @@ if(AE_BUILD_EDITOR)
     ae_editor_test(input InputTests.cpp
         SOURCES EditorInput.cpp
         LIBS ImGui-SFML::ImGui-SFML
+        LABELS headless input
+    )
+
+    ##################################################################################################
+
+    # Destino de los eventos con un juego alojado.
+    ae_editor_test(game_input GameInputTests.cpp
+        SOURCES GameInput.cpp
+        LIBS awesome_engine
         LABELS headless input
     )
 
@@ -740,6 +761,15 @@ if(AE_BUILD_EDITOR)
         )
         add_dependencies(ae_editor_samples_tests ae_test_child)
         set_tests_properties(editor.samples PROPERTIES TIMEOUT 300)
+
+        # Editores de raíz lanzados desde el gestor.
+        ae_editor_test(root_editors RootEditorsTests.cpp
+            LIBS awesome_engine_editor ae_file_lock
+            LABELS headless
+        )
+        target_compile_definitions(ae_editor_root_editors_tests PRIVATE AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>")
+        add_dependencies(ae_editor_root_editors_tests ae_test_child)
+        set_tests_properties(editor.root_editors PROPERTIES TIMEOUT 300)
     endif()
 
     ##################################################################################################
@@ -793,7 +823,9 @@ if(AE_BUILD_EDITOR)
         target_compile_definitions(ae_editor_projects_tests PRIVATE
             AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
             AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
         )
+        add_dependencies(ae_editor_projects_tests ae_test_child)
         set_tests_properties(editor.projects PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
@@ -864,6 +896,44 @@ if(AE_BUILD_EDITOR)
         )
         add_dependencies(ae_editor_samples_ui_tests ae_test_child)
         set_tests_properties(editor.samples_ui PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Editor de una raíz y su arranque.
+        ae_editor_test(root_editor RootEditorTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_root_editor_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/GameRoot"
+            AE_TEST_GAME_ROOT_EDITOR="$<TARGET_FILE:ae_game_root_editor>"
+            AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
+        )
+        add_dependencies(ae_editor_root_editor_tests ae_game_root_editor ae_test_child)
+        set_tests_properties(editor.root_editor PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Vista de juego con el motor en un panel.
+        ae_editor_test(game_view GameViewTests.cpp
+            LIBS awesome_engine_editor ae_game_root_scenes ae_game_root_editor_panels awesome_engine_project_factory psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_game_view_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="$<TARGET_FILE_DIR:ae_game_root_editor>"
+            AE_TEST_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/GameRoot"
+        )
+        add_dependencies(ae_editor_game_view_tests ae_game_root_editor)
+        set_tests_properties(editor.game_view PROPERTIES
+            WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_game_root_editor>"
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

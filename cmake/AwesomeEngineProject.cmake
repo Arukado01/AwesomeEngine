@@ -100,9 +100,15 @@ endfunction()
 
 # Crea el ejecutable de un proyecto y los paneles de su editor.
 function(ae_add_project target)
-  cmake_parse_arguments(PARSE_ARGV 1 AE "NO_CONTENT" "ROOT" "SOURCES")
+  cmake_parse_arguments(PARSE_ARGV 1 AE "NO_CONTENT" "ROOT;EDITOR_REGISTER" "SOURCES;EDITOR_SOURCES")
   if(AE_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "ae_add_project(${target}): unknown arguments '${AE_UNPARSED_ARGUMENTS}'")
+  endif()
+  if(AE_EDITOR_SOURCES AND NOT AE_EDITOR_REGISTER)
+    message(FATAL_ERROR "ae_add_project(${target}): EDITOR_SOURCES needs EDITOR_REGISTER <function> to add its panels")
+  endif()
+  if(AE_EDITOR_REGISTER AND NOT AE_EDITOR_REGISTER MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+    message(FATAL_ERROR "ae_add_project(${target}): EDITOR_REGISTER '${AE_EDITOR_REGISTER}' is not a C++ function name")
   endif()
   if(NOT AE_ROOT)
     set(AE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -172,6 +178,38 @@ function(ae_add_project target)
       RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
       VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
     _ae_copy_content("${engine}" "${root}" "${CMAKE_CURRENT_BINARY_DIR}")
+  endif()
+
+  # Editor de la raíz, solo con AE_BUILD_EDITOR.
+  if(NOT AE_NO_CONTENT AND TARGET awesome_engine_editor_runner)
+    # Paneles que el proyecto añade a su editor.
+    set(declare "")
+    set(call "")
+    if(AE_EDITOR_REGISTER)
+      set(declare "void ${AE_EDITOR_REGISTER}(AeEditor::EditorApp &app); // la del proyecto, en sus EDITOR_SOURCES\n\n")
+      set(call "    ${AE_EDITOR_REGISTER}(app);\n")
+    endif()
+    file(GENERATE OUTPUT "${generated}/ProjectPanels.cpp" CONTENT
+      "// Generado por ae_add_project: los paneles que ${target} aporta a su editor (R31).\n#include \"Editor/ProjectPanels.h\"\n\n${declare}namespace AeEditor {\n  void AddProjectPanels([[maybe_unused]] EditorApp &app) {\n${call}  }\n} // namespace AeEditor\n")
+    add_library(${target}_editor_panels OBJECT "${generated}/ProjectPanels.cpp" ${AE_EDITOR_SOURCES})
+    target_link_libraries(${target}_editor_panels PUBLIC ${target}_scenes awesome_engine_editor)
+    _ae_warnings(${target}_editor_panels)
+
+    set(editor "${CMAKE_CURRENT_BINARY_DIR}/Editor")
+    add_executable(${target}_editor)
+    target_link_libraries(${target}_editor PRIVATE ${target}_scenes ${target}_editor_panels awesome_engine_project_factory awesome_engine_editor_runner
+                                                   awesome_engine_editor awesome_engine)
+    # El editor tiene su propia carpeta y su propio Save.json.
+    set_target_properties(${target}_editor PROPERTIES
+      RUNTIME_OUTPUT_DIRECTORY "${editor}"
+      VS_DEBUGGER_WORKING_DIRECTORY "${editor}")
+    _ae_copy_content("${engine}" "${root}" "${editor}")
+    _ae_copy_editor_assets("${editor}")
+    # Raíz que abre el editor, o el gestor si no hay.
+    string(REPLACE "\\" "\\\\" root_json "${root}")
+    string(REPLACE "\"" "\\\"" root_json "${root_json}")
+    file(GENERATE OUTPUT "${editor}/EditorAssets/project.json"
+      CONTENT "{\n  \"schemaVersion\": 1,\n  \"root\": \"${root_json}\",\n  \"project\": \"${target}\"\n}\n")
   endif()
 endfunction()
 

@@ -150,6 +150,10 @@ namespace EditorTest {
     bool viewports = true; // paneles fuera de la principal si se admite
     sf::Vector2i position{60, 60}; // esquina de la ventana principal
     bool showProjects = false; // arranca solo con el gestor de proyectos
+    fs::path root; // arranca como el editor de esa raíz
+    AeEditor::GameViewFactory game; // motor de la vista de juego con root
+    std::string project; // target que compila «Compilar» con root
+    unsigned long manager = 0; // gestor que lo lanzó, para «Compilar y reabrir»
     std::function<bool(const fs::path &file, int line)> openFile; // anota lo que abriría el editor de código
     std::function<std::optional<fs::path>(const std::string &title)> pickFile; // selector falso donde elige la prueba
     std::function<void(AeEditor::BuildSettings &)> adjustBuild; // retoca cada compilación
@@ -172,6 +176,7 @@ namespace EditorTest {
     std::u32string expectText_; // caracteres publicados que todavía no han llegado como eventos
     HWND textWindow_ = nullptr; // la ventana a la que se publican los caracteres
     bool expectEnter_ = false; // se publicó la tecla Intro
+    std::optional<sf::Keyboard::Scan> expectKey_; // tecla publicada esperada
     bool held_ = false; // la prueba mantiene pulsado el botón izquierdo
     int lost_ = 0; // mensajes que no llegaron a ninguna ventana del editor
     HWND userWindow_ = nullptr; // ventana con el foco antes del editor
@@ -197,10 +202,12 @@ namespace EditorTest {
         return expectEnter_ ? text->unicode == U'\r' : !expectText_.empty() && text->unicode == expectText_.front();
       }
       if (const auto *pressed = event.getIf<sf::Event::KeyPressed>()) {
-        return expectEnter_ && window == Id(textWindow_) && pressed->code == sf::Keyboard::Key::Enter;
+        return window == Id(textWindow_) &&
+               ((expectEnter_ && pressed->code == sf::Keyboard::Key::Enter) || (expectKey_ && pressed->scancode == *expectKey_));
       }
       if (const auto *released = event.getIf<sf::Event::KeyReleased>()) {
-        return expectEnter_ && window == Id(textWindow_) && released->code == sf::Keyboard::Key::Enter;
+        return window == Id(textWindow_) &&
+               ((expectEnter_ && released->code == sf::Keyboard::Key::Enter) || (expectKey_ && released->scancode == *expectKey_));
       }
       return false; // la prueba no publica esos eventos
     }
@@ -251,6 +258,10 @@ namespace EditorTest {
       editor.verticalSync = false; // la prueba no espera a la pantalla
       editor.viewports = options_.viewports;
       editor.showProjects = options_.showProjects;
+      editor.root = options_.root;
+      editor.game = options_.game;
+      editor.project = options_.project;
+      editor.manager = options_.manager;
       editor.openFile = options_.openFile;
       editor.pickFile = options_.pickFile;
       editor.adjustBuild = options_.adjustBuild;
@@ -415,6 +426,29 @@ namespace EditorTest {
       PostMessageW(window_, WM_KEYUP, VK_RETURN, static_cast<LPARAM>(1u | (scanCode << 16) | (1u << 30) | (1u << 31)));
       Frames(2);
       expectEnter_ = false;
+    }
+
+    // Publica una tecla con Mayús o Alt si hace falta.
+    void Key(UINT virtualKey, sf::Keyboard::Scan key, bool shift = false, bool alt = false, int presses = 1) {
+      const UINT scanCode = MapVirtualKeyW(virtualKey, MAPVK_VK_TO_VSC);
+      BYTE saved[256] = {};
+      GetKeyboardState(saved);
+      BYTE state[256] = {};
+      std::copy(std::begin(saved), std::end(saved), std::begin(state));
+      state[VK_SHIFT] = state[VK_LSHIFT] = shift ? 0x80 : 0;
+      state[VK_MENU] = state[VK_LMENU] = alt ? 0x80 : 0;
+      SetKeyboardState(state);
+      textWindow_ = window_;
+      expectKey_ = key;
+      for (int press = 0; press < presses; ++press) {
+        const LPARAM previous = press > 0 ? static_cast<LPARAM>(1u << 30) : 0; // la tecla ya estaba abajo, es repetición
+        PostMessageW(window_, WM_KEYDOWN, virtualKey, static_cast<LPARAM>(1u | (scanCode << 16)) | previous);
+        Frames(2);
+      }
+      PostMessageW(window_, WM_KEYUP, virtualKey, static_cast<LPARAM>(1u | (scanCode << 16) | (1u << 30) | (1u << 31)));
+      Frames(2);
+      expectKey_.reset();
+      SetKeyboardState(saved);
     }
 
     void Maximize() {

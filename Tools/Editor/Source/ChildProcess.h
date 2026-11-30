@@ -32,4 +32,24 @@ namespace AeEditor {
     unsigned long Id() const; // 0 si no se lanzó
     unsigned long ActiveProcesses() const; // los del árbol que siguen vivos, nietos incluidos
   };
+
+  // Programa que sobrevive al editor, sin trabajo ni tuberías.
+  class DetachedProcess {
+  private:
+    struct Native;
+    std::unique_ptr<Native> native_;
+
+  public:
+    DetachedProcess();
+    ~DetachedProcess(); // suelta el manejador y el programa sigue
+    DetachedProcess(const DetachedProcess &) = delete;
+    DetachedProcess &operator=(const DetachedProcess &) = delete;
+
+    // Los argumentos van tal cual tras el programa.
+    bool Start(const std::filesystem::path &program, const std::wstring &arguments, const std::filesystem::path &workingDirectory);
+    bool Running();
+    std::optional<int> ExitCode(); // cuando ya terminó
+    unsigned long Id() const; // 0 si no se lanzó
+    bool BringToFront(); // trae su ventana al frente, false si no hay
+  };
 } // namespace AeEditor

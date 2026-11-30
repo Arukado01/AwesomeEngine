@@ -1,22 +1,44 @@
 #include "Editor/EditorApp.h"
 #include "Editor/EditorHome.h"
+#include "Editor/ProjectPanels.h"
+#include "Editor/RootEditor.h"
+#include "Platform.h"
 
 #include <SFML/GpuPreference.hpp>
 
 #include <cstdio>
 #include <exception>
+#include <string>
 #include <utility>
 
 // Con dos tarjetas gráficas pide la dedicada, como el motor.
 SFML_DEFINE_DISCRETE_GPU_PREFERENCE
 
-int main() {
+int main(int argc, char **argv) {
   try {
     AeEditor::EditorOptions options;
     options.home = AeEditor::ResolveEditorHome();
-    options.showProjects = true; // abre con el gestor en su propia ventana
+    // Sin el archivo de raíz, este ejecutable es AwesomeEditor.
+    std::string problem;
+    const auto project = AeEditor::ReadRootEditorInfo(AeEditor::Platform::ExecutableDirectory() / AeEditor::ROOT_EDITOR_FILE, problem);
+    if (!problem.empty()) {
+      std::fprintf(stderr, "AwesomeEditor: %s\n", problem.c_str()); // sin su raíz este editor no sabe qué abrir
+      return 1;
+    }
+    if (project) {
+      options.root = project->root;
+      options.project = project->project;
+      options.game = AeEditor::MakeEngineGameView; // motor con las escenas enlazadas de la raíz
+      options.manager = AeEditor::ManagerFromArguments(argc, argv); // lo lanzó un gestor que podrá reabrirlo
+    } else {
+      options.showProjects = true; // abre con el gestor en su propia ventana
+    }
+    const bool root = !options.root.empty();
     AeEditor::EditorApp app(std::move(options));
     AeEditor::AddBuiltinPanels(app);
+    if (root) {
+      AeEditor::AddProjectPanels(app); // paneles del proyecto, registrados antes de arrancar
+    }
     return app.Run();
   } catch (const std::exception &cause) {
     std::fprintf(stderr, "AwesomeEditor: %s\n", cause.what()); // sin ventana ni consola propia donde decirlo

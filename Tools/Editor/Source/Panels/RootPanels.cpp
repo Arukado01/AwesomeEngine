@@ -115,26 +115,28 @@ namespace AeEditor {
       Widgets::Error(view.Problem());
     }
     // Selector del juego que siguen Contenido y Detalles.
-    const AeProject::Descriptor *current = view.Game(view.CurrentGame());
-    ImGui::SetNextItemWidth(std::max(120.f * context.scale, ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(Strings::FILE_OPEN_GAME).x -
-                                                                ImGui::GetStyle().FramePadding.x * 2.f - ImGui::GetStyle().ItemSpacing.x));
-    const bool open = ImGui::BeginCombo("##selector", current != nullptr ? current->menu.title.c_str() : "", ImGuiComboFlags_HeightLarge);
-    context.probe.MarkLastItem("explorer.selector");
-    if (open) {
-      for (const AeProject::Descriptor &game : view.Games()) {
-        if (ImGui::Selectable((game.menu.title + "  (" + game.id + ")").c_str(), game.id == view.CurrentGame())) {
-          (void)view.SelectGame(game.id);
+    if (app_.Game() == nullptr) {
+      const AeProject::Descriptor *current = view.Game(view.CurrentGame());
+      ImGui::SetNextItemWidth(std::max(120.f * context.scale, ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(Strings::FILE_OPEN_GAME).x -
+                                                                  ImGui::GetStyle().FramePadding.x * 2.f - ImGui::GetStyle().ItemSpacing.x));
+      const bool open = ImGui::BeginCombo("##selector", current != nullptr ? current->menu.title.c_str() : "", ImGuiComboFlags_HeightLarge);
+      context.probe.MarkLastItem("explorer.selector");
+      if (open) {
+        for (const AeProject::Descriptor &game : view.Games()) {
+          if (ImGui::Selectable((game.menu.title + "  (" + game.id + ")").c_str(), game.id == view.CurrentGame())) {
+            (void)view.SelectGame(game.id);
+          }
+          context.probe.MarkLastItem("explorer.selector." + game.id);
         }
-        context.probe.MarkLastItem("explorer.selector." + game.id);
+        ImGui::EndCombo();
       }
-      ImGui::EndCombo();
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::FILE_OPEN_GAME)) {
+        app_.OpenGameDialog();
+      }
+      context.probe.MarkLastItem("explorer.open_game");
+      ImGui::Separator();
     }
-    ImGui::SameLine();
-    if (ImGui::Button(Strings::FILE_OPEN_GAME)) {
-      app_.OpenGameDialog();
-    }
-    context.probe.MarkLastItem("explorer.open_game");
-    ImGui::Separator();
 
     const RootTree &tree = view.Tree();
     const auto drawFile = [&](const TreeFile &file, bool readOnly) {

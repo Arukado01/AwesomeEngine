@@ -9,6 +9,14 @@ if(games)
   message(FATAL_ERROR "the engine tree contains game files: ${games}")
 endif()
 
+# Ninguna ruta del motor contiene la interfaz de CharacterLab.
+file(GLOB_RECURSE named LIST_DIRECTORIES false RELATIVE "${ROOT}" "${ROOT}/Engine/*" "${ROOT}/Tools/*" "${ROOT}/cmake/*" "${ROOT}/Content/*" "${ROOT}/Tests/*")
+list(FILTER named INCLUDE REGEX "CharacterLab")
+list(FILTER named EXCLUDE REGEX "^Tests/Fixtures/")
+if(named)
+  message(FATAL_ERROR "the engine tree contains CharacterLab sources: ${named}")
+endif()
+
 # Solo la base de Content/ del motor.
 set(base Config.json Fonts/Relidux.otf Musics/Music.mp3 Sounds/screenshot.mp3 Textures/Background.png Textures/Icon.png Themes/Dark.txt)
 file(GLOB_RECURSE content LIST_DIRECTORIES false RELATIVE "${ROOT}/Content" "${ROOT}/Content/*")
@@ -48,4 +56,4 @@ if(editor_leaks)
   message(FATAL_ERROR "engine sources include editor headers: ${editor_leaks}")
 endif()
 
-message(STATUS "engine boundary OK: no game sources, only base content and no editor headers")
+message(STATUS "engine boundary OK: no game or CharacterLab sources, only base content and no editor headers")

@@ -61,6 +61,19 @@ namespace AeEditor {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
+    // Sin foco de juego la escena avanza salvo que se pause.
+    bool pause = model_.Value().pauseWithoutGameFocus;
+    if (ImGui::Checkbox(Strings::PREFERENCES_PAUSE_GAME, &pause)) {
+      model_.SetPauseWithoutGameFocus(pause);
+    }
+    context.probe.MarkLastItem("preferences.pause-game");
+    ImGui::PushStyleColor(ImGuiCol_Text, quiet);
+    ImGui::TextWrapped("%s", Strings::PREFERENCES_PAUSE_GAME_HELP);
+    ImGui::PopStyleColor();
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
     if (home_.empty()) {
       ImGui::TextWrapped("%s", Strings::PREFERENCES_NO_HOME);
     } else {

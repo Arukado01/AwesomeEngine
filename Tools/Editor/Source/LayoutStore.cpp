@@ -131,7 +131,8 @@ namespace AeEditor {
     return stem;
   }
 
-  LayoutStore::LayoutStore(std::filesystem::path home) : home_(std::move(home)), session_(home_ / SESSION_FILE, SESSION_SCHEMA_VERSION) {}
+  LayoutStore::LayoutStore(std::filesystem::path home, std::filesystem::path sessionFile)
+      : home_(std::move(home)), session_(sessionFile.empty() ? home_ / SESSION_FILE : std::move(sessionFile), SESSION_SCHEMA_VERSION) {}
 
   std::vector<LayoutEntry> LayoutStore::List() const {
     std::vector<LayoutEntry> entries;
@@ -249,6 +250,9 @@ namespace AeEditor {
       const auto maximized = window->find("maximized");
       read.window.maximized = maximized != window->end() && maximized->is_boolean() && maximized->get<bool>();
     }
+    if (const auto scene = data.find("scene"); scene != data.end() && scene->is_string()) {
+      read.scene = scene->get<std::string>(); // si ya no existe, el motor arranca en el menú
+    }
     session = std::move(read);
     return result;
   }
@@ -257,6 +261,9 @@ namespace AeEditor {
     nlohmann::json data = nlohmann::json::object();
     data["layout"] = ToJson(session.layout);
     data["window"] = {{"width", session.window.width}, {"height", session.window.height}, {"maximized", session.window.maximized}};
+    if (!session.scene.empty()) {
+      data["scene"] = session.scene; // solo en el editor de raíz, el gestor no juega
+    }
     return session_.Save(std::move(data));
   }
 } // namespace AeEditor

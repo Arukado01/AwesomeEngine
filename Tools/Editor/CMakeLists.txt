@@ -43,6 +43,8 @@ add_library(awesome_engine_editor STATIC
     Source/EditorApp.cpp
     Source/EditorHome.cpp
     Source/EditorInput.cpp
+    Source/GameInput.cpp
+    Source/GameSession.cpp
     Source/LayoutStore.cpp
     Source/Platform.cpp
     Source/Preferences.cpp
@@ -50,6 +52,8 @@ add_library(awesome_engine_editor STATIC
     Source/ProjectStore.cpp
     Source/ProjectView.cpp
     Source/RootActions.cpp
+    Source/RootEditor.cpp
+    Source/RootEditors.cpp
     Source/ProjectWindow.cpp
     Source/RootStatus.cpp
     Source/Samples.cpp
@@ -59,6 +63,7 @@ add_library(awesome_engine_editor STATIC
     Source/Panels/BuildPanel.cpp
     Source/Panels/CatalogPanel.cpp
     Source/Panels/ConsolePanel.cpp
+    Source/Panels/GamePanel.cpp
     Source/Panels/PreferencesPanel.cpp
     Source/Panels/RootPanels.cpp
 )
@@ -133,8 +138,15 @@ endfunction()
 if(PROJECT_IS_TOP_LEVEL)
   # Editor sin proyecto con su propio Content.
   set(AE_EDITOR_RUN_DIR "${CMAKE_BINARY_DIR}/Editor" CACHE INTERNAL "Run directory of AwesomeEditor")
-  add_executable(AwesomeEditor)
-  target_link_libraries(AwesomeEditor PRIVATE awesome_engine_editor_runner awesome_engine_editor)
+  # Sin proyecto no hay paneles que añadir.
+  add_executable(AwesomeEditor Source/NoProjectPanels.cpp)
+  # Mismo runner con un registro vacío.
+  target_link_libraries(AwesomeEditor PRIVATE awesome_engine_editor_runner awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory)
+  if(MSVC)
+    target_compile_options(AwesomeEditor PRIVATE /W4 /utf-8)
+  else()
+    target_compile_options(AwesomeEditor PRIVATE -Wall -Wextra)
+  endif()
   set_target_properties(AwesomeEditor PROPERTIES
       RUNTIME_OUTPUT_DIRECTORY "${AE_EDITOR_RUN_DIR}"
       VS_DEBUGGER_WORKING_DIRECTORY "${AE_EDITOR_RUN_DIR}")

@@ -33,6 +33,7 @@ namespace AeEditor {
   struct Session {
     Layout layout;
     WindowState window;
+    std::string scene; // escena de la vista de juego, vacía en el gestor
   };
 
   enum class LayoutNameProblem { None, Empty, TooLong, InvalidCharacter };
@@ -54,7 +55,8 @@ namespace AeEditor {
     Document session_;
 
   public:
-    explicit LayoutStore(std::filesystem::path home);
+    // Sin sessionFile usa session.json, cada raíz da el suyo.
+    explicit LayoutStore(std::filesystem::path home, std::filesystem::path sessionFile = {});
 
     std::vector<LayoutEntry> List() const; // por nombre, las ilegibles al final con su causa
     bool Exists(std::string_view name) const;

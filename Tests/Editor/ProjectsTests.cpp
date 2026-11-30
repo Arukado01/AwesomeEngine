@@ -4,6 +4,7 @@
 #include "TempWorkspace.h"
 #include "TestSupport.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <sstream>
 
@@ -30,6 +31,15 @@ namespace {
   }
 
   std::wstring Wide(const fs::path &path) { return path.wstring(); }
+
+  // Corre frames hasta que se cumpla, con límite.
+  bool WaitFor(Session &session, const std::function<bool()> &done, int seconds) {
+    const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    while (!done() && std::chrono::steady_clock::now() < limit) {
+      session.Frames(5);
+    }
+    return done();
+  }
 
   std::wstring Title(HWND window) {
     wchar_t text[256] = {};
@@ -71,6 +81,9 @@ int main() {
   options.home = home;
   options.captures = captureFolder != nullptr ? fs::path(captureFolder) : fs::path();
   options.showProjects = true;
+  // El simulador hace de CMake y del editor de la raíz.
+  const fs::path child = AeProject::Text::PathFromUtf8(AE_TEST_CHILD_EXE);
+  options.adjustBuild = [&child](AeEditor::BuildSettings &settings) { settings.cmake = L"\"" + child.wstring() + L"\" cmake"; };
   const bool own = AeEditor::Viewports::Supported(); // con varias ventanas, el gestor es una ventana propia
   {
     Session session(options);
@@ -151,16 +164,24 @@ int main() {
     EXPECT_TRUE(!Tree(created).empty() && Tree(created) == Tree(cli));
     EXPECT_TRUE(app.Projects()->Find(created) != nullptr && app.Projects()->Roots().size() == 3);
 
-    // Abrir la raíz creada muestra el editor y cierra el gestor.
+    // Abrir la raíz compila su editor y lo lanza aparte.
     EXPECT_TRUE(session.Click("wizard.open_created"));
+    EXPECT_TRUE(WaitFor(session, [&app] { return app.Editors().State() != AeEditor::LaunchState::Building; }, 60));
+    EXPECT_TRUE(app.Editors().State() == AeEditor::LaunchState::Launched && app.Editors().IsOpen(created));
+    EXPECT_TRUE(app.ProjectsOpen() && !app.CurrentRoot().has_value()); // el gestor no la abre en su propia ventana
+    EXPECT_TRUE(AeEditor::SameRoot(app.Projects()->Roots().front().entry.path, created)); // ya es la primera de Recientes
+    const fs::path editorFolder = created / "Build" / "Editor";
+    EXPECT_TRUE(WaitFor(session, [&editorFolder] { return ReadBytes(editorFolder / "launches.txt").find("--manager") != std::string::npos; }, 30));
+    if (own) {
+      session.CapturePanel(session.Projects(), "04-gestor-con-el-editor-abierto");
+    }
+    WriteBytes(editorFolder / "quit.flag", ""); // el editor simulado se cierra como lo haría el usuario
+    EXPECT_TRUE(WaitFor(session, [&app] { return !app.Editors().AnyOpen(); }, 30));
+
+    // Sin proyecto, Archivo → Proyectos vuelve al gestor.
+    EXPECT_TRUE(session.Click("projects.open_empty"));
     session.Frames(4);
     EXPECT_TRUE(app.MainVisible() && IsWindowVisible(main) != 0 && !app.ProjectsOpen());
-    EXPECT_TRUE(app.CurrentRoot().has_value() && AeEditor::SameRoot(app.CurrentRoot()->path, created));
-    EXPECT_TRUE(Title(main) == L"Awesome Engine · Archipielago");
-    session.ReturnFocus();
-    session.Capture("04-editor-con-la-raiz");
-
-    // Archivo → Proyectos lo reabre con esa raíz primera en Recientes.
     EXPECT_TRUE(session.Click("menu.file") && session.Click("menu.file.projects"));
     EXPECT_TRUE(app.ProjectsOpen() && AeEditor::SameRoot(app.Projects()->Roots().front().entry.path, created));
     // Herramientas → Catálogo abre perfiles y capacidades.

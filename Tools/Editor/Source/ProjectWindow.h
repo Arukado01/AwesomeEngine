@@ -2,6 +2,7 @@
 
 #include "Editor/ProjectManager.h"
 #include "Editor/RootActions.h"
+#include "Editor/RootEditors.h"
 #include "Editor/Samples.h"
 #include "Editor/UiProbe.h"
 
@@ -17,7 +18,7 @@ namespace AeEditor {
   // Lo pedido en este frame, que aplica EditorApp.
   struct ProjectWindowResult {
     bool closed = false; // cerró la ventana
-    std::optional<std::filesystem::path> open; // abrir esta raíz en el editor
+    std::optional<std::filesystem::path> open; // abrir el editor de esta raíz, en su propio proceso
     std::optional<std::filesystem::path> build; // abrirla y compilarla
     std::optional<std::filesystem::path> play; // abrirla y jugar en ventana aparte
     bool openEmpty = false; // abrir el editor sin proyecto
@@ -25,6 +26,14 @@ namespace AeEditor {
     std::optional<std::string> downloadSample; // descargar esta muestra del manifiesto, por su ID
     bool cancelSample = false; // cancelar la descarga en curso
     bool neverOfferSamples = false; // «Ahora no» con «No volver a preguntar»
+    bool cancelLaunch = false; // cancelar la compilación del editor de una raíz
+    bool dismissLaunch = false; // dejar de enseñar lo último que pasó con él
+  };
+
+  // Editor de raíz que el gestor prepara o abrió.
+  struct LaunchView {
+    const RootEditors *editors = nullptr;
+    std::string name; // la raíz, con el nombre que tiene en Recientes
   };
 
   // Manifiesto, descarga en curso y si ofrecer muestras.
@@ -81,6 +90,7 @@ namespace AeEditor {
     void DrawSamplesOffer(UiProbe &probe, const SamplesView &samples, ProjectWindowResult &result);
     void DrawSamples(ProjectManager &manager, UiProbe &probe, const SamplesView &samples, const DeleteContext &deleteContext, ProjectWindowResult &result);
     void DrawFolderChoice(UiProbe &probe, const std::filesystem::path &projectsFolder, bool chosen, ProjectWindowResult &result);
+    void DrawLaunch(UiProbe &probe, float scale, const LaunchView &launch, ProjectWindowResult &result); // el editor de raíz en preparación
     void SyncWizard(ProjectManager &manager, const std::filesystem::path &projectsFolder); // los campos escritos pasan al modelo
     void StartOver(ProjectManager &manager, const std::filesystem::path &existingRoot);
     void Say(std::string text, bool error);
@@ -88,7 +98,8 @@ namespace AeEditor {
   public:
     // Dibuja la ventana con carpeta de proyectos y guardas.
     ProjectWindowResult Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
-                             const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext, const SamplesView &samples);
+                             const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext, const SamplesView &samples,
+                             const LaunchView &launch);
     void Show(ProjectTab tab); // al próximo dibujo, en esa pestaña y delante
     ProjectTab Tab() const { return tab_; }
     const std::string &Message() const { return message_; }

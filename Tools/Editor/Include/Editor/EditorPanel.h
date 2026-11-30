@@ -22,6 +22,7 @@ namespace AeEditor {
     unsigned workspaces; // máscara de espacios que lo abren por defecto
     ImVec2 minimumSize; // tamaño mínimo flotante antes de escalar
     bool needsRoot = false; // solo con una raíz abierta, como el Explorador
+    bool fill = false; // llena el panel sin márgenes, como la vista de juego
   };
 
   // Lo que el marco presta a un panel al dibujar.
