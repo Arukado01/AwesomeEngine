@@ -47,6 +47,8 @@ Sin terminal, desde el gestor o desde el panel **Compilación**, una raíz se co
 - «Cancelar» no deja procesos a medias.
 - Si falta CMake, Ninja o el compilador en `PATH`, el editor lo dice al arrancar.
 
+Las [demos](https://github.com/Arukado01/AwesomeDemos) no vienen con el motor. El gestor ofrece descargarlas en su primer arranque y siempre desde la pestaña **Muestras**. Hasta que se pulsa «Descargar», no se conecta a nada. Se bajan por git en la etiqueta fijada, se comprueba el commit y solo entonces se instalan en `Samples/demos` de la carpeta de proyectos. Para quitarlas, van a la papelera.
+
 La vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
 
 ## Capturas de pantalla

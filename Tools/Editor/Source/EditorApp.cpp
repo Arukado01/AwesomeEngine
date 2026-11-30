@@ -197,6 +197,23 @@ namespace AeEditor {
       }
       LOG_WARNING("Not found in PATH: {}; building from the editor needs CMake 3.28+, Ninja and a C++20 compiler (README, Requirements)", tools);
     }
+    // Lee el manifiesto ya, pero solo descarga si se pide.
+    const std::filesystem::path manifest = !options_.samplesManifest.empty() ? options_.samplesManifest
+                                           : options_.engine.engineDir.empty()
+                                               ? std::filesystem::path()
+                                               : options_.engine.engineDir / "Tools" / "Editor" / "Samples" / "samples.json";
+    std::vector<std::string> sampleProblems;
+    if (manifest.empty()) {
+      samplesError_ = "this editor was built without the engine checkout";
+    } else {
+      samplesManifest_ = LoadSamplesManifest(manifest, sampleProblems, samplesError_);
+    }
+    for (const std::string &problem : sampleProblems) {
+      LOG_WARNING("{}: {}", Utf8(manifest), problem);
+    }
+    if (!samplesManifest_) {
+      LOG_WARNING("Samples manifest: {}", samplesError_);
+    }
 
     OpenWindow(session.window);
     if (!window_.isOpen() || !InitInterface()) {
@@ -591,6 +608,17 @@ namespace AeEditor {
         view_.RequestRefresh(); // la configuración y la compilación crean archivos en la raíz
       }
     }
+    // La muestra termina comprobada, validada y registrada.
+    if (samples_.Busy()) {
+      samples_.Update();
+      if (!samples_.Busy()) {
+        if (samples_.State() == SampleState::Installed) {
+          LOG_INFO("Sample '{}' installed in {}", samples_.SampleId(), Utf8(samples_.Destination()));
+        } else {
+          LOG_WARNING("Sample '{}' not installed ({}): {}", samples_.SampleId(), static_cast<int>(samples_.Failure()), samples_.Detail());
+        }
+      }
+    }
     // Relee lo que un panel cambió en el frame anterior.
     (void)view_.RefreshIfRequested();
     // Cada dos segundos se mira si cambió la raíz.
@@ -687,6 +715,36 @@ namespace AeEditor {
       LOG_WARNING("{}: build step not started ({}): {}", Utf8(view_.Root()), static_cast<int>(build_.Refusal()), build_.Detail());
     }
     ShowPanel("build");
+    return started;
+  }
+
+  std::filesystem::path EditorApp::SamplesProjectsFolder() const {
+    const std::filesystem::path &chosen = preferences_.Value().projectsFolder;
+    return chosen.empty() ? DefaultProjectsFolder() : chosen;
+  }
+
+  bool EditorApp::StartSample(const std::string &id) {
+    const SampleInfo *sample = samplesManifest_ ? samplesManifest_->Find(id) : nullptr;
+    if (sample == nullptr || !projects_) {
+      LOG_WARNING("Sample '{}' is not in the manifest", id);
+      return false;
+    }
+    // Descargar confirma la carpeta de proyectos donde quedará.
+    const std::filesystem::path folder = SamplesProjectsFolder();
+    if (preferences_.Value().projectsFolder.empty()) {
+      preferences_.SetProjectsFolder(folder);
+    }
+    SampleSettings settings;
+    settings.script = options_.engine.engineDir / "Tools" / "Editor" / "Scripts" / "FetchSample.cmake";
+    if (options_.adjustSamples) {
+      options_.adjustSamples(settings); // en pruebas, simulador de descarga u otro PATH
+    }
+    const bool started = samples_.Start(*sample, folder, settings, HooksFor(*projects_));
+    if (started) {
+      LOG_INFO("Sample '{}': {} into {}", id, samples_.Busy() ? "downloading" : "registered", Utf8(samples_.Destination()));
+    } else {
+      LOG_WARNING("Sample '{}' not started ({}): {}", id, static_cast<int>(samples_.Failure()), samples_.Detail());
+    }
     return started;
   }
 
@@ -793,10 +851,28 @@ namespace AeEditor {
     if (!projectsOpen_ || !projects_ || !projectWindow_) {
       return;
     }
+    // Ofrece muestras si se permite y no hay ninguna instalada.
+    SamplesView samples;
+    samples.manifest = samplesManifest_ ? &*samplesManifest_ : nullptr;
+    samples.manifestError = samplesError_;
+    samples.installer = &samples_;
+    samples.projectsFolder = SamplesProjectsFolder();
+    samples.offer = preferences_.Value().samplesPrompt && !samples_.Busy() &&
+                    std::ranges::none_of(projects_->Roots(), [](const ManagedRoot &root) { return root.entry.sample; });
     const ProjectWindowResult result = projectWindow_->Draw(*projects_, probe_, scale_, Viewports::Active(), contentFont_,
-                                                            preferences_.Value().projectsFolder, BuildDeleteContext());
+                                                            preferences_.Value().projectsFolder, BuildDeleteContext(), samples);
     if (result.projectsFolder) {
       preferences_.SetProjectsFolder(*result.projectsFolder); // se guarda al empezar el frame siguiente, con las demás
+    }
+    if (result.neverOfferSamples) {
+      preferences_.SetSamplesPrompt(false); // «No volver a preguntar» deja la pestaña Muestras
+    }
+    if (result.downloadSample) {
+      (void)StartSample(*result.downloadSample);
+    }
+    if (result.cancelSample) {
+      samples_.Cancel();
+      LOG_INFO("Sample '{}': download cancelled", samples_.SampleId());
     }
     if (result.open) {
       OpenRoot(*result.open);

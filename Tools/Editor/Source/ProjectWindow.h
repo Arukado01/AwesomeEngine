@@ -2,6 +2,7 @@
 
 #include "Editor/ProjectManager.h"
 #include "Editor/RootActions.h"
+#include "Editor/Samples.h"
 #include "Editor/UiProbe.h"
 
 #include <imgui.h>
@@ -21,6 +22,18 @@ namespace AeEditor {
     std::optional<std::filesystem::path> play; // abrirla y jugar en ventana aparte
     bool openEmpty = false; // abrir el editor sin proyecto
     std::optional<std::filesystem::path> projectsFolder; // carpeta de proyectos elegida o confirmada
+    std::optional<std::string> downloadSample; // descargar esta muestra del manifiesto, por su ID
+    bool cancelSample = false; // cancelar la descarga en curso
+    bool neverOfferSamples = false; // «Ahora no» con «No volver a preguntar»
+  };
+
+  // Manifiesto, descarga en curso y si ofrecer muestras.
+  struct SamplesView {
+    const SamplesManifest *manifest = nullptr; // nulo si no se pudo leer
+    std::string manifestError; // por qué no se pudo leer
+    const SampleInstaller *installer = nullptr;
+    std::filesystem::path projectsFolder; // donde se instalan, la de preferencias o la propuesta
+    bool offer = false; // tarjeta de bienvenida si se permite y no hay ninguna
   };
 
   enum class ProjectTab { Recent, New, Samples };
@@ -55,11 +68,18 @@ namespace AeEditor {
     std::vector<std::string> playerFiles_; // lo que «Limpiar» conservará
     DeleteCheck deleteCheck_; // las guardas, miradas al pulsar «Eliminar del disco»
     std::string typedName_; // el nombre que escribe el usuario para confirmar
+    bool confirmDelete_ = false; // la confirmación de «Quitar...» va fuera de su ID
+
+    // La tarjeta de bienvenida de las muestras.
+    bool offerDismissed_ = false; // «Ahora no» o «Descargar» en esta sesión
+    bool neverOffer_ = false; // la casilla «No volver a preguntar»
 
     void DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, const DeleteContext &deleteContext, ProjectWindowResult &result);
-    void DrawRootActions(ProjectManager &manager, UiProbe &probe, const ManagedRoot &root, const DeleteContext &deleteContext);
+    void DrawRootActions(UiProbe &probe, const ManagedRoot &root, const DeleteContext &deleteContext);
+    void DrawRootPopups(ProjectManager &manager, UiProbe &probe, const DeleteContext &deleteContext); // las confirmaciones, en cualquier pestaña
     void DrawNew(ProjectManager &manager, UiProbe &probe, float scale, const std::filesystem::path &projectsFolder, ProjectWindowResult &result);
-    void DrawSamples();
+    void DrawSamplesOffer(UiProbe &probe, const SamplesView &samples, ProjectWindowResult &result);
+    void DrawSamples(ProjectManager &manager, UiProbe &probe, const SamplesView &samples, const DeleteContext &deleteContext, ProjectWindowResult &result);
     void DrawFolderChoice(UiProbe &probe, const std::filesystem::path &projectsFolder, bool chosen, ProjectWindowResult &result);
     void SyncWizard(ProjectManager &manager, const std::filesystem::path &projectsFolder); // los campos escritos pasan al modelo
     void StartOver(ProjectManager &manager, const std::filesystem::path &existingRoot);
@@ -68,7 +88,7 @@ namespace AeEditor {
   public:
     // Dibuja la ventana con carpeta de proyectos y guardas.
     ProjectWindowResult Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
-                             const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext);
+                             const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext, const SamplesView &samples);
     void Show(ProjectTab tab); // al próximo dibujo, en esa pestaña y delante
     ProjectTab Tab() const { return tab_; }
     const std::string &Message() const { return message_; }

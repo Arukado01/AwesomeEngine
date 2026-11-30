@@ -73,7 +73,7 @@ namespace AeEditor {
     const ManagedRoot *Find(const std::filesystem::path &root) const;
     const std::vector<std::string> &Notes() const { return notes_; }
 
-    AddResult AddExisting(const std::filesystem::path &root); // valida y registra sin tocar la carpeta
+    AddResult AddExisting(const std::filesystem::path &root, bool sample = false); // valida y registra sin tocar la carpeta
     DocumentResult MarkOpened(const std::filesystem::path &root); // la apertura más reciente va primero
     DocumentResult RemoveFromList(const std::filesystem::path &root); // «Quitar de la lista» toca solo projects.json
 

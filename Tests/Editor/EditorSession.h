@@ -153,6 +153,8 @@ namespace EditorTest {
     std::function<bool(const fs::path &file, int line)> openFile; // anota lo que abriría el editor de código
     std::function<std::optional<fs::path>(const std::string &title)> pickFile; // selector falso donde elige la prueba
     std::function<void(AeEditor::BuildSettings &)> adjustBuild; // retoca cada compilación
+    fs::path samplesManifest; // manifiesto de muestras con remoto local
+    std::function<void(AeEditor::SampleSettings &)> adjustSamples; // retoca cada descarga de muestras
     std::function<void(AeEditor::EditorApp &)> panels; // paneles de la prueba, o los del editor
   };
 
@@ -252,6 +254,8 @@ namespace EditorTest {
       editor.openFile = options_.openFile;
       editor.pickFile = options_.pickFile;
       editor.adjustBuild = options_.adjustBuild;
+      editor.samplesManifest = options_.samplesManifest;
+      editor.adjustSamples = options_.adjustSamples;
       editor.focus = options_.focus;
       editor.fixedDelta = FRAME_SECONDS;
       editor.probeWidgets = true;

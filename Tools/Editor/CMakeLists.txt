@@ -52,6 +52,7 @@ add_library(awesome_engine_editor STATIC
     Source/RootActions.cpp
     Source/ProjectWindow.cpp
     Source/RootStatus.cpp
+    Source/Samples.cpp
     Source/Storage.cpp
     Source/UiProbe.cpp
     Source/Widgets.cpp

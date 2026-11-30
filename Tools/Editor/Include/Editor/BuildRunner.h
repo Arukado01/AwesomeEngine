@@ -38,6 +38,7 @@ namespace AeEditor {
 
   // Qué falta de cmake, ninja y compilador en path.
   std::vector<std::string> MissingTools(const std::wstring &path = {});
+  bool ToolInPath(std::wstring_view name, const std::wstring &path = {}); // name, name.exe, .cmd o .bat en alguna carpeta de path
 
   std::filesystem::path BuildLockPath(const std::filesystem::path &root); // <raíz>/Build/.ae-build.lock
   bool BuildInProgress(const std::filesystem::path &root); // alguien compila en esa carpeta (este u otro editor)

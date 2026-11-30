@@ -18,6 +18,7 @@ namespace AeEditor {
     float textScale = 1.f; // escala fuentes y cursor, SFML no ve la de pantalla
     std::filesystem::path projectsFolder; // donde nacen las raíces, vacía si no se eligió
     std::string codeEditor; // orden con {file} y {line}, vacía usa la asociada
+    bool samplesPrompt = true; // ofrece las demos al arrancar hasta «No volver a preguntar»
   };
 
   float ClampTextScale(float scale); // dentro de los límites y con dos decimales
@@ -55,6 +56,7 @@ namespace AeEditor {
     void SetTextScale(float scale); // acota el valor y marca cambio solo si difiere
     void SetProjectsFolder(const std::filesystem::path &folder); // solo marca el cambio si es otra carpeta
     void SetCodeEditor(const std::string &command); // solo marca el cambio si es otra orden
+    void SetSamplesPrompt(bool ask); // solo marca el cambio si es otro valor
     void RestoreDefaults();
     bool TakeChanged(); // true una sola vez por cambio
   };

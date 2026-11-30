@@ -2,6 +2,7 @@
 
 #include "Editor/BuildRunner.h"
 #include "Editor/ConsoleLog.h"
+#include "Editor/Samples.h"
 #include "Editor/CursorImage.h"
 #include "Editor/EditorInput.h"
 #include "Editor/EditorPanel.h"
@@ -51,6 +52,8 @@ namespace AeEditor {
     std::function<bool(const std::filesystem::path &file, int line)> openFile; // si existe, sustituye al editor de código
     std::function<std::optional<std::filesystem::path>(const std::string &title)> pickFile; // si existe, sustituye al selector del sistema
     std::function<void(BuildSettings &)> adjustBuild; // retoca cada compilación con simulador o PATH
+    std::filesystem::path samplesManifest; // manifiesto de muestras de las pruebas, si no vacío
+    std::function<void(SampleSettings &)> adjustSamples; // si existe, retoca cada descarga de muestras (simulador, PATH)
   };
 
   // Ventana del editor con menús, paneles y barra de estado.
@@ -123,6 +126,9 @@ namespace AeEditor {
     BuildRunner build_; // compilar, probar y jugar sin terminal
     std::string buildConfiguration_ = "Debug"; // la del panel Compilación, compartida con menú y gestor
     std::vector<std::string> missingTools_; // lo que faltaba en PATH al arrancar
+    std::optional<SamplesManifest> samplesManifest_; // manifiesto de muestras, vacío si no se leyó
+    std::string samplesError_; // por qué no se pudo leer
+    SampleInstaller samples_; // descarga de muestras, solo cuando el usuario la pide
     double lastScan_ = 0.0; // última vez que se miraron sus archivos
     bool openGame_ = false; // Archivo → Abrir juego pidió su ventana
 
@@ -183,6 +189,10 @@ namespace AeEditor {
     // Configura, compila, prueba o juega la raíz abierta.
     bool StartBuild(BuildAction action, const std::string &configuration);
     void ShowPanel(const std::string &id); // lo abre y lo pone al frente de su zona
+    SampleInstaller &Samples() { return samples_; }
+    const std::optional<SamplesManifest> &SamplesManifestRead() const { return samplesManifest_; }
+    std::filesystem::path SamplesProjectsFolder() const; // donde se instalan, la de preferencias o la propuesta
+    bool StartSample(const std::string &id); // descarga, comprueba e instala una muestra
 
   private:
     void PrepareHome();

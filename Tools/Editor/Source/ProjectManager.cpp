@@ -87,7 +87,7 @@ namespace AeEditor {
     return found != roots_.end() ? &*found : nullptr;
   }
 
-  AddResult ProjectManager::AddExisting(const std::filesystem::path &folder) {
+  AddResult ProjectManager::AddExisting(const std::filesystem::path &folder, bool sample) {
     AddResult result;
     if (folder.empty()) {
       return result;
@@ -109,7 +109,7 @@ namespace AeEditor {
     std::vector<std::string> notes;
     const DocumentResult saved = store_.Update(
         [&](std::vector<RootEntry> &list) {
-          added = AddRoot(list, RootEntry{result.root, DefaultRootName(result.root), {}, false});
+          added = AddRoot(list, RootEntry{result.root, DefaultRootName(result.root), {}, sample});
           return added;
         },
         roots, notes);

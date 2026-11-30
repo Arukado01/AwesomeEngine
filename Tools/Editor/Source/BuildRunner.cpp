@@ -121,7 +121,7 @@ namespace AeEditor {
     return std::pair<int, int>{Number(done), Number(total)};
   }
 
-  std::vector<std::string> MissingTools(const std::wstring &path) {
+  bool ToolInPath(std::wstring_view name, const std::wstring &path) {
     std::wstring value = path;
     if (value.empty()) {
       if (const std::optional<fs::path> environment = Platform::Environment("PATH")) {
@@ -143,17 +143,19 @@ namespace AeEditor {
       }
       start = end + 1;
     }
-    const auto found = [&folders](std::wstring_view name) {
-      for (const fs::path &folder : folders) {
-        for (const wchar_t *extension : {L".exe", L".cmd", L".bat", L""}) {
-          std::error_code ec;
-          if (fs::is_regular_file(folder / (std::wstring(name) + extension), ec)) {
-            return true;
-          }
+    for (const fs::path &folder : folders) {
+      for (const wchar_t *extension : {L".exe", L".cmd", L".bat", L""}) {
+        std::error_code ec;
+        if (fs::is_regular_file(folder / (std::wstring(name) + extension), ec)) {
+          return true;
         }
       }
-      return false;
-    };
+    }
+    return false;
+  }
+
+  std::vector<std::string> MissingTools(const std::wstring &path) {
+    const auto found = [&path](std::wstring_view name) { return ToolInPath(name, path); };
     std::vector<std::string> missing;
     if (!found(L"cmake")) {
       missing.emplace_back("cmake");
