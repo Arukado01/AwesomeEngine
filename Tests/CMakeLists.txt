@@ -654,5 +654,21 @@ if(AE_BUILD_EDITOR)
             TIMEOUT 300
             RUN_SERIAL TRUE
         )
+
+        ##################################################################################################
+
+        # Gestor de proyectos con ventana (ED-03): arranca solo con el gestor, añade raíces, crea con el asistente y abre.
+        ae_editor_test(projects ProjectsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_projects_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        )
+        set_tests_properties(editor.projects PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
     endif()
 endif()

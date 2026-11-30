@@ -5,6 +5,7 @@
 #include "Editor/Strings.h"
 #include "Platform.h"
 #include "ProjectGenerator/Text.h"
+#include "ProjectWindow.h"
 #include "Utils/Log.h"
 #include "Viewports.h"
 
@@ -30,6 +31,7 @@ namespace AeEditor {
     constexpr float CONTENT_FONT_SIZE = 16.f;
     constexpr float SESSION_SAVE_SECONDS = 2.f; // la sesión se guarda como mucho una vez en este tiempo, y al salir
     constexpr int BACKGROUND_FRAME_MS = 40; // pausa por frame mientras el editor no tiene el foco ni el ratón encima
+    constexpr int HIDDEN_FRAME_MS = 16; // duración mínima de un frame con la principal oculta y el gestor a la vista
 
     constexpr const char *TITLE_FONT = "Content/Fonts/Relidux.otf";
     constexpr const char *CONTENT_FONT = "EditorAssets/Fonts/Roboto-Medium.ttf";
@@ -169,6 +171,21 @@ namespace AeEditor {
     const bool restored = LoadSession(session);
     RefreshLayouts();
 
+    // Gestor de proyectos (4C.2): lista de raíces de la carpeta del editor y catálogo del motor que compiló este editor.
+    projects_ = std::make_unique<ProjectManager>(persistent_ ? options_.home : std::filesystem::path(), options_.engine);
+    if (!projects_->Ready()) {
+      LOG_WARNING("Project manager: {}", projects_->CatalogError());
+    }
+    const DocumentResult listed = projects_->Refresh();
+    if (listed.status != DocumentStatus::Ok && listed.status != DocumentStatus::Missing) {
+      LOG_WARNING("{}", listed.message);
+    }
+    for (const std::string &note : projects_->Notes()) {
+      LOG_WARNING("projects.json: {}", note);
+    }
+    projectWindow_ = std::make_unique<ProjectWindow>();
+    projectsOpen_ = options_.showProjects;
+
     OpenWindow(session.window);
     if (!window_.isOpen() || !InitInterface()) {
       LOG_ERROR("The editor window could not be created");
@@ -176,6 +193,11 @@ namespace AeEditor {
       return false;
     }
     ApplyScale(preferences_.Value().textScale);
+    if (projectsOpen_ && Viewports::Active()) {
+      // Al arrancar solo se ve el gestor, en su propia ventana, como el navegador de proyectos de otros motores (R23).
+      window_.setVisible(false);
+      mainHidden_ = true;
+    }
     if (restored) {
       ApplyLayout(session.layout);
     } else {
@@ -202,6 +224,7 @@ namespace AeEditor {
     if (!started_ || !running_) {
       return false;
     }
+    const sf::Clock frameStart; // lo que tarda este frame, para el ritmo cuando la principal está oculta
     PumpEvents();
     if (!running_) {
       return false;
@@ -211,7 +234,7 @@ namespace AeEditor {
     ImGuiIO &io = ImGui::GetIO();
     const sf::Vector2u size = window_.getSize();
     // SFML conserva el último tamaño al minimizar: el estado se pregunta a la ventana.
-    const bool minimized = Platform::IsMinimized(Native(window_)) || size.x == 0 || size.y == 0;
+    const bool minimized = mainHidden_ || Platform::IsMinimized(Native(window_)) || size.x == 0 || size.y == 0; // oculta tampoco presenta
     if (!minimized) {
       io.DisplaySize = ImVec2(static_cast<float>(size.x), static_cast<float>(size.y)); // minimizada conserva el último tamaño
     }
@@ -249,10 +272,20 @@ namespace AeEditor {
     if (sessionDirty_ && sessionClock_.getElapsedTime().asSeconds() >= SESSION_SAVE_SECONDS) {
       SaveSession(); // sin esperar a salir: si el editor se cierra mal, la distribución no se pierde
     }
-    if (minimized) {
-      sf::sleep(sf::milliseconds(20)); // sin nada que presentar, la sincronización vertical no frena el bucle
-    } else if (!focused && !input_.MouseOverEditor()) {
+    const bool background = !focused && !input_.MouseOverEditor();
+    if (background) {
       sf::sleep(sf::milliseconds(BACKGROUND_FRAME_MS)); // en segundo plano y sin el ratón encima no hace falta el ritmo de la pantalla
+    } else if (mainHidden_) {
+      // Solo se ve el gestor: su ventana no espera a la pantalla, así que el ritmo lo pone el editor, unos 60 frames por segundo.
+      // Las pruebas no esperan a la pantalla (verticalSync en false) y tampoco esperan aquí.
+      if (options_.verticalSync) {
+        const sf::Time spent = frameStart.getElapsedTime();
+        if (spent < sf::milliseconds(HIDDEN_FRAME_MS)) {
+          sf::sleep(sf::milliseconds(HIDDEN_FRAME_MS) - spent);
+        }
+      }
+    } else if (minimized) {
+      sf::sleep(sf::milliseconds(20)); // sin nada que presentar, la sincronización vertical no frena el bucle
     }
     return running_;
   }
@@ -544,6 +577,66 @@ namespace AeEditor {
     DrawStatusBar(statusHeight);
     DrawSaveLayoutDialog();
     DrawAboutDialog();
+    DrawProjects();
+  }
+
+  void EditorApp::OpenProjects(bool newProject) {
+    if (projectWindow_) {
+      projectWindow_->Show(newProject ? ProjectTab::New : ProjectTab::Recent);
+      if (newProject && projects_ && projects_->Ready()) {
+        (void)projects_->StartWizard(); // «Nuevo proyecto» empieza siempre desde el primer paso
+      }
+    }
+    projectsOpen_ = true;
+  }
+
+  void EditorApp::OpenRoot(const std::filesystem::path &root) {
+    if (!projects_) {
+      return;
+    }
+    const DocumentResult marked = projects_->MarkOpened(root);
+    if (!marked) {
+      LOG_WARNING("{}", marked.message);
+    }
+    const ManagedRoot *managed = projects_->Find(root);
+    currentRoot_ = managed != nullptr ? managed->entry : RootEntry{NormalizeFolder(root), DefaultRootName(root), {}, false};
+    char title[512];
+    std::snprintf(title, sizeof(title), Strings::WINDOW_TITLE_PROJECT, currentRoot_->name.c_str());
+    window_.setTitle(sf::String::fromUtf8(title, title + std::char_traits<char>::length(title)));
+    LOG_INFO("Project root opened: {}", Utf8(currentRoot_->path));
+    ShowEditor();
+  }
+
+  void EditorApp::ShowEditor() {
+    projectsOpen_ = false;
+    if (mainHidden_) {
+      window_.setVisible(true);
+      mainHidden_ = false;
+      if (options_.activateWindows) {
+        window_.requestFocus();
+      }
+    }
+  }
+
+  void EditorApp::DrawProjects() {
+    if (!projectsOpen_ || !projects_ || !projectWindow_) {
+      return;
+    }
+    const ProjectWindowResult result =
+        projectWindow_->Draw(*projects_, probe_, scale_, Viewports::Active(), contentFont_, preferences_.Value().projectsFolder);
+    if (result.projectsFolder) {
+      preferences_.SetProjectsFolder(*result.projectsFolder); // se guarda al empezar el frame siguiente, con las demás
+    }
+    if (result.open) {
+      OpenRoot(*result.open);
+    } else if (result.openEmpty) {
+      ShowEditor();
+    } else if (result.closed) {
+      projectsOpen_ = false;
+      if (mainHidden_) {
+        running_ = false; // solo se veía el gestor: cerrarlo es salir, como cerrar la ventana del editor
+      }
+    }
   }
 
   bool EditorApp::BeginMenu(const char *label, const char *probeId) {
@@ -565,8 +658,14 @@ namespace AeEditor {
     const auto soon = [](const char *label) { ImGui::MenuItem(label, Strings::SOON, false, false); };
 
     if (BeginMenu(Strings::MENU_FILE, "menu.file")) {
-      soon(Strings::FILE_PROJECTS);
-      soon(Strings::FILE_NEW_PROJECT);
+      if (ImGui::MenuItem(Strings::FILE_PROJECTS)) {
+        OpenProjects(false);
+      }
+      probe_.MarkLastItem("menu.file.projects");
+      if (ImGui::MenuItem(Strings::FILE_NEW_PROJECT, nullptr, false, projects_ && projects_->Ready())) {
+        OpenProjects(true);
+      }
+      probe_.MarkLastItem("menu.file.new_project");
       soon(Strings::FILE_OPEN_GAME);
       ImGui::Separator();
       if (ImGui::MenuItem(Strings::FILE_EXIT)) {
@@ -665,7 +764,10 @@ namespace AeEditor {
     }
 
     if (BeginMenu(Strings::MENU_TOOLS, "menu.tools")) {
-      soon(Strings::TOOLS_CATALOG);
+      if (ImGui::MenuItem(Strings::TOOLS_CATALOG, nullptr, IsPanelOpen("catalog"), FindPanel("catalog") != nullptr)) {
+        SetPanelOpen("catalog", !IsPanelOpen("catalog"));
+      }
+      probe_.MarkLastItem("menu.tools.catalog");
       if (ImGui::MenuItem(Strings::TOOLS_OPEN_HOME, nullptr, false, persistent_) && !Platform::OpenFolder(options_.home)) {
         LOG_WARNING("{}: the folder could not be opened in the file explorer", Utf8(options_.home));
       }
@@ -715,7 +817,13 @@ namespace AeEditor {
     ImGui::DockSpace(dockspace_, ImVec2(0.f, 0.f), ImGuiDockNodeFlags_None);
     // Donde se verá el juego: mientras no haya nada acoplado ahí, el área lo dice.
     ImGui::PushFont(contentFont_);
-    DockLayout::DrawCentralHint(dockspace_, Strings::STATUS_NO_PROJECT);
+    if (currentRoot_) {
+      char hint[512];
+      std::snprintf(hint, sizeof(hint), Strings::STATUS_PROJECT, currentRoot_->name.c_str());
+      DockLayout::DrawCentralHint(dockspace_, hint); // la vista de juego llega en 4C.7
+    } else {
+      DockLayout::DrawCentralHint(dockspace_, Strings::STATUS_NO_PROJECT);
+    }
     ImGui::PopFont();
     ImGui::End();
   }
@@ -777,7 +885,11 @@ namespace AeEditor {
     ImGui::PushFont(contentFont_);
 
     // A la izquierda, la raíz abierta; a la derecha, el motor, la configuración y el tiempo de frame (Docs 12 §6).
-    ImGui::TextUnformatted(Strings::STATUS_NO_PROJECT);
+    if (currentRoot_) {
+      ImGui::Text(Strings::STATUS_PROJECT, currentRoot_->name.c_str());
+    } else {
+      ImGui::TextUnformatted(Strings::STATUS_NO_PROJECT);
+    }
     char engine[64], frame[32];
     std::snprintf(engine, sizeof(engine), Strings::STATUS_ENGINE, BuildInfo::EngineCommit());
     std::snprintf(frame, sizeof(frame), Strings::STATUS_FRAME, Milliseconds(frameMs_).c_str());

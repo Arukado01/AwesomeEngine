@@ -74,8 +74,109 @@
   X(ABOUT_FONT_CONTENT, "Roboto Medium: contenido de los paneles. Apache License 2.0.")               \
   /* Barra de estado y área central */                                                                \
   X(STATUS_NO_PROJECT, "Sin proyecto abierto")                                                        \
+  X(STATUS_PROJECT, "Proyecto: %s")                                                                   \
   X(STATUS_ENGINE, "Motor %s")                                                                        \
-  X(STATUS_FRAME, "%s ms")
+  X(STATUS_FRAME, "%s ms")                                                                            \
+  X(WINDOW_TITLE_PROJECT, "Awesome Engine · %s")                                                      \
+  /* Gestor de proyectos (4C.2) */                                                                    \
+  X(PROJECTS_TITLE, "Awesome Engine · Proyectos")                                                     \
+  X(PROJECTS_TAB_RECENT, "Recientes")                                                                 \
+  X(PROJECTS_TAB_NEW, "Nuevo proyecto")                                                               \
+  X(PROJECTS_TAB_SAMPLES, "Muestras")                                                                 \
+  X(PROJECTS_EMPTY, "Todavía no hay raíces. Crea una en «Nuevo proyecto» o añade una que ya tengas.") \
+  X(PROJECTS_COLUMN_NAME, "Nombre")                                                                   \
+  X(PROJECTS_COLUMN_STATE, "Estado")                                                                  \
+  X(PROJECTS_COLUMN_GAMES, "Juegos")                                                                  \
+  X(PROJECTS_COLUMN_OPENED, "Última apertura")                                                        \
+  X(PROJECTS_NEVER, "Nunca")                                                                          \
+  X(STATE_READY, "Lista para abrir")                                                                  \
+  X(STATE_NOT_BUILT, "Sin compilar")                                                                  \
+  X(STATE_OTHER_ENGINE, "Motor distinto")                                                             \
+  X(STATE_ERRORS, "Con errores")                                                                      \
+  X(STATE_MISSING, "Ruta ausente")                                                                    \
+  X(PROJECTS_OPEN, "Abrir")                                                                           \
+  X(PROJECTS_SHOW_FOLDER, "Mostrar en carpeta")                                                       \
+  X(PROJECTS_ADD_GAME, "Añadir un juego...")                                                          \
+  X(PROJECTS_REFRESH, "Actualizar")                                                                   \
+  X(PROJECTS_ADD_EXISTING, "Añadir una raíz existente")                                               \
+  X(PROJECTS_ADD_FOLDER_HINT, "Carpeta de la raíz")                                                   \
+  X(PROJECTS_BROWSE, "Examinar...")                                                                   \
+  X(PROJECTS_ADD, "Añadir")                                                                           \
+  X(PROJECTS_ADDED, "Se añadió %s.")                                                                  \
+  X(PROJECTS_ADDED_WITH_ERRORS, "Se añadió %s, pero tiene errores y no se puede abrir: %s")           \
+  X(PROJECTS_NOT_FOUND, "La carpeta no existe: %s")                                                   \
+  X(PROJECTS_NOT_A_ROOT, "No es una raíz de proyectos: %s")                                           \
+  X(PROJECTS_ALREADY, "Ya está en la lista: %s")                                                      \
+  X(PROJECTS_STORE_FAILED, "No se pudo guardar la lista: %s")                                         \
+  X(PROJECTS_OPEN_EMPTY, "Abrir el editor sin proyecto")                                              \
+  X(PROJECTS_GAMES_OF, "Juegos")                                                                      \
+  X(PROJECTS_HIDDEN_GAME, "(sin botón en el menú)")                                                   \
+  X(PROJECTS_NO_CATALOG, "El catálogo del generador no se pudo cargar: %s")                           \
+  X(PROJECTS_FOLDER_LABEL, "Carpeta de proyectos")                                                    \
+  X(PROJECTS_FOLDER_FIRST, "Las raíces nuevas se crean aquí. Puedes elegir otra ahora o más tarde.")  \
+  X(PROJECTS_FOLDER_KEEP, "Usar esta carpeta")                                                        \
+  X(PROJECTS_SAMPLES_SOON, "Las demos llegan con la entrega 4C.5. El editor preguntará antes de descargar nada.") \
+  /* Asistente «Nuevo proyecto» */                                                                    \
+  X(WIZARD_STEP, "Paso %d de %d: %s")                                                                 \
+  X(WIZARD_STEP_LOCATION, "Ubicación y nombre")                                                       \
+  X(WIZARD_STEP_PROFILE, "Perfil")                                                                    \
+  X(WIZARD_STEP_CAPABILITIES, "Capacidades")                                                          \
+  X(WIZARD_STEP_MENU, "Menú")                                                                         \
+  X(WIZARD_STEP_PARTS, "Partes")                                                                      \
+  X(WIZARD_STEP_PLAN, "Plan")                                                                         \
+  X(WIZARD_NEW_ROOT, "Raíz nueva")                                                                    \
+  X(WIZARD_EXISTING_ROOT, "Añadir un juego a una raíz de la lista")                                   \
+  X(WIZARD_ROOT_NAME, "Nombre de la raíz")                                                            \
+  X(WIZARD_ROOT_PATH, "Se creará en %s")                                                              \
+  X(WIZARD_PROJECT_NAME, "Proyecto de CMake")                                                         \
+  X(WIZARD_PROJECT_HELP, "Nombre del ejecutable de la raíz. Vacío: el ID del juego.")                 \
+  X(WIZARD_ROOT_LIST, "Raíz")                                                                         \
+  X(WIZARD_ID, "ID del juego")                                                                        \
+  X(WIZARD_ID_HELP, "Es la escena, el namespace y el nombre de sus archivos: letras y números, empezando por mayúscula.") \
+  X(WIZARD_PROFILE_PLANNED, "Llega en la fase %s")                                                    \
+  X(WIZARD_ALWAYS, "Siempre incluidas: %s")                                                           \
+  X(WIZARD_DEFAULT_ON, "(activa por defecto)")                                                        \
+  X(WIZARD_MENU_TITLE, "Título del botón")                                                            \
+  X(WIZARD_MENU_CONTROLS, "Controles")                                                                \
+  X(WIZARD_MENU_CONTROLS_HELP, "Vacío: la ayuda que trae la plantilla del perfil.")                   \
+  X(WIZARD_MENU_ORDER, "Posición en el menú")                                                         \
+  X(WIZARD_MENU_ORDER_HELP, "0: detrás de los que tienen posición, por ID.")                          \
+  X(WIZARD_MENU_VISIBLE, "Mostrar en el menú")                                                        \
+  X(WIZARD_PART_NAME, "Nombre de la parte")                                                           \
+  X(WIZARD_PART_ADD, "Añadir parte")                                                                  \
+  X(WIZARD_PART_REMOVE, "Quitar")                                                                     \
+  X(WIZARD_PARTS_HELP, "Cada parte es un par de archivos auxiliares: Games/Include/<ID>/<Parte>.h y Games/Source/<ID>/<Parte>.cpp.") \
+  X(WIZARD_NO_PARTS, "Sin partes.")                                                                   \
+  X(WIZARD_PLAN_CAPABILITIES, "Capacidades, en orden de dependencias")                                \
+  X(WIZARD_PLAN_FILES, "Archivos")                                                                    \
+  X(WIZARD_PLAN_CONFLICTS, "No se puede crear todavía. No se escribirá nada hasta resolverlo:")       \
+  X(WIZARD_PLAN_COMPLETE, "Ya está creado: no hay nada que publicar.")                                \
+  X(WIZARD_PLAN_RECOVERING, "Hay un intento anterior a medias: se publicará solo lo que falta.")      \
+  X(FILE_STATUS_NEW, "nuevo")                                                                         \
+  X(FILE_STATUS_KEPT, "se respeta")                                                                   \
+  X(FILE_STATUS_PUBLISHED, "ya publicado")                                                            \
+  X(FILE_STATUS_UNCHANGED, "sin cambios")                                                             \
+  X(FILE_STATUS_CONFLICT, "conflicto")                                                                \
+  X(WIZARD_BACK, "Atrás")                                                                             \
+  X(WIZARD_NEXT, "Siguiente")                                                                         \
+  X(WIZARD_CREATE, "Crear")                                                                           \
+  X(WIZARD_CREATED, "Creado %s en %s.")                                                               \
+  X(WIZARD_NOT_CREATED, "No se creó: %s")                                                             \
+  X(WIZARD_START_OVER, "Crear otro")                                                                  \
+  /* Catálogo */                                                                                      \
+  X(PANEL_CATALOG, "Catálogo")                                                                        \
+  X(CATALOG_HEADER, "Catálogo v%d: %s")                                                               \
+  X(CATALOG_PROFILES, "Perfiles")                                                                     \
+  X(CATALOG_MODULES, "Capacidades")                                                                   \
+  X(CATALOG_AVAILABLE, "Disponible")                                                                  \
+  X(CATALOG_PLANNED, "Fase %s")                                                                       \
+  X(CATALOG_REQUIRED, "Obligatorias: %s")                                                             \
+  X(CATALOG_DEFAULTS, "Por defecto: %s")                                                              \
+  X(CATALOG_OPTIONAL, "Opcionales: %s")                                                               \
+  X(CATALOG_REQUIRES, "Requiere: %s")                                                                 \
+  X(CATALOG_EXAMPLE, "Ejemplo: %s")                                                                   \
+  X(CATALOG_TEST, "Prueba de aceptación: %s")                                                         \
+  X(CATALOG_NONE, "ninguna")
 
 namespace AeEditor::Strings {
 #define AE_EDITOR_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

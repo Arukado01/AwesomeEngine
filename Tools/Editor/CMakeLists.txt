@@ -46,9 +46,12 @@ add_library(awesome_engine_editor STATIC
     Source/Preferences.cpp
     Source/ProjectManager.cpp
     Source/ProjectStore.cpp
+    Source/ProjectWindow.cpp
     Source/RootStatus.cpp
     Source/Storage.cpp
     Source/UiProbe.cpp
+    Source/Widgets.cpp
+    Source/Panels/CatalogPanel.cpp
     Source/Panels/ConsolePanel.cpp
     Source/Panels/PreferencesPanel.cpp
 )

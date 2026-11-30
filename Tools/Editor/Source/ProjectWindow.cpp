@@ -1,0 +1,690 @@
+#include "ProjectWindow.h"
+
+#include "Editor/Strings.h"
+#include "Editor/Widgets.h"
+#include "Platform.h"
+#include "ProjectGenerator/Catalog.h"
+#include "ProjectGenerator/Text.h"
+
+#include <algorithm>
+#include <cfloat>
+#include <cstdarg>
+#include <cstdio>
+
+namespace AeEditor {
+  namespace {
+    std::string Printf(const char *format, ...) {
+      char buffer[1024];
+      va_list arguments;
+      va_start(arguments, format);
+      std::vsnprintf(buffer, sizeof(buffer), format, arguments);
+      va_end(arguments);
+      return buffer;
+    }
+
+    std::string Utf8(const std::filesystem::path &path) { return AeProject::Text::PathToUtf8(path); }
+
+    const char *StateText(RootState state) {
+      switch (state) {
+      case RootState::Ready:
+        return Strings::STATE_READY;
+      case RootState::NotBuilt:
+        return Strings::STATE_NOT_BUILT;
+      case RootState::OtherEngine:
+        return Strings::STATE_OTHER_ENGINE;
+      case RootState::Errors:
+        return Strings::STATE_ERRORS;
+      case RootState::Missing:
+        return Strings::STATE_MISSING;
+      }
+      return "";
+    }
+
+    ImVec4 StateColor(RootState state) {
+      switch (state) {
+      case RootState::Ready:
+        return ImVec4(0.55f, 0.85f, 0.55f, 1.f);
+      case RootState::NotBuilt:
+      case RootState::OtherEngine:
+        return ImVec4(0.98f, 0.78f, 0.35f, 1.f);
+      case RootState::Errors:
+      case RootState::Missing:
+        return ImVec4(1.f, 0.45f, 0.42f, 1.f);
+      }
+      return ImGui::GetStyleColorVec4(ImGuiCol_Text);
+    }
+
+    const char *FileStatusText(AeProject::FileStatus status) {
+      switch (status) {
+      case AeProject::FileStatus::New:
+        return Strings::FILE_STATUS_NEW;
+      case AeProject::FileStatus::Kept:
+        return Strings::FILE_STATUS_KEPT;
+      case AeProject::FileStatus::Published:
+        return Strings::FILE_STATUS_PUBLISHED;
+      case AeProject::FileStatus::Unchanged:
+        return Strings::FILE_STATUS_UNCHANGED;
+      case AeProject::FileStatus::Conflict:
+        return Strings::FILE_STATUS_CONFLICT;
+      }
+      return "";
+    }
+
+    const char *StepTitle(WizardStep step) {
+      switch (step) {
+      case WizardStep::Location:
+        return Strings::WIZARD_STEP_LOCATION;
+      case WizardStep::Profile:
+        return Strings::WIZARD_STEP_PROFILE;
+      case WizardStep::Capabilities:
+        return Strings::WIZARD_STEP_CAPABILITIES;
+      case WizardStep::Menu:
+        return Strings::WIZARD_STEP_MENU;
+      case WizardStep::Parts:
+        return Strings::WIZARD_STEP_PARTS;
+      case WizardStep::Plan:
+        return Strings::WIZARD_STEP_PLAN;
+      }
+      return "";
+    }
+
+    std::string Joined(const std::vector<std::string> &values) {
+      std::string text;
+      for (const std::string &value : values) {
+        text += (text.empty() ? "" : ", ") + value;
+      }
+      return text;
+    }
+
+    // Añade o quita un valor de una lista según se marque una casilla.
+    void Toggle(std::vector<std::string> &list, const std::string &value, bool present) {
+      std::erase(list, value);
+      if (present) {
+        list.push_back(value);
+      }
+    }
+
+    bool Contains(const std::vector<std::string> &list, const std::string &value) { return std::ranges::find(list, value) != list.end(); }
+  } // namespace
+
+  void ProjectWindow::Show(ProjectTab tab) {
+    tab_ = tab;
+    appearing_ = true;
+  }
+
+  void ProjectWindow::Say(std::string text, bool error) {
+    message_ = std::move(text);
+    messageIsError_ = error;
+  }
+
+  ProjectWindowResult ProjectWindow::Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
+                                          const std::filesystem::path &projectsFolder) {
+    ProjectWindowResult result;
+    if (appearing_) {
+      // Al abrirse: centrada en el área de trabajo del monitor principal, o en la ventana principal si no hay varias ventanas.
+      const ImGuiPlatformIO &platform = ImGui::GetPlatformIO();
+      ImVec2 center;
+      if (ownWindow && platform.Monitors.Size > 0) {
+        const ImGuiPlatformMonitor &monitor = platform.Monitors[0];
+        center = ImVec2(monitor.WorkPos.x + monitor.WorkSize.x * 0.5f, monitor.WorkPos.y + monitor.WorkSize.y * 0.5f);
+      } else {
+        const ImGuiViewport *viewport = ImGui::GetMainViewport();
+        center = ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + viewport->WorkSize.y * 0.5f);
+      }
+      ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+      ImGui::SetNextWindowSize(ImVec2(1000.f * scale, 640.f * scale), ImGuiCond_Always);
+      ImGui::SetNextWindowFocus();
+      appearing_ = false;
+    }
+    ImGui::SetNextWindowSizeConstraints(ImVec2(760.f * scale, 480.f * scale), ImVec2(FLT_MAX, FLT_MAX));
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings;
+    if (ownWindow) {
+      // Una ventana más de la aplicación, como el navegador de proyectos de otros motores: marco del sistema, icono en la
+      // barra de tareas y sin dueña, así que se ve aunque la principal esté oculta.
+      ImGuiWindowClass own;
+      own.ViewportFlagsOverrideSet = ImGuiViewportFlags_NoAutoMerge;
+      own.ViewportFlagsOverrideClear = ImGuiViewportFlags_NoDecoration | ImGuiViewportFlags_NoTaskBarIcon;
+      own.ParentViewportId = 0;
+      ImGui::SetNextWindowClass(&own);
+      flags |= ImGuiWindowFlags_NoTitleBar; // el título lo pone el sistema en su marco
+    }
+    bool open = true;
+    const std::string name = std::string(Strings::PROJECTS_TITLE) + PROJECT_WINDOW_NAME;
+    if (ImGui::Begin(name.c_str(), &open, flags)) {
+      ImGui::PushFont(content);
+      const ImGuiStyle &style = ImGui::GetStyle();
+      const float footer = ImGui::GetFrameHeightWithSpacing() + style.ItemSpacing.y;
+
+      ImGui::BeginChild("##sections", ImVec2(200.f * scale, -footer), ImGuiChildFlags_Borders);
+      const auto section = [&](ProjectTab tab, const char *label, const char *probeId) {
+        if (ImGui::Selectable(label, tab_ == tab)) {
+          tab_ = tab;
+          if (tab == ProjectTab::New && manager.Wizard() == nullptr) {
+            StartOver(manager, {});
+          }
+        }
+        probe.MarkLastItem(probeId);
+      };
+      section(ProjectTab::Recent, Strings::PROJECTS_TAB_RECENT, "projects.tab.recent");
+      section(ProjectTab::New, Strings::PROJECTS_TAB_NEW, "projects.tab.new");
+      section(ProjectTab::Samples, Strings::PROJECTS_TAB_SAMPLES, "projects.tab.samples");
+      ImGui::EndChild();
+      ImGui::SameLine();
+
+      ImGui::BeginChild("##content", ImVec2(0.f, -footer));
+      if (!manager.Ready()) {
+        Widgets::Error(Printf(Strings::PROJECTS_NO_CATALOG, manager.CatalogError().c_str()));
+      }
+      if (projectsFolder.empty()) {
+        DrawFolderChoice(probe, DefaultProjectsFolder(), false, result);
+        ImGui::Separator();
+      }
+      switch (tab_) {
+      case ProjectTab::Recent:
+        DrawRecent(manager, probe, scale, result);
+        break;
+      case ProjectTab::New:
+        DrawNew(manager, probe, scale, projectsFolder.empty() ? DefaultProjectsFolder() : projectsFolder, result);
+        break;
+      case ProjectTab::Samples:
+        DrawSamples();
+        break;
+      }
+      ImGui::EndChild();
+
+      // Pie: el resultado de la última acción y la salida al editor sin proyecto.
+      ImGui::Separator();
+      const float openEmptyWidth = ImGui::CalcTextSize(Strings::PROJECTS_OPEN_EMPTY).x + style.FramePadding.x * 2.f;
+      if (!message_.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, messageIsError_ ? ImVec4(1.f, 0.45f, 0.42f, 1.f) : ImVec4(0.55f, 0.85f, 0.55f, 1.f));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(message_.c_str());
+        ImGui::PopStyleColor();
+        ImGui::SameLine();
+      }
+      ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowContentRegionMax().x - openEmptyWidth));
+      if (ImGui::Button(Strings::PROJECTS_OPEN_EMPTY)) {
+        result.openEmpty = true;
+      }
+      probe.MarkLastItem("projects.open_empty");
+      ImGui::PopFont();
+    }
+    ImGui::End();
+    if (!open) {
+      result.closed = true;
+      appearing_ = true;
+    }
+    return result;
+  }
+
+  void ProjectWindow::DrawFolderChoice(UiProbe &probe, const std::filesystem::path &proposed, bool, ProjectWindowResult &result) {
+    // Primer arranque (Docs 12 §12): se propone Documentos/AwesomeEngine/Projects y el usuario la confirma o elige otra.
+    if (folderText_.empty()) {
+      folderText_ = Utf8(proposed);
+    }
+    ImGui::TextUnformatted(Strings::PROJECTS_FOLDER_LABEL);
+    Widgets::Hint(Strings::PROJECTS_FOLDER_FIRST);
+    ImGui::SetNextItemWidth(-ImGui::CalcTextSize(Strings::PROJECTS_FOLDER_KEEP).x - ImGui::CalcTextSize(Strings::PROJECTS_BROWSE).x -
+                            ImGui::GetStyle().FramePadding.x * 4.f - ImGui::GetStyle().ItemSpacing.x * 2.f);
+    Widgets::InputString("##projects-folder", folderText_);
+    probe.MarkLastItem("projects.folder.path");
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::PROJECTS_BROWSE)) {
+      if (const auto picked = Platform::PickFolder(ImGui::GetWindowViewport()->PlatformHandle, Strings::PROJECTS_FOLDER_LABEL,
+                                                   AeProject::Text::PathFromUtf8(folderText_))) {
+        folderText_ = Utf8(*picked);
+      }
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(folderText_.empty());
+    if (ImGui::Button(Strings::PROJECTS_FOLDER_KEEP)) {
+      result.projectsFolder = NormalizeFolder(AeProject::Text::PathFromUtf8(folderText_));
+    }
+    ImGui::EndDisabled();
+    probe.MarkLastItem("projects.folder.keep");
+  }
+
+  void ProjectWindow::DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, ProjectWindowResult &result) {
+    const ImGuiStyle &style = ImGui::GetStyle();
+    ImGui::TextUnformatted(Strings::PROJECTS_ADD_EXISTING);
+    const float buttons = ImGui::CalcTextSize(Strings::PROJECTS_BROWSE).x + ImGui::CalcTextSize(Strings::PROJECTS_ADD).x +
+                          ImGui::CalcTextSize(Strings::PROJECTS_REFRESH).x + style.FramePadding.x * 6.f + style.ItemSpacing.x * 3.f;
+    ImGui::SetNextItemWidth(-buttons);
+    const bool submitted = Widgets::InputString("##add-path", addPath_, ImGuiInputTextFlags_EnterReturnsTrue, Strings::PROJECTS_ADD_FOLDER_HINT);
+    probe.MarkLastItem("projects.add.path");
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::PROJECTS_BROWSE)) {
+      if (const auto picked = Platform::PickFolder(ImGui::GetWindowViewport()->PlatformHandle, Strings::PROJECTS_ADD_EXISTING,
+                                                   AeProject::Text::PathFromUtf8(addPath_))) {
+        addPath_ = Utf8(*picked);
+      }
+    }
+    probe.MarkLastItem("projects.browse");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(addPath_.empty() || !manager.Ready());
+    const bool add = ImGui::Button(Strings::PROJECTS_ADD);
+    ImGui::EndDisabled();
+    probe.MarkLastItem("projects.add");
+    if ((add || submitted) && !addPath_.empty() && manager.Ready()) {
+      const AddResult added = manager.AddExisting(AeProject::Text::PathFromUtf8(addPath_));
+      const std::string where = Utf8(added.root);
+      switch (added.outcome) {
+      case AddOutcome::Added:
+        Say(Printf(Strings::PROJECTS_ADDED, where.c_str()), false);
+        break;
+      case AddOutcome::AddedWithErrors:
+        Say(Printf(Strings::PROJECTS_ADDED_WITH_ERRORS, where.c_str(), added.detail.c_str()), true);
+        break;
+      case AddOutcome::Missing:
+        Say(Printf(Strings::PROJECTS_NOT_FOUND, where.c_str()), true);
+        break;
+      case AddOutcome::NotARoot:
+        Say(Printf(Strings::PROJECTS_NOT_A_ROOT, added.detail.c_str()), true);
+        break;
+      case AddOutcome::AlreadyListed:
+        Say(Printf(Strings::PROJECTS_ALREADY, where.c_str()), true);
+        break;
+      case AddOutcome::StoreFailed:
+        Say(Printf(Strings::PROJECTS_STORE_FAILED, added.detail.c_str()), true);
+        break;
+      case AddOutcome::Empty:
+        break;
+      }
+      if (added.Listed()) {
+        addPath_.clear();
+        const auto &roots = manager.Roots();
+        const auto found = std::ranges::find_if(roots, [&added](const ManagedRoot &root) { return SameRoot(root.entry.path, added.root); });
+        selected_ = found != roots.end() ? static_cast<int>(found - roots.begin()) : -1;
+      }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::PROJECTS_REFRESH)) {
+      (void)manager.Refresh();
+    }
+    probe.MarkLastItem("projects.refresh");
+    for (const std::string &note : manager.Notes()) {
+      Widgets::Warning(note);
+    }
+    ImGui::Separator();
+
+    const std::vector<ManagedRoot> &roots = manager.Roots();
+    if (roots.empty()) {
+      Widgets::Hint(Strings::PROJECTS_EMPTY);
+      return;
+    }
+    selected_ = std::clamp(selected_, -1, static_cast<int>(roots.size()) - 1);
+    const float details = ImGui::GetTextLineHeightWithSpacing() * 7.f + ImGui::GetFrameHeightWithSpacing();
+    const float tableHeight = std::max(ImGui::GetTextLineHeightWithSpacing() * 3.f, ImGui::GetContentRegionAvail().y - details);
+    if (ImGui::BeginTable("##roots", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY, ImVec2(0.f, tableHeight))) {
+      ImGui::TableSetupScrollFreeze(0, 1);
+      ImGui::TableSetupColumn(Strings::PROJECTS_COLUMN_NAME, ImGuiTableColumnFlags_WidthStretch, 2.f);
+      ImGui::TableSetupColumn(Strings::PROJECTS_COLUMN_STATE, ImGuiTableColumnFlags_WidthStretch, 1.2f);
+      ImGui::TableSetupColumn(Strings::PROJECTS_COLUMN_GAMES, ImGuiTableColumnFlags_WidthFixed, 70.f * scale);
+      ImGui::TableSetupColumn(Strings::PROJECTS_COLUMN_OPENED, ImGuiTableColumnFlags_WidthStretch, 1.2f);
+      ImGui::TableHeadersRow();
+      for (int index = 0; index < static_cast<int>(roots.size()); ++index) {
+        const ManagedRoot &root = roots[static_cast<std::size_t>(index)];
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::PushID(index);
+        if (ImGui::Selectable(root.entry.name.c_str(), selected_ == index, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
+          selected_ = index;
+          if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && CanOpen(root.report.state)) {
+            result.open = root.entry.path;
+          }
+        }
+        probe.MarkLastItem("projects.root." + std::to_string(index));
+        ImGui::PopID();
+        ImGui::TableNextColumn();
+        ImGui::TextColored(StateColor(root.report.state), "%s", StateText(root.report.state));
+        ImGui::TableNextColumn();
+        ImGui::Text("%d", static_cast<int>(root.report.games.size()));
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(root.entry.lastOpened.empty() ? Strings::PROJECTS_NEVER : root.entry.lastOpened.c_str());
+      }
+      ImGui::EndTable();
+    }
+
+    if (selected_ < 0) {
+      return;
+    }
+    const ManagedRoot &root = roots[static_cast<std::size_t>(selected_)];
+    ImGui::TextUnformatted(Utf8(root.entry.path).c_str());
+    ImGui::TextColored(StateColor(root.report.state), "%s", StateText(root.report.state));
+    if (!root.report.diagnostic.empty() && root.report.state != RootState::Ready) {
+      ImGui::SameLine();
+      Widgets::Hint(root.report.diagnostic);
+    }
+    if (!root.report.games.empty()) {
+      std::string games;
+      for (const RootGame &game : root.report.games) {
+        games += (games.empty() ? "" : ", ") + game.title + (game.visible ? "" : std::string(" ") + Strings::PROJECTS_HIDDEN_GAME);
+      }
+      ImGui::TextWrapped("%s: %s", Strings::PROJECTS_GAMES_OF, games.c_str());
+    }
+    ImGui::BeginDisabled(!CanOpen(root.report.state));
+    if (ImGui::Button(Strings::PROJECTS_OPEN)) {
+      result.open = root.entry.path;
+    }
+    ImGui::EndDisabled();
+    probe.MarkLastItem("projects.open");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(root.report.state == RootState::Missing);
+    if (ImGui::Button(Strings::PROJECTS_SHOW_FOLDER)) {
+      (void)Platform::OpenFolder(root.entry.path);
+    }
+    ImGui::EndDisabled();
+    probe.MarkLastItem("projects.show");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!CanOpen(root.report.state) || !manager.Ready());
+    if (ImGui::Button(Strings::PROJECTS_ADD_GAME)) {
+      tab_ = ProjectTab::New;
+      StartOver(manager, root.entry.path);
+    }
+    ImGui::EndDisabled();
+    probe.MarkLastItem("projects.add_game");
+  }
+
+  void ProjectWindow::StartOver(ProjectManager &manager, const std::filesystem::path &existingRoot) {
+    newRoot_ = existingRoot.empty();
+    existingRoot_ = -1;
+    if (!existingRoot.empty()) {
+      const auto &roots = manager.Roots();
+      const auto found = std::ranges::find_if(roots, [&existingRoot](const ManagedRoot &root) { return SameRoot(root.entry.path, existingRoot); });
+      existingRoot_ = found != roots.end() ? static_cast<int>(found - roots.begin()) : -1;
+    }
+    rootName_.clear();
+    projectName_.clear();
+    id_.clear();
+    title_.clear();
+    controls_.clear();
+    order_ = 0;
+    visible_ = true;
+    partName_.clear();
+    created_ = false;
+    createdRoot_.clear();
+    (void)manager.StartWizard(existingRoot);
+  }
+
+  void ProjectWindow::SyncWizard(ProjectManager &manager, const std::filesystem::path &projectsFolder) {
+    CreateWizard *wizard = manager.Wizard();
+    if (wizard == nullptr) {
+      return;
+    }
+    WizardInput &input = wizard->Edit();
+    input.existingRoot = !newRoot_;
+    if (newRoot_) {
+      input.root = rootName_.empty() ? std::filesystem::path() : NormalizeFolder(projectsFolder / AeProject::Text::PathFromUtf8(rootName_));
+      input.projectName = projectName_;
+    } else {
+      const auto &roots = manager.Roots();
+      input.root = existingRoot_ >= 0 && existingRoot_ < static_cast<int>(roots.size()) ? roots[static_cast<std::size_t>(existingRoot_)].entry.path
+                                                                                         : std::filesystem::path();
+      input.projectName.clear();
+    }
+    input.request.id = id_;
+    input.request.title = title_.empty() ? std::nullopt : std::optional<std::string>(title_);
+    input.request.controls = controls_.empty() ? std::nullopt : std::optional<std::string>(controls_);
+    input.request.order = order_ > 0 ? std::optional<int>(order_) : std::nullopt;
+    input.request.hidden = !visible_;
+  }
+
+  void ProjectWindow::DrawNew(ProjectManager &manager, UiProbe &probe, float scale, const std::filesystem::path &projectsFolder,
+                              ProjectWindowResult &result) {
+    if (!manager.Ready()) {
+      return;
+    }
+    CreateWizard *wizard = manager.Wizard();
+    if (wizard == nullptr) {
+      StartOver(manager, {});
+      wizard = manager.Wizard();
+    }
+    if (created_) {
+      ImGui::TextWrapped("%s", message_.c_str());
+      if (ImGui::Button(Strings::PROJECTS_OPEN)) {
+        result.open = createdRoot_;
+      }
+      probe.MarkLastItem("wizard.open_created");
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::WIZARD_START_OVER)) {
+        StartOver(manager, {});
+      }
+      probe.MarkLastItem("wizard.start_over");
+      return;
+    }
+
+    const AeProject::Catalog &catalog = *manager.Catalog();
+    const WizardStep step = wizard->Step();
+    ImGui::Text(Strings::WIZARD_STEP, wizard->StepIndex() + 1, WIZARD_STEPS, StepTitle(step));
+    ImGui::Separator();
+    bool changed = false;
+    const float field = 420.f * scale;
+
+    switch (step) {
+    case WizardStep::Location: {
+      if (ImGui::RadioButton(Strings::WIZARD_NEW_ROOT, newRoot_)) {
+        newRoot_ = true;
+        changed = true;
+      }
+      probe.MarkLastItem("wizard.mode.new");
+      ImGui::SameLine();
+      ImGui::BeginDisabled(manager.Roots().empty());
+      if (ImGui::RadioButton(Strings::WIZARD_EXISTING_ROOT, !newRoot_)) {
+        newRoot_ = false;
+        changed = true;
+      }
+      ImGui::EndDisabled();
+      probe.MarkLastItem("wizard.mode.existing");
+      if (newRoot_) {
+        ImGui::SetNextItemWidth(field);
+        changed |= Widgets::InputString(Strings::WIZARD_ROOT_NAME, rootName_);
+        probe.MarkLastItem("wizard.root_name");
+        if (!rootName_.empty()) {
+          Widgets::Hint(Printf(Strings::WIZARD_ROOT_PATH, Utf8(NormalizeFolder(projectsFolder / AeProject::Text::PathFromUtf8(rootName_))).c_str()));
+        }
+        ImGui::SetNextItemWidth(field);
+        changed |= Widgets::InputString(Strings::WIZARD_PROJECT_NAME, projectName_);
+        probe.MarkLastItem("wizard.project");
+        Widgets::Hint(Strings::WIZARD_PROJECT_HELP);
+      } else {
+        const auto &roots = manager.Roots();
+        ImGui::TextUnformatted(Strings::WIZARD_ROOT_LIST);
+        for (int index = 0; index < static_cast<int>(roots.size()); ++index) {
+          const ManagedRoot &root = roots[static_cast<std::size_t>(index)];
+          ImGui::BeginDisabled(!CanOpen(root.report.state));
+          ImGui::PushID(index);
+          if (ImGui::RadioButton(root.entry.name.c_str(), existingRoot_ == index)) {
+            existingRoot_ = index;
+            changed = true;
+          }
+          ImGui::PopID();
+          ImGui::EndDisabled();
+          probe.MarkLastItem("wizard.root." + std::to_string(index));
+        }
+      }
+      ImGui::Spacing();
+      ImGui::SetNextItemWidth(field);
+      changed |= Widgets::InputString(Strings::WIZARD_ID, id_);
+      probe.MarkLastItem("wizard.id");
+      Widgets::Hint(Strings::WIZARD_ID_HELP);
+      break;
+    }
+    case WizardStep::Profile: {
+      for (const auto &[key, profile] : catalog.profiles) {
+        ImGui::BeginDisabled(!profile.available);
+        if (ImGui::RadioButton(key.c_str(), wizard->Input().request.profile == key)) {
+          AeProject::AuthorRequest &request = wizard->Edit().request;
+          request.profile = key;
+          request.enable.clear(); // las capacidades de otro perfil no valen para este
+          request.disable.clear();
+        }
+        ImGui::EndDisabled();
+        probe.MarkLastItem("wizard.profile." + key);
+        ImGui::Indent();
+        Widgets::Hint(profile.summary);
+        if (!profile.available) {
+          Widgets::Warning(Printf(Strings::WIZARD_PROFILE_PLANNED, profile.phase.c_str()));
+        }
+        ImGui::Unindent();
+      }
+      break;
+    }
+    case WizardStep::Capabilities: {
+      if (const AeProject::Profile *profile = catalog.FindProfile(wizard->Input().request.profile)) {
+        Widgets::Hint(Printf(Strings::WIZARD_ALWAYS, Joined(profile->required).c_str()));
+      }
+      for (const CapabilityChoice &choice : CapabilityChoices(catalog, wizard->Input().request.profile)) {
+        const AeProject::AuthorRequest &request = wizard->Input().request;
+        bool on = choice.defaultOn ? !Contains(request.disable, choice.id) : Contains(request.enable, choice.id);
+        ImGui::BeginDisabled(!choice.available);
+        const std::string label = choice.id + (choice.defaultOn ? std::string(" ") + Strings::WIZARD_DEFAULT_ON : std::string());
+        if (ImGui::Checkbox(label.c_str(), &on)) {
+          AeProject::AuthorRequest &edited = wizard->Edit().request;
+          if (choice.defaultOn) {
+            Toggle(edited.disable, choice.id, !on);
+          } else {
+            Toggle(edited.enable, choice.id, on);
+          }
+        }
+        ImGui::EndDisabled();
+        probe.MarkLastItem("wizard.capability." + choice.id);
+        ImGui::Indent();
+        Widgets::Hint(choice.available ? choice.summary : Printf(Strings::WIZARD_PROFILE_PLANNED, choice.phase.c_str()));
+        ImGui::Unindent();
+      }
+      break;
+    }
+    case WizardStep::Menu: {
+      ImGui::SetNextItemWidth(field);
+      changed |= Widgets::InputString(Strings::WIZARD_MENU_TITLE, title_, 0, id_.c_str());
+      probe.MarkLastItem("wizard.title");
+      ImGui::TextUnformatted(Strings::WIZARD_MENU_CONTROLS);
+      changed |= Widgets::InputStringMultiline("##controls", controls_, ImVec2(field * 1.4f, ImGui::GetTextLineHeight() * 5.f));
+      probe.MarkLastItem("wizard.controls");
+      Widgets::Hint(Strings::WIZARD_MENU_CONTROLS_HELP);
+      ImGui::SetNextItemWidth(field * 0.4f);
+      if (ImGui::InputInt(Strings::WIZARD_MENU_ORDER, &order_)) {
+        order_ = std::clamp(order_, 0, AeProject::MAX_MENU_ORDER);
+        changed = true;
+      }
+      probe.MarkLastItem("wizard.order");
+      Widgets::Hint(Strings::WIZARD_MENU_ORDER_HELP);
+      changed |= ImGui::Checkbox(Strings::WIZARD_MENU_VISIBLE, &visible_);
+      probe.MarkLastItem("wizard.visible");
+      break;
+    }
+    case WizardStep::Parts: {
+      Widgets::Hint(Strings::WIZARD_PARTS_HELP);
+      const std::vector<std::string> parts = wizard->Input().request.parts;
+      if (parts.empty()) {
+        ImGui::TextUnformatted(Strings::WIZARD_NO_PARTS);
+      }
+      for (const std::string &part : parts) {
+        ImGui::BulletText("%s", part.c_str());
+        ImGui::SameLine();
+        ImGui::PushID(part.c_str());
+        if (ImGui::SmallButton(Strings::WIZARD_PART_REMOVE)) {
+          std::erase(wizard->Edit().request.parts, part);
+        }
+        ImGui::PopID();
+        probe.MarkLastItem("wizard.part_remove." + part);
+      }
+      ImGui::SetNextItemWidth(field * 0.6f);
+      const bool enter = Widgets::InputString(Strings::WIZARD_PART_NAME, partName_, ImGuiInputTextFlags_EnterReturnsTrue);
+      probe.MarkLastItem("wizard.part_name");
+      ImGui::SameLine();
+      ImGui::BeginDisabled(partName_.empty());
+      const bool add = ImGui::Button(Strings::WIZARD_PART_ADD);
+      ImGui::EndDisabled();
+      probe.MarkLastItem("wizard.part_add");
+      if ((add || enter) && !partName_.empty()) {
+        if (!Contains(wizard->Input().request.parts, partName_)) {
+          wizard->Edit().request.parts.push_back(partName_);
+        }
+        partName_.clear();
+      }
+      break;
+    }
+    case WizardStep::Plan: {
+      const std::optional<AeProject::CreatePlan> &plan = wizard->Plan();
+      if (plan) {
+        ImGui::TextUnformatted(Strings::WIZARD_PLAN_CAPABILITIES);
+        for (const AeProject::ResolvedModule &module : plan->resolution.modules) {
+          ImGui::BulletText("%s: %s", module.id.c_str(), AeProject::ReasonText(module).c_str());
+        }
+        ImGui::Spacing();
+        ImGui::TextUnformatted(Strings::WIZARD_PLAN_FILES);
+        if (ImGui::BeginTable("##plan", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
+          ImGui::TableSetupColumn("##estado", ImGuiTableColumnFlags_WidthFixed, 110.f * scale);
+          ImGui::TableSetupColumn("##ruta", ImGuiTableColumnFlags_WidthStretch);
+          for (const AeProject::FilePlan &file : plan->files) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            const bool conflict = file.status == AeProject::FileStatus::Conflict;
+            ImGui::TextColored(conflict ? ImVec4(1.f, 0.45f, 0.42f, 1.f) : ImGui::GetStyleColorVec4(ImGuiCol_Text), "%s", FileStatusText(file.status));
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(file.file.path.c_str());
+          }
+          ImGui::EndTable();
+        }
+        if (plan->complete) {
+          Widgets::Warning(Strings::WIZARD_PLAN_COMPLETE);
+        } else if (plan->recovering) {
+          Widgets::Warning(Strings::WIZARD_PLAN_RECOVERING);
+        }
+      }
+      const std::vector<AeProject::Problem> &problems = wizard->Problems();
+      if (!problems.empty()) {
+        Widgets::Error(Strings::WIZARD_PLAN_CONFLICTS);
+        for (const AeProject::Problem &problem : problems) {
+          Widgets::Error(AeProject::Format(problem));
+        }
+      }
+      break;
+    }
+    }
+    if (changed) {
+      SyncWizard(manager, projectsFolder);
+    }
+
+    // Lo que falta en este paso, con archivo y campo; el plan muestra los suyos arriba.
+    if (step != WizardStep::Plan) {
+      for (const AeProject::Problem &problem : wizard->StepProblems(step)) {
+        Widgets::Error(AeProject::Format(problem));
+      }
+    }
+    ImGui::Separator();
+    ImGui::BeginDisabled(step == WizardStep::Location);
+    if (ImGui::Button(Strings::WIZARD_BACK)) {
+      wizard->Back();
+    }
+    ImGui::EndDisabled();
+    probe.MarkLastItem("wizard.back");
+    ImGui::SameLine();
+    if (step != WizardStep::Plan) {
+      ImGui::BeginDisabled(!wizard->StepProblems(step).empty());
+      if (ImGui::Button(Strings::WIZARD_NEXT)) {
+        (void)wizard->Next();
+      }
+      ImGui::EndDisabled();
+      probe.MarkLastItem("wizard.next");
+    } else {
+      ImGui::BeginDisabled(!wizard->CanCreate());
+      if (ImGui::Button(Strings::WIZARD_CREATE)) {
+        const std::string id = wizard->Input().request.id;
+        const AddResult created = manager.Create();
+        if (created.Listed()) {
+          created_ = true;
+          createdRoot_ = created.root;
+          Say(Printf(Strings::WIZARD_CREATED, id.c_str(), Utf8(created.root).c_str()), false);
+        } else {
+          Say(Printf(Strings::WIZARD_NOT_CREATED, created.detail.c_str()), true);
+        }
+      }
+      ImGui::EndDisabled();
+      probe.MarkLastItem("wizard.create");
+    }
+  }
+
+  void ProjectWindow::DrawSamples() { Widgets::Hint(Strings::PROJECTS_SAMPLES_SOON); }
+} // namespace AeEditor

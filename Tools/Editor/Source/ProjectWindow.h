@@ -1,0 +1,68 @@
+#pragma once
+
+#include "Editor/ProjectManager.h"
+#include "Editor/UiProbe.h"
+
+#include <imgui.h>
+
+#include <filesystem>
+#include <optional>
+#include <string>
+
+// Ventana del gestor de proyectos (Docs 12 §8): Recientes, Nuevo proyecto y Muestras. Privada del editor.
+// Con varias ventanas es una ventana propia del sistema, con su icono en la barra de tareas; sin ellas, una ventana
+// dentro de la principal. La lógica vive en ProjectManager y CreateWizard: aquí solo se dibuja y se recogen órdenes.
+namespace AeEditor {
+  // Lo que el usuario pidió en este frame; lo aplica EditorApp.
+  struct ProjectWindowResult {
+    bool closed = false; // cerró la ventana
+    std::optional<std::filesystem::path> open; // abrir esta raíz en el editor
+    bool openEmpty = false; // abrir el editor sin proyecto
+    std::optional<std::filesystem::path> projectsFolder; // carpeta de proyectos elegida o confirmada
+  };
+
+  enum class ProjectTab { Recent, New, Samples };
+
+  class ProjectWindow {
+  private:
+    ProjectTab tab_ = ProjectTab::Recent;
+    int selected_ = -1; // raíz elegida en Recientes
+    std::string addPath_; // «Añadir una raíz existente»
+    std::string message_; // resultado de la última acción
+    bool messageIsError_ = false;
+    bool appearing_ = true; // la ventana se acaba de abrir: se coloca en el centro del monitor
+
+    // Asistente: lo que se escribe antes de pasarlo al modelo.
+    bool newRoot_ = true;
+    std::string rootName_;
+    std::string projectName_;
+    std::string folderText_; // carpeta de proyectos mientras se escribe
+    int existingRoot_ = -1;
+    std::string id_;
+    std::string title_;
+    std::string controls_;
+    int order_ = 0;
+    bool visible_ = true;
+    std::string partName_;
+    bool created_ = false; // el último «Crear» terminó: se ofrece abrir o empezar otro
+    std::filesystem::path createdRoot_;
+
+    void DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, ProjectWindowResult &result);
+    void DrawNew(ProjectManager &manager, UiProbe &probe, float scale, const std::filesystem::path &projectsFolder, ProjectWindowResult &result);
+    void DrawSamples();
+    void DrawFolderChoice(UiProbe &probe, const std::filesystem::path &projectsFolder, bool chosen, ProjectWindowResult &result);
+    void SyncWizard(ProjectManager &manager, const std::filesystem::path &projectsFolder); // los campos escritos pasan al modelo
+    void StartOver(ProjectManager &manager, const std::filesystem::path &existingRoot);
+    void Say(std::string text, bool error);
+
+  public:
+    // projectsFolder: la de las preferencias; vacía si el usuario todavía no la eligió (se propone la predeterminada).
+    ProjectWindowResult Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
+                             const std::filesystem::path &projectsFolder);
+    void Show(ProjectTab tab); // la próxima vez que se dibuje, en esa pestaña y al frente
+    ProjectTab Tab() const { return tab_; }
+    const std::string &Message() const { return message_; }
+  };
+
+  inline constexpr const char *PROJECT_WINDOW_NAME = "###AeProjects"; // identidad fija; el título visible va delante
+} // namespace AeEditor
