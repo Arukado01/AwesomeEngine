@@ -7,6 +7,9 @@ set(AE_ENGINE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 # Se decide al configurar, antes de traer SFML: gobierna SFML Network, su enlace y las fuentes de transporte.
 option(AE_ENABLE_LAN "Build the optional LAN transport (SFML Network)" OFF)
 
+# El editor es una herramienta: se construye en el build propio del motor, no cuando el motor llega como dependencia.
+option(AE_BUILD_EDITOR "Build the editor tools (fetches Dear ImGui and ImGui-SFML)" ${PROJECT_IS_TOP_LEVEL})
+
 # Las pruebas del motor solo se registran en su propio build, no en el de un proyecto que lo consume.
 if(PROJECT_IS_TOP_LEVEL)
   include(CTest)
@@ -77,6 +80,11 @@ endif()
 
 add_subdirectory(Tools/ProjectGenerator)
 include(cmake/AwesomeEngineProject.cmake)
+
+# Con la opción en OFF no se descarga ni se compila nada del editor: los ejecutables de juego nunca lo enlazan.
+if(AE_BUILD_EDITOR)
+  add_subdirectory(Tools/Editor)
+endif()
 
 if(PROJECT_IS_TOP_LEVEL)
   # Ejecutable mínimo del motor: solo el menú, que sin proyectos muestra «Sin juegos disponibles».

@@ -1,0 +1,40 @@
+#pragma once
+
+#include <imgui.h>
+
+namespace AeEditor {
+  class UiProbe;
+
+  // Espacios de trabajo: cada uno abre por defecto los paneles de una tarea.
+  enum class Workspace { General, Debug };
+
+  // Zona de la distribución predeterminada donde nace un panel.
+  enum class DockSlot { Center, Left, Right, Bottom, Floating };
+
+  constexpr unsigned WorkspaceBit(Workspace workspace) { return 1u << static_cast<unsigned>(workspace); }
+  inline constexpr unsigned NO_WORKSPACE = 0u; // el panel solo se abre cuando el usuario lo pide
+  inline constexpr unsigned EVERY_WORKSPACE = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug);
+
+  struct PanelInfo {
+    const char *id; // estable: identifica al panel en las distribuciones guardadas
+    const char *title; // visible; puede cambiar o traducirse sin perder la distribución
+    DockSlot slot; // zona de la distribución predeterminada
+    unsigned workspaces; // espacios de trabajo que lo abren por defecto (máscara de WorkspaceBit)
+    ImVec2 minimumSize; // tamaño mínimo cuando flota, antes de aplicar la escala del texto
+  };
+
+  // Lo que el marco presta a un panel mientras se dibuja.
+  struct PanelContext {
+    UiProbe &probe; // marca controles para las pruebas de integración
+    float scale; // escala del texto vigente: los tamaños fijos en píxeles se multiplican por ella
+  };
+
+  // Ventana acoplable con una sola responsabilidad. Su lógica vive en un modelo sin interfaz; aquí solo se dibuja.
+  class EditorPanel {
+  public:
+    virtual ~EditorPanel() = default;
+
+    virtual const PanelInfo &Info() const = 0;
+    virtual void Draw(PanelContext &context) = 0; // entre Begin y End de su ventana, con la fuente de contenido puesta
+  };
+} // namespace AeEditor
