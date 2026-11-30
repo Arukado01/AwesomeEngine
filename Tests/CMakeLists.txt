@@ -506,6 +506,15 @@ set_tests_properties(engine.boundary.detects_editor_header PROPERTIES
     LABELS "engine;headless;boundary;negative"
 )
 
+# R31: una fuente de CharacterLab dentro del árbol del motor debe fallar, y por ese motivo.
+add_test(NAME engine.boundary.detects_characterlab
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryCharacterLab -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
+)
+set_tests_properties(engine.boundary.detects_characterlab PROPERTIES
+    PASS_REGULAR_EXPRESSION "the engine tree contains CharacterLab sources:.*Tools/CharacterLab/PixelCanvas\\.cpp"
+    LABELS "engine;headless;boundary;negative"
+)
+
 ##################################################################################################
 
 # Generador de proyectos: solo enlaza ae_project_core (nlohmann_json), igual que la CLI; nunca el motor.
