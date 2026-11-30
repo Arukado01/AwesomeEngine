@@ -52,6 +52,8 @@ namespace AeEditor::Platform {
 
   bool IsMaximized(void *nativeWindow) { return nativeWindow != nullptr && IsZoomed(static_cast<HWND>(nativeWindow)) != 0; }
 
+  bool IsMinimized(void *nativeWindow) { return nativeWindow != nullptr && IsIconic(static_cast<HWND>(nativeWindow)) != 0; }
+
   void Maximize(void *nativeWindow) {
     if (nativeWindow != nullptr) {
       ShowWindow(static_cast<HWND>(nativeWindow), SW_MAXIMIZE);
@@ -82,6 +84,8 @@ namespace AeEditor::Platform {
   bool OpenFolder(const std::filesystem::path &) { return false; } // sin validar fuera de Windows (H-08)
 
   bool IsMaximized(void *) { return false; }
+
+  bool IsMinimized(void *) { return false; }
 
   void Maximize(void *) {}
 } // namespace AeEditor::Platform
