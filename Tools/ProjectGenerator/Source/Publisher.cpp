@@ -422,6 +422,74 @@ namespace AeProject {
     return CommitAddPart(PrepareAddPart(catalog, root, id, part), hook, wait);
   }
 
+  PreparedEdit PrepareDescriptorEdit(const Catalog &catalog, const std::filesystem::path &root, std::string_view id,
+                                     const DescriptorEditor &edit) {
+    const std::string file = DescriptorPath(id);
+    const auto bytes = Files::Read(root / file);
+    if (!bytes) {
+      throw Failure(FailureKind::Invalid, {{file, "", "does not exist"}});
+    }
+    PreparedEdit prepared;
+    prepared.root = root;
+    prepared.id = id;
+    prepared.baseSha256 = Sha256Hex(*bytes);
+    try {
+      prepared.descriptorBytes = edit(*bytes);
+    } catch (const nlohmann::json::exception &cause) {
+      throw Failure(FailureKind::Invalid, {{file, "", std::string("is not valid JSON: ") + cause.what()}});
+    }
+    // El resultado se valida igual que un descriptor publicado: ningún editor deja uno que validate rechazaría por su forma.
+    std::vector<Problem> problems;
+    if (const auto descriptor = ParseDescriptor(prepared.descriptorBytes, file, problems)) {
+      ValidateDescriptor(*descriptor, catalog, problems);
+      if (descriptor->id != id) {
+        problems.push_back({file, "id", "an edit cannot change the ID of the project"});
+      }
+    }
+    ThrowIfAny(problems);
+    prepared.changed = prepared.descriptorBytes != *bytes;
+    if (prepared.changed) {
+      // Tampoco deja la raíz peor: con la edición en su sitio no aparece ningún problema nuevo, en ese descriptor ni en otro
+      // (un asset que no existe, una posición de menú repetida). Lo que ya fallaba antes no impide editar.
+      std::vector<Problem> before, after;
+      (void)LoadProjects(catalog, root, {}, ResolveMode::Plan, before);
+      (void)LoadProjects(catalog, root, {}, ResolveMode::Plan, after, {{file, prepared.descriptorBytes}});
+      std::set<std::string> known;
+      for (const Problem &problem : before) {
+        known.insert(Format(problem));
+      }
+      for (const Problem &problem : after) {
+        if (!known.contains(Format(problem))) {
+          problems.push_back(problem);
+        }
+      }
+      ThrowIfAny(problems);
+    }
+    return prepared;
+  }
+
+  PublishReport CommitDescriptorEdit(const PreparedEdit &prepared, std::chrono::milliseconds wait) {
+    PublishReport report;
+    if (!prepared.changed) {
+      return report; // Unchanged: nada que escribir
+    }
+    const std::string file = DescriptorPath(prepared.id);
+    Files::ExclusiveLock lock(LockPath(prepared.root), "authoring", wait);
+    // Bajo el bloqueo se relee: si otro escritor lo cambió desde que se preparó la edición, no se pisa.
+    const auto current = Files::Read(prepared.root / file);
+    if (!current || Sha256Hex(*current) != prepared.baseSha256) {
+      throw Failure(FailureKind::Conflict, {{file, "", "changed since the editor read it; nothing was written; read it again and repeat the change"}});
+    }
+    const auto staging = StagingFolder(prepared.root, prepared.id + ".edit");
+    Files::RemoveTree(staging);
+    Files::Write(staging / "descriptor.tmp", prepared.descriptorBytes);
+    Files::Replace(staging / "descriptor.tmp", prepared.root / file); // atómico: un lector ve el anterior o el nuevo
+    RemoveStaging(staging);
+    report.published.push_back(file);
+    report.outcome = Outcome::Created;
+    return report;
+  }
+
   namespace {
     // Lista ordenada y sin repetidos: dos órdenes de la misma petición producen el mismo descriptor.
     std::vector<std::string> SortedRequestList(std::vector<std::string> values, const char *field) {

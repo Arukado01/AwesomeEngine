@@ -319,6 +319,45 @@ namespace AeProject {
     return Pretty(json);
   }
 
+  std::string SetAssetsInDescriptor(std::string_view bytes, const std::vector<std::string> &assets) {
+    Ordered json = Ordered::parse(bytes.begin(), bytes.end());
+    if (json.contains("assets") || assets.empty()) {
+      if (assets.empty()) {
+        json.erase("assets"); // sin assets el campo no se escribe, como hace create
+      } else {
+        json["assets"] = assets;
+      }
+      return Pretty(json);
+    }
+    // Sin "assets" se inserta antes de menu para que el archivo siga el orden del contrato.
+    Ordered rebuilt = Ordered::object();
+    bool inserted = false;
+    for (auto it = json.begin(); it != json.end(); ++it) {
+      if (!inserted && (it.key() == "menu" || it.key() == "characterCatalog")) {
+        rebuilt["assets"] = assets;
+        inserted = true;
+      }
+      rebuilt[it.key()] = it.value();
+    }
+    if (!inserted) {
+      rebuilt["assets"] = assets;
+    }
+    return Pretty(rebuilt);
+  }
+
+  std::string SetMenuInDescriptor(std::string_view bytes, const MenuEntry &menu) {
+    Ordered json = Ordered::parse(bytes.begin(), bytes.end());
+    Ordered entry = Ordered::object(); // mismo orden de campos que publica create
+    entry["visible"] = menu.visible;
+    if (menu.order) {
+      entry["order"] = *menu.order;
+    }
+    entry["title"] = menu.title;
+    entry["controls"] = menu.controls;
+    json["menu"] = entry; // una clave que ya existe conserva su sitio
+    return Pretty(json);
+  }
+
   std::string AddPartToDescriptor(std::string_view bytes, std::string_view part) {
     Ordered json = Ordered::parse(bytes.begin(), bytes.end());
     if (json.contains("parts")) {
