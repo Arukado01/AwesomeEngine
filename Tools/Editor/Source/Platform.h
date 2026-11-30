@@ -11,5 +11,6 @@ namespace AeEditor::Platform {
 
   // El HWND en Windows, sin efecto en otros sistemas.
   bool IsMaximized(void *nativeWindow);
+  bool IsMinimized(void *nativeWindow); // en la barra de tareas, SFML no lo dice
   void Maximize(void *nativeWindow);
 } // namespace AeEditor::Platform

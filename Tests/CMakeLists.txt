@@ -593,13 +593,38 @@ if(AE_BUILD_EDITOR)
     # Marco de ventanas con mensajes, sin foco ni ratón.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
-            LIBS awesome_engine_editor
+            LIBS awesome_engine_editor psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_frame_tests PRIVATE
             AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
         )
         set_tests_properties(editor.frame PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        # La prueba editor.frame con una sola ventana.
+        if(AE_EDITOR_MULTIVIEWPORT)
+            add_test(NAME editor.frame.single_window COMMAND ae_editor_frame_tests --single-window)
+            set_tests_properties(editor.frame.single_window PROPERTIES
+                TIMEOUT 300
+                RUN_SERIAL TRUE
+                LABELS "editor;integration;graphics"
+            )
+        endif()
+
+        ##################################################################################################
+
+        # Paneles fuera de la ventana principal.
+        ae_editor_test(viewports ViewportsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_viewports_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+        )
+        set_tests_properties(editor.viewports PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

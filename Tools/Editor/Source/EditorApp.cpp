@@ -6,6 +6,7 @@
 #include "Platform.h"
 #include "ProjectGenerator/Text.h"
 #include "Utils/Log.h"
+#include "Viewports.h"
 
 #include <SFML/Graphics/Image.hpp>
 #include <SFML/System/Sleep.hpp>
@@ -29,7 +30,6 @@ namespace AeEditor {
     constexpr float CONTENT_FONT_SIZE = 16.f;
     constexpr float SESSION_SAVE_SECONDS = 2.f; // guarda la sesión como mucho una vez en este tiempo
     constexpr int BACKGROUND_FRAME_MS = 40; // pausa por frame sin foco ni ratón
-    constexpr std::uintptr_t MAIN_WINDOW = 1; // identifica a la ventana principal ante EditorInput
 
     constexpr const char *TITLE_FONT = "Content/Fonts/Relidux.otf";
     constexpr const char *CONTENT_FONT = "EditorAssets/Fonts/Roboto-Medium.ttf";
@@ -210,7 +210,8 @@ namespace AeEditor {
 
     ImGuiIO &io = ImGui::GetIO();
     const sf::Vector2u size = window_.getSize();
-    const bool minimized = size.x == 0 || size.y == 0;
+    // SFML guarda el tamaño al minimizar, se pregunta a la ventana.
+    const bool minimized = Platform::IsMinimized(Native(window_)) || size.x == 0 || size.y == 0;
     if (!minimized) {
       io.DisplaySize = ImVec2(static_cast<float>(size.x), static_cast<float>(size.y)); // minimizada conserva el último tamaño
     }
@@ -218,18 +219,26 @@ namespace AeEditor {
     io.DeltaTime = options_.fixedDelta > 0.f ? options_.fixedDelta : std::max(elapsed, 0.0001f);
     frameMs_ += (elapsed * 1000.f - frameMs_) * 0.1f;
     // Foco si alguna ventana está delante, sin eventos de foco.
-    const bool focused = options_.focus ? *options_.focus : window_.hasFocus();
+    const bool focused = options_.focus ? *options_.focus : (Viewports::Active() ? Viewports::AppFocused() : window_.hasFocus());
     input_.Focus(focused, io);
+    // Ventana bajo el ratón, real o del último punto.
+    const ImVec2 lastMouse = input_.LastPosition();
+    Viewports::NewFrame(options_.realMouse ? nullptr : &lastMouse);
 
     ImGui::NewFrame();
+    for (std::function<void()> &task : std::exchange(deferred_, {})) {
+      task();
+    }
     BuildInterface();
     probe_.EndFrame();
 
     if (minimized) {
       ImGui::Render(); // cierra el frame sin dibujar ni presentar
+      Viewports::RenderSecondary(); // los paneles de fuera se ocultan con la principal
     } else {
       window_.clear(sf::Color(20, 20, 20));
-      ImGui::SFML::Render(window_);
+      ImGui::SFML::Render(window_); // la principal sigue con ImGui-SFML
+      Viewports::RenderSecondary(); // después, cada panel desacoplado en su propia ventana
       window_.display();
     }
 
@@ -392,6 +401,17 @@ namespace AeEditor {
     ImGui::SFML::ProcessEvent(window_, sf::Event::FocusGained{});
     baseStyle_ = BaseStyle();
     probe_.Enable(options_.probeWidgets);
+    if (options_.viewports && Viewports::Supported()) {
+      Viewports::Options viewports;
+      viewports.activate = options_.activateWindows;
+      viewports.onDestroy = [this](std::uintptr_t window) { input_.WindowClosed(window, ImGui::GetIO()); }; // ya no tiene el ratón encima
+      if (Viewports::Init(window_, viewports)) {
+        baseStyle_.Colors[ImGuiCol_PopupBg].w = 1.f; // sin transparencia en ventanas del sistema
+        LOG_INFO("Editor panels can leave the main window");
+      } else {
+        LOG_WARNING("Editor panels cannot leave the main window: the window class could not be registered");
+      }
+    }
     return true;
   }
 
@@ -450,10 +470,13 @@ namespace AeEditor {
       LOG_ERROR("{}: the engine cursor could not be built; the system cursor is used", Utf8(file));
       return; // se conserva el cursor que hubiera
     }
-    window_.setMouseCursor(*cursor); // antes de soltar el anterior, nunca hay cursor destruido
+    // Antes de soltar el anterior, nunca hay cursor destruido.
+    window_.setMouseCursor(*cursor);
+    Viewports::SetCursor(&*cursor);
     cursor_ = std::move(cursor);
     cursorImage_ = std::move(image);
     window_.setMouseCursor(*cursor_);
+    Viewports::SetCursor(&*cursor_); // también para las ventanas de panel que se creen después
   }
 
   void EditorApp::OpenWorkspacePanels() {
@@ -463,7 +486,8 @@ namespace AeEditor {
   }
 
   void EditorApp::PumpEvents() {
-    ImGuiIO &io = ImGui::GetIO();
+    const std::uintptr_t main = Viewports::WindowId(window_);
+    // La principal bombea mensajes y luego se vacía cada panel.
     while (const std::optional<sf::Event> event = window_.pollEvent()) {
       if (event->is<sf::Event::Closed>()) {
         running_ = false;
@@ -476,21 +500,30 @@ namespace AeEditor {
         sessionDirty_ = true;
         continue;
       }
-      if (options_.acceptEvent && !options_.acceptEvent(*event)) {
-        continue; // en pruebas, el ratón y teclado reales no cuentan
-      }
-      if (event->is<sf::Event::FocusGained>() || event->is<sf::Event::FocusLost>()) {
-        continue; // el foco se decide una vez por frame con todas las ventanas
-      }
-      // Coordenadas de ImGui relativas al viewport principal.
-      if (input_.Mouse(*event, MAIN_WINDOW, ImGui::GetMainViewport()->Pos, io)) {
-        continue;
-      }
-      if (event->is<sf::Event::KeyPressed>() || event->is<sf::Event::KeyReleased>() || event->is<sf::Event::TextEntered>()) {
-        ImGui::SFML::ProcessEvent(window_, *event); // de ImGui-SFML solo se usa la tabla de teclas
-      }
+      HandleEvent(main, *event);
+    }
+    Viewports::PollEvents([this](std::uintptr_t window, const sf::Event &event) { HandleEvent(window, event); });
+  }
+
+  void EditorApp::HandleEvent(std::uintptr_t window, const sf::Event &event) {
+    if (options_.acceptEvent && !options_.acceptEvent(window, event)) {
+      return; // en pruebas, el ratón y teclado reales no cuentan
+    }
+    if (event.is<sf::Event::FocusGained>() || event.is<sf::Event::FocusLost>() || event.is<sf::Event::Closed>() || event.is<sf::Event::Resized>()) {
+      return; // el foco se decide una vez por frame
+    }
+    // Coordenadas de cliente con una ventana o de pantalla con varias.
+    if (input_.Mouse(event, window, Viewports::ClientOrigin(window), ImGui::GetIO())) {
+      return;
+    }
+    if (event.is<sf::Event::KeyPressed>() || event.is<sf::Event::KeyReleased>() || event.is<sf::Event::TextEntered>()) {
+      ImGui::SFML::ProcessEvent(window_, event); // de ImGui-SFML solo se usa la tabla de teclas
     }
   }
+
+  void EditorApp::Defer(std::function<void()> task) { deferred_.push_back(std::move(task)); }
+
+  bool EditorApp::ViewportsActive() const { return Viewports::Active(); }
 
   void EditorApp::ApplyPending() {
     if (preferences_.TakeChanged()) {
@@ -711,6 +744,9 @@ namespace AeEditor {
 
       bool open = true;
       if (ImGui::Begin(state.window.c_str(), &open)) {
+        // El texto conserva su tamaño físico en otra escala.
+        const float mainScale = ImGui::GetMainViewport()->DpiScale, ownScale = ImGui::GetWindowViewport()->DpiScale;
+        ImGui::SetWindowFontScale(mainScale > 0.f && ownScale > 0.f ? ownScale / mainScale : 1.f);
         ImGui::PushFont(contentFont_);
         state.panel->Draw(context);
         ImGui::PopFont();
@@ -934,6 +970,7 @@ namespace AeEditor {
       if (started_) {
         SaveSession(); // con ImGui vivo, de él sale la distribución
       }
+      Viewports::Shutdown(); // primero los paneles, cuya dueña es la principal
       ImGui::SFML::Shutdown();
       imgui_ = false;
     }
