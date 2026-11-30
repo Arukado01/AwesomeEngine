@@ -421,4 +421,51 @@ namespace AeProject {
                         std::string_view part, const StepHook &hook, std::chrono::milliseconds wait) {
     return CommitAddPart(PrepareAddPart(catalog, root, id, part), hook, wait);
   }
+
+  namespace {
+    // Lista ordenada y sin repetidos: dos órdenes de la misma petición producen el mismo descriptor.
+    std::vector<std::string> SortedRequestList(std::vector<std::string> values, const char *field) {
+      std::ranges::sort(values);
+      if (const auto repeated = std::ranges::adjacent_find(values); repeated != values.end()) {
+        throw Failure(FailureKind::Invalid, {{"(request)", field, "repeats '" + *repeated + "'"}});
+      }
+      return values;
+    }
+  } // namespace
+
+  Descriptor DescriptorFromRequest(const AuthorRequest &request, const Catalog &catalog) {
+    Descriptor descriptor;
+    descriptor.catalogVersion = catalog.catalogVersion;
+    descriptor.id = request.id;
+    descriptor.profile = request.profile;
+    descriptor.file = DescriptorPath(descriptor.id);
+    descriptor.enable = SortedRequestList(request.enable, "enable");
+    descriptor.disable = SortedRequestList(request.disable, "disable");
+    descriptor.parts = SortedRequestList(request.parts, "parts");
+    descriptor.menu.visible = !request.hidden;
+    descriptor.menu.order = request.order;
+    descriptor.menu.title = request.title.value_or(descriptor.id); // sin título, el botón muestra el ID
+    if (request.controls) {
+      descriptor.menu.controls = *request.controls;
+    } else if (const Profile *profile = catalog.FindProfile(descriptor.profile); profile && profile->available) {
+      descriptor.menu.controls = LoadTemplate(catalog.root, profile->templateId).defaultControls;
+    }
+    return descriptor;
+  }
+
+  std::string FileStatusLabel(FileStatus status) {
+    switch (status) {
+    case FileStatus::New:
+      return "new";
+    case FileStatus::Kept:
+      return "kept";
+    case FileStatus::Published:
+      return "published";
+    case FileStatus::Unchanged:
+      return "unchanged";
+    case FileStatus::Conflict:
+      return "CONFLICT";
+    }
+    return "";
+  }
 } // namespace AeProject

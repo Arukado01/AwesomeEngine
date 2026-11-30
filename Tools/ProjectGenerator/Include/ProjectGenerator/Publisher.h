@@ -8,6 +8,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,23 @@ namespace AeProject {
   // Un nombre de proyecto sirve de target de CMake y de nombre del ejecutable.
   void ValidateProjectName(std::string_view name, std::vector<Problem> &problems);
 
+  // Lo que pide el autor al crear un juego, sin ninguna regla aplicada: la línea de órdenes y el asistente del editor
+  // lo convierten en el mismo descriptor con DescriptorFromRequest, así que los dos publican los mismos bytes.
+  struct AuthorRequest {
+    std::string id; // --id
+    std::string profile; // --profile, por ejemplo "minimal@1"
+    std::vector<std::string> enable; // --enable, en cualquier orden
+    std::vector<std::string> disable; // --disable
+    std::vector<std::string> parts; // --part
+    bool hidden = false; // --hidden: se registra sin botón en el menú
+    std::optional<int> order; // --order
+    std::optional<std::string> title; // --title; sin valor, el botón muestra el ID
+    std::optional<std::string> controls; // --controls; sin valor, la ayuda de la plantilla del perfil
+  };
+
+  // Descriptor que publicaría create. Ordena las listas; una lista con un valor repetido lanza Failure(Invalid).
+  Descriptor DescriptorFromRequest(const AuthorRequest &request, const Catalog &catalog);
+
   // Estado de cada destino antes de publicar.
   enum class FileStatus {
     New, // no existe: se publicará
@@ -44,6 +62,7 @@ namespace AeProject {
     PlannedFile file; // ruta, bytes y papel
     FileStatus status; // qué hará la publicación con él
   };
+  std::string FileStatusLabel(FileStatus status); // la palabra que imprime plan: new, kept, published, unchanged o CONFLICT
 
   // Simulación completa de create: el comando plan la muestra y create la repite bajo el bloqueo.
   struct CreatePlan {
