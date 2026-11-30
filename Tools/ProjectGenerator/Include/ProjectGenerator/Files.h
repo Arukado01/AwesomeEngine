@@ -16,7 +16,7 @@ namespace AeProject::Files {
   bool PublishNew(const std::filesystem::path &from, const std::filesystem::path &to); // renombra sin sobrescribir, false si existe
   void Replace(const std::filesystem::path &from, const std::filesystem::path &to); // sustitución atómica dentro del mismo volumen
   bool ExistsExactCase(const std::filesystem::path &root, std::string_view relative); // existe con esa capitalización exacta
-  void RemoveTree(const std::filesystem::path &path); // borra una carpeta de trabajo de la herramienta, si existe
+  bool RemoveTree(const std::filesystem::path &path); // sin enlaces y con rutas largas, true si ya no está
   bool IsLink(const std::filesystem::path &path); // enlace o montaje, ni se sigue ni se mueve
 
   // Bloqueo exclusivo que reintenta con espera acotada.

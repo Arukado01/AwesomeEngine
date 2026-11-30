@@ -188,6 +188,15 @@ namespace AeEditor {
     // Raíz con el mismo catálogo y base del motor en lectura.
     view_.Configure(projects_->Catalog(), projects_->BuildOptions(),
                     options_.engine.engineDir.empty() ? std::filesystem::path() : options_.engine.engineDir / "Content");
+    // Avisa desde el inicio si faltan cmake, ninja o compilador.
+    missingTools_ = MissingTools();
+    if (!missingTools_.empty()) {
+      std::string tools;
+      for (const std::string &tool : missingTools_) {
+        tools += (tools.empty() ? "" : ", ") + tool;
+      }
+      LOG_WARNING("Not found in PATH: {}; building from the editor needs CMake 3.28+, Ninja and a C++20 compiler (README, Requirements)", tools);
+    }
 
     OpenWindow(session.window);
     if (!window_.isOpen() || !InitInterface()) {
@@ -573,6 +582,15 @@ namespace AeEditor {
   }
 
   void EditorApp::BuildInterface() {
+    // Recoge la salida de la compilación y mira si terminó.
+    const BuildState before = build_.State();
+    build_.Update();
+    if (before == BuildState::Running && build_.State() != BuildState::Running) {
+      LOG_INFO("{}: build step finished with code {}", Utf8(build_.Root()), build_.ExitCode());
+      if (build_.State() == BuildState::Succeeded) {
+        view_.RequestRefresh(); // la configuración y la compilación crean archivos en la raíz
+      }
+    }
     // Relee lo que un panel cambió en el frame anterior.
     (void)view_.RefreshIfRequested();
     // Cada dos segundos se mira si cambió la raíz.
@@ -611,6 +629,9 @@ namespace AeEditor {
     if (!marked) {
       LOG_WARNING("{}", marked.message);
     }
+    if (!currentRoot_ || !SameRoot(currentRoot_->path, root)) {
+      build_.Reset(); // la compilación y el juego eran de la raíz anterior
+    }
     const ManagedRoot *managed = projects_->Find(root);
     currentRoot_ = managed != nullptr ? managed->entry : RootEntry{NormalizeFolder(root), DefaultRootName(root), {}, false};
     char title[512];
@@ -632,6 +653,7 @@ namespace AeEditor {
       return;
     }
     LOG_INFO("Project root closed: {}", Utf8(currentRoot_->path));
+    build_.Reset(); // sin raíz no hay compilación ni juego que atender
     currentRoot_.reset();
     rootLock_.reset();
     view_.Close();
@@ -642,6 +664,39 @@ namespace AeEditor {
     }
     const std::string_view title = Strings::WINDOW_TITLE;
     window_.setTitle(sf::String::fromUtf8(title.begin(), title.end()));
+  }
+
+  bool EditorApp::StartBuild(BuildAction action, const std::string &configuration) {
+    if (!view_.IsOpen()) {
+      return false;
+    }
+    BuildSettings settings;
+    settings.engine = options_.engine.engineDir;
+    settings.configuration = configuration;
+    if (options_.adjustBuild) {
+      options_.adjustBuild(settings); // en pruebas, simulador de CMake u otro PATH
+    }
+    const bool playing = build_.GameRunning();
+    const bool started = build_.Start(view_.Root(), action, settings);
+    if (started) {
+      LOG_INFO("{}: build step started ({})", Utf8(view_.Root()), static_cast<int>(action));
+      if (playing && !build_.GameRunning()) {
+        LOG_INFO("{}: the game was closed so that its executable can be rebuilt", Utf8(view_.Root()));
+      }
+    } else {
+      LOG_WARNING("{}: build step not started ({}): {}", Utf8(view_.Root()), static_cast<int>(build_.Refusal()), build_.Detail());
+    }
+    ShowPanel("build");
+    return started;
+  }
+
+  void EditorApp::ShowPanel(const std::string &id) {
+    for (PanelState &state : panels_) {
+      if (state.panel->Info().id == id) {
+        state.open = true;
+        state.front = true;
+      }
+    }
   }
 
   DeleteContext EditorApp::BuildDeleteContext() const {
@@ -745,6 +800,10 @@ namespace AeEditor {
     }
     if (result.open) {
       OpenRoot(*result.open);
+    } else if (result.build || result.play) {
+      // Desde el gestor abre la raíz y su panel Compilación.
+      OpenRoot(result.build ? *result.build : *result.play);
+      (void)StartBuild(result.build ? BuildAction::Build : BuildAction::Play, buildConfiguration_);
     } else if (result.openEmpty) {
       CloseRoot(); // «sin proyecto» vacía el editor aunque hubiera raíz
       ShowEditor();
@@ -877,9 +936,16 @@ namespace AeEditor {
     }
 
     if (BeginMenu(Strings::MENU_BUILD, "menu.build")) {
-      soon(Strings::BUILD_BUILD);
+      // Compilan y juegan la raíz abierta.
+      if (ImGui::MenuItem(Strings::BUILD_BUILD, nullptr, false, view_.IsOpen() && !build_.Busy())) {
+        (void)StartBuild(BuildAction::Build, buildConfiguration_);
+      }
+      probe_.MarkLastItem("menu.build.build");
       soon(Strings::BUILD_REOPEN);
-      soon(Strings::BUILD_PLAY_SEPARATE);
+      if (ImGui::MenuItem(Strings::BUILD_PLAY_SEPARATE, nullptr, false, view_.IsOpen() && build_.CanPlay())) {
+        (void)StartBuild(BuildAction::Play, buildConfiguration_);
+      }
+      probe_.MarkLastItem("menu.build.play");
       ImGui::EndMenu();
     }
 

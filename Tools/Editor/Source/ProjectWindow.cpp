@@ -52,6 +52,8 @@ namespace AeEditor {
         return Printf(Strings::GUARD_LINK_INSIDE, detail.c_str());
       case Guard::Open:
         return Strings::GUARD_OPEN;
+      case Guard::Building:
+        return Strings::GUARD_BUILDING;
       case Guard::NoRecycleBin:
         return Strings::GUARD_NO_BIN;
       }
@@ -401,6 +403,19 @@ namespace AeEditor {
     }
     ImGui::EndDisabled();
     probe.MarkLastItem("projects.open");
+    ImGui::SameLine();
+    // Compilar y jugar sin terminal, con salida en Compilación.
+    ImGui::BeginDisabled(!CanOpen(root.report.state));
+    if (ImGui::Button(Strings::PROJECTS_BUILD)) {
+      result.build = root.entry.path;
+    }
+    probe.MarkLastItem("projects.build");
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::PROJECTS_PLAY)) {
+      result.play = root.entry.path;
+    }
+    probe.MarkLastItem("projects.play");
+    ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(root.report.state == RootState::Missing);
     if (ImGui::Button(Strings::PROJECTS_SHOW_FOLDER)) {

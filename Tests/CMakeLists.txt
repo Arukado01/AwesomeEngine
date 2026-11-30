@@ -656,6 +656,25 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Proceso hijo que simula CMake, CTest y el juego.
+    if(WIN32)
+        add_executable(ae_test_child Editor/ChildHelper.cpp)
+        target_compile_features(ae_test_child PRIVATE cxx_std_20)
+        if(NOT MSVC)
+            target_compile_options(ae_test_child PRIVATE -Wall -Wextra)
+        endif()
+
+        # Ejecutor de compilación con el simulador.
+        ae_editor_test(process_runner ProcessRunnerTests.cpp
+            LIBS awesome_engine_editor
+            LABELS headless
+        )
+        target_compile_definitions(ae_editor_process_runner_tests PRIVATE AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>")
+        add_dependencies(ae_editor_process_runner_tests ae_test_child)
+    endif()
+
+    ##################################################################################################
+
     # Marco de ventanas con mensajes, sin foco ni ratón.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
@@ -740,6 +759,24 @@ if(AE_BUILD_EDITOR)
             AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
         )
         set_tests_properties(editor.root_actions PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Compilar y ejecutar con el simulador de CMake.
+        ae_editor_test(build BuildTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_build_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
+        )
+        add_dependencies(ae_editor_build_tests ae_test_child)
+        set_tests_properties(editor.build PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

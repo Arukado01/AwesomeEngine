@@ -152,6 +152,7 @@ namespace EditorTest {
     bool showProjects = false; // arranca solo con el gestor de proyectos
     std::function<bool(const fs::path &file, int line)> openFile; // anota lo que abriría el editor de código
     std::function<std::optional<fs::path>(const std::string &title)> pickFile; // selector falso donde elige la prueba
+    std::function<void(AeEditor::BuildSettings &)> adjustBuild; // retoca cada compilación
     std::function<void(AeEditor::EditorApp &)> panels; // paneles de la prueba, o los del editor
   };
 
@@ -250,6 +251,7 @@ namespace EditorTest {
       editor.showProjects = options_.showProjects;
       editor.openFile = options_.openFile;
       editor.pickFile = options_.pickFile;
+      editor.adjustBuild = options_.adjustBuild;
       editor.focus = options_.focus;
       editor.fixedDelta = FRAME_SECONDS;
       editor.probeWidgets = true;

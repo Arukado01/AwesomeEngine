@@ -1,5 +1,6 @@
 #include "Editor/RootActions.h"
 
+#include "Editor/BuildRunner.h"
 #include "Editor/ProjectManager.h"
 #include "Editor/ProjectStore.h"
 #include "Platform.h"
@@ -91,26 +92,8 @@ namespace AeEditor {
       }
     }
 
-    // Borra una carpeta quitando enlaces sin tocar su destino.
-    void RemoveTreeNoFollow(const fs::path &path) {
-      std::error_code ec;
-      if (Platform::IsLink(path)) {
-        fs::remove(path, ec);
-        return;
-      }
-      if (fs::is_directory(path, ec)) {
-        std::vector<fs::path> children;
-        for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
-          children.push_back(it->path());
-        }
-        for (const fs::path &child : children) {
-          RemoveTreeNoFollow(child);
-        }
-      } else {
-        fs::permissions(path, fs::perms::owner_write, fs::perm_options::add, ec); // un archivo de solo lectura también se borra
-      }
-      fs::remove(path, ec);
-    }
+    // Borra sin seguir enlaces y con rutas largas.
+    void RemoveTreeNoFollow(const fs::path &path) { (void)AeProject::Files::RemoveTree(path); }
 
     // Devuelve a Build lo apartado sin pisar nada.
     void PutBack(const fs::path &keep, const fs::path &build) {
@@ -176,6 +159,11 @@ namespace AeEditor {
       result.outcome = CleanOutcome::NothingToClean;
       return result;
     }
+    if (BuildInProgress(root)) {
+      result.outcome = CleanOutcome::InUse; // una compilación la usa, no se toca nada
+      result.detail = "a build is running in Build";
+      return result;
+    }
     if (Platform::IsLink(build)) {
       result.detail = "Build is a link or a mount point; it was not followed";
       return result;
@@ -198,6 +186,7 @@ namespace AeEditor {
       }
     }
     // Aparta Build de una vez, si está abierta no se borra.
+    fs::create_directories(holding, ec); // sin archivos del jugador, el paso 1 no la creó
     fs::rename(build, holding / "old", ec);
     if (ec) {
       result.outcome = CleanOutcome::InUse;
@@ -277,9 +266,12 @@ namespace AeEditor {
         add(Guard::LinkInside, *link);
       }
     }
-    // Ningún editor la tiene abierta.
+    // Ningún editor la abre y nadie la compila.
     if (context.isOpen && context.isOpen(folder)) {
       add(Guard::Open);
+    }
+    if (BuildInProgress(folder)) {
+      add(Guard::Building);
     }
     // Hay papelera, sin ella no se elimina.
     if (!context.hasRecycleBin || !context.hasRecycleBin(folder)) {

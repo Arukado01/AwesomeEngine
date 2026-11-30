@@ -40,6 +40,7 @@ namespace AeEditor {
     Link, // es un enlace o un punto de montaje
     LinkInside, // contiene un enlace que el editor no sigue
     Open, // la tiene abierta un editor
+    Building, // hay una compilación en curso sobre ella
     NoRecycleBin, // su unidad no tiene papelera
   };
   struct GuardProblem {

@@ -39,7 +39,15 @@ El **editor** está en desarrollo. Hoy ofrece su marco de ventanas, con paneles 
 - Su compilación se limpia conservando los guardados, los slots y las capturas.
 - Una raíz se envía entera a la papelera de Windows tras escribir su nombre, y solo si pasa las guardas de seguridad.
 
-Desde Detalles, un juego se retira de su raíz y vuelve desde el Explorador. Lo mismo se puede hacer por línea de órdenes, con `ae-project remove` y `ae-project restore`. La vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
+Desde Detalles, un juego se retira de su raíz y vuelve desde el Explorador. Lo mismo se puede hacer por línea de órdenes, con `ae-project remove` y `ae-project restore`.
+
+Sin terminal, desde el gestor o desde el panel **Compilación**, una raíz se configura, se compila, pasa sus pruebas y se juega en ventana aparte. El editor lanza los mismos comandos de CMake y CTest que esta guía:
+- La salida se ve mientras compila.
+- Los errores aparecen con su archivo y su línea, y se abren con un clic.
+- «Cancelar» no deja procesos a medias.
+- Si falta CMake, Ninja o el compilador en `PATH`, el editor lo dice al arrancar.
+
+La vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
 
 ## Capturas de pantalla
 

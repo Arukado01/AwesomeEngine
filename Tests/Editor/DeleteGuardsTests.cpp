@@ -10,6 +10,7 @@
 #include "TestSupport.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -230,6 +231,32 @@ int main() {
     EXPECT_TRUE(Read(build / "Content" / "Save.json") == save && fs::exists(build / "Content" / "Slots" / "partida-1.json"));
     EXPECT_FALSE(fs::exists(build / "CMakeCache.txt") || fs::exists(holding));
     EXPECT_TRUE(AeEditor::CleanBuild(projects / "Anidada").outcome == AeEditor::CleanOutcome::NothingToClean);
+
+    // Una ruta que pasa de 260 al apartarse se borra igual.
+    const fs::path deep = build / "_deps" / "harfbuzz-src" / "test" / "subset" / "data" / "expected";
+    const std::size_t folderLength = deep.wstring().size() + 1;
+    EXPECT_TRUE(folderLength < 200);
+    const fs::path longFile = deep / std::string(250 - folderLength, 'x');
+    Write(longFile, "datos de una prueba de harfbuzz\n");
+    EXPECT_TRUE(longFile.wstring().size() == 250 && Read(longFile) == "datos de una prueba de harfbuzz\n");
+    const AeEditor::CleanResult deepClean = AeEditor::CleanBuild(good);
+    if (deepClean.outcome != AeEditor::CleanOutcome::Cleaned) {
+      std::printf("limpiar con una ruta larga: %d (%s)\n", static_cast<int>(deepClean.outcome), deepClean.detail.c_str());
+    }
+    EXPECT_TRUE(deepClean.outcome == AeEditor::CleanOutcome::Cleaned && deepClean.kept.size() == 3);
+    EXPECT_FALSE(fs::exists(build / "_deps") || fs::exists(holding) || fs::exists(good / "Games" / "Projects" / ".ae-staging"));
+    EXPECT_TRUE(Read(build / "Content" / "Save.json") == save);
+
+    // Sin datos del jugador también se limpia.
+    fs::remove_all(build / "Content");
+    Write(build / "CMakeCache.txt", "CMAKE_PROJECT_NAME:STATIC=Bueno\n");
+    EXPECT_TRUE(AeEditor::PlayerFiles(good).empty());
+    const AeEditor::CleanResult bare = AeEditor::CleanBuild(good);
+    if (bare.outcome != AeEditor::CleanOutcome::Cleaned) {
+      std::printf("limpiar sin archivos del jugador: %d (%s)\n", static_cast<int>(bare.outcome), bare.detail.c_str());
+    }
+    EXPECT_TRUE(bare.outcome == AeEditor::CleanOutcome::Cleaned && bare.kept.empty());
+    EXPECT_FALSE(fs::exists(build) || fs::exists(good / "Games" / "Projects" / ".ae-staging"));
   }
 
   // Quitar de la lista solo toca projects.json.
