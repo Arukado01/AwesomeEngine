@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 1,
+  "id": "Probe",
+  "profile": "minimal@1",
+  "enable": [],
+  "disable": [],
+  "menu": {
+    "visible": true,
+    "title": "Probe",
+    "controls": "Move: Arrows / WASD / Left Stick\nColor: Space / South\nPause: Esc / Start"
+  }
+}

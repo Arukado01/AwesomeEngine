@@ -2,6 +2,7 @@
 
 #include "Editor/BuildInfo.h"
 #include "Editor/DockLayout.h"
+#include "Editor/RootEditor.h"
 #include "Editor/Strings.h"
 #include "Platform.h"
 #include "ProjectGenerator/Text.h"
@@ -133,7 +134,8 @@ namespace AeEditor {
   } // namespace
 
   EditorApp::EditorApp(EditorOptions options)
-      : options_(std::move(options)), console_(std::make_shared<ConsoleLog>()), preferencesStore_(options_.home), layouts_(options_.home) {
+      : options_(std::move(options)), console_(std::make_shared<ConsoleLog>()), preferencesStore_(options_.home),
+        layouts_(options_.home, options_.root.empty() || options_.home.empty() ? std::filesystem::path() : RootSessionFile(options_.home, options_.root)) {
     if (options_.runDirectory.empty()) {
       // Junto al ejecutable están Content/ y EditorAssets/: el editor arranca igual desde cualquier directorio de trabajo.
       options_.runDirectory = Platform::ExecutableDirectory();
@@ -184,7 +186,7 @@ namespace AeEditor {
       LOG_WARNING("projects.json: {}", note);
     }
     projectWindow_ = std::make_unique<ProjectWindow>();
-    projectsOpen_ = options_.showProjects;
+    projectsOpen_ = options_.showProjects && !IsRootEditor(); // el editor de una raíz arranca con ella, sin el gestor
     // La raíz abierta se mira con el mismo catálogo; la base de Content/ del motor se lista en solo lectura.
     view_.Configure(projects_->Catalog(), projects_->BuildOptions(),
                     options_.engine.engineDir.empty() ? std::filesystem::path() : options_.engine.engineDir / "Content");
@@ -222,6 +224,9 @@ namespace AeEditor {
       return false;
     }
     ApplyScale(preferences_.Value().textScale);
+    if (IsRootEditor()) {
+      OpenRoot(options_.root); // antes de recuperar la sesión: sus paneles de raíz ya existen al aplicarla
+    }
     if (projectsOpen_ && Viewports::Active()) {
       // Al arrancar solo se ve el gestor, en su propia ventana, como el navegador de proyectos de otros motores (R23).
       window_.setVisible(false);
@@ -380,6 +385,9 @@ namespace AeEditor {
     }
     std::error_code ec;
     std::filesystem::create_directories(layouts_.Folder(), ec);
+    if (!ec && IsRootEditor()) {
+      std::filesystem::create_directories(layouts_.SessionFile().parent_path(), ec); // sessions/: la de cada raíz va aparte
+    }
     if (ec) {
       LOG_ERROR("{}: cannot create the editor folder ({}); preferences and layouts are not saved in this session", Utf8(options_.home), ec.message());
       return;
@@ -911,14 +919,17 @@ namespace AeEditor {
     const auto soon = [](const char *label) { ImGui::MenuItem(label, Strings::SOON, false, false); };
 
     if (BeginMenu(Strings::MENU_FILE, "menu.file")) {
-      if (ImGui::MenuItem(Strings::FILE_PROJECTS)) {
-        OpenProjects(false);
+      // El editor de una raíz lleva sus escenas compiladas dentro: no cambia de raíz; el gestor sigue en AwesomeEditor.
+      if (!IsRootEditor()) {
+        if (ImGui::MenuItem(Strings::FILE_PROJECTS)) {
+          OpenProjects(false);
+        }
+        probe_.MarkLastItem("menu.file.projects");
+        if (ImGui::MenuItem(Strings::FILE_NEW_PROJECT, nullptr, false, projects_ && projects_->Ready())) {
+          OpenProjects(true);
+        }
+        probe_.MarkLastItem("menu.file.new_project");
       }
-      probe_.MarkLastItem("menu.file.projects");
-      if (ImGui::MenuItem(Strings::FILE_NEW_PROJECT, nullptr, false, projects_ && projects_->Ready())) {
-        OpenProjects(true);
-      }
-      probe_.MarkLastItem("menu.file.new_project");
       if (ImGui::MenuItem(Strings::FILE_OPEN_GAME, nullptr, false, view_.IsOpen() && !view_.Games().empty())) {
         openGame_ = true;
       }

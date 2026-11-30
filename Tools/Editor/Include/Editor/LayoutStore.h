@@ -54,7 +54,8 @@ namespace AeEditor {
     Document session_;
 
   public:
-    explicit LayoutStore(std::filesystem::path home);
+    // sessionFile vacío: session.json de la carpeta del editor; el editor de una raíz da el suyo (RootSessionFile).
+    explicit LayoutStore(std::filesystem::path home, std::filesystem::path sessionFile = {});
 
     std::vector<LayoutEntry> List() const; // ordenadas por nombre; las ilegibles al final, con su diagnóstico
     bool Exists(std::string_view name) const;

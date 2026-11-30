@@ -75,6 +75,9 @@ namespace AeEditor {
   std::string DeleteRoot(const std::filesystem::path &root, const std::string &name, const std::string &typed, const DeleteContext &context);
   std::optional<GitState> ReadGitState(const std::filesystem::path &root); // con git --no-optional-locks; vacío si no es un repositorio
 
+  // Nombre de los archivos de una raíz en la carpeta del editor (locks/, sessions/): parte de la huella de su ruta normalizada.
+  std::string RootFileStem(const std::filesystem::path &root);
+
   // Qué raíces tiene abiertas algún editor: cada uno toma un bloqueo por raíz en locks/ de su carpeta, que el sistema
   // suelta si el proceso muere. Sin carpeta del editor no hay bloqueos y solo cuenta la raíz de este proceso.
   class RootLock {

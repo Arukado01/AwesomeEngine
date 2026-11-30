@@ -40,6 +40,7 @@ namespace AeEditor {
     bool verticalSync = true; // la ventana principal espera a la pantalla
     bool viewports = true; // los paneles pueden salir de la ventana principal, si el build lo admite (AE_EDITOR_MULTIVIEWPORT)
     bool showProjects = false; // al arrancar se ve solo el gestor de proyectos, como en AwesomeEditor (Docs 12 §8)
+    std::filesystem::path root; // editor de una raíz (<proyecto>_editor): la abre al arrancar y guarda su sesión aparte
     EngineInfo engine = EngineInfo::FromBuild(); // motor y catálogo contra los que trabaja el gestor
 
     // Para las pruebas de integración, que no pueden depender del foco ni del ratón de quien usa el equipo (H-12):
@@ -174,6 +175,7 @@ namespace AeEditor {
     void OpenProjects(bool newProject = false); // muestra el gestor, en Recientes o en Nuevo proyecto
     bool ProjectsOpen() const { return projectsOpen_; }
     bool MainVisible() const { return !mainHidden_; }
+    bool IsRootEditor() const { return !options_.root.empty(); } // <proyecto>_editor: su raíz es fija y el gestor vive en AwesomeEditor
     void OpenRoot(const std::filesystem::path &root); // la raíz pasa a ser la del editor; se anota su apertura
     void CloseRoot(); // el editor se queda sin raíz: sus paneles se cierran y el título vuelve a ser el del editor
     const std::optional<RootEntry> &CurrentRoot() const { return currentRoot_; }

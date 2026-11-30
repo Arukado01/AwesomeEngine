@@ -1,0 +1,27 @@
+#pragma once
+
+#include "Types/ProbeTypes.h"
+
+// Escena de Probe creada con la plantilla scene-basic@1; a partir de aquí el código es del autor.
+namespace Probe {
+  class Game : public Scene {
+  private:
+    sf::RectangleShape board; // muestra estática dibujada con ctx.renderer
+    Marker marker; // estado de partida: se reinicia en cada Start
+    sf::Text hint{GetDefaultFont()}; // recordatorio de controles
+
+  public:
+    Game(EngineContext &context);
+
+    // --- Ciclo de vida de la escena (heredado de Scene) ---
+    void Start() override;
+    void Update() override;
+    void Render() const override;
+
+  private:
+    void InitBoard(); // prepara el tablero y el tamaño del marcador
+    void InitHint(); // prepara el texto de ayuda
+    void BindInputs(); // enlaza las acciones a teclado y mando
+    void UpdateMarker(); // mueve el marcador y alterna su color
+  };
+} // namespace Probe

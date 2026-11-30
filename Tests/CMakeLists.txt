@@ -564,6 +564,9 @@ set_tests_properties(tools.project_cli PROPERTIES
 if(AE_BUILD_EDITOR)
     set(AE_EDITOR_DIR ${PROJECT_SOURCE_DIR}/Tools/Editor)
 
+    # Raíz de prueba con un juego mínimo (4C.7): da ae_game_root, sus escenas y ae_game_root_editor, el editor de esa raíz.
+    add_subdirectory(Editor/GameRoot)
+
     # ae_editor_test(<tema> <Archivo>Tests.cpp [SOURCES <cpp del editor>...] [LIBS <bibliotecas>...] [LABELS <etiquetas>...])
     function(ae_editor_test topic file)
         cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "SOURCES;LIBS;LABELS")
@@ -876,6 +879,26 @@ if(AE_BUILD_EDITOR)
         )
         add_dependencies(ae_editor_samples_ui_tests ae_test_child)
         set_tests_properties(editor.samples_ui PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Editor de una raíz (ED-08): el archivo que ae_add_project deja junto a <proyecto>_editor, su sesión aparte y el
+        # arranque con la raíz abierta y sin el gestor, sobre la raíz de prueba Editor/GameRoot y su ae_game_root_editor.
+        ae_editor_test(root_editor RootEditorTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_root_editor_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/GameRoot"
+            AE_TEST_GAME_ROOT_EDITOR="$<TARGET_FILE:ae_game_root_editor>"
+        )
+        add_dependencies(ae_editor_root_editor_tests ae_game_root_editor)
+        set_tests_properties(editor.root_editor PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )
