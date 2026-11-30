@@ -613,6 +613,30 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Árbol del Explorador sin ventana.
+    ae_editor_test(file_tree FileTreeTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless
+    )
+    target_compile_definitions(ae_editor_file_tree_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
+    )
+
+    ##################################################################################################
+
+    # Contenido y Detalles sin ventana.
+    ae_editor_test(asset_index AssetIndexTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless persistence
+    )
+    target_compile_definitions(ae_editor_asset_index_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
+    )
+
+    ##################################################################################################
+
     # Marco de ventanas con mensajes, sin foco ni ratón.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
@@ -664,6 +688,23 @@ if(AE_BUILD_EDITOR)
             AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
         )
         set_tests_properties(editor.projects PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Explorador, Contenido y Detalles con ventana.
+        ae_editor_test(explorer ExplorerTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_explorer_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
+        )
+        set_tests_properties(editor.explorer PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

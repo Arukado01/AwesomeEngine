@@ -154,6 +154,33 @@ int main() {
     EXPECT_TRUE(written.at("samples").at("asked") == true);
   }
 
+  // La orden del editor de código se guarda tal cual.
+  {
+    const TestSupport::TempWorkspace workspace("ae_editor_preferences");
+    const fs::path home = workspace.Root() / "home";
+    AeEditor::PreferencesModel model;
+    model.Reset({});
+    model.SetCodeEditor("code -g \"{file}:{line}\"");
+    EXPECT_TRUE(model.TakeChanged() && !model.TakeChanged());
+    model.SetCodeEditor("code -g \"{file}:{line}\"");
+    EXPECT_FALSE(model.TakeChanged()); // la misma orden no es un cambio
+    AeEditor::PreferencesStore store(home);
+    EXPECT_TRUE(static_cast<bool>(store.Save(model.Value())));
+    EXPECT_TRUE(nlohmann::json::parse(ReadBytes(home / "preferences.json")).at("codeEditor") == "code -g \"{file}:{line}\"");
+    AeEditor::PreferencesStore reopened(home);
+    AeEditor::Preferences read;
+    std::vector<std::string> problems;
+    EXPECT_TRUE(static_cast<bool>(reopened.Load(read, problems)) && problems.empty() && read.codeEditor == "code -g \"{file}:{line}\"");
+    read.codeEditor.clear();
+    EXPECT_TRUE(static_cast<bool>(reopened.Save(read)));
+    EXPECT_FALSE(nlohmann::json::parse(ReadBytes(home / "preferences.json")).contains("codeEditor"));
+    WriteBytes(home / "preferences.json", R"({"schemaVersion": 1, "codeEditor": 7})");
+    AeEditor::PreferencesStore wrong(home);
+    problems.clear();
+    EXPECT_TRUE(static_cast<bool>(wrong.Load(read, problems)) && read.codeEditor.empty());
+    EXPECT_TRUE(problems.size() == 1 && problems.front().find("codeEditor") != std::string::npos);
+  }
+
   // Un campo malo usa su valor por defecto y se avisa.
   {
     const TestSupport::TempWorkspace workspace("ae_editor_preferences");

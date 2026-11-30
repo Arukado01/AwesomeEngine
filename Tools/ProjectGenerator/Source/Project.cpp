@@ -83,7 +83,7 @@ namespace AeProject {
   }
 
   ProjectSet LoadProjects(const Catalog &catalog, const std::filesystem::path &root, const Options &options,
-                          ResolveMode mode, std::vector<Problem> &problems) {
+                          ResolveMode mode, std::vector<Problem> &problems, const std::map<std::string, std::string> &replaced) {
     ProjectSet set;
     Sha256 fingerprint;
     fingerprint.Update(catalog.fingerprint);
@@ -95,7 +95,8 @@ namespace AeProject {
     std::map<int, std::string> positions; // menu.order -> descriptor visible que ya ocupa esa posición
     for (const auto &path : DescriptorFiles(root)) {
       const std::string file = "Games/Projects/" + Text::PathToUtf8(path.filename());
-      const std::string bytes = Files::Read(path).value_or("");
+      const auto pending = replaced.find(file);
+      const std::string bytes = pending != replaced.end() ? pending->second : Files::Read(path).value_or("");
       fingerprint.Update(SEPARATOR);
       fingerprint.Update(file);
       fingerprint.Update(SEPARATOR);

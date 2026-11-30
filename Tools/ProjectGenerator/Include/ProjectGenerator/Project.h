@@ -5,6 +5,7 @@
 #include "ProjectGenerator/Resolver.h"
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,7 @@ namespace AeProject {
   std::filesystem::path ProjectsFolder(const std::filesystem::path &root); // <raíz>/Games/Projects
   std::vector<std::filesystem::path> DescriptorFiles(const std::filesystem::path &root); // *.json publicados, ordenados
 
-  // Lo mismo que validate --all, con resolución estricta.
+  // Valida lo de validate --all, con descriptores sustituibles.
   ProjectSet LoadProjects(const Catalog &catalog, const std::filesystem::path &root, const Options &options,
-                          ResolveMode mode, std::vector<Problem> &problems);
+                          ResolveMode mode, std::vector<Problem> &problems, const std::map<std::string, std::string> &replaced = {});
 } // namespace AeProject

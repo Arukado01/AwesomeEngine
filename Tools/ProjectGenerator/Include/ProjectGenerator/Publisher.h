@@ -107,4 +107,17 @@ namespace AeProject {
   PublishReport AddPart(const Catalog &catalog, const std::filesystem::path &root, std::string_view id,
                         std::string_view part, const StepHook &hook = {},
                         std::chrono::milliseconds wait = DEFAULT_LOCK_WAIT);
+
+  // Edición preparada fuera del bloqueo y publicada si nadie cambió.
+  struct PreparedEdit {
+    std::filesystem::path root; // raíz del proyecto
+    std::string id; // proyecto cuyo descriptor cambia
+    std::string baseSha256; // huella de todos los bytes del descriptor al prepararla
+    std::string descriptorBytes; // descriptor resultante, ya validado
+    bool changed = false; // false si no hay nada que escribir
+  };
+  using DescriptorEditor = std::function<std::string(std::string_view bytes)>; // recibe el descriptor y devuelve el nuevo
+  PreparedEdit PrepareDescriptorEdit(const Catalog &catalog, const std::filesystem::path &root, std::string_view id,
+                                     const DescriptorEditor &edit); // lanza Failure(Invalid) si el resultado no es válido
+  PublishReport CommitDescriptorEdit(const PreparedEdit &prepared, std::chrono::milliseconds wait = DEFAULT_LOCK_WAIT); // Conflict si cambió
 } // namespace AeProject

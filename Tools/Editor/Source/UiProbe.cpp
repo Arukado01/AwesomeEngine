@@ -10,7 +10,8 @@ namespace AeEditor {
   }
 
   void UiProbe::MarkLastItem(std::string_view id) {
-    if (enabled_) {
+    // Solo lo visible, una fila oculta caería en otro control.
+    if (enabled_ && ImGui::IsItemVisible()) {
       Mark(id, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
     }
   }

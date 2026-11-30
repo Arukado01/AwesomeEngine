@@ -7,6 +7,7 @@
 #include "Editor/LayoutStore.h"
 #include "Editor/Preferences.h"
 #include "Editor/ProjectManager.h"
+#include "Editor/ProjectView.h"
 #include "Editor/UiProbe.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -45,6 +46,8 @@ namespace AeEditor {
     bool realMouse = true; // false toma el ratón de los eventos, no del sistema
     bool activateWindows = true; // false impide que los paneles pidan el foco
     std::function<bool(std::uintptr_t window, const sf::Event &)> acceptEvent; // si existe, decide qué eventos cuentan
+    std::function<bool(const std::filesystem::path &file, int line)> openFile; // si existe, sustituye al editor de código
+    std::function<std::optional<std::filesystem::path>(const std::string &title)> pickFile; // si existe, sustituye al selector del sistema
   };
 
   // Ventana del editor con menús, paneles y barra de estado.
@@ -55,6 +58,7 @@ namespace AeEditor {
       std::string window; // ventana "Título###id" con identidad estable
       bool open = false;
       bool place = false; // el próximo frame lo lleva a su sitio inicial
+      bool front = false; // el próximo frame pasa al frente de su zona
     };
 
     EditorOptions options_;
@@ -111,6 +115,9 @@ namespace AeEditor {
     bool projectsOpen_ = false;
     bool mainHidden_ = false; // principal oculta mientras solo se ve el gestor
     std::optional<RootEntry> currentRoot_;
+    ProjectView view_; // la raíz abierta vista desde sus archivos
+    double lastScan_ = 0.0; // última vez que se miraron sus archivos
+    bool openGame_ = false; // Archivo → Abrir juego pidió su ventana
 
   public:
     explicit EditorApp(EditorOptions options);
@@ -155,8 +162,13 @@ namespace AeEditor {
     bool ProjectsOpen() const { return projectsOpen_; }
     bool MainVisible() const { return !mainHidden_; }
     void OpenRoot(const std::filesystem::path &root); // abre la raíz en el editor y lo anota
+    void CloseRoot(); // deja el editor sin raíz y cierra sus paneles
     const std::optional<RootEntry> &CurrentRoot() const { return currentRoot_; }
     const EngineInfo &Engine() const { return options_.engine; }
+    ProjectView &View() { return view_; }
+    bool OpenInCodeEditor(const std::filesystem::path &file, int line = 1); // el editor de código de las preferencias
+    std::optional<std::filesystem::path> PickFile(void *owner, const std::string &title); // selector de archivos sobre owner
+    void OpenGameDialog() { openGame_ = true; } // la ventana «Abrir juego», con los juegos de la raíz
 
   private:
     void PrepareHome();
@@ -181,7 +193,9 @@ namespace AeEditor {
     void DrawSaveLayoutDialog();
     void DrawAboutDialog();
     void DrawProjects(); // la ventana del gestor, si está abierta
+    void DrawOpenGameDialog(); // «Abrir juego» elige el juego activo de la raíz
     void ShowEditor(); // muestra la principal y cierra el gestor
+    void OpenRootPanels(); // los paneles de la raíz del espacio de trabajo actual
     bool BeginMenu(const char *label, const char *probeId); // BeginMenu que además marca su título para las pruebas
 
     Layout CaptureLayout() const; // la distribución tal como está ahora
@@ -195,5 +209,5 @@ namespace AeEditor {
     void Shutdown();
   };
 
-  void AddBuiltinPanels(EditorApp &app); // paneles propios, Consola, Preferencias y Catálogo
+  void AddBuiltinPanels(EditorApp &app); // paneles propios como Consola, Explorador o Detalles
 } // namespace AeEditor

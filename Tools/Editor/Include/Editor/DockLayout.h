@@ -47,4 +47,7 @@ namespace AeEditor::DockLayout {
 
   // Aviso centrado en el nodo central mientras esté vacío.
   void DrawCentralHint(ImGuiID dockspace, const char *text);
+  // Elige la pestaña de la ventana, tras su Begin.
+  void SelectTab(const char *window);
+  bool TabSelected(const char *window); // su pestaña está elegida o no comparte zona
 } // namespace AeEditor::DockLayout

@@ -14,6 +14,8 @@ namespace AeEditor {
     std::string home_; // carpeta del editor en texto, vacía si no hay
     float editing_ = 1.f; // valor al arrastrar, la escala se aplica al soltar
     bool dragging_ = false;
+    std::string codeEditor_; // orden del editor de código mientras se escribe
+    bool editingCode_ = false;
 
   public:
     PreferencesPanel(PreferencesModel &model, const std::filesystem::path &home);
