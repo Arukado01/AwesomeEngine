@@ -804,5 +804,25 @@ if(AE_BUILD_EDITOR)
             TIMEOUT 300
             RUN_SERIAL TRUE
         )
+
+        ##################################################################################################
+
+        # Muestras opcionales con ventana (ED-06): la tarjeta de bienvenida, la pestaña Muestras, descargar de un remoto
+        # local, compilar y jugar la muestra con el simulador y quitarla. Con AE_TEST_NETWORK=1, AE_TEST_REAL_BUILD=1 y
+        # AE_TEST_DEPS_DIR, las demos de verdad desde GitHub hasta su menú: en la QA, lanzando el ejecutable directamente.
+        ae_editor_test(samples_ui SamplesUiTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_samples_ui_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
+        )
+        add_dependencies(ae_editor_samples_ui_tests ae_test_child)
+        set_tests_properties(editor.samples_ui PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
     endif()
 endif()

@@ -180,7 +180,34 @@
   X(PROJECTS_FOLDER_LABEL, "Carpeta de proyectos")                                                    \
   X(PROJECTS_FOLDER_FIRST, "Las raíces nuevas se crean aquí. Puedes elegir otra ahora o más tarde.")  \
   X(PROJECTS_FOLDER_KEEP, "Usar esta carpeta")                                                        \
-  X(PROJECTS_SAMPLES_SOON, "Las demos llegan con la entrega 4C.5. El editor preguntará antes de descargar nada.") \
+  /* Muestras opcionales (4C.5, Docs 12 §11) */                                                        \
+  X(SAMPLES_OFFER_TEXT, "Nueve juegos de ejemplo (unos %d MB). No vienen con el motor: se descargan solo si lo pides y se comprueban antes de instalarse.") \
+  X(SAMPLES_DOWNLOAD, "Descargar")                                                                    \
+  X(SAMPLES_LATER, "Ahora no")                                                                        \
+  X(SAMPLES_NEVER, "No volver a preguntar")                                                           \
+  X(SAMPLES_INTRO, "Juegos de ejemplo publicados aparte del motor. Antes de instalarse se comprueban contra la huella fijada en el manifiesto.") \
+  X(SAMPLES_SIZE, "Unos %d MB.")                                                                      \
+  X(SAMPLES_SOURCE_GIT, "Origen: %s, etiqueta %s (commit %.7s).")                                     \
+  X(SAMPLES_SOURCE_ARCHIVE, "Origen: %s (SHA-256 %.12s...).")                                         \
+  X(SAMPLES_SOURCE_PATH, "Origen: la carpeta local %s.")                                              \
+  X(SAMPLES_TARGET, "Se instalará en %s.")                                                            \
+  X(SAMPLES_INSTALLED, "Instalada en %s.")                                                            \
+  X(SAMPLES_RUNNING, "Descargando y comprobando...")                                                  \
+  X(SAMPLES_DONE, "Instalada y añadida a Recientes: ya se puede abrir, compilar y jugar.")            \
+  X(SAMPLES_CANCELLED, "Descarga cancelada: no quedó nada a medias.")                                 \
+  X(SAMPLES_FAILED_DOWNLOAD, "La descarga falló y no se instaló nada: %s")                            \
+  X(SAMPLES_FAILED_VERIFY, "Lo descargado no coincide con la huella del manifiesto: se borró y no se instaló nada (%s).") \
+  X(SAMPLES_FAILED_INVALID, "Lo descargado no es una raíz válida: se borró y no se instaló nada (%s).") \
+  X(SAMPLES_FAILED_OCCUPIED, "La carpeta de destino ya existe y no se toca: %s. Quítala o elige otra carpeta de proyectos.") \
+  X(SAMPLES_FAILED_TOOLS, "Falta en PATH: %s. Para descargar las muestras hacen falta CMake y Git (README, Requisitos).") \
+  X(SAMPLES_FAILED_START, "No se pudo empezar la descarga: %s")                                       \
+  X(SAMPLES_FAILED_REGISTER, "No se pudo añadir a la lista, así que se quitó: %s")                    \
+  X(SAMPLES_NO_MANIFEST, "No se pudo leer el manifiesto de muestras: %s")                             \
+  X(SAMPLES_NONE, "El manifiesto no ofrece ninguna muestra.")                                         \
+  X(SAMPLES_OPEN, "Abrir")                                                                            \
+  X(SAMPLES_REMOVE, "Quitar...")                                                                      \
+  X(SAMPLES_CANCEL, "Cancelar la descarga")                                                           \
+  X(PROJECTS_SAMPLE_TAG, "(muestra)")                                                                 \
   /* Asistente «Nuevo proyecto» */                                                                    \
   X(WIZARD_STEP, "Paso %d de %d: %s")                                                                 \
   X(WIZARD_STEP_LOCATION, "Ubicación y nombre")                                                       \

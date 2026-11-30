@@ -2,6 +2,7 @@
 
 #include "Editor/BuildRunner.h"
 #include "Editor/ConsoleLog.h"
+#include "Editor/Samples.h"
 #include "Editor/CursorImage.h"
 #include "Editor/EditorInput.h"
 #include "Editor/EditorPanel.h"
@@ -51,6 +52,8 @@ namespace AeEditor {
     std::function<bool(const std::filesystem::path &file, int line)> openFile; // si existe, sustituye al editor de código
     std::function<std::optional<std::filesystem::path>(const std::string &title)> pickFile; // si existe, sustituye al selector del sistema
     std::function<void(BuildSettings &)> adjustBuild; // si existe, retoca cada compilación (simulador, PATH, dependencias sin red)
+    std::filesystem::path samplesManifest; // si no está vacío, sustituye al manifiesto de muestras del motor (pruebas)
+    std::function<void(SampleSettings &)> adjustSamples; // si existe, retoca cada descarga de muestras (simulador, PATH)
   };
 
   // Ventana del editor: barra de menús, área de acoplamiento con sus paneles, distribuciones y barra de estado.
@@ -123,6 +126,9 @@ namespace AeEditor {
     BuildRunner build_; // compilar, probar y jugar sin terminal (4C.4)
     std::string buildConfiguration_ = "Debug"; // la elegida en el panel Compilación; el menú y el gestor usan la misma
     std::vector<std::string> missingTools_; // lo que faltaba en PATH al arrancar
+    std::optional<SamplesManifest> samplesManifest_; // el manifiesto fijado de las muestras (4C.5); vacío si no se pudo leer
+    std::string samplesError_; // por qué no se pudo leer
+    SampleInstaller samples_; // la descarga de una muestra: nada se lanza hasta que el usuario la pide
     double lastScan_ = 0.0; // tiempo de Dear ImGui de la última vez que se miró si cambiaron sus archivos
     bool openGame_ = false; // Archivo → Abrir juego pidió su ventana
 
@@ -183,6 +189,10 @@ namespace AeEditor {
     // Configurar, compilar, probar o jugar la raíz abierta; false si no empezó (Build().Refusal() dice por qué).
     bool StartBuild(BuildAction action, const std::string &configuration);
     void ShowPanel(const std::string &id); // lo abre y lo pone al frente de su zona
+    SampleInstaller &Samples() { return samples_; }
+    const std::optional<SamplesManifest> &SamplesManifestRead() const { return samplesManifest_; }
+    std::filesystem::path SamplesProjectsFolder() const; // donde se instalan: la de las preferencias o la propuesta
+    bool StartSample(const std::string &id); // descarga, comprueba e instala una muestra del manifiesto; false si no empezó
 
   private:
     void PrepareHome();
