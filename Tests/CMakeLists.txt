@@ -442,6 +442,15 @@ set_tests_properties(engine.boundary.detects_failure PROPERTIES
     LABELS "engine;headless;boundary;negative"
 )
 
+# Una fuente del motor que incluye el editor o Dear ImGui debe fallar, y por ese motivo: se exige su mensaje.
+add_test(NAME engine.boundary.detects_editor_header
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryEditor -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
+)
+set_tests_properties(engine.boundary.detects_editor_header PROPERTIES
+    PASS_REGULAR_EXPRESSION "engine sources include editor headers:.*Leak\\.h.*Leak\\.cpp"
+    LABELS "engine;headless;boundary;negative"
+)
+
 ##################################################################################################
 
 # Generador de proyectos: solo enlaza ae_project_core (nlohmann_json), igual que la CLI; nunca el motor.
