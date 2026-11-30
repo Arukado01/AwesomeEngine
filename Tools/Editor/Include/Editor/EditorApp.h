@@ -8,6 +8,7 @@
 #include "Editor/Preferences.h"
 #include "Editor/ProjectManager.h"
 #include "Editor/ProjectView.h"
+#include "Editor/RootActions.h"
 #include "Editor/UiProbe.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -116,6 +117,7 @@ namespace AeEditor {
     bool mainHidden_ = false; // la ventana principal está oculta mientras solo se ve el gestor
     std::optional<RootEntry> currentRoot_;
     ProjectView view_; // la raíz abierta vista desde sus archivos (4C.2B)
+    std::optional<RootLock> rootLock_; // otro editor sabe que esta raíz está abierta y no deja eliminarla (4C.3)
     double lastScan_ = 0.0; // tiempo de Dear ImGui de la última vez que se miró si cambiaron sus archivos
     bool openGame_ = false; // Archivo → Abrir juego pidió su ventana
 
@@ -196,6 +198,7 @@ namespace AeEditor {
     void DrawOpenGameDialog(); // «Abrir juego»: elige el juego activo de la raíz
     void ShowEditor(); // muestra la ventana principal si estaba oculta y cierra el gestor
     void OpenRootPanels(); // los paneles de la raíz del espacio de trabajo actual
+    DeleteContext BuildDeleteContext() const; // lo que las guardas de «Eliminar del disco» necesitan saber
     bool BeginMenu(const char *label, const char *probeId); // BeginMenu que además marca su título para las pruebas
 
     Layout CaptureLayout() const; // la distribución tal como está ahora

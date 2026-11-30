@@ -4,6 +4,7 @@
 #include "ProjectGenerator/Catalog.h"
 #include "ProjectGenerator/Descriptor.h"
 #include "ProjectGenerator/Resolver.h"
+#include "ProjectGenerator/Trash.h"
 
 #include <SFML/System/Vector2.hpp>
 
@@ -123,6 +124,7 @@ namespace AeEditor {
     std::string problem_; // por qué no se pudieron leer los descriptores
     RootTree tree_;
     std::vector<AssetEntry> assets_;
+    std::vector<AeProject::TrashEntry> trash_; // juegos retirados en Games/Projects/.ae-trash (4C.3)
     std::string fingerprint_; // rutas, tamaños y fechas: si cambia, hay que volver a mirar
     std::string game_; // juego elegido (selector y ventana «Abrir juego»)
     std::string file_; // archivo elegido, relativo a la raíz
@@ -151,6 +153,7 @@ namespace AeEditor {
     const std::string &Problem() const { return problem_; }
     const RootTree &Tree() const { return tree_; }
     const std::vector<AssetEntry> &Assets() const { return assets_; }
+    const std::vector<AeProject::TrashEntry> &Trash() const { return trash_; } // la retirada más reciente primero
     const AeProject::Catalog *Catalog() const { return catalog_; }
     int Revision() const { return revision_; }
 

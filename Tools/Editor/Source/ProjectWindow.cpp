@@ -24,6 +24,40 @@ namespace AeEditor {
 
     std::string Utf8(const std::filesystem::path &path) { return AeProject::Text::PathToUtf8(path); }
 
+    // La causa de una guarda de «Eliminar del disco», como la lee el usuario.
+    std::string GuardText(const GuardProblem &problem) {
+      const std::string detail = Utf8(problem.detail);
+      switch (problem.guard) {
+      case Guard::NotListed:
+        return Strings::GUARD_NOT_LISTED;
+      case Guard::Missing:
+        return Strings::GUARD_MISSING;
+      case Guard::NotRoot:
+        return Strings::GUARD_NOT_ROOT;
+      case Guard::Engine:
+        return Printf(Strings::GUARD_ENGINE, detail.c_str());
+      case Guard::EditorHome:
+        return Printf(Strings::GUARD_EDITOR_HOME, detail.c_str());
+      case Guard::ProjectsFolder:
+        return Printf(Strings::GUARD_PROJECTS, detail.c_str());
+      case Guard::UserFolder:
+        return Printf(Strings::GUARD_USER, detail.c_str());
+      case Guard::DriveRoot:
+        return Strings::GUARD_DRIVE;
+      case Guard::OtherRoot:
+        return Printf(Strings::GUARD_OTHER_ROOT, detail.c_str());
+      case Guard::Link:
+        return Strings::GUARD_LINK;
+      case Guard::LinkInside:
+        return Printf(Strings::GUARD_LINK_INSIDE, detail.c_str());
+      case Guard::Open:
+        return Strings::GUARD_OPEN;
+      case Guard::NoRecycleBin:
+        return Strings::GUARD_NO_BIN;
+      }
+      return {};
+    }
+
     const char *StateText(RootState state) {
       switch (state) {
       case RootState::Ready:
@@ -118,7 +152,7 @@ namespace AeEditor {
   }
 
   ProjectWindowResult ProjectWindow::Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
-                                          const std::filesystem::path &projectsFolder) {
+                                          const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext) {
     ProjectWindowResult result;
     if (appearing_) {
       // Al abrirse: centrada en el área de trabajo del monitor principal, o en la ventana principal si no hay varias ventanas.
@@ -181,7 +215,7 @@ namespace AeEditor {
       }
       switch (tab_) {
       case ProjectTab::Recent:
-        DrawRecent(manager, probe, scale, result);
+        DrawRecent(manager, probe, scale, deleteContext, result);
         break;
       case ProjectTab::New:
         DrawNew(manager, probe, scale, projectsFolder.empty() ? DefaultProjectsFolder() : projectsFolder, result);
@@ -244,7 +278,7 @@ namespace AeEditor {
     probe.MarkLastItem("projects.folder.keep");
   }
 
-  void ProjectWindow::DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, ProjectWindowResult &result) {
+  void ProjectWindow::DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, const DeleteContext &deleteContext, ProjectWindowResult &result) {
     const ImGuiStyle &style = ImGui::GetStyle();
     ImGui::TextUnformatted(Strings::PROJECTS_ADD_EXISTING);
     const float buttons = ImGui::CalcTextSize(Strings::PROJECTS_BROWSE).x + ImGui::CalcTextSize(Strings::PROJECTS_ADD).x +
@@ -383,6 +417,150 @@ namespace AeEditor {
     }
     ImGui::EndDisabled();
     probe.MarkLastItem("projects.add_game");
+    DrawRootActions(manager, probe, root, deleteContext); // root deja de valer si la lista cambia: no se usa después
+  }
+
+  void ProjectWindow::DrawRootActions(ProjectManager &manager, UiProbe &probe, const ManagedRoot &root, const DeleteContext &deleteContext) {
+    // Las tres formas de «eliminar» del gestor, con nombres distintos porque hacen cosas distintas (Docs 12 §9).
+    const auto choose = [this, &root] {
+      actionRoot_ = root.entry.path;
+      actionName_ = root.entry.name;
+    };
+    if (ImGui::Button(Strings::PROJECTS_REMOVE)) {
+      choose();
+      ImGui::OpenPopup("###AeRemoveRoot");
+    }
+    probe.MarkLastItem("projects.remove");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(root.report.state == RootState::Missing);
+    if (ImGui::Button(Strings::PROJECTS_CLEAN)) {
+      choose();
+      playerFiles_ = PlayerFiles(root.entry.path);
+      ImGui::OpenPopup("###AeCleanRoot");
+    }
+    probe.MarkLastItem("projects.clean");
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::PROJECTS_DELETE)) {
+      choose();
+      deleteCheck_ = CheckDelete(root.entry.path, deleteContext);
+      typedName_.clear();
+      ImGui::OpenPopup("###AeDeleteRoot");
+    }
+    ImGui::EndDisabled();
+    probe.MarkLastItem("projects.delete");
+
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings;
+    const float wrap = ImGui::GetFontSize() * 32.f;
+    const auto place = [] { ImGui::SetNextWindowPos(ImGui::GetWindowViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f)); };
+
+    place();
+    if (ImGui::BeginPopupModal((std::string(Strings::REMOVE_TITLE) + "###AeRemoveRoot").c_str(), nullptr, flags)) {
+      ImGui::PushTextWrapPos(wrap);
+      ImGui::TextUnformatted(Printf(Strings::REMOVE_TEXT, actionName_.c_str()).c_str());
+      ImGui::PopTextWrapPos();
+      if (ImGui::Button(Strings::REMOVE_CONFIRM)) {
+        const DocumentResult removed = manager.RemoveFromList(actionRoot_);
+        Say(removed ? Printf(Strings::REMOVE_DONE, actionName_.c_str()) : removed.message, !removed);
+        selected_ = -1;
+        ImGui::CloseCurrentPopup();
+      }
+      probe.MarkLastItem("remove.confirm");
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::CANCEL)) {
+        ImGui::CloseCurrentPopup();
+      }
+      probe.MarkLastItem("remove.cancel");
+      ImGui::EndPopup();
+    }
+
+    place();
+    if (ImGui::BeginPopupModal((std::string(Strings::CLEAN_TITLE) + "###AeCleanRoot").c_str(), nullptr, flags)) {
+      ImGui::PushTextWrapPos(wrap);
+      ImGui::TextUnformatted(Printf(Strings::CLEAN_TEXT, actionName_.c_str()).c_str());
+      ImGui::TextDisabled("%s", Utf8(actionRoot_ / "Build").c_str());
+      if (playerFiles_.empty()) {
+        ImGui::TextUnformatted(Strings::CLEAN_KEEP_NONE);
+      } else {
+        ImGui::TextUnformatted(Printf(Strings::CLEAN_KEEP, static_cast<int>(playerFiles_.size())).c_str());
+        for (const std::string &file : playerFiles_) {
+          ImGui::BulletText("%s", file.c_str());
+        }
+      }
+      ImGui::PopTextWrapPos();
+      if (ImGui::Button(Strings::CLEAN_CONFIRM)) {
+        const CleanResult cleaned = CleanBuild(actionRoot_);
+        switch (cleaned.outcome) {
+        case CleanOutcome::Cleaned:
+          Say(Printf(Strings::CLEAN_DONE, static_cast<int>(cleaned.kept.size())), false);
+          break;
+        case CleanOutcome::NothingToClean:
+          Say(Strings::CLEAN_NOTHING, false);
+          break;
+        case CleanOutcome::InUse:
+          Say(std::string(Strings::CLEAN_IN_USE) + " (" + cleaned.detail + ")", true);
+          break;
+        case CleanOutcome::Failed:
+          Say(std::string(Strings::CLEAN_FAILED) + " " + cleaned.detail, true);
+          break;
+        }
+        (void)manager.Refresh(); // el estado de la raíz pasa a «Sin compilar»
+        ImGui::CloseCurrentPopup();
+      }
+      probe.MarkLastItem("clean.confirm");
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::CANCEL)) {
+        ImGui::CloseCurrentPopup();
+      }
+      probe.MarkLastItem("clean.cancel");
+      ImGui::EndPopup();
+    }
+
+    place();
+    if (ImGui::BeginPopupModal((std::string(Strings::DELETE_TITLE) + "###AeDeleteRoot").c_str(), nullptr, flags)) {
+      ImGui::PushTextWrapPos(wrap);
+      if (!deleteCheck_.Allowed()) {
+        // Cada guarda que falla, con su causa: no se ofrece eliminar y no se ha tocado nada.
+        Widgets::Error(Printf(Strings::DELETE_REFUSED, actionName_.c_str()));
+        for (const GuardProblem &problem : deleteCheck_.problems) {
+          ImGui::BulletText("%s", GuardText(problem).c_str());
+        }
+        probe.MarkLastItem("delete.problem");
+      } else {
+        ImGui::TextUnformatted(Strings::DELETE_TEXT);
+        ImGui::TextDisabled("%s", Utf8(actionRoot_).c_str());
+        if (deleteCheck_.git && deleteCheck_.git->changes > 0) {
+          Widgets::Warning(Printf(Strings::GIT_CHANGES, deleteCheck_.git->changes));
+        }
+        if (deleteCheck_.git && !deleteCheck_.git->remote) {
+          Widgets::Warning(Strings::GIT_NO_REMOTE);
+        }
+        ImGui::TextUnformatted(Printf(Strings::DELETE_TYPE, actionName_.c_str()).c_str());
+        ImGui::SetNextItemWidth(wrap * 0.6f);
+        Widgets::InputString("##typed", typedName_);
+        probe.MarkLastItem("delete.name");
+        ImGui::BeginDisabled(typedName_ != actionName_);
+        if (ImGui::Button(Strings::DELETE_CONFIRM)) {
+          const std::string error = DeleteRoot(actionRoot_, actionName_, typedName_, deleteContext);
+          if (error.empty()) {
+            (void)manager.RemoveFromList(actionRoot_); // ya no existe: tampoco en la lista
+            Say(Printf(Strings::DELETE_DONE, actionName_.c_str()), false);
+            selected_ = -1;
+          } else {
+            Say(std::string(Strings::DELETE_FAILED) + " " + error, true);
+          }
+          ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        probe.MarkLastItem("delete.confirm");
+        ImGui::SameLine();
+      }
+      ImGui::PopTextWrapPos();
+      if (ImGui::Button(deleteCheck_.Allowed() ? Strings::CANCEL : Strings::CLOSE)) {
+        ImGui::CloseCurrentPopup();
+      }
+      probe.MarkLastItem("delete.cancel");
+      ImGui::EndPopup();
+    }
   }
 
   void ProjectWindow::StartOver(ProjectManager &manager, const std::filesystem::path &existingRoot) {

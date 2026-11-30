@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/ProjectManager.h"
+#include "Editor/RootActions.h"
 #include "Editor/UiProbe.h"
 
 #include <imgui.h>
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 // Ventana del gestor de proyectos (Docs 12 §8): Recientes, Nuevo proyecto y Muestras. Privada del editor.
 // Con varias ventanas es una ventana propia del sistema, con su icono en la barra de tareas; sin ellas, una ventana
@@ -47,7 +49,15 @@ namespace AeEditor {
     bool created_ = false; // el último «Crear» terminó: se ofrece abrir o empezar otro
     std::filesystem::path createdRoot_;
 
-    void DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, ProjectWindowResult &result);
+    // Quitar, limpiar o eliminar la raíz elegida (4C.3): cada una se confirma en su ventana emergente.
+    std::filesystem::path actionRoot_;
+    std::string actionName_;
+    std::vector<std::string> playerFiles_; // lo que «Limpiar» conservará
+    DeleteCheck deleteCheck_; // las guardas, miradas al pulsar «Eliminar del disco»
+    std::string typedName_; // el nombre que escribe el usuario para confirmar
+
+    void DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, const DeleteContext &deleteContext, ProjectWindowResult &result);
+    void DrawRootActions(ProjectManager &manager, UiProbe &probe, const ManagedRoot &root, const DeleteContext &deleteContext);
     void DrawNew(ProjectManager &manager, UiProbe &probe, float scale, const std::filesystem::path &projectsFolder, ProjectWindowResult &result);
     void DrawSamples();
     void DrawFolderChoice(UiProbe &probe, const std::filesystem::path &projectsFolder, bool chosen, ProjectWindowResult &result);
@@ -57,8 +67,9 @@ namespace AeEditor {
 
   public:
     // projectsFolder: la de las preferencias; vacía si el usuario todavía no la eligió (se propone la predeterminada).
+    // deleteContext: lo que EditorApp sabe para decidir si una raíz se puede eliminar del disco.
     ProjectWindowResult Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
-                             const std::filesystem::path &projectsFolder);
+                             const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext);
     void Show(ProjectTab tab); // la próxima vez que se dibuje, en esa pestaña y al frente
     ProjectTab Tab() const { return tab_; }
     const std::string &Message() const { return message_; }
