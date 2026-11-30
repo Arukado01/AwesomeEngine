@@ -142,6 +142,15 @@ namespace AeEditor {
     return result;
   }
 
+  DocumentResult ProjectManager::RemoveFromList(const std::filesystem::path &root) {
+    std::vector<RootEntry> roots;
+    std::vector<std::string> notes;
+    // Solo toca projects.json bajo bloqueo, no la raíz.
+    DocumentResult result = store_.Update([&](std::vector<RootEntry> &list) { return RemoveRoot(list, root); }, roots, notes);
+    (void)Refresh();
+    return result;
+  }
+
   CreateWizard *ProjectManager::StartWizard(const std::filesystem::path &existingRoot) {
     if (!catalog_) {
       return nullptr;

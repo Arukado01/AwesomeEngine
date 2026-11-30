@@ -496,6 +496,7 @@ namespace AeEditor {
     games_.clear();
     tree_ = {};
     assets_.clear();
+    trash_.clear();
     fingerprint_.clear();
     game_.clear();
     file_.clear();
@@ -524,6 +525,7 @@ namespace AeEditor {
     }
     tree_ = ScanRoot(root_, games_, engineContent_);
     assets_ = IndexAssets(root_, games_);
+    trash_ = AeProject::ListTrash(root_);
     fingerprint_ = Fingerprint();
     if (!game_.empty() && Game(game_) == nullptr) {
       game_ = games_.empty() ? std::string() : games_.front().id; // el juego elegido desapareció

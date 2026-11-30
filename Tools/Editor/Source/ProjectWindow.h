@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/ProjectManager.h"
+#include "Editor/RootActions.h"
 #include "Editor/UiProbe.h"
 
 #include <imgui.h>
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 // Gestor de proyectos con Recientes, Nuevo proyecto y Muestras.
 namespace AeEditor {
@@ -45,7 +47,15 @@ namespace AeEditor {
     bool created_ = false; // terminó «Crear», se ofrece abrir u otro
     std::filesystem::path createdRoot_;
 
-    void DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, ProjectWindowResult &result);
+    // Quitar, limpiar o eliminar, cada una con su confirmación.
+    std::filesystem::path actionRoot_;
+    std::string actionName_;
+    std::vector<std::string> playerFiles_; // lo que «Limpiar» conservará
+    DeleteCheck deleteCheck_; // las guardas, miradas al pulsar «Eliminar del disco»
+    std::string typedName_; // el nombre que escribe el usuario para confirmar
+
+    void DrawRecent(ProjectManager &manager, UiProbe &probe, float scale, const DeleteContext &deleteContext, ProjectWindowResult &result);
+    void DrawRootActions(ProjectManager &manager, UiProbe &probe, const ManagedRoot &root, const DeleteContext &deleteContext);
     void DrawNew(ProjectManager &manager, UiProbe &probe, float scale, const std::filesystem::path &projectsFolder, ProjectWindowResult &result);
     void DrawSamples();
     void DrawFolderChoice(UiProbe &probe, const std::filesystem::path &projectsFolder, bool chosen, ProjectWindowResult &result);
@@ -54,9 +64,9 @@ namespace AeEditor {
     void Say(std::string text, bool error);
 
   public:
-    // La carpeta de proyectos va vacía si aún no se eligió.
+    // Dibuja la ventana con carpeta de proyectos y guardas.
     ProjectWindowResult Draw(ProjectManager &manager, UiProbe &probe, float scale, bool ownWindow, ImFont *content,
-                             const std::filesystem::path &projectsFolder);
+                             const std::filesystem::path &projectsFolder, const DeleteContext &deleteContext);
     void Show(ProjectTab tab); // al próximo dibujo, en esa pestaña y delante
     ProjectTab Tab() const { return tab_; }
     const std::string &Message() const { return message_; }

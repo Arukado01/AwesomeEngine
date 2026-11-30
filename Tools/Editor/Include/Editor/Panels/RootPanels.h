@@ -20,6 +20,8 @@ namespace AeEditor {
   class ExplorerPanel final : public EditorPanel {
   private:
     EditorApp &app_;
+    std::string message_; // resultado de restaurar o terminar una retirada
+    bool messageIsError_ = false;
 
   public:
     explicit ExplorerPanel(EditorApp &app) : app_(app) {}
@@ -71,6 +73,8 @@ namespace AeEditor {
     bool visible_ = true;
     std::string message_;
     bool messageIsError_ = false;
+    std::string removeId_; // juego que se va a retirar
+    std::vector<std::string> removeFiles_; // lo que se moverá a .ae-trash, para confirmarlo antes
 
   public:
     explicit DetailsPanel(EditorApp &app) : app_(app) {}

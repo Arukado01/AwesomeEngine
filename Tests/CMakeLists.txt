@@ -453,11 +453,13 @@ set_tests_properties(engine.boundary.detects_editor_header PROPERTIES
 ##################################################################################################
 
 # Generador de proyectos sin el motor.
-foreach(suite IN ITEMS generator publish cli)
+foreach(suite IN ITEMS generator publish remove cli)
     if(suite STREQUAL "generator")
         set(source ProjectGenerator/GeneratorTests.cpp)
     elseif(suite STREQUAL "publish")
         set(source ProjectGenerator/PublishTests.cpp)
+    elseif(suite STREQUAL "remove")
+        set(source ProjectGenerator/RemoveTests.cpp)
     else()
         set(source ProjectGenerator/CliTests.cpp)
     endif()
@@ -486,6 +488,12 @@ set_tests_properties(tools.project_generator PROPERTIES
 
 add_test(NAME tools.project_publish COMMAND ae_project_publish_tests)
 set_tests_properties(tools.project_publish PROPERTIES
+    LABELS "tools;headless;generator;persistence"
+)
+
+# Retirar y devolver un juego sin borrar nada.
+add_test(NAME tools.project_remove COMMAND ae_project_remove_tests)
+set_tests_properties(tools.project_remove PROPERTIES
     LABELS "tools;headless;generator;persistence"
 )
 
@@ -637,6 +645,17 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Guardas para eliminar sin perder nada.
+    ae_editor_test(delete_guards DeleteGuardsTests.cpp
+        LIBS awesome_engine_editor
+        LABELS headless persistence
+    )
+    target_compile_definitions(ae_editor_delete_guards_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+    )
+
+    ##################################################################################################
+
     # Marco de ventanas con mensajes, sin foco ni ratón.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
@@ -705,6 +724,22 @@ if(AE_BUILD_EDITOR)
             AE_TEST_ENGINE_DIR="${PROJECT_SOURCE_DIR}"
         )
         set_tests_properties(editor.explorer PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Limpiar, eliminar y restaurar con ventana.
+        ae_editor_test(root_actions RootActionsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics persistence
+        )
+        target_compile_definitions(ae_editor_root_actions_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        )
+        set_tests_properties(editor.root_actions PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

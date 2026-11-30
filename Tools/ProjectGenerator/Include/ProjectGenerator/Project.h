@@ -26,6 +26,8 @@ namespace AeProject {
   };
 
   std::filesystem::path ProjectsFolder(const std::filesystem::path &root); // <raíz>/Games/Projects
+  // Bloqueo de autoría común a todos los escritores.
+  std::filesystem::path AuthoringLockPath(const std::filesystem::path &root);
   std::vector<std::filesystem::path> DescriptorFiles(const std::filesystem::path &root); // *.json publicados, ordenados
 
   // Valida lo de validate --all, con descriptores sustituibles.

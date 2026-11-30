@@ -22,4 +22,12 @@ namespace AeEditor::Platform {
   // Diálogo modal para elegir una carpeta, vacío si se cancela.
   std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start);
   void Maximize(void *nativeWindow);
+
+  // Eliminar del disco va solo a la papelera.
+  std::filesystem::path UserFolder(); // carpeta del usuario, vacía si el sistema no la da
+  bool HasRecycleBin(const std::filesystem::path &path); // la unidad tiene papelera, una de red no
+  // Envía la carpeta a la papelera sin diálogos.
+  std::string SendToRecycleBin(const std::filesystem::path &folder);
+  // Ejecuta sin ventana y devuelve su salida, o nullopt.
+  std::optional<std::string> RunAndRead(const std::wstring &commandLine, const std::filesystem::path &workingDirectory, unsigned timeoutMs);
 } // namespace AeEditor::Platform

@@ -34,7 +34,12 @@ Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la bibl
 
 La arquitectura organiza estos servicios en **15 gestores dentro de `EngineContext`**. Las colisiones y reglas de juego se implementan en las escenas y sus utilidades. El alcance actual es 2D: no hay un ECS, un sistema físico general ni un backend de red.
 
-El **editor** está en desarrollo. Hoy ofrece su marco de ventanas, con paneles acoplables que también pueden salir de la ventana principal, distribuciones guardadas, consola, preferencias y el cursor del motor. Se abre con el **gestor de proyectos**, en su propia ventana: lista las raíces con su estado, añade una que ya existe y crea juegos con un asistente que produce lo mismo que `ae-project create`. Al abrir una raíz, el **Explorador** muestra los archivos de cada juego, **Contenido** reúne sus texturas, sonidos, músicas y fuentes con su vista previa, y **Detalles** edita el menú del juego en su descriptor. Un doble clic abre el archivo en el editor de código que se configure en Preferencias. La vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
+El **editor** está en desarrollo. Hoy ofrece su marco de ventanas, con paneles acoplables que también pueden salir de la ventana principal, distribuciones guardadas, consola, preferencias y el cursor del motor. Se abre con el **gestor de proyectos**, en su propia ventana: lista las raíces con su estado, añade una que ya existe y crea juegos con un asistente que produce lo mismo que `ae-project create`. Al abrir una raíz, el **Explorador** muestra los archivos de cada juego, **Contenido** reúne sus texturas, sonidos, músicas y fuentes con su vista previa, y **Detalles** edita el menú del juego en su descriptor. Un doble clic abre el archivo en el editor de código que se configure en Preferencias. Eliminar nunca pierde nada sin avisar:
+- Desde el gestor, una raíz se quita de la lista sin tocar su carpeta.
+- Su compilación se limpia conservando los guardados, los slots y las capturas.
+- Una raíz se envía entera a la papelera de Windows tras escribir su nombre, y solo si pasa las guardas de seguridad.
+
+Desde Detalles, un juego se retira de su raíz y vuelve desde el Explorador. Lo mismo se puede hacer por línea de órdenes, con `ae-project remove` y `ae-project restore`. La vista del juego dentro del editor y los paneles de cada sistema llegan en las siguientes entregas.
 
 ## Capturas de pantalla
 
@@ -127,7 +132,7 @@ Sin el motor en disco, AwesomeDemos también lo descarga en un commit fijo: su R
 
 Para otra configuración puedes emplear un directorio separado, por ejemplo `-B BuildRelease -DCMAKE_BUILD_TYPE=Release`. No mezcles generadores ni compiladores en la misma caché. Las rutas absolutas que puedan aparecer en `.vscode` deben adaptarse al equipo.
 
-El motor arranca siempre en la escena `Menu`. Cada proyecto añade sus escenas y sus botones desde sus descriptores (`Games/Projects/*.json`); `ae-project create` crea un proyecto nuevo con su propio ejecutable.
+El motor arranca siempre en la escena `Menu`. Cada proyecto añade sus escenas y sus botones desde sus descriptores (`Games/Projects/*.json`); `ae-project create` crea un proyecto nuevo con su propio ejecutable. `ae-project remove` retira un proyecto de su raíz, moviendo sus archivos a `Games/Projects/.ae-trash/` sin borrar nada, y `ae-project restore` lo devuelve.
 
 **[Guía de instalación](https://awesomeengine.tech/docs/instalacion/)** · **[Solución de problemas](https://awesomeengine.tech/docs/problemas/)**
 
