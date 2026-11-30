@@ -30,13 +30,10 @@ CursorManager::CursorManager(sf::RenderWindow &window, ResourceManager &resource
   shape_.setPosition(gConfig.windowSize / 2.f);
 }
 
-void CursorManager::Update(float deltaTime) {
-  const sf::Vector2f joystickDirection(
-      sf::Joystick::getAxisPosition(0, sf::Joystick::Axis::X) / 100,
-      sf::Joystick::getAxisPosition(0, sf::Joystick::Axis::Y) / 100);
-
-  if (joystickDirection.length() > gConfig.joystickDeadzone) {
-    shape_.move(joystickDirection * speed_ * deltaTime);
+// direction es la palanca del mando ya con las preferencias del jugador (InputManager::PointerDirection): cero, en reposo.
+void CursorManager::Update(float deltaTime, sf::Vector2f direction) {
+  if (direction != sf::Vector2f{}) {
+    shape_.move(direction * speed_ * deltaTime);
     const sf::Vector2f design = renderer_.GetDesignSize(); // el tamaño de diseño o, si la escena lo extiende, todo lo que ve
     shape_.setPosition(
         {std::clamp(shape_.getPosition().x, 0.f, design.x - 1),

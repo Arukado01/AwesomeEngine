@@ -1,5 +1,8 @@
 #include "Managers/InputManager.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <SFML/Window/Joystick.hpp>
 #include <SFML/Window/Keyboard.hpp>
 #include <SFML/Window/Mouse.hpp>
@@ -15,6 +18,7 @@ namespace {
     bool MouseDown(sf::Mouse::Button button) const override { return sf::Mouse::isButtonPressed(button); }
     bool JoystickDown(unsigned int id, unsigned int button) const override { return sf::Joystick::isButtonPressed(id, button); }
     float JoystickAxis(unsigned int id, sf::Joystick::Axis axis) const override { return sf::Joystick::getAxisPosition(id, axis); }
+    bool JoystickConnected(unsigned int id) const override { return sf::Joystick::isConnected(id); }
   };
 
   const SfmlInputDevice sfmlDevice{}; // no guarda estado: todos los gestores comparten la misma instancia
@@ -38,7 +42,78 @@ namespace {
 } // namespace
 
 InputManager::InputManager() : InputManager(sfmlDevice) {}
-InputManager::InputManager(const InputDevice &device) : device_(&device) {}
+InputManager::InputManager(const InputDevice &device) : device_(&device) {
+  Input::SetGamepadProfile(preferences_.profile); // el perfil con que traduce todo el motor es el de este gestor
+}
+
+void InputManager::SetGamepadPreferences(const Input::GamepadPreferences &preferences) {
+  const Input::GamepadPreferences sane = Input::Sanitize(preferences);
+  Input::SetGamepadProfile(sane.profile);
+  if (sane == preferences_) {
+    return;
+  }
+  preferences_ = sane;
+  ++preferencesRevision_;
+  // Otro reparto de botones cambia el nivel de las acciones: la próxima muestra solo sirve de referencia.
+  for (auto &entry : actions_) {
+    entry.second.wasDown.reset();
+  }
+  heldDirection_ = NavigationDirection(); // lo que ya estaba inclinado no da un pulso por cambiar un ajuste
+  repeatElapsed_ = 0.f;
+  repeating_ = false;
+}
+
+std::optional<unsigned int> InputManager::ActiveGamepad() const {
+  if (device_->JoystickConnected(activePad_)) {
+    return activePad_;
+  }
+  for (unsigned int id = 0; id < sf::Joystick::Count; ++id) {
+    if (device_->JoystickConnected(id)) {
+      return id;
+    }
+  }
+  return std::nullopt;
+}
+
+sf::Vector2i InputManager::NavigationPulse() const { return paused_ ? sf::Vector2i{} : navigation_; }
+
+sf::Vector2f InputManager::PointerDirection() const {
+  const sf::Vector2f direction(device_->JoystickAxis(activePad_, sf::Joystick::Axis::X) / 100 * (preferences_.invertX ? -1.f : 1.f),
+                               device_->JoystickAxis(activePad_, sf::Joystick::Axis::Y) / 100 * (preferences_.invertY ? -1.f : 1.f));
+  // Dentro de la zona muerta la palanca no cuenta; fuera, vale lo que marca, por la sensibilidad.
+  return direction.length() > preferences_.deadzone ? direction * preferences_.sensitivity : sf::Vector2f{};
+}
+
+sf::Vector2i InputManager::NavigationDirection() const {
+  const auto axis = [this](sf::Joystick::Axis which) { return device_->JoystickAxis(activePad_, which) / 100; };
+  const auto sign = [](float value, float threshold) { return value > threshold ? 1 : (value < -threshold ? -1 : 0); };
+  sf::Vector2i direction(sign(axis(sf::Joystick::Axis::X) * (preferences_.invertX ? -1.f : 1.f), preferences_.deadzone),
+                         sign(axis(sf::Joystick::Axis::Y) * (preferences_.invertY ? -1.f : 1.f), preferences_.deadzone));
+  // La cruceta manda sobre la palanca. SFML la da positiva hacia arriba; en pantalla, arriba es negativo.
+  if (const int x = sign(axis(sf::Joystick::Axis::PovX), 0.5f)) {
+    direction.x = x;
+  }
+  if (const int y = sign(axis(sf::Joystick::Axis::PovY), 0.5f)) {
+    direction.y = -y;
+  }
+  return direction;
+}
+
+void InputManager::TrackDevice(const sf::Event &event) {
+  // MouseMoved no cuenta: también llega cuando la palanca mueve el cursor. El movimiento crudo solo lo da el ratón.
+  if (event.is<sf::Event::KeyPressed>() || event.is<sf::Event::MouseButtonPressed>() || event.is<sf::Event::MouseWheelScrolled>() ||
+      event.is<sf::Event::MouseMovedRaw>()) {
+    lastDevice_ = Input::Device::KeyboardMouse;
+  } else if (const auto *button = event.getIf<sf::Event::JoystickButtonPressed>()) {
+    lastDevice_ = Input::Device::Gamepad;
+    activePad_ = button->joystickId;
+  } else if (const auto *moved = event.getIf<sf::Event::JoystickMoved>()) {
+    if (std::abs(moved->position) > preferences_.deadzone * 100) { // el temblor de una palanca en reposo no es una orden
+      lastDevice_ = Input::Device::Gamepad;
+      activePad_ = moved->joystickId;
+    }
+  }
+}
 
 void InputManager::Bind(int action, const Input::Binding &binding) {
   bindings_.emplace(action, binding);
@@ -87,6 +162,7 @@ void InputManager::BeginFrame() {
 }
 
 void InputManager::ProcessEvent(const sf::Event &event) {
+  TrackDevice(event);
   if (paused_) {
     return; // lo que llega en pausa no se guarda para cuando la escena vuelva
   }
@@ -118,9 +194,32 @@ void InputManager::ProcessEvent(const sf::Event &event) {
   }
 }
 
-void InputManager::Update() {
+void InputManager::Update(float deltaTime) {
   if (paused_) {
     return;
+  }
+
+  // Dirección de menú: un pulso al empezar a inclinar, otro tras la espera inicial y después uno por intervalo.
+  navigation_ = {};
+  const sf::Vector2i direction = NavigationDirection();
+  if (direction == sf::Vector2i{}) {
+    heldDirection_ = {};
+    repeatElapsed_ = 0.f;
+    repeating_ = false;
+  } else if (direction != heldDirection_) {
+    navigation_ = direction;
+    heldDirection_ = direction;
+    repeatElapsed_ = 0.f;
+    repeating_ = false;
+  } else {
+    repeatElapsed_ += std::clamp(deltaTime, 0.f, 1.f);
+    const float interval = preferences_.repeatInterval / preferences_.sensitivity;
+    const float wait = repeating_ ? interval : preferences_.repeatDelay;
+    if (repeatElapsed_ >= wait) {
+      navigation_ = direction;
+      repeatElapsed_ = std::fmod(repeatElapsed_ - wait, interval);
+      repeating_ = true;
+    }
   }
 
   for (auto &[action, state] : actions_) {
@@ -176,7 +275,25 @@ bool InputManager::Pressed(const Input::Mouse &binding) const {
 
 bool InputManager::Pressed(const Input::Gamepad &binding) const {
   const auto button = Input::LogicalToHardware(binding.button, binding.id);
-  return button && device_->JoystickDown(static_cast<unsigned int>(binding.id), static_cast<unsigned int>(*button));
+  if (!button) {
+    return TriggerDown(binding); // un perfil sin botón para L2 y R2 los tiene en los gatillos
+  }
+  return device_->JoystickDown(static_cast<unsigned int>(binding.id), static_cast<unsigned int>(*button));
+}
+
+// Gatillos como botones: pulsados a partir de la mitad del recorrido. Juntos comparten el eje Z, el izquierdo hacia el
+// lado positivo y el derecho hacia el negativo; separados, el izquierdo va en Z y el derecho en R.
+bool InputManager::TriggerDown(const Input::Gamepad &binding) const {
+  if (binding.button != GamepadButton::L2 && binding.button != GamepadButton::R2) {
+    return false;
+  }
+  const auto id = static_cast<unsigned int>(binding.id);
+  const bool left = binding.button == GamepadButton::L2;
+  if (preferences_.separateTriggers) {
+    return device_->JoystickAxis(id, left ? sf::Joystick::Axis::Z : sf::Joystick::Axis::R) > 50;
+  }
+  const float shared = device_->JoystickAxis(id, sf::Joystick::Axis::Z);
+  return left ? shared > 50 : shared < -50;
 }
 
 // El eje llega entre -100 y 100: se divide entre 100 para compararlo con el umbral.

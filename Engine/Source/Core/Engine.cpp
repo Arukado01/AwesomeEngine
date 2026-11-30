@@ -1,6 +1,7 @@
 #include "Core/Engine.h"
 #include "Core/EngineConfig.h"
 #include "Core/EngineShortcuts.h"
+#include "Core/InputSettings.h"
 #include "Core/NativeWindow.h"
 #include "Core/Overlay.h"
 #include "Utils/Log.h"
@@ -62,7 +63,36 @@ Engine::Engine(EngineHost *host)
   }
 
   context_.audio.SetGlobalVolume(gConfig.globalVolume); // Aplica el volumen global de audio definido en la configuración
+  ApplySavedGamepadPreferences();
   StartFirstScene();
+}
+
+/** Deja el mando como lo guardó el jugador; sin nada guardado, como siempre: con la zona muerta de Config.json */
+void Engine::ApplySavedGamepadPreferences() {
+  Input::GamepadPreferences preferences;
+  preferences.deadzone = gConfig.joystickDeadzone;
+  const nlohmann::json saved = context_.save.Get(GAMEPAD_SAVE_KEY, nlohmann::json());
+  if (!saved.is_null()) {
+    if (const auto stored = GamepadPreferencesFromJson(saved, preferences)) {
+      preferences = *stored;
+    } else {
+      LOG_WARNING("Save.json: '{}' has an unknown format; using the default gamepad settings", GAMEPAD_SAVE_KEY);
+    }
+  }
+  context_.input.SetGamepadPreferences(preferences);
+  savedGamepadRevision_ = context_.input.GamepadPreferencesRevision(); // Lo que venía guardado no se vuelve a guardar
+}
+
+/** Guarda las preferencias del mando cuando una escena las cambia */
+void Engine::SaveGamepadPreferences() {
+  if (context_.input.GamepadPreferencesRevision() == savedGamepadRevision_) {
+    return;
+  }
+  savedGamepadRevision_ = context_.input.GamepadPreferencesRevision();
+  context_.save.Set(GAMEPAD_SAVE_KEY, ToJson(context_.input.GetGamepadPreferences()));
+  if (const SaveResult result = context_.save.Flush(); !result) {
+    LOG_ERROR("Gamepad settings changed but not saved: {}", result.message);
+  }
 }
 
 /** Aplica los ajustes de ventana que se pierden al recrearla (pantalla completa, resolución, etc.) */
@@ -257,6 +287,7 @@ void Engine::EndEvents() {
   if (const auto request = context_.window.TakeRequest()) { // Una escena pidió otro modo o tamaño de ventana
     EventDisplayRequest(*request);
   }
+  SaveGamepadPreferences(); // Si una escena cambió las preferencias del mando, quedan guardadas
   if (context_.scenes.FetchQuit()) { // La escena pidió salir, por su botón o tras confirmar el cierre de la ventana
     CloseWindow();
   }
@@ -274,7 +305,7 @@ void Engine::Update() {
     return;
   }
   if (focus) { // Sin foco de juego el mando no mueve el cursor del juego
-    context_.cursor.Update(context_.time.GetDeltaTime()); // Actualiza el cursor con el delta time del frame
+    context_.cursor.Update(context_.time.GetDeltaTime(), context_.input.PointerDirection()); // Actualiza el cursor con el delta time del frame y la palanca del mando
   }
 
   if (IsModalOpen() || currentScene_ == nullptr) { // Con la pausa abierta el juego se congela; sin escena aún no hay nada que avanzar
@@ -286,7 +317,7 @@ void Engine::Update() {
     }
     context_.time.Step(Playback::StepDelta(gConfig.frameRateLimit, gConfig.maximumDeltaTime));
   }
-  context_.input.Update(); // Calcula los flancos justo antes de que la escena los consulte
+  context_.input.Update(context_.time.GetDeltaTime()); // Calcula los flancos justo antes de que la escena los consulte
   currentScene_->Update(); // Actualiza la lógica de la escena actual
 }
 
