@@ -32,7 +32,9 @@ message(STATUS "Editor: engine commit ${AE_ENGINE_COMMIT}")
 
 add_library(awesome_engine_editor STATIC
     Source/BuildInfo.cpp
+    Source/BuildRunner.cpp
     Source/BuiltinPanels.cpp
+    Source/ChildProcess.cpp
     Source/ConsoleLog.cpp
     Source/CreateWizard.cpp
     Source/CursorImage.cpp

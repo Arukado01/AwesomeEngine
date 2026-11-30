@@ -136,6 +136,7 @@
   X(GUARD_LINK_INSIDE, "Contiene un enlace o un punto de montaje (%s): quítalo antes; el editor no los sigue.") \
   X(GUARD_OPEN, "La tiene abierta un editor: ciérrala antes.")                                        \
   X(GUARD_NO_BIN, "Su unidad no tiene papelera: bórrala a mano desde «Mostrar en carpeta».")           \
+  X(GUARD_BUILDING, "Hay una compilación en curso sobre ella: espera a que termine o cancélala.")       \
   X(PROJECTS_REFRESH, "Actualizar")                                                                   \
   X(PROJECTS_ADD_EXISTING, "Añadir una raíz existente")                                               \
   X(PROJECTS_ADD_FOLDER_HINT, "Carpeta de la raíz")                                                   \

@@ -52,6 +52,8 @@ namespace AeEditor {
         return Printf(Strings::GUARD_LINK_INSIDE, detail.c_str());
       case Guard::Open:
         return Strings::GUARD_OPEN;
+      case Guard::Building:
+        return Strings::GUARD_BUILDING;
       case Guard::NoRecycleBin:
         return Strings::GUARD_NO_BIN;
       }

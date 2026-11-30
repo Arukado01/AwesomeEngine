@@ -1,5 +1,6 @@
 #include "Editor/RootActions.h"
 
+#include "Editor/BuildRunner.h"
 #include "Editor/ProjectManager.h"
 #include "Editor/ProjectStore.h"
 #include "Platform.h"
@@ -158,6 +159,11 @@ namespace AeEditor {
       result.outcome = CleanOutcome::NothingToClean;
       return result;
     }
+    if (BuildInProgress(root)) {
+      result.outcome = CleanOutcome::InUse; // una compilación la está usando: no se toca nada
+      result.detail = "a build is running in Build";
+      return result;
+    }
     if (Platform::IsLink(build)) {
       result.detail = "Build is a link or a mount point; it was not followed";
       return result;
@@ -261,9 +267,12 @@ namespace AeEditor {
         add(Guard::LinkInside, *link);
       }
     }
-    // 5. Ningún editor la tiene abierta.
+    // 5. Ningún editor la tiene abierta y nadie la está compilando.
     if (context.isOpen && context.isOpen(folder)) {
       add(Guard::Open);
+    }
+    if (BuildInProgress(folder)) {
+      add(Guard::Building);
     }
     // 6. Hay papelera: sin ella no se elimina.
     if (!context.hasRecycleBin || !context.hasRecycleBin(folder)) {
