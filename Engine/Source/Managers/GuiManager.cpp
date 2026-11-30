@@ -2,8 +2,13 @@
 
 #include "Utils/InputBindings.h"
 
-GuiManager::GuiManager(sf::RenderWindow &window)
-    : window_(window), gui_(window) {
+GuiManager::GuiManager(sf::RenderWindow &window, bool attachWindow)
+    : window_(window) {
+  if (attachWindow) {
+    gui_.setWindow(window); // asocia la GUI a la ventana
+  } else {
+    gui_.setTarget(static_cast<sf::RenderTarget &>(window)); // sin asociarla, TGUI no cambia el cursor del anfitrión
+  }
   tgui::Theme::setDefault("Content/Themes/Dark.txt");
 
   gui_.setTabKeyUsageEnabled(true);
@@ -18,6 +23,15 @@ void GuiManager::ProcessEvent(const sf::Event &event) {
 }
 
 void GuiManager::Render() { gui_.draw(); }
+
+// Cambia el destino de TGUI y rehace su vista.
+void GuiManager::SetTarget(sf::RenderTarget &target) {
+  gui_.setTarget(target);
+  viewport_ = {{-1.f, -1.f}, {-1.f, -1.f}};
+  world_ = {{-1.f, -1.f}, {-1.f, -1.f}};
+}
+
+void GuiManager::SetEventOrigin(sf::Vector2i origin) { eventOrigin_ = origin; }
 
 void GuiManager::Add(const tgui::Widget::Ptr &widget) { gui_.add(widget); }
 
@@ -45,11 +59,12 @@ void GuiManager::UpdateView(const sf::View &view) {
                         world.size.x, world.size.y}); // Coordenadas de diseño dentro de esa región
 }
 
+// El clic del mando usa la posición real del ratón.
 void GuiManager::HandleEvent(const sf::Event::JoystickButtonPressed &joystick) {
   if (Input::HardwareToLogical(joystick.button, joystick.joystickId) ==
       GamepadButton::South) {
     gui_.handleEvent(
-        sf::Event::MouseButtonPressed{{}, sf::Mouse::getPosition(window_)});
+        sf::Event::MouseButtonPressed{{}, sf::Mouse::getPosition(window_) - eventOrigin_});
   }
 }
 
@@ -58,6 +73,6 @@ void GuiManager::HandleEvent(
   if (Input::HardwareToLogical(joystick.button, joystick.joystickId) ==
       GamepadButton::South) {
     gui_.handleEvent(
-        sf::Event::MouseButtonReleased{{}, sf::Mouse::getPosition(window_)});
+        sf::Event::MouseButtonReleased{{}, sf::Mouse::getPosition(window_) - eventOrigin_});
   }
 }

@@ -35,6 +35,7 @@ struct EngineContext {
   GuiManager gui;
   SceneManager scenes;
 
-  EngineContext(sf::RenderWindow &window)
-      : screenshot(window), cursor(window, resources, renderer), gui(window) {}
+  // Sin ownsWindow, la ventana es de un anfitrión.
+  explicit EngineContext(sf::RenderWindow &window, bool ownsWindow = true)
+      : screenshot(window), cursor(window, resources, renderer), gui(window, ownsWindow) {}
 };

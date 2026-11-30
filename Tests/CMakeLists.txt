@@ -294,6 +294,61 @@ set_tests_properties(graphics.view_fit PROPERTIES
 
 ##################################################################################################
 
+add_executable(ae_presentation_surface_tests
+    Graphics/PresentationSurfaceTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/PresentationSurface.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/ViewFit.cpp
+)
+
+target_include_directories(ae_presentation_surface_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_presentation_surface_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_presentation_surface_tests PRIVATE SFML::Graphics)
+
+if(MSVC)
+    target_compile_options(ae_presentation_surface_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_presentation_surface_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Conversión de coordenadas con un destino falso.
+add_test(NAME graphics.presentation_surface COMMAND ae_presentation_surface_tests)
+set_tests_properties(graphics.presentation_surface PROPERTIES
+    LABELS "graphics;headless;display;host"
+)
+
+##################################################################################################
+
+add_executable(ae_engine_host_tests
+    Core/EngineHostTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/EngineHost.cpp
+)
+
+target_include_directories(ae_engine_host_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_engine_host_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_engine_host_tests PRIVATE SFML::Graphics)
+
+if(MSVC)
+    target_compile_options(ae_engine_host_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_engine_host_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Contrato del anfitrión como lógica pura.
+add_test(NAME core.engine_host COMMAND ae_engine_host_tests)
+set_tests_properties(core.engine_host PROPERTIES
+    LABELS "core;headless;host"
+)
+
+##################################################################################################
+
 add_executable(ae_hex_grid_tests
     Navigation/HexGridTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Navigation/HexGrid.cpp

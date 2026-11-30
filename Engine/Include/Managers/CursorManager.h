@@ -36,7 +36,7 @@ public:
 private:
   friend class Engine;
   void Update(float deltaTime);
-  void Render() const;
+  void Render(sf::RenderTarget &target) const; // dibuja el cursor en la vista de encaje
   void ApplyCapture(bool allowed); // aplica la captura si está permitida
   void ForgetCapture(); // la ventana recreada nace sin captura
 };
