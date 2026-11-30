@@ -34,6 +34,7 @@ add_library(awesome_engine_editor STATIC
     Source/BuildInfo.cpp
     Source/BuiltinPanels.cpp
     Source/ConsoleLog.cpp
+    Source/CreateWizard.cpp
     Source/CursorImage.cpp
     Source/DockLayout.cpp
     Source/Document.cpp
@@ -43,6 +44,9 @@ add_library(awesome_engine_editor STATIC
     Source/LayoutStore.cpp
     Source/Platform.cpp
     Source/Preferences.cpp
+    Source/ProjectManager.cpp
+    Source/ProjectStore.cpp
+    Source/RootStatus.cpp
     Source/Storage.cpp
     Source/UiProbe.cpp
     Source/Panels/ConsolePanel.cpp
@@ -82,9 +86,17 @@ target_compile_features(awesome_engine_editor PUBLIC cxx_std_20)
 target_link_libraries(awesome_engine_editor PUBLIC awesome_engine ae_project_core ImGui-SFML::ImGui-SFML)
 
 # El commit y la configuración viven en una sola unidad: cambiar de commit no recompila el resto del editor.
+# El gestor de proyectos configura cada raíz contra este motor y con las mismas opciones que ae-project (4C.2).
+if(AE_ENABLE_LAN)
+  set(_ae_editor_lan ON)
+else()
+  set(_ae_editor_lan OFF)
+endif()
 set_property(SOURCE Source/BuildInfo.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     AE_ENGINE_COMMIT="${AE_ENGINE_COMMIT}"
     AE_BUILD_CONFIGURATION="$<CONFIG>"
+    AE_EDITOR_ENGINE_DIR="${AE_ENGINE_SOURCE_DIR}"
+    AE_EDITOR_BUILD_OPTIONS="AE_ENABLE_LAN=${_ae_editor_lan}"
 )
 
 # Runner del editor: su main, compilado una sola vez para AwesomeEditor y para el editor de cada raíz.
