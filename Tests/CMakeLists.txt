@@ -769,5 +769,25 @@ if(AE_BUILD_EDITOR)
             TIMEOUT 300
             RUN_SERIAL TRUE
         )
+
+        ##################################################################################################
+
+        # Compilar y ejecutar con ventana (ED-05), con el simulador de CMake. Con AE_TEST_REAL_BUILD=1 y AE_TEST_DEPS_DIR,
+        # repite el recorrido con las herramientas de verdad sobre una raíz recién creada: son minutos, así que en la QA se
+        # lanza el ejecutable directamente y no pasa por el límite de CTest.
+        ae_editor_test(build BuildTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_build_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+            AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
+        )
+        add_dependencies(ae_editor_build_tests ae_test_child)
+        set_tests_properties(editor.build PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
     endif()
 endif()

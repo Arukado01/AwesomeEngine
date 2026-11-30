@@ -137,6 +137,31 @@
   X(GUARD_OPEN, "La tiene abierta un editor: ciérrala antes.")                                        \
   X(GUARD_NO_BIN, "Su unidad no tiene papelera: bórrala a mano desde «Mostrar en carpeta».")           \
   X(GUARD_BUILDING, "Hay una compilación en curso sobre ella: espera a que termine o cancélala.")       \
+  /* Compilar y ejecutar (4C.4, Docs 12 §10) */                                                        \
+  X(PROJECTS_BUILD, "Compilar")                                                                       \
+  X(PROJECTS_PLAY, "Jugar")                                                                           \
+  X(PANEL_BUILD, "Compilación")                                                                       \
+  X(BUILD_CONFIGURE, "Configurar")                                                                    \
+  X(BUILD_COMPILE, "Compilar")                                                                        \
+  X(BUILD_TEST, "Pruebas")                                                                            \
+  X(BUILD_STOP_GAME, "Cerrar el juego")                                                               \
+  X(BUILD_CANCEL, "Cancelar")                                                                         \
+  X(BUILD_RUNNING, "En curso: %s")                                                                    \
+  X(BUILD_SUCCEEDED, "%s: terminado.")                                                                \
+  X(BUILD_FAILED, "%s: falló (código %d).")                                                           \
+  X(BUILD_CANCELLED, "%s: cancelado; no queda ningún proceso suyo.")                                   \
+  X(BUILD_BUSY, "Ya hay una compilación en curso en este editor: espera a que termine o cancélala.")    \
+  X(BUILD_LOCKED, "Otra compilación, quizá de otro editor, usa %s: espera a que termine.")             \
+  X(BUILD_MISSING_TOOLS, "Falta en PATH: %s. Requisito del README: CMake 3.28 o posterior, Ninja y un compilador con C++20 en PATH, y Git para la primera descarga de las dependencias.") \
+  X(BUILD_NOTHING_TO_PLAY, "No hay ejecutable en %s: compila primero.")                               \
+  X(BUILD_CANNOT_START, "El sistema no pudo lanzar el proceso.")                                      \
+  X(BUILD_GAME_RUNNING, "El juego está abierto en su ventana.")                                       \
+  X(BUILD_DIAGNOSTICS, "Errores y avisos (%d)")                                                       \
+  X(BUILD_OUTPUT, "Salida")                                                                           \
+  X(BUILD_IDLE, "Configura o compila la raíz abierta. La primera vez también se compila el motor: tarda unos minutos.") \
+  X(BUILD_ACTION_CONFIGURE, "Configurar")                                                             \
+  X(BUILD_ACTION_BUILD, "Compilar")                                                                   \
+  X(BUILD_ACTION_TEST, "Pruebas")                                                                     \
   X(PROJECTS_REFRESH, "Actualizar")                                                                   \
   X(PROJECTS_ADD_EXISTING, "Añadir una raíz existente")                                               \
   X(PROJECTS_ADD_FOLDER_HINT, "Carpeta de la raíz")                                                   \
