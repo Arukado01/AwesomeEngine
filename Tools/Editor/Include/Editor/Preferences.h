@@ -17,6 +17,7 @@ namespace AeEditor {
   struct Preferences {
     float textScale = 1.f; // multiplica el tamaño de las dos fuentes y del cursor: SFML no detecta la escala de pantalla
     std::filesystem::path projectsFolder; // donde se crean las raíces nuevas (4C.2); vacía: todavía no se eligió
+    std::string codeEditor; // orden para abrir un archivo, con {file} y {line} (4C.2B); vacía: la aplicación asociada
   };
 
   float ClampTextScale(float scale); // dentro de los límites y con dos decimales
@@ -53,6 +54,7 @@ namespace AeEditor {
 
     void SetTextScale(float scale); // lo ajusta a los límites; solo marca el cambio si el valor es otro
     void SetProjectsFolder(const std::filesystem::path &folder); // solo marca el cambio si es otra carpeta
+    void SetCodeEditor(const std::string &command); // solo marca el cambio si es otra orden
     void RestoreDefaults();
     bool TakeChanged(); // true una sola vez por cambio
   };
