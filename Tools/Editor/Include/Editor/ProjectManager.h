@@ -76,6 +76,7 @@ namespace AeEditor {
 
     AddResult AddExisting(const std::filesystem::path &root); // valida y registra; la carpeta no se toca
     DocumentResult MarkOpened(const std::filesystem::path &root); // la apertura más reciente va primero
+    DocumentResult RemoveFromList(const std::filesystem::path &root); // «Quitar de la lista»: solo projects.json
 
     // Asistente «Nuevo proyecto». existingRoot vacío: raíz nueva dentro de projectsFolder.
     CreateWizard *StartWizard(const std::filesystem::path &existingRoot = {});
