@@ -213,6 +213,82 @@ namespace AeEditor {
     }
     return accounting.ActiveProcesses;
   }
+
+  struct DetachedProcess::Native {
+    HANDLE process = nullptr;
+    DWORD id = 0;
+  };
+
+  DetachedProcess::DetachedProcess() : native_(std::make_unique<Native>()) {}
+
+  DetachedProcess::~DetachedProcess() {
+    if (native_->process != nullptr) {
+      CloseHandle(native_->process);
+    }
+  }
+
+  bool DetachedProcess::Start(const std::filesystem::path &program, const std::wstring &arguments, const std::filesystem::path &workingDirectory) {
+    std::wstring line = L"\"" + program.wstring() + L"\"" + (arguments.empty() ? std::wstring() : L" " + arguments);
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION info{};
+    // Sin consola propia y fuera del objeto de trabajo que pudiera tener quien lanzó al gestor: no muere con él.
+    BOOL started = CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB, nullptr,
+                                  workingDirectory.c_str(), &startup, &info);
+    if (!started && GetLastError() == ERROR_ACCESS_DENIED) {
+      started = CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, workingDirectory.c_str(), &startup,
+                               &info); // un objeto de trabajo que no deja salir: el editor vivirá lo que viva ese trabajo
+    }
+    if (!started) {
+      return false;
+    }
+    CloseHandle(info.hThread);
+    if (native_->process != nullptr) {
+      CloseHandle(native_->process);
+    }
+    native_->process = info.hProcess;
+    native_->id = info.dwProcessId;
+    return true;
+  }
+
+  bool DetachedProcess::Running() { return native_->process != nullptr && WaitForSingleObject(native_->process, 0) == WAIT_TIMEOUT; }
+
+  std::optional<int> DetachedProcess::ExitCode() {
+    DWORD code = 0;
+    if (native_->process == nullptr || Running() || !GetExitCodeProcess(native_->process, &code)) {
+      return std::nullopt;
+    }
+    return static_cast<int>(code);
+  }
+
+  unsigned long DetachedProcess::Id() const { return native_->id; }
+
+  bool DetachedProcess::BringToFront() {
+    struct Search {
+      DWORD id = 0;
+      HWND window = nullptr;
+    } search{native_->id, nullptr};
+    // Su ventana principal: visible, de primer nivel y sin dueña (los paneles sueltos sí la tienen).
+    EnumWindows(
+        [](HWND window, LPARAM data) -> BOOL {
+          auto *found = reinterpret_cast<Search *>(data);
+          DWORD owner = 0;
+          GetWindowThreadProcessId(window, &owner);
+          if (owner == found->id && IsWindowVisible(window) && GetWindow(window, GW_OWNER) == nullptr) {
+            found->window = window;
+            return FALSE;
+          }
+          return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&search));
+    if (search.window == nullptr) {
+      return false;
+    }
+    if (IsIconic(search.window)) {
+      ShowWindow(search.window, SW_RESTORE);
+    }
+    return SetForegroundWindow(search.window) != FALSE;
+  }
 } // namespace AeEditor
 
 #else
@@ -231,6 +307,16 @@ namespace AeEditor {
   void ChildProcess::Cancel() {}
   unsigned long ChildProcess::Id() const { return 0; }
   unsigned long ChildProcess::ActiveProcesses() const { return 0; }
+
+  struct DetachedProcess::Native {};
+
+  DetachedProcess::DetachedProcess() : native_(std::make_unique<Native>()) {}
+  DetachedProcess::~DetachedProcess() = default;
+  bool DetachedProcess::Start(const std::filesystem::path &, const std::wstring &, const std::filesystem::path &) { return false; } // H-08
+  bool DetachedProcess::Running() { return false; }
+  std::optional<int> DetachedProcess::ExitCode() { return std::nullopt; }
+  unsigned long DetachedProcess::Id() const { return 0; }
+  bool DetachedProcess::BringToFront() { return false; }
 } // namespace AeEditor
 
 #endif

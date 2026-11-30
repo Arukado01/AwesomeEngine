@@ -178,6 +178,18 @@ namespace AeEditor::Platform {
     }
   }
 
+  unsigned long CurrentProcessId() { return GetCurrentProcessId(); }
+
+  bool ProcessRunning(unsigned long id) {
+    const HANDLE process = id != 0 ? OpenProcess(SYNCHRONIZE, FALSE, id) : nullptr;
+    if (process == nullptr) {
+      return false;
+    }
+    const bool running = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+    CloseHandle(process);
+    return running;
+  }
+
   std::filesystem::path UserFolder() {
     PWSTR path = nullptr;
     std::filesystem::path folder;
@@ -393,6 +405,10 @@ namespace AeEditor::Platform {
   std::optional<std::filesystem::path> PickFile(void *, const std::string &) { return std::nullopt; }
 
   void Maximize(void *) {}
+
+  unsigned long CurrentProcessId() { return 0; } // sin validar fuera de Windows (H-08)
+
+  bool ProcessRunning(unsigned long) { return false; }
 
   std::filesystem::path UserFolder() {
     const char *home = std::getenv("HOME");

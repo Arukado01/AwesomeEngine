@@ -175,11 +175,14 @@ int main() {
       session.Capture("02-muestra-instalada");
     }
 
-    // 4. La muestra es una raíz como las demás: se abre, se compila y se juega (el simulador hace de CMake y del juego).
-    EXPECT_TRUE(session.Click("samples.open.demos") && app.CurrentRoot().has_value());
+    // 4. La muestra es una raíz como las demás: «Abrir» abre su editor aparte, y con «Compilar» del gestor se compila y se juega.
+    EXPECT_TRUE(session.Click("samples.open.demos"));
+    EXPECT_TRUE(WaitFor(session, [&app] { return app.Editors().State() != AeEditor::LaunchState::Building; }, 60));
+    EXPECT_TRUE(app.Editors().State() == AeEditor::LaunchState::Launched && app.Editors().IsOpen(destination));
+    RootFixture::Write(destination / "Build" / "Editor" / "quit.flag", ""); // el editor simulado se cierra como lo haría el usuario
+    EXPECT_TRUE(WaitFor(session, [&app] { return !app.Editors().AnyOpen(); }, 30));
+    EXPECT_TRUE(session.Click("projects.tab.recent") && session.Click("projects.root.0") && session.Click("projects.build"));
     EXPECT_TRUE(app.CurrentRoot() && AeEditor::SameRoot(app.CurrentRoot()->path, destination));
-    session.Frames(3);
-    EXPECT_TRUE(app.IsPanelOpen("build") && session.Click("build.build"));
     EXPECT_TRUE(WaitFor(session, [&app] { return !app.Build().Busy(); }, 60) && app.Build().State() == AeEditor::BuildState::Succeeded);
     EXPECT_TRUE(session.Click("build.play"));
     const std::string cwd = "game cwd=" + AeProject::Text::PathToUtf8((destination / "Build").generic_string());
@@ -239,9 +242,9 @@ int main() {
     EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("e1371e5081fd950fe493603b5a2a8fb26296c05f"));
     session.Frames(3);
     depsArguments = CopyDeps(AeProject::Text::PathFromUtf8(deps), demos / "Build" / "_deps");
-    EXPECT_TRUE(session.Click("samples.open.demos") && app.CurrentRoot().has_value());
-    session.Frames(3);
-    EXPECT_TRUE(session.Click("build.build"));
+    // «Compilar» del gestor: la abre en su ventana y compila el juego; el editor de las demos se prueba en ED-08 con su copia QA.
+    EXPECT_TRUE(session.Click("projects.tab.recent") && session.Click("projects.root.0") && session.Click("projects.build"));
+    EXPECT_TRUE(app.CurrentRoot().has_value());
     EXPECT_TRUE(WaitFor(session, [&app] { return !app.Build().Busy(); }, 1800) && app.Build().State() == AeEditor::BuildState::Succeeded);
     const auto built = std::chrono::steady_clock::now();
     // El menú de las demos: diez escenas (Menu y nueve juegos) y ocho botones (Bounce no va en el menú).

@@ -14,7 +14,8 @@ class FileLock;
 namespace AeEditor {
   class ChildProcess;
 
-  enum class BuildAction { Configure, Build, Test, Play };
+  // Editor: el ejecutable <proyecto>_editor, configurando antes con AE_BUILD_EDITOR si la caché no lo tiene (4C.7).
+  enum class BuildAction { Configure, Build, Test, Play, Editor };
   enum class BuildState { Idle, Running, Succeeded, Failed, Cancelled };
   enum class BuildRefusal {
     None,
@@ -43,11 +44,13 @@ namespace AeEditor {
   std::filesystem::path BuildLockPath(const std::filesystem::path &root); // <raíz>/Build/.ae-build.lock
   bool BuildInProgress(const std::filesystem::path &root); // alguien compila en esa carpeta (este u otro editor)
   std::filesystem::path GameExecutable(const std::filesystem::path &root); // el de CMAKE_PROJECT_NAME; vacío si no hay caché
+  std::filesystem::path EditorExecutable(const std::filesystem::path &root); // Build/Editor/<proyecto>_editor; vacío si no hay caché
 
   struct BuildSettings {
     std::filesystem::path engine; // AE_ENGINE_DIR: el motor que compiló este editor
     std::string configuration = "Debug";
     std::vector<std::string> configureArguments; // -D… de más (las pruebas: dependencias sin red)
+    std::vector<std::string> targets; // «Compilar» solo esos targets (--target); vacío: todos
     std::wstring cmake = L"cmake"; // orden que lanza CMake; las pruebas la sustituyen por un simulador
     std::wstring ctest = L"ctest";
     std::optional<std::wstring> path; // PATH de los hijos; sin valor, el del editor
@@ -73,6 +76,7 @@ namespace AeEditor {
     std::string gameOutput_;
 
     bool Launch(const std::wstring &command);
+    std::optional<std::wstring> BuildStep(); // la orden de compilar; la del editor de la raíz toma su target de la caché
     void Consume(const std::string &text);
     void Release();
 
