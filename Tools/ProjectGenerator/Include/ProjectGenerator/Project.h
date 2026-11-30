@@ -26,6 +26,8 @@ namespace AeProject {
   };
 
   std::filesystem::path ProjectsFolder(const std::filesystem::path &root); // <raíz>/Games/Projects
+  // El bloqueo de autoría de 05 §6, común a todos los escritores de la raíz: create, add-part, remove, restore y el editor.
+  std::filesystem::path AuthoringLockPath(const std::filesystem::path &root);
   std::vector<std::filesystem::path> DescriptorFiles(const std::filesystem::path &root); // *.json publicados, ordenados
 
   // Valida todo lo que validate --all promete: esquema, IDs, colisiones, fuentes, assets, catálogos y resolución.

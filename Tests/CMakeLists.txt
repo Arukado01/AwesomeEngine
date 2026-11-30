@@ -454,11 +454,13 @@ set_tests_properties(engine.boundary.detects_editor_header PROPERTIES
 ##################################################################################################
 
 # Generador de proyectos: solo enlaza ae_project_core (nlohmann_json), igual que la CLI; nunca el motor.
-foreach(suite IN ITEMS generator publish cli)
+foreach(suite IN ITEMS generator publish remove cli)
     if(suite STREQUAL "generator")
         set(source ProjectGenerator/GeneratorTests.cpp)
     elseif(suite STREQUAL "publish")
         set(source ProjectGenerator/PublishTests.cpp)
+    elseif(suite STREQUAL "remove")
+        set(source ProjectGenerator/RemoveTests.cpp)
     else()
         set(source ProjectGenerator/CliTests.cpp)
     endif()
@@ -487,6 +489,12 @@ set_tests_properties(tools.project_generator PROPERTIES
 
 add_test(NAME tools.project_publish COMMAND ae_project_publish_tests)
 set_tests_properties(tools.project_publish PROPERTIES
+    LABELS "tools;headless;generator;persistence"
+)
+
+# Retirar y devolver un juego (ED-04): nada se borra, todo va a .ae-trash, y cada corte se completa o se deshace.
+add_test(NAME tools.project_remove COMMAND ae_project_remove_tests)
+set_tests_properties(tools.project_remove PROPERTIES
     LABELS "tools;headless;generator;persistence"
 )
 

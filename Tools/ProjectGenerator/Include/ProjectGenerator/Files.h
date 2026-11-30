@@ -17,6 +17,7 @@ namespace AeProject::Files {
   void Replace(const std::filesystem::path &from, const std::filesystem::path &to); // sustitución atómica dentro del mismo volumen
   bool ExistsExactCase(const std::filesystem::path &root, std::string_view relative); // existe con esa capitalización exacta
   void RemoveTree(const std::filesystem::path &path); // borra una carpeta de trabajo de la herramienta, si existe
+  bool IsLink(const std::filesystem::path &path); // enlace simbólico o punto de montaje (unión de Windows): no se sigue ni se mueve
 
   // Bloqueo exclusivo con espera acotada: reintenta mientras otro escritor lo tenga.
   class ExclusiveLock {

@@ -129,5 +129,23 @@ int main() {
   EXPECT_TRUE(logs.find("IslaDemo done") != std::string::npos && logs.find("already published") != std::string::npos);
   EXPECT_TRUE(fs::exists(race / "Games/Projects/IslaDemo.json") && LockIsFree(race));
 
+  // remove y restore (ED-04): el proceso muere tras mover el descriptor (paso 1); repetir remove termina la retirada.
+  const std::string remove = "remove --root " + Quote(root) + " --id IslaDemo";
+  const auto published = Snapshot(root);
+  EXPECT_TRUE(Run(log, remove, "1") == 99 && LockIsFree(root));
+  EXPECT_TRUE(!fs::exists(root / "Games/Projects/IslaDemo.json") && fs::exists(root / "Games/Source/IslaDemo.cpp"));
+  EXPECT_TRUE(Run(log, "validate --all --root " + Quote(root)) == EXIT_OK && Contains(log, "0 project(s) valid")); // el build ya no lo ve
+  EXPECT_TRUE(Run(log, remove) == EXIT_OK && Contains(log, "IslaDemo finished an interrupted remove") && Contains(log, "moved      Games/Source/IslaDemo.cpp"));
+  EXPECT_TRUE(!fs::exists(root / "Games/Source/IslaDemo.cpp") && !fs::exists(root / "Games/Projects/.ae-journal"));
+  EXPECT_TRUE(Run(log, remove) == EXIT_INVALID && Contains(log, "does not exist"));
+  EXPECT_TRUE(Run(log, "restore --root " + Quote(root) + " --id IslaDemo") == EXIT_OK && Contains(log, "IslaDemo done"));
+  EXPECT_TRUE(Snapshot(root) == published);
+  // Un corte a mitad, deshecho con restore: la raíz queda como antes de empezar.
+  EXPECT_TRUE(Run(log, remove, "3") == 99);
+  EXPECT_TRUE(Run(log, "restore --root " + Quote(root) + " --id IslaDemo") == EXIT_OK && Contains(log, "undid or finished an interrupted run"));
+  EXPECT_TRUE(Snapshot(root) == published);
+  EXPECT_TRUE(Run(log, "restore --root " + Quote(root) + " --id IslaDemo --from IslaDemo-19990101T000000Z") == EXIT_INVALID);
+  EXPECT_TRUE(Run(log, "remove --root " + Quote(root)) == EXIT_INVALID && Contains(log, "remove needs --id"));
+
   return TestSupport::Result();
 }

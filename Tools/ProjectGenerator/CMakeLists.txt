@@ -12,6 +12,7 @@ add_library(ae_project_core STATIC
     Source/Sha256.cpp
     Source/Templates.cpp
     Source/Text.cpp
+    Source/Trash.cpp
 )
 
 target_include_directories(ae_project_core

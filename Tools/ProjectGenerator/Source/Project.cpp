@@ -68,6 +68,8 @@ namespace AeProject {
 
   std::filesystem::path ProjectsFolder(const std::filesystem::path &root) { return root / "Games" / "Projects"; }
 
+  std::filesystem::path AuthoringLockPath(const std::filesystem::path &root) { return ProjectsFolder(root) / ".ae-authoring.lock"; }
+
   std::vector<std::filesystem::path> DescriptorFiles(const std::filesystem::path &root) {
     std::vector<std::filesystem::path> files;
     std::error_code ec;
