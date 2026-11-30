@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-class FileLock; // utilidad del motor compilada aquí, sin enlazarlo
+class FileLock; // de ae_file_lock, sin enlazar awesome_engine
 
 // Operaciones de archivo que nunca borran datos del autor.
 namespace AeProject::Files {

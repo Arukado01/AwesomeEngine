@@ -7,6 +7,9 @@ set(AE_ENGINE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 # Se decide antes de traer SFML.
 option(AE_ENABLE_LAN "Build the optional LAN transport (SFML Network)" OFF)
 
+# El editor solo se compila en el build propio del motor.
+option(AE_BUILD_EDITOR "Build the editor tools (fetches Dear ImGui and ImGui-SFML)" ${PROJECT_IS_TOP_LEVEL})
+
 # Las pruebas solo se registran en el build propio del motor.
 if(PROJECT_IS_TOP_LEVEL)
   include(CTest)
@@ -18,19 +21,26 @@ set(SPDLOG_USE_STD_FORMAT ON)
 set(TGUI_BACKEND SFML_GRAPHICS)
 set(TGUI_BUILD_GUI_BUILDER OFF)
 
-include(FetchContent)
-FetchContent_Declare(sfml GIT_REPOSITORY https://github.com/SFML/SFML.git GIT_TAG 3.1.0)
-FetchContent_Declare(json URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz)
-FetchContent_Declare(logs URL https://github.com/gabime/spdlog/archive/refs/tags/v1.16.0.tar.gz)
-FetchContent_Declare(tgui URL https://github.com/texus/TGUI/archive/refs/tags/v1.13.0.tar.gz)
-FetchContent_Declare(magic_enum URL https://github.com/Neargye/magic_enum/archive/refs/tags/v0.9.8.tar.gz)
-FetchContent_MakeAvailable(sfml json logs tgui magic_enum)
+# Las dependencias bajan por git con su commit fijado.
+include(cmake/AwesomeEngineDependencies.cmake)
+ae_declare_dependency(sfml https://github.com/SFML/SFML.git 3.1.0 8835b6b955c96fa1ad1278a8dae6f05c4143effc)
+ae_declare_dependency(json https://github.com/nlohmann/json.git v3.12.0 55f93686c01528224f448c19128836e7df245f72)
+ae_declare_dependency(logs https://github.com/gabime/spdlog.git v1.16.0 486b55554f11c9cccc913e11a87085b2a91f706f)
+ae_declare_dependency(tgui https://github.com/texus/TGUI.git v1.13.0 f3c3fafd9c2c8a7e17565fa052ed8cdf4c8499e1)
+ae_declare_dependency(magic_enum https://github.com/Neargye/magic_enum.git v0.9.8 1384769c66bd16ec9bb1353f45fe8ec8ccc12dbd)
+ae_make_available(sfml json logs tgui magic_enum)
+
+# Bloqueo de archivos compartido por el motor y las herramientas.
+add_library(ae_file_lock STATIC Engine/Source/Utils/FileLock.cpp)
+target_include_directories(ae_file_lock PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
+target_compile_features(ae_file_lock PUBLIC cxx_std_20)
 
 # Biblioteca del motor, sin el main ni la fábrica de escenas.
 file(GLOB_RECURSE AE_ENGINE_SOURCES CONFIGURE_DEPENDS Engine/Source/*.cpp)
 list(REMOVE_ITEM AE_ENGINE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Main.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Scene/ProjectSceneFactory.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp"
 )
 if(NOT AE_ENABLE_LAN)
   list(FILTER AE_ENGINE_SOURCES EXCLUDE REGEX "/Engine/Source/Network/") # transporte LAN solo con la opción en ON
@@ -41,7 +51,7 @@ add_library(AwesomeEngine::Engine ALIAS awesome_engine)
 target_include_directories(awesome_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
 target_compile_features(awesome_engine PUBLIC cxx_std_20)
 target_link_libraries(awesome_engine PUBLIC
-  SFML::Graphics SFML::Audio nlohmann_json::nlohmann_json spdlog::spdlog TGUI::TGUI magic_enum::magic_enum)
+  ae_file_lock SFML::Graphics SFML::Audio nlohmann_json::nlohmann_json spdlog::spdlog TGUI::TGUI magic_enum::magic_enum)
 if(AE_ENABLE_LAN)
   target_link_libraries(awesome_engine PUBLIC SFML::Network)
 endif()
@@ -55,7 +65,7 @@ target_link_libraries(awesome_engine_runner PUBLIC awesome_engine)
 add_library(awesome_engine_project_factory OBJECT Engine/Source/Scene/ProjectSceneFactory.cpp)
 target_link_libraries(awesome_engine_project_factory PUBLIC awesome_engine)
 
-foreach(target awesome_engine awesome_engine_runner awesome_engine_project_factory)
+foreach(target ae_file_lock awesome_engine awesome_engine_runner awesome_engine_project_factory)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4)
   else()
@@ -70,6 +80,11 @@ endif()
 
 add_subdirectory(Tools/ProjectGenerator)
 include(cmake/AwesomeEngineProject.cmake)
+
+# Sin la opción no se compila nada del editor.
+if(AE_BUILD_EDITOR)
+  add_subdirectory(Tools/Editor)
+endif()
 
 if(PROJECT_IS_TOP_LEVEL)
   # Ejecutable mínimo del motor, solo con el menú.

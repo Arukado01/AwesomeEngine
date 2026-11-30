@@ -1,0 +1,49 @@
+#pragma once
+
+#include "Editor/EditorPanel.h"
+
+#include <imgui.h>
+
+#include <span>
+
+// Reparto de paneles con la API interna de Dear ImGui.
+namespace AeEditor::DockLayout {
+  // Un panel y la zona donde nace.
+  struct Assignment {
+    const char *window;
+    DockSlot slot;
+  };
+
+  bool Exists(ImGuiID dockspace); // false al primer arranque o si la distribución no la trae
+
+  // Rehace la distribución por defecto antes del DockSpace del frame.
+  void BuildDefault(ImGuiID dockspace, ImVec2 size, std::span<const Assignment> assignments);
+
+  // Dónde está un panel tras dibujarlo.
+  struct Placement {
+    bool known = false; // Dear ImGui tiene una ventana con ese nombre
+    bool shown = false; // se dibujó en el último frame, aunque no esté delante
+    bool docked = false; // en un nodo con pestañas a la vista
+    bool inDockSpace = false; // nodo del área de acoplamiento, no flotante
+    bool tabSelected = false; // acoplado y con su pestaña delante
+    ImGuiID node = 0; // nodo donde se acopla, 0 si flota
+    int tabs = 0; // paneles que comparten ese nodo, contándolo a él
+    ImVec2 min, max; // rectángulo que ocupa, el de su nodo si se acopla
+    ImVec2 handleMin, handleMax; // pestaña o barra de título para moverlo
+    bool inMainViewport = true; // false cuando vive en una ventana del sistema propia
+  };
+
+  Placement Describe(const char *window);
+
+  // El nodo central, donde se verá el juego.
+  struct Central {
+    bool exists = false;
+    bool empty = true; // ningún panel acoplado en él
+    ImVec2 min, max;
+  };
+
+  Central DescribeCentral(ImGuiID dockspace);
+
+  // Aviso centrado en el nodo central mientras esté vacío.
+  void DrawCentralHint(ImGuiID dockspace, const char *text);
+} // namespace AeEditor::DockLayout

@@ -1,0 +1,168 @@
+#pragma once
+
+#include "Editor/ConsoleLog.h"
+#include "Editor/CursorImage.h"
+#include "Editor/EditorInput.h"
+#include "Editor/EditorPanel.h"
+#include "Editor/LayoutStore.h"
+#include "Editor/Preferences.h"
+#include "Editor/UiProbe.h"
+
+#include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/System/Clock.hpp>
+#include <SFML/Window/Cursor.hpp>
+#include <SFML/Window/Event.hpp>
+
+#include <imgui.h>
+
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace AeEditor {
+  struct EditorOptions {
+    std::filesystem::path home; // carpeta del editor, vacía no guarda nada
+    std::filesystem::path runDirectory; // carpeta con Content/ y EditorAssets/, vacía la del ejecutable
+    sf::Vector2u windowSize{1280, 720}; // tamaño inicial cuando no hay una sesión guardada
+    std::optional<sf::Vector2i> windowPosition; // esquina de la ventana, sin valor decide el sistema
+    bool verticalSync = true; // la ventana principal espera a la pantalla
+
+    // Para pruebas sin depender del foco ni del ratón.
+    std::optional<bool> focus; // fija el foco, sin valor lo decide la ventana
+    float fixedDelta = 0.f; // segundos por frame, 0 usa el reloj real
+    bool probeWidgets = false; // guarda dónde queda cada control marcado
+    std::function<bool(const sf::Event &)> acceptEvent; // si existe, decide qué eventos de la ventana cuentan
+  };
+
+  // Ventana del editor con menús, paneles y barra de estado.
+  class EditorApp {
+  private:
+    struct PanelState {
+      std::unique_ptr<EditorPanel> panel;
+      std::string window; // ventana "Título###id" con identidad estable
+      bool open = false;
+      bool place = false; // el próximo frame lo lleva a su sitio inicial
+    };
+
+    EditorOptions options_;
+    sf::RenderWindow window_;
+    bool started_ = false;
+    bool running_ = false;
+    bool imgui_ = false; // ImGui-SFML está inicializado sobre la ventana
+
+    std::shared_ptr<ConsoleLog> console_;
+    std::optional<ConsoleCapture> capture_; // mientras exista, los mensajes del registro llegan a la consola
+    PreferencesStore preferencesStore_;
+    PreferencesModel preferences_;
+    LayoutStore layouts_;
+    bool persistent_ = false; // hay carpeta del editor y se pudo preparar
+
+    std::vector<PanelState> panels_;
+    Workspace workspace_ = Workspace::General;
+    ImGuiID dockspace_ = 0;
+    float menuBarHeight_ = 0.f; // alto de la barra de menús en este frame
+
+    EditorInput input_;
+    UiProbe probe_;
+
+    ImGuiStyle baseStyle_; // estilo a escala 1, base de cada cambio
+    ImFont *contentFont_ = nullptr; // fuente del contenido, los títulos usan la predeterminada
+    float scale_ = 0.f; // escala del texto aplicada, 0 si ninguna
+    std::optional<CursorImage> cursorImage_; // la imagen del motor entregada al sistema como cursor
+    std::optional<sf::Cursor> cursor_;
+
+    // Peticiones que se aplican entre dos frames.
+    bool resetLayout_ = false;
+    std::optional<Layout> pendingLayout_;
+
+    bool openSaveLayout_ = false; // el menú pidió el diálogo «Guardar distribución»
+    bool openAbout_ = false;
+    std::string layoutName_; // lo que se está escribiendo en ese diálogo
+    std::string layoutChecked_; // el último nombre que se buscó en el disco
+    bool layoutExists_ = false; // ese nombre ya es el de una distribución guardada
+    bool layoutSaveFailed_ = false;
+    std::vector<LayoutEntry> layoutEntries_; // lista de «Cargar distribución», leída al abrir el submenú
+    std::vector<std::filesystem::path> reportedLayouts_; // distribuciones ilegibles ya avisadas en esta sesión
+
+    sf::Clock frameClock_;
+    float frameMs_ = 0.f; // tiempo de frame suavizado, para la barra de estado
+    sf::Vector2u normalSize_; // tamaño sin maximizar que guarda la sesión
+    sf::Clock sessionClock_; // tiempo desde el último guardado de la sesión
+    bool sessionDirty_ = false; // algo de la sesión cambió y todavía no se guardó
+    bool sessionWritable_ = true; // false tras un fallo, sin reintento ni aviso repetido
+
+  public:
+    explicit EditorApp(EditorOptions options);
+    ~EditorApp();
+
+    EditorApp(const EditorApp &) = delete; // una sola ventana y un solo contexto de Dear ImGui
+    EditorApp &operator=(const EditorApp &) = delete;
+
+    void AddPanel(std::unique_ptr<EditorPanel> panel); // registro explícito, antes de Start
+    bool Start(); // crea ventana y marco y recupera la sesión
+    bool Frame(); // eventos, interfaz y dibujo, false para salir
+    int Run(); // Start y el bucle, devuelve el código de salida
+    void RequestClose() { running_ = false; }
+
+    // Distribuciones. Los cambios se aplican al empezar el frame siguiente.
+    void ResetLayout(); // la predeterminada del espacio de trabajo actual
+    void SetWorkspace(Workspace workspace); // cambia de espacio de trabajo y restablece su distribución
+    DocumentResult SaveLayoutAs(const std::string &name);
+    DocumentResult LoadLayout(const std::string &name);
+    void SetPanelOpen(std::string_view id, bool open);
+    bool IsPanelOpen(std::string_view id) const;
+    Workspace CurrentWorkspace() const { return workspace_; }
+
+    // Consultas para los paneles y para las pruebas.
+    sf::RenderWindow &Window() { return window_; }
+    ConsoleLog &Console() { return *console_; }
+    PreferencesModel &PreferencesState() { return preferences_; }
+    LayoutStore &Layouts() { return layouts_; }
+    const UiProbe &Probe() const { return probe_; }
+    const CursorImage *Cursor() const { return cursorImage_ ? &*cursorImage_ : nullptr; } // nullptr deja el cursor del sistema
+    ImGuiID DockSpace() const { return dockspace_; }
+    std::string PanelWindow(std::string_view id) const; // ventana de ImGui del panel, vacío si no existe
+    const std::filesystem::path &Home() const { return options_.home; }
+    bool Persistent() const { return persistent_; }
+    float Scale() const { return scale_; }
+
+  private:
+    void PrepareHome();
+    void LoadPreferences();
+    bool LoadSession(Session &session);
+    void RefreshLayouts(); // relee las distribuciones y avisa una vez de las ilegibles
+    void OpenWindow(const WindowState &saved);
+    bool InitInterface();
+    void ApplyScale(float scale); // estilo, fuentes y cursor a esa escala
+    void LoadFonts(float scale);
+    void BuildCursor(float scale);
+    void OpenWorkspacePanels(); // abre los paneles del espacio y cierra el resto
+
+    void PumpEvents();
+    void ApplyPending(); // preferencias cambiadas y distribuciones por cargar, antes de NewFrame
+    void BuildInterface();
+    void DrawMenuBar();
+    void DrawDockSpace(float statusHeight);
+    void DrawPanels();
+    void DrawStatusBar(float height);
+    void DrawSaveLayoutDialog();
+    void DrawAboutDialog();
+    bool BeginMenu(const char *label, const char *probeId); // BeginMenu que además marca su título para las pruebas
+
+    Layout CaptureLayout() const; // la distribución tal como está ahora
+    void ApplyLayout(const Layout &layout); // entre dos frames
+    void SaveSession();
+    void SavePreferences();
+    void Report(const DocumentResult &result, const char *what); // deja en el registro el diagnóstico de un archivo
+    PanelState *FindPanel(std::string_view id);
+    const PanelState *FindPanel(std::string_view id) const;
+    std::filesystem::path RunPath(const char *relative) const;
+    void Shutdown();
+  };
+
+  void AddBuiltinPanels(EditorApp &app); // paneles propios, Consola y Preferencias
+} // namespace AeEditor
