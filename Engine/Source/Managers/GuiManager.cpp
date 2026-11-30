@@ -2,8 +2,13 @@
 
 #include "Utils/InputBindings.h"
 
-GuiManager::GuiManager(sf::RenderWindow &window)
-    : window_(window), gui_(window) {
+GuiManager::GuiManager(sf::RenderWindow &window, bool attachWindow)
+    : window_(window) {
+  if (attachWindow) {
+    gui_.setWindow(window); // lo mismo que construir la GUI con la ventana: así lo hace el juego independiente
+  } else {
+    gui_.setTarget(static_cast<sf::RenderTarget &>(window)); // sin asociarla, TGUI no cambia el cursor del anfitrión
+  }
   tgui::Theme::setDefault("Content/Themes/Dark.txt");
 
   gui_.setTabKeyUsageEnabled(true);
@@ -18,6 +23,15 @@ void GuiManager::ProcessEvent(const sf::Event &event) {
 }
 
 void GuiManager::Render() { gui_.draw(); }
+
+// TGUI vuelve a leer el tamaño de su destino al cambiarlo; la vista guardada se invalida para que el siguiente frame la aplique.
+void GuiManager::SetTarget(sf::RenderTarget &target) {
+  gui_.setTarget(target);
+  viewport_ = {{-1.f, -1.f}, {-1.f, -1.f}};
+  world_ = {{-1.f, -1.f}, {-1.f, -1.f}};
+}
+
+void GuiManager::SetEventOrigin(sf::Vector2i origin) { eventOrigin_ = origin; }
 
 void GuiManager::Add(const tgui::Widget::Ptr &widget) { gui_.add(widget); }
 
@@ -45,11 +59,12 @@ void GuiManager::UpdateView(const sf::View &view) {
                         world.size.x, world.size.y}); // Coordenadas de diseño dentro de esa región
 }
 
+// El clic sintético del mando usa la posición real del ratón, trasladada como los eventos del ratón que recibe TGUI.
 void GuiManager::HandleEvent(const sf::Event::JoystickButtonPressed &joystick) {
   if (Input::HardwareToLogical(joystick.button, joystick.joystickId) ==
       GamepadButton::South) {
     gui_.handleEvent(
-        sf::Event::MouseButtonPressed{{}, sf::Mouse::getPosition(window_)});
+        sf::Event::MouseButtonPressed{{}, sf::Mouse::getPosition(window_) - eventOrigin_});
   }
 }
 
@@ -58,6 +73,6 @@ void GuiManager::HandleEvent(
   if (Input::HardwareToLogical(joystick.button, joystick.joystickId) ==
       GamepadButton::South) {
     gui_.handleEvent(
-        sf::Event::MouseButtonReleased{{}, sf::Mouse::getPosition(window_)});
+        sf::Event::MouseButtonReleased{{}, sf::Mouse::getPosition(window_) - eventOrigin_});
   }
 }

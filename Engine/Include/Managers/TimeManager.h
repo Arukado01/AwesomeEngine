@@ -9,6 +9,7 @@ private:
   sf::Clock gameClock_;
   sf::Time deltaTime_;
   sf::Time previousTime_;
+  sf::Time stepped_; // tiempo de juego que avanzaron los pasos sueltos mientras el reloj estaba parado
 
 public:
   float GetDeltaTime() const;
@@ -26,4 +27,5 @@ private:
   // Solo la clase Engine puede acceder a la funcion privada Update
   friend class Engine;
   void Update();
+  void Step(sf::Time delta); // un paso con delta fijo: el delta del frame y el tiempo de juego avanzan exactamente eso
 };

@@ -20,8 +20,14 @@ float TimeManager::GetElapsedTime() const {
   return clock_.getElapsedTime().asSeconds();
 }
 
-/* Devuelve el tiempo de juego, que se detiene durante la pausa. */
-sf::Time TimeManager::GetGameTime() const { return gameClock_.getElapsedTime(); }
+// El tiempo de juego se detiene en la pausa; los pasos sueltos se suman aparte porque el reloj sigue parado.
+sf::Time TimeManager::GetGameTime() const { return gameClock_.getElapsedTime() + stepped_; }
+
+// Sustituye el delta medido en este frame por el del paso; el siguiente Update vuelve a medir el reloj real.
+void TimeManager::Step(sf::Time delta) {
+  deltaTime_ = delta;
+  stepped_ += delta;
+}
 
 /* Devuelve el tiempo real, que continúa mientras el juego está pausado. */
 sf::Time TimeManager::GetRealTime() const { return clock_.getElapsedTime(); }

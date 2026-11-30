@@ -172,6 +172,8 @@ El menú vive en el motor y cada proyecto añade sus botones. Los controles prop
 
 El bucle principal llama a `ProcessEvent()`, `Update()` y `Render()`. Cada juego implementa [Scene](Engine/Include/Scene/Scene.h) y recibe acceso al [EngineContext](Engine/Include/Core/EngineContext.h). La fábrica conserva las escenas y `SceneManager` solicita sus transiciones.
 
+Un programa puede alojar el motor en su propia ventana a través de [EngineHost](Engine/Include/Core/EngineHost.h): decide el rectángulo donde se ve el juego (o una textura), qué eventos le llegan, cuándo tiene el foco y si avanza, se pausa, da un paso o se detiene. Es lo que usará el editor. Sin anfitrión, como en el ejecutable de cada proyecto, el motor se comporta igual que siempre.
+
 ```mermaid
 flowchart LR
   A["Scene::Render()"] --> B["RenderTexture"]

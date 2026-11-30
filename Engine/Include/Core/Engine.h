@@ -3,15 +3,23 @@
 #include "Core/DisplayPrompt.h"
 #include "Core/DisplaySettings.h"
 #include "Core/EngineContext.h"
+#include "Core/EngineHost.h"
 #include "Core/EngineVisitor.h"
 #include "Core/Overlay.h"
 #include "Scene/SceneFactory.h"
 #include <SFML/Graphics.hpp>
+#include <memory>
 #include <optional>
+#include <span>
 
 class Engine {
 private:
-  sf::RenderWindow window_;
+  EngineHost defaultHost_; // sin anfitrión: el juego independiente de siempre
+  EngineHost *host_; // decide ventana, superficie, foco de juego y qué hacer con el cierre y la pantalla completa
+  std::unique_ptr<sf::RenderWindow> ownWindow_; // la ventana del motor cuando el anfitrión no aporta la suya
+  sf::RenderWindow &window_; // la propia o la del anfitrión
+  const PresentTarget target_; // dónde se compone el juego; no cambia durante la vida del motor
+  sf::RenderTexture surface_; // destino Texture: juego, GUI y cursor compuestos; vive más que la GUI que dibuja en ella
   EngineContext context_;
 
   SceneFactory::Scenes scenes_;
@@ -23,27 +31,53 @@ private:
   bool cursorWasVisible_;
   bool promptCursorWasVisible_ = true; // visibilidad del cursor antes de abrir la pregunta de pantalla
   bool scenePaused_ = false;
+  Playback playback_; // jugar, pausar, avanzar un paso o detener, a petición del anfitrión
 
   bool fullscreen_ = false; // Estado actual: ventana normal o pantalla completa
   std::optional<sf::Vector2u> lastWindowedSize_; // Tamaño de la ventana antes de ir a pantalla completa
 
 public:
-  Engine();
+  explicit Engine(EngineHost *host = nullptr); // sin anfitrión, el juego independiente de siempre
 
   bool IsRunning() const;
-  bool HasFocus() const;
+  bool HasFocus() const; // foco de juego: lo decide el anfitrión; por defecto es el de la ventana
 
-  void ProcessEvent();
+  void ProcessEvent(); // lee la cola de la ventana y entrega cada evento al juego
+  void ProcessEvents(std::span<const sf::Event> events); // el anfitrión lee la cola y entrega solo lo que va al juego
   void Update();
-  void Render();
+  void Render(); // compone el juego y presenta la ventana
+  void Compose(); // dibuja el juego en su destino sin presentar: el anfitrión dibuja lo suyo después
+  void Present();
+  void SyncSurface(); // aplica la superficie del anfitrión; llamarlo antes de construir una interfaz que muestre la textura
+
+  const sf::RenderTexture &SurfaceTexture() const { return surface_; } // destino Texture: el último frame compuesto
+  EngineContext &Context() { return context_; } // los gestores, con la misma API pública que usan las escenas
+  const EngineContext &Context() const { return context_; }
+  bool IsPauseMenuOpen() const;
+
+  void Play();
+  void Pause();
+  void Stop(); // vuelve al menú con el cambio de escena ordinario y nada avanza hasta que se pida jugar
+  void Step(); // en pausa, un solo Update con delta fijo en el siguiente frame
+  PlaybackState GetPlayback() const { return playback_.State(); }
 
 private:
   friend EngineVisitor;
+  void BeginEvents();
+  void DeliverEvent(const sf::Event &event);
+  void DispatchEvent(const sf::Event &event);
+  void EndEvents();
+  void ComposeWindow();
+  void ComposeTexture();
+  sf::Vector2i TargetOrigin() const;
+  bool GameFocus() const;
+  PauseState CurrentPause() const;
+  void StartFirstScene();
   void EventWindowClose();
   void EventWindowResized(sf::Vector2u size);
   void EventWindowFocusLost();
   void EventWindowFocusGained();
-  void SetScenePaused(bool paused);
+  void ApplyPause(PauseState pause);
   void SyncScenePause();
   void EventGamepadConnected(int id);
   void EventGamepadDisconnected(int id);
