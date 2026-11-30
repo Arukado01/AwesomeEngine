@@ -1322,8 +1322,10 @@ namespace AeEditor {
   // --- Juego de la raíz (4C.7, Docs 12 §5 y §10) ----------------------------------------------------------------------------
 
   void EditorApp::StartGame() {
-    // La escena de la sesión; si no hay, el juego activo de la raíz; si tampoco, el menú. Una que ya no exista acaba en el menú.
-    const std::string first = !savedScene_.empty() ? savedScene_ : !view_.CurrentGame().empty() ? view_.CurrentGame() : std::string("Menu");
+    // La escena de la sesión; sin ella, el único juego de la raíz o, con varios, el menú, como el juego independiente.
+    const std::string first = !savedScene_.empty()        ? savedScene_
+                              : view_.Games().size() == 1 ? view_.Games().front().id
+                                                          : std::string("Menu"); // una escena que ya no existe acaba también en el menú
     // El motor abre Content/ desde el directorio de trabajo, como el juego independiente: tiene que ser la carpeta del editor.
     std::error_code ec;
     if (!std::filesystem::equivalent(std::filesystem::current_path(ec), options_.runDirectory, ec)) {
