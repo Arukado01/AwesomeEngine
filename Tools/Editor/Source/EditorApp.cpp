@@ -6,6 +6,7 @@
 #include "Platform.h"
 #include "ProjectGenerator/Text.h"
 #include "Utils/Log.h"
+#include "Viewports.h"
 
 #include <SFML/Graphics/Image.hpp>
 #include <SFML/System/Sleep.hpp>
@@ -29,7 +30,6 @@ namespace AeEditor {
     constexpr float CONTENT_FONT_SIZE = 16.f;
     constexpr float SESSION_SAVE_SECONDS = 2.f; // la sesión se guarda como mucho una vez en este tiempo, y al salir
     constexpr int BACKGROUND_FRAME_MS = 40; // pausa por frame mientras el editor no tiene el foco ni el ratón encima
-    constexpr std::uintptr_t MAIN_WINDOW = 1; // identifica a la ventana principal ante EditorInput
 
     constexpr const char *TITLE_FONT = "Content/Fonts/Relidux.otf";
     constexpr const char *CONTENT_FONT = "EditorAssets/Fonts/Roboto-Medium.ttf";
@@ -218,19 +218,27 @@ namespace AeEditor {
     const float elapsed = frameClock_.restart().asSeconds();
     io.DeltaTime = options_.fixedDelta > 0.f ? options_.fixedDelta : std::max(elapsed, 0.0001f);
     frameMs_ += (elapsed * 1000.f - frameMs_) * 0.1f;
-    // Foco de la aplicación (R27): con una sola ventana, que esté en primer plano. No se usan sus eventos de foco.
-    const bool focused = options_.focus ? *options_.focus : window_.hasFocus();
+    // Foco de la aplicación (R27): que cualquiera de sus ventanas esté en primer plano. No se usan sus eventos de foco.
+    const bool focused = options_.focus ? *options_.focus : (Viewports::Active() ? Viewports::AppFocused() : window_.hasFocus());
     input_.Focus(focused, io);
+    // La ventana bajo el ratón (varias ventanas): la del sistema o, en las pruebas, la del último punto entregado.
+    const ImVec2 lastMouse = input_.LastPosition();
+    Viewports::NewFrame(options_.realMouse ? nullptr : &lastMouse);
 
     ImGui::NewFrame();
+    for (std::function<void()> &task : std::exchange(deferred_, {})) {
+      task();
+    }
     BuildInterface();
     probe_.EndFrame();
 
     if (minimized) {
       ImGui::Render(); // cierra el frame sin dibujar: no hay nada que ver y presentar haría esperar al controlador de vídeo
+      Viewports::RenderSecondary(); // los paneles de fuera se ocultan con la principal; Dear ImGui no los dibuja
     } else {
       window_.clear(sf::Color(20, 20, 20));
-      ImGui::SFML::Render(window_);
+      ImGui::SFML::Render(window_); // la principal sigue con ImGui-SFML
+      Viewports::RenderSecondary(); // después, cada panel desacoplado en su propia ventana
       window_.display();
     }
 
@@ -393,6 +401,17 @@ namespace AeEditor {
     ImGui::SFML::ProcessEvent(window_, sf::Event::FocusGained{});
     baseStyle_ = BaseStyle();
     probe_.Enable(options_.probeWidgets);
+    if (options_.viewports && Viewports::Supported()) {
+      Viewports::Options viewports;
+      viewports.activate = options_.activateWindows;
+      viewports.onDestroy = [this](std::uintptr_t window) { input_.WindowClosed(window, ImGui::GetIO()); }; // ya no tiene el ratón encima
+      if (Viewports::Init(window_, viewports)) {
+        baseStyle_.Colors[ImGuiCol_PopupBg].w = 1.f; // una ventana del sistema no se mezcla con lo de detrás: sin transparencia
+        LOG_INFO("Editor panels can leave the main window");
+      } else {
+        LOG_WARNING("Editor panels cannot leave the main window: the window class could not be registered");
+      }
+    }
     return true;
   }
 
@@ -451,10 +470,13 @@ namespace AeEditor {
       LOG_ERROR("{}: the engine cursor could not be built; the system cursor is used", Utf8(file));
       return; // se conserva el cursor que hubiera
     }
-    window_.setMouseCursor(*cursor); // antes de soltar el anterior: la ventana nunca apunta a un cursor destruido
+    // Antes de soltar el anterior: ninguna ventana del editor apunta nunca a un cursor destruido.
+    window_.setMouseCursor(*cursor);
+    Viewports::SetCursor(&*cursor);
     cursor_ = std::move(cursor);
     cursorImage_ = std::move(image);
     window_.setMouseCursor(*cursor_);
+    Viewports::SetCursor(&*cursor_); // también para las ventanas de panel que se creen después
   }
 
   void EditorApp::OpenWorkspacePanels() {
@@ -464,7 +486,8 @@ namespace AeEditor {
   }
 
   void EditorApp::PumpEvents() {
-    ImGuiIO &io = ImGui::GetIO();
+    const std::uintptr_t main = Viewports::WindowId(window_);
+    // La principal bombea los mensajes de todas las ventanas del hilo; después se vacía la cola de cada panel.
     while (const std::optional<sf::Event> event = window_.pollEvent()) {
       if (event->is<sf::Event::Closed>()) {
         running_ = false;
@@ -477,21 +500,30 @@ namespace AeEditor {
         sessionDirty_ = true;
         continue;
       }
-      if (options_.acceptEvent && !options_.acceptEvent(*event)) {
-        continue; // pruebas: el ratón y el teclado de quien usa el equipo no cuentan
-      }
-      if (event->is<sf::Event::FocusGained>() || event->is<sf::Event::FocusLost>()) {
-        continue; // el foco se decide una vez por frame, con todas las ventanas del editor a la vista
-      }
-      // Las coordenadas de Dear ImGui parten del viewport principal: (0, 0) hoy, la pantalla cuando los paneles salgan (R27).
-      if (input_.Mouse(*event, MAIN_WINDOW, ImGui::GetMainViewport()->Pos, io)) {
-        continue;
-      }
-      if (event->is<sf::Event::KeyPressed>() || event->is<sf::Event::KeyReleased>() || event->is<sf::Event::TextEntered>()) {
-        ImGui::SFML::ProcessEvent(window_, *event); // de ImGui-SFML solo se usa la tabla de teclas
-      }
+      HandleEvent(main, *event);
+    }
+    Viewports::PollEvents([this](std::uintptr_t window, const sf::Event &event) { HandleEvent(window, event); });
+  }
+
+  void EditorApp::HandleEvent(std::uintptr_t window, const sf::Event &event) {
+    if (options_.acceptEvent && !options_.acceptEvent(window, event)) {
+      return; // pruebas: el ratón y el teclado de quien usa el equipo no cuentan
+    }
+    if (event.is<sf::Event::FocusGained>() || event.is<sf::Event::FocusLost>() || event.is<sf::Event::Closed>() || event.is<sf::Event::Resized>()) {
+      return; // el foco se decide una vez por frame; cerrar y redimensionar un panel lo gestiona su ventana
+    }
+    // Coordenadas de Dear ImGui: las del área cliente con una ventana, las de la pantalla con varias (R27).
+    if (input_.Mouse(event, window, Viewports::ClientOrigin(window), ImGui::GetIO())) {
+      return;
+    }
+    if (event.is<sf::Event::KeyPressed>() || event.is<sf::Event::KeyReleased>() || event.is<sf::Event::TextEntered>()) {
+      ImGui::SFML::ProcessEvent(window_, event); // de ImGui-SFML solo se usa la tabla de teclas, venga de la ventana que venga
     }
   }
+
+  void EditorApp::Defer(std::function<void()> task) { deferred_.push_back(std::move(task)); }
+
+  bool EditorApp::ViewportsActive() const { return Viewports::Active(); }
 
   void EditorApp::ApplyPending() {
     if (preferences_.TakeChanged()) {
@@ -713,6 +745,9 @@ namespace AeEditor {
 
       bool open = true;
       if (ImGui::Begin(state.window.c_str(), &open)) {
+        // En un monitor con otra escala el texto conserva su tamaño físico: la fuente está hecha para el de la principal.
+        const float mainScale = ImGui::GetMainViewport()->DpiScale, ownScale = ImGui::GetWindowViewport()->DpiScale;
+        ImGui::SetWindowFontScale(mainScale > 0.f && ownScale > 0.f ? ownScale / mainScale : 1.f);
         ImGui::PushFont(contentFont_);
         state.panel->Draw(context);
         ImGui::PopFont();
@@ -937,6 +972,7 @@ namespace AeEditor {
       if (started_) {
         SaveSession(); // con Dear ImGui todavía vivo: la distribución sale de él
       }
+      Viewports::Shutdown(); // primero las ventanas de los paneles, que tienen por dueña a la principal
       ImGui::SFML::Shutdown();
       imgui_ = false;
     }

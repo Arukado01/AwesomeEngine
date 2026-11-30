@@ -50,6 +50,27 @@ add_library(awesome_engine_editor STATIC
 )
 add_library(AwesomeEngine::Editor ALIAS awesome_engine_editor)
 
+# Paneles fuera de la ventana principal (fase 4E): un backend propio sobre la API de Windows. En OFF, el editor de la fase 4C.
+if(WIN32)
+  set(AE_EDITOR_MULTIVIEWPORT_DEFAULT ON)
+else()
+  set(AE_EDITOR_MULTIVIEWPORT_DEFAULT OFF)
+endif()
+option(AE_EDITOR_MULTIVIEWPORT "Let editor panels leave the main window (Windows only)" ${AE_EDITOR_MULTIVIEWPORT_DEFAULT})
+if(AE_EDITOR_MULTIVIEWPORT AND NOT WIN32)
+  message(WARNING "AE_EDITOR_MULTIVIEWPORT needs Windows: editor panels stay inside the main window")
+  set(AE_EDITOR_MULTIVIEWPORT OFF CACHE BOOL "Let editor panels leave the main window (Windows only)" FORCE)
+endif()
+if(AE_EDITOR_MULTIVIEWPORT)
+  target_sources(awesome_engine_editor PRIVATE Source/Viewports.cpp)
+  target_compile_definitions(awesome_engine_editor PUBLIC AE_EDITOR_MULTIVIEWPORT=1)
+  target_link_libraries(awesome_engine_editor PRIVATE imm32) # composición de texto (IME) en la ventana de cada panel
+else()
+  target_sources(awesome_engine_editor PRIVATE Source/ViewportsOff.cpp)
+  target_compile_definitions(awesome_engine_editor PUBLIC AE_EDITOR_MULTIVIEWPORT=0)
+endif()
+message(STATUS "Editor: panels can leave the main window: ${AE_EDITOR_MULTIVIEWPORT}")
+
 target_include_directories(awesome_engine_editor
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/Include

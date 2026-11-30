@@ -595,13 +595,39 @@ if(AE_BUILD_EDITOR)
     # no necesita el foco ni mueve el ratón de quien usa el equipo (H-12). Solo en Windows, que es donde existe esa vía.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
-            LIBS awesome_engine_editor
+            LIBS awesome_engine_editor psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_frame_tests PRIVATE
             AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
         )
         set_tests_properties(editor.frame PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        # ED-02 otra vez con los paneles limitados a la ventana principal: el editor de la fase 4C (ED-12).
+        if(AE_EDITOR_MULTIVIEWPORT)
+            add_test(NAME editor.frame.single_window COMMAND ae_editor_frame_tests --single-window)
+            set_tests_properties(editor.frame.single_window PROPERTIES
+                TIMEOUT 300
+                RUN_SERIAL TRUE
+                LABELS "editor;integration;graphics"
+            )
+        endif()
+
+        ##################################################################################################
+
+        # Paneles fuera de la ventana principal (ED-12): desacoplar, responder, acoplar dentro, devolver, minimizar
+        # y cincuenta ciclos sin crecer. Con AE_EDITOR_MULTIVIEWPORT en OFF comprueba que los paneles no salen.
+        ae_editor_test(viewports ViewportsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_viewports_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+        )
+        set_tests_properties(editor.viewports PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

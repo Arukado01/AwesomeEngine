@@ -12,13 +12,19 @@ namespace AeEditor {
       const int index = static_cast<int>(button);
       return index >= 0 && index < MOUSE_BUTTONS ? index : -1;
     }
-
-    void Position(sf::Vector2i client, ImVec2 origin, ImGuiIO &io) {
-      io.AddMousePosEvent(origin.x + static_cast<float>(client.x), origin.y + static_cast<float>(client.y));
-    }
-
-    void NoPosition(ImGuiIO &io) { io.AddMousePosEvent(-FLT_MAX, -FLT_MAX); } // convenio de Dear ImGui: no hay ratón
   } // namespace
+
+  EditorInput::EditorInput() : last_(-FLT_MAX, -FLT_MAX) {}
+
+  void EditorInput::Position(sf::Vector2i client, ImVec2 origin, ImGuiIO &io) {
+    last_ = ImVec2(origin.x + static_cast<float>(client.x), origin.y + static_cast<float>(client.y));
+    io.AddMousePosEvent(last_.x, last_.y);
+  }
+
+  void EditorInput::NoPosition(ImGuiIO &io) {
+    last_ = ImVec2(-FLT_MAX, -FLT_MAX); // convenio de Dear ImGui: no hay ratón
+    io.AddMousePosEvent(last_.x, last_.y);
+  }
 
   bool EditorInput::Mouse(const sf::Event &event, std::uintptr_t window, ImVec2 origin, ImGuiIO &io) {
     if (const auto *moved = event.getIf<sf::Event::MouseMoved>()) {

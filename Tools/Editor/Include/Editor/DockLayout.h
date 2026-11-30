@@ -33,6 +33,7 @@ namespace AeEditor::DockLayout {
     ImVec2 min, max; // rectángulo que ocupa: el de su nodo si está acoplado
     ImVec2 handleMin, handleMax; // por dónde se agarra para moverlo: su pestaña o su barra de título
     bool inMainViewport = true; // false cuando vive en una ventana del sistema propia (fase 4E)
+    ImGuiID viewport = 0; // viewport donde se dibuja; 0 si todavía no tiene
   };
 
   Placement Describe(const char *window);
