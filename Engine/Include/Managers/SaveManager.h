@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /* Cómo terminó una operación de guardado. */
 enum class SaveStatus {
@@ -69,4 +70,9 @@ public:
   /* Slots: un archivo por slot en <raíz>/Slots/<nombre>.json, con su propia versión. */
   SlotDocument ReadSlot(std::string_view name, int supportedVersion) const;
   SaveResult WriteSlot(std::string_view name, int version, const nlohmann::json &data);
+
+  // Consultas para las herramientas (Docs 12 §7): no cambian nada.
+  const nlohmann::json &Values() const { return values_; } // las claves de Save.json tal como están en memoria
+  bool HasPendingChanges() const { return dirty_; } // hay cambios que Flush todavía no escribió
+  std::vector<std::string> Slots() const; // los slots de <raíz>/Slots con un nombre que ReadSlot acepta, ordenados
 };

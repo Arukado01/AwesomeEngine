@@ -6,6 +6,8 @@
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
 // Estado instantáneo de teclado, ratón y mando; el motor lee SFML y las pruebas usan un doble.
 class InputDevice {
@@ -55,6 +57,10 @@ public:
   void ProcessEvent(const sf::Event &event); // anota pulsaciones, sueltas y giros de rueda
   void Update(); // calcula los flancos justo antes de que la escena los consulte
   void SetPaused(bool paused); // al pausar o perder el foco todo vuelve a neutro
+
+  // Consultas para las herramientas: no cambian nada.
+  std::vector<std::pair<int, Input::Binding>> Bindings() const; // cada control enlazado, ordenado por acción
+  bool IsPaused() const { return paused_; } // en neutro: toda consulta responde como si nada estuviera pulsado
 
 private:
   bool IsDown(int action) const; // nivel real, sin tener en cuenta la pausa

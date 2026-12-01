@@ -43,5 +43,8 @@ void TimeManager::SetPaused(bool paused) {
   }
 }
 
+// El estado del reloj de juego es la pausa: no hace falta guardarlo aparte.
+bool TimeManager::IsPaused() const { return !gameClock_.isRunning(); }
+
 /* Crea un temporizador vinculado a este gestor y al dominio elegido. */
 Cooldown TimeManager::CreateCooldown(float duration, TimeDomain domain) const { return Cooldown(duration, *this, domain); }

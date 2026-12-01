@@ -8,6 +8,7 @@
 #include <format>
 #include <fstream>
 #include <optional>
+#include <sstream>
 #include <string_view>
 
 namespace {
@@ -137,16 +138,28 @@ EngineConfig::EngineConfig() {
   GeneratedProjects::AppendMenuEntries(games);
 }
 
+// El mismo texto da los mismos valores y diagnósticos que leería el motor al arrancar desde ese archivo.
+EngineConfig EngineConfig::Parse(std::string_view text) {
+  EngineConfig config{Unread{}};
+  std::istringstream input{std::string(text)};
+  config.Read(input);
+  config.configuredGames = config.games.size();
+  return config;
+}
+
 void EngineConfig::ReadFile() {
   std::ifstream file{std::string(CONFIG_PATH)};
   if (!file) {
     issues.push_back(std::format("{}: cannot open the file; using default settings", CONFIG_PATH));
     return;
   }
+  Read(file);
+}
 
+void EngineConfig::Read(std::istream &input) {
   nlohmann::json json;
   try {
-    json = nlohmann::json::parse(file);
+    json = nlohmann::json::parse(input);
   } catch (const nlohmann::json::parse_error &cause) {
     issues.push_back(std::format("{}: invalid JSON ({}); using default settings", CONFIG_PATH, cause.what()));
     return;

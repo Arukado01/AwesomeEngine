@@ -480,6 +480,38 @@ set_tests_properties(core.project_registry PROPERTIES
 
 ##################################################################################################
 
+# Consultas de solo lectura que los paneles del editor leen de los gestores (4C.8): tiempo, audio, animación y partículas.
+# Enlaza la biblioteca del motor; el doble sustituye al registro que genera ae-project, que gConfig usa al construirse.
+add_executable(ae_manager_queries_tests
+    Core/ManagerQueriesTests.cpp
+    Core/ProjectRegistryStub.cpp
+)
+
+target_include_directories(ae_manager_queries_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(ae_manager_queries_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_manager_queries_tests PRIVATE awesome_engine)
+
+if(MSVC)
+    target_compile_options(ae_manager_queries_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_manager_queries_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Crea fuentes de sonido y abre el dispositivo de audio: es de integración, como core.resource_manager.
+add_test(NAME core.manager_queries COMMAND ae_manager_queries_tests)
+set_tests_properties(core.manager_queries PROPERTIES
+    LABELS "core;integration;audio;animation"
+)
+
+add_test(NAME core.manager_queries.detects_failure COMMAND ae_manager_queries_tests)
+set_tests_properties(core.manager_queries.detects_failure PROPERTIES
+    ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+    WILL_FAIL TRUE
+    LABELS "core;integration;negative"
+)
+
+##################################################################################################
+
 # Frontera R15: el árbol del motor no vuelve a contener fuentes de juego ni assets de proyectos.
 add_test(NAME engine.boundary
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake

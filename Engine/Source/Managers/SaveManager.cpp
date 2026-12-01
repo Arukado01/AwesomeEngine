@@ -234,6 +234,26 @@ SlotDocument SaveManager::ReadSlot(std::string_view name, int supportedVersion) 
   return {{}, static_cast<int>(version), std::move(data)};
 }
 
+// Un archivo con otro nombre no es un slot del juego: ReadSlot no lo abriría.
+std::vector<std::string> SaveManager::Slots() const {
+  std::vector<std::string> names;
+  std::error_code error;
+  fs::directory_iterator entry(root_ / SLOTS_DIRECTORY, error);
+  for (const fs::directory_iterator end; !error && entry != end; entry.increment(error)) {
+    std::error_code kind;
+    if (entry->path().extension() != ".json" || !entry->is_regular_file(kind)) {
+      continue; // los temporales y las llaves de una escritura en curso tienen otra extensión
+    }
+    const std::u8string stem = entry->path().stem().u8string();
+    std::string name(stem.begin(), stem.end()); // un nombre válido es ASCII: lo demás no pasa la comprobación
+    if (IsValidSlotName(name)) {
+      names.push_back(std::move(name));
+    }
+  }
+  std::ranges::sort(names);
+  return names;
+}
+
 SaveResult SaveManager::WriteSlot(std::string_view name, int version, const nlohmann::json &data) {
   if (!IsValidSlotName(name) || version < 1) {
     return {SaveStatus::InvalidArgument, "Invalid slot name or version: " + std::string(name)};

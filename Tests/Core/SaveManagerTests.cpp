@@ -8,6 +8,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
   namespace fs = std::filesystem;
@@ -445,6 +446,38 @@ int main() {
     EXPECT_TRUE(fs::exists(root / "Slots" / "campaign.json"));
     EXPECT_FALSE(fs::exists(workspace.Content() / "Save.json"));
     EXPECT_FALSE(fs::exists(workspace.Content() / "Slots"));
+  }
+
+  // 24. Consultas de las herramientas (4C.8): las claves en memoria, lo pendiente de escribir y los slots, sin tocar el disco.
+  {
+    TestSupport::TempWorkspace workspace("ae_save_tests");
+    WriteText(workspace.Content() / "Save.json", R"({"Runner:High Distance":164})");
+    const std::string before = ReadText(workspace.Content() / "Save.json");
+    {
+      SaveManager saves;
+      EXPECT_TRUE(saves.Slots().empty()); // sin carpeta de slots
+      EXPECT_FALSE(saves.HasPendingChanges());
+      EXPECT_TRUE(saves.Values() == nlohmann::json({{"Runner:High Distance", 164}}));
+
+      saves.Set("Tetris:High Score", 5200);
+      saves.Erase("Runner:High Distance");
+      EXPECT_TRUE(saves.HasPendingChanges());
+      EXPECT_TRUE(saves.Values() == nlohmann::json({{"Tetris:High Score", 5200}}));
+      EXPECT_TRUE(ReadText(workspace.Content() / "Save.json") == before); // consultar no escribe
+
+      EXPECT_TRUE(saves.WriteSlot("zeta", 1, {{"turn", 2}}));
+      EXPECT_TRUE(saves.WriteSlot("alfa-1", 3, {{"turn", 1}}));
+      const fs::path slots = workspace.Content() / "Slots";
+      WriteText(slots / "Con espacios.json", "{}"); // nombre que ReadSlot rechazaría
+      WriteText(slots / "beta.json.tmp", "{}"); // temporal de una escritura a medias
+      WriteText(slots / "notas.txt", "x");
+      fs::create_directories(slots / "carpeta.json");
+      EXPECT_TRUE(saves.Slots() == std::vector<std::string>({"alfa-1", "zeta"}));
+
+      EXPECT_TRUE(saves.Flush());
+      EXPECT_FALSE(saves.HasPendingChanges());
+    }
+    EXPECT_TRUE(ReadJson(workspace.Content() / "Save.json") == nlohmann::json({{"Tetris:High Score", 5200}}));
   }
 
   return TestSupport::Result();

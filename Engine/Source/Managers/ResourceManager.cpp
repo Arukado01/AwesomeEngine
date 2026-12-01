@@ -1,6 +1,7 @@
 #include "Managers/ResourceManager.h"
 #include "Utils/Log.h"
 
+#include <algorithm>
 #include <utility>
 
 /* Cada recurso se carga en una variable local y solo entra en la caché si la carga funciona.
@@ -62,4 +63,18 @@ ResourceManager::FetchMusic(const std::string &filename) const {
   }
 
   return music;
+}
+
+// Solo lo que entró en la caché: un fallo no deja rastro aquí, lo deja en el registro.
+LoadedResources ResourceManager::Loaded() const {
+  const auto names = [](const auto &cache) {
+    std::vector<std::string> list;
+    list.reserve(cache.size());
+    for (const auto &entry : cache) {
+      list.push_back(entry.first);
+    }
+    std::ranges::sort(list);
+    return list;
+  };
+  return {names(textures_), names(sounds_), names(fonts_)};
 }

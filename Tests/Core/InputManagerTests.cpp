@@ -5,6 +5,7 @@
 #include <map>
 #include <set>
 #include <utility>
+#include <variant>
 
 namespace {
   using Key = sf::Keyboard::Scan;
@@ -403,6 +404,38 @@ int main() {
     EXPECT_FALSE(input.Pressed(Jump));
     EXPECT_FALSE(input.JustPressed(Jump));
     EXPECT_FALSE(input.Pressed(Move));
+  }
+
+  // 20. Consultas de las herramientas (4C.8): cada control enlazado, ordenado por acción, y el estado en neutro.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    input.Bind(Click, Input::Mouse{sf::Mouse::Button::Left});
+    input.Bind(Jump, Input::Keyboard{Key::W});
+    input.Bind(Move, Input::Axis{sf::Joystick::Axis::X, -0.5f, 1});
+    input.Bind(Jump, Input::Gamepad{GamepadButton::South});
+
+    const auto bindings = input.Bindings();
+    EXPECT_TRUE(bindings.size() == 4);
+    if (bindings.size() == 4) {
+      EXPECT_TRUE(bindings[0].first == Jump && bindings[1].first == Jump && bindings[2].first == Move && bindings[3].first == Click);
+      const bool keyAndPad = (std::holds_alternative<Input::Keyboard>(bindings[0].second) && std::holds_alternative<Input::Gamepad>(bindings[1].second)) ||
+                             (std::holds_alternative<Input::Gamepad>(bindings[0].second) && std::holds_alternative<Input::Keyboard>(bindings[1].second));
+      EXPECT_TRUE(keyAndPad);
+      const auto *axis = std::get_if<Input::Axis>(&bindings[2].second);
+      EXPECT_TRUE(axis != nullptr && axis->axis == sf::Joystick::Axis::X && axis->id == 1);
+      EXPECT_TRUE(std::holds_alternative<Input::Mouse>(bindings[3].second));
+    }
+    EXPECT_TRUE(input.Bindings().size() == 4); // consultar no cambia nada
+
+    EXPECT_FALSE(input.IsPaused());
+    input.SetPaused(true);
+    EXPECT_TRUE(input.IsPaused());
+    input.SetPaused(false);
+    EXPECT_FALSE(input.IsPaused());
+
+    input.Clear(); // el cambio de escena las borra: la lista también
+    EXPECT_TRUE(input.Bindings().empty());
   }
 
   return TestSupport::Result();
