@@ -1,0 +1,33 @@
+{
+  "partId": "lantern01",
+  "slot": "tool.right",
+  "families": ["human.small"],
+  "variants": ["standard"],
+  "channels": [],
+  "visibilityEditable": true,
+  "representations": {
+    "2d": {
+      "mirror": false,
+      "hides": [],
+      "regions": {
+        "lantern.s": {"page": "props", "rect": [48, 0, 12, 16], "pivot": [3, 2]},
+        "lantern.n": {"page": "props", "rect": [32, 0, 12, 16], "pivot": [3, 2]},
+        "lantern.w": {"page": "props", "rect": [0, 0, 12, 16], "pivot": [3, 2]},
+        "lantern.e": {"page": "props", "rect": [16, 0, 12, 16], "pivot": [3, 2]}
+      },
+      "fragments": [
+        {
+          "fragmentId": "lantern",
+          "layer": "tool.right",
+          "socket": "hand.right",
+          "poses": {
+            "idle": {"S": ["lantern.s", "lantern.s"], "E": ["lantern.e", "lantern.e"], "N": ["lantern.n", "lantern.n"], "W": ["lantern.w", "lantern.w"]},
+            "walk": {"S": ["lantern.s", "lantern.s", "lantern.s", "lantern.s", "lantern.s", "lantern.s", "lantern.s", "lantern.s"], "E": ["lantern.e", "lantern.e", "lantern.e", "lantern.e", "lantern.e", "lantern.e", "lantern.e", "lantern.e"], "N": ["lantern.n", "lantern.n", "lantern.n", "lantern.n", "lantern.n", "lantern.n", "lantern.n", "lantern.n"], "W": ["lantern.w", "lantern.w", "lantern.w", "lantern.w", "lantern.w", "lantern.w", "lantern.w", "lantern.w"]},
+            "attack": {"S": ["lantern.s", "lantern.s", "lantern.s", "lantern.s"], "E": ["lantern.e", "lantern.e", "lantern.e", "lantern.e"], "N": ["lantern.n", "lantern.n", "lantern.n", "lantern.n"], "W": ["lantern.w", "lantern.w", "lantern.w", "lantern.w"]},
+            "death": {"S": ["lantern.s", "lantern.s", "lantern.s"], "E": ["lantern.e", "lantern.e", "lantern.e"], "N": ["lantern.n", "lantern.n", "lantern.n"], "W": ["lantern.w", "lantern.w", "lantern.w"]}
+          }
+        }
+      ]
+    }
+  }
+}

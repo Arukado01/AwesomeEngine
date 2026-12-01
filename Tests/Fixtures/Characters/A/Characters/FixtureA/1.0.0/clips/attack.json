@@ -1,0 +1,11 @@
+{
+  "clipId": "attack",
+  "frames": 4,
+  "fps": 8,
+  "mode": "once",
+  "mirror": true,
+  "entryMarks": ["swing"],
+  "marks": [
+    {"frame": 2, "markId": "hit"}
+  ]
+}

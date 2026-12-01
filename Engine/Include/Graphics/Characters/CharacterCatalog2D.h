@@ -1,0 +1,200 @@
+#pragma once
+#include "Graphics/Characters/CharacterAppearance.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Adaptador 2D del Character System.
+
+// Las ocho vistas, desde N en sentido horario.
+enum class CharacterView : std::uint8_t { N, NE, E, SE, S, SW, W, NW };
+inline constexpr std::size_t CHARACTER_VIEW_COUNT = 8;
+
+std::string_view CharacterViewName(CharacterView view); // "N", "NE", ..., "NW"
+std::optional<CharacterView> ParseCharacterView(std::string_view name); // vacío si no es una de las ocho
+CharacterView MirrorCharacterView(CharacterView view); // cambia el este por el oeste
+
+// Punto o tamaño en píxeles.
+struct CharacterPoint {
+  int x = 0;
+  int y = 0;
+  bool operator==(const CharacterPoint &) const = default;
+};
+
+// Rectángulo de una página.
+struct CharacterRect {
+  int left = 0;
+  int top = 0;
+  int width = 0;
+  int height = 0;
+  bool operator==(const CharacterRect &) const = default;
+};
+
+// Página del atlas.
+struct CharacterPage2D {
+  std::string id; // pageId en su catálogo
+  std::string catalog; // "catalogId@versión" del catálogo que la publica
+  std::string texture; // textura dentro de la carpeta de su versión
+  CharacterPoint size; // ancho y alto declarados, comprobados en el PNG
+  std::string sha256; // huella de los bytes del archivo, comprobada al cargar
+};
+
+// Región de una página con su pivote.
+struct CharacterRegion2D {
+  std::string id; // ID estable de la región dentro de su pieza
+  std::size_t page = 0; // índice en CharacterCatalog2D::Pages
+  CharacterRect rect;
+  CharacterPoint pivot;
+};
+
+// Trozo de una pieza unido a un socket.
+struct CharacterFragment2D {
+  std::string id; // fragmentId, único en su pieza
+  std::string layer; // capa del rig donde se dibuja
+  std::string socket; // socket del rig donde va su pivote
+  std::string channel; // canal tintable
+  std::vector<std::string> variants; // variantes que lo llevan, todas si está vacío
+  std::map<std::string, std::array<std::vector<std::size_t>, CHARACTER_VIEW_COUNT>, std::less<>> poses; // acción y vista -> región de cada cuadro
+
+  bool AppliesTo(std::string_view variant) const;
+  const std::vector<std::size_t> *Frames(std::string_view action, CharacterView view) const; // nullptr si no tiene arte para esa vista
+};
+
+// El arte 2D de una pieza.
+struct CharacterPart2D {
+  bool mirror = false; // se puede reflejar
+  std::vector<std::string> hides; // capas que tapa
+  std::vector<CharacterRegion2D> regions;
+  std::vector<CharacterFragment2D> fragments;
+};
+
+// Socket del rig y su padre.
+struct CharacterSocket2D {
+  std::string id;
+  std::string parent; // vacío en una raíz
+};
+
+// Alternativa para una vista sin pose.
+struct CharacterFallback2D {
+  CharacterView view = CharacterView::S; // vista pedida
+  CharacterView from = CharacterView::S; // vista autorada de la que sale
+  bool mirror = false; // refleja el dibujo, los sockets y la pose completa
+  std::vector<std::string> actions; // acciones a las que se aplica, todas si está vacío
+};
+
+using CharacterPoseFrames2D = std::vector<std::vector<CharacterPoint>>; // posición de cada socket por cuadro
+
+// Esqueleto 2D de una familia.
+struct CharacterRig2D {
+  std::string id; // rigId
+  int revision = 1;
+  std::string projection; // "topdown", "isometric" o "side-scroller"
+  int scale = 1; // escala de autoría
+  CharacterPoint canvas; // ancho y alto del lienzo común de las poses
+  CharacterPoint root; // los pies, en el lienzo
+  int directions = 4; // salidas del selector
+  float hysteresis = 0; // grados de histéresis del selector, menos de medio paso
+  std::vector<CharacterSocket2D> sockets;
+  std::vector<std::string> layers; // capas en las que pintan las piezas
+  std::array<std::optional<std::vector<std::string>>, CHARACTER_VIEW_COUNT> order; // orden de capas por vista
+  std::map<std::string, std::string, std::less<>> actions; // acción -> clipId
+  std::map<std::string, std::array<CharacterPoseFrames2D, CHARACTER_VIEW_COUNT>, std::less<>> poses; // cuadros por acción y vista
+  std::vector<CharacterFallback2D> fallbacks; // en el orden declarado
+
+  std::optional<std::size_t> SocketIndex(std::string_view socket) const;
+  const CharacterPoseFrames2D *Pose(std::string_view action, CharacterView view) const; // nullptr si esa vista no está autorada
+  std::vector<CharacterView> Outputs() const; // vistas del selector
+  const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // orden de la vista pedida o de la autorada
+};
+
+// Marca de un clip.
+struct CharacterMark2D {
+  int frame = 0;
+  std::string id;
+};
+
+// Un clip de frecuencia uniforme con sus marcas.
+struct CharacterClip2D {
+  std::string id; // clipId
+  int frames = 1;
+  float fps = 1;
+  bool loop = true; // en bucle o una vez
+  bool mirror = true; // admite vistas reflejadas
+  std::vector<std::string> entryMarks; // al empezar la acción, una vez
+  std::vector<CharacterMark2D> marks; // al cruzar su cuadro
+};
+
+// Referencia exacta a un catálogo.
+struct CharacterCatalogReference {
+  std::string catalogId;
+  std::string catalogVersion;
+  std::string manifest; // relativo a Content/
+};
+
+// Vista autorada de la que sale la pedida.
+struct CharacterViewSource {
+  CharacterView requested = CharacterView::S;
+  CharacterView from = CharacterView::S; // vista autorada cuya geometría se usa
+  bool mirror = false; // reflejada
+
+  bool Authored() const { return !mirror && from == requested; }
+};
+
+// Pieza equipada con su variante.
+struct CharacterEquipped2D {
+  const CharacterPart2D *art = nullptr;
+  std::string_view variant;
+};
+
+// Catálogo inmutable de una versión exacta.
+class CharacterCatalog2D {
+public:
+  // Carga y valida un catálogo entero.
+  static std::shared_ptr<const CharacterCatalog2D> Load(const std::filesystem::path &content, const CharacterCatalogReference &reference,
+                                                        CharacterProblems &problems);
+
+  const CharacterCatalogReference &Reference() const { return reference_; }
+  std::string Identity() const { return reference_.catalogId + "@" + reference_.catalogVersion; }
+  const CharacterModel &Model() const { return *model_; }
+  bool Shared() const { return shared_; }
+  const std::vector<CharacterPage2D> &Pages() const { return pages_; } // las suyas y las de sus importaciones
+  const std::vector<CharacterRig2D> &Rigs() const { return rigs_; }
+  const std::vector<CharacterClip2D> &Clips() const { return clips_; }
+  const CharacterRig2D *FindRig(std::string_view id) const;
+  const CharacterRig2D *RigOf(std::string_view definition) const; // el rig de su representación 2D
+  const CharacterClip2D *FindClip(std::string_view id) const;
+  const CharacterClip2D *ClipOf(const CharacterRig2D &rig, std::string_view action) const;
+  const CharacterPart2D *FindArt(std::string_view part) const; // busca el arte de una pieza
+  const std::vector<CharacterMigrationStep> &Migrations() const { return migrations_; }
+
+  // La autorada si todo la cubre, si no la primera apta.
+  std::optional<CharacterViewSource> ResolveView(const CharacterRig2D &rig, std::string_view action, CharacterView requested,
+                                                 std::span<const CharacterEquipped2D> equipped) const;
+
+  // Una pieza cubre si tiene arte o permiso de espejo.
+  static bool Covers(const CharacterRig2D &rig, const CharacterClip2D &clip, const CharacterEquipped2D &part, std::string_view action,
+                     CharacterView requested, CharacterView from, bool mirror);
+
+private:
+  CharacterCatalog2D() = default;
+
+  friend class CharacterCatalogLoader;
+
+  CharacterCatalogReference reference_;
+  std::optional<CharacterModel> model_; // siempre presente en un catálogo cargado
+  bool shared_ = false;
+  std::vector<CharacterPage2D> pages_;
+  std::vector<CharacterRig2D> rigs_;
+  std::vector<CharacterClip2D> clips_;
+  std::map<std::string, CharacterPart2D, std::less<>> art_; // referencia de la pieza -> su arte 2D
+  std::vector<CharacterMigrationStep> migrations_;
+};
