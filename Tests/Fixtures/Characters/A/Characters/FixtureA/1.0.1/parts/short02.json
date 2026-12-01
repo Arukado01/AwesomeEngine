@@ -10,11 +10,11 @@
       "mirror": true,
       "hides": [],
       "regions": {
-        "hair.s": {"page": "body", "rect": [20, 40, 12, 8], "pivot": [6, 6]},
-        "hair.se": {"page": "body", "rect": [20, 30, 12, 8], "pivot": [6, 6]},
-        "hair.e": {"page": "body", "rect": [20, 20, 12, 8], "pivot": [6, 6]},
-        "hair.ne": {"page": "body", "rect": [20, 10, 12, 8], "pivot": [6, 6]},
-        "hair.n": {"page": "body", "rect": [20, 0, 12, 8], "pivot": [6, 6]}
+        "hair.s": {"page": "body", "rect": [20, 40, 12, 8], "pivot": [5, 6]},
+        "hair.se": {"page": "body", "rect": [20, 30, 12, 8], "pivot": [5, 6]},
+        "hair.e": {"page": "body", "rect": [20, 20, 12, 8], "pivot": [5, 6]},
+        "hair.ne": {"page": "body", "rect": [20, 10, 12, 8], "pivot": [5, 6]},
+        "hair.n": {"page": "body", "rect": [20, 0, 12, 8], "pivot": [5, 6]}
       },
       "fragments": [
         {

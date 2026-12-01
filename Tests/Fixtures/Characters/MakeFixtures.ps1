@@ -225,7 +225,8 @@ function Build-Game([string]$Root, [string]$Owner, [string]$CatalogId, [string]$
   $linen = Part 'linen01' 'torso' @('cloth') $true $true @() $regions (List ([ordered]@{ fragmentId = 'body'; layer = 'torso'; socket = 'body'; channel = 'cloth'
     poses = (PartPoses $byView @('idle', 'walk', 'attack', 'death')) }))
   $regions = [ordered]@{}; $byView = @{}
-  foreach ($v in 'S', 'SE', 'E', 'NE', 'N') { $regions["hair.$($v.ToLowerInvariant())"] = Region 'body' $h[$v] @(6, 6); $byView[$v] = "hair.$($v.ToLowerInvariant())" }
+  # Pivote del pelo descentrado para notar el reflejo.
+  foreach ($v in 'S', 'SE', 'E', 'NE', 'N') { $regions["hair.$($v.ToLowerInvariant())"] = Region 'body' $h[$v] @(5, 6); $byView[$v] = "hair.$($v.ToLowerInvariant())" }
   $short = Part 'short02' 'hair' @('hair') $true $true @() $regions (List ([ordered]@{ fragmentId = 'hair'; layer = 'hair'; socket = 'head'; channel = 'hair'
     poses = (PartPoses $byView @('idle', 'walk', 'attack', 'death')) }))
   $regions = [ordered]@{}; $byView = @{}
