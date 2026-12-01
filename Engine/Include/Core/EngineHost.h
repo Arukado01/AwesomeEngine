@@ -49,6 +49,8 @@ public:
   virtual void OnCloseRequest() {}
   // El juego pidió alternar la pantalla completa.
   virtual void OnDisplayModeRequest() {}
+  // Encierra o suelta el ratón cuando lo pide la escena.
+  virtual bool ConfineMouse(bool) { return false; }
 };
 
 // Pasa las posiciones del ratón al origen de la textura.

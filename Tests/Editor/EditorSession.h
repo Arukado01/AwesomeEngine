@@ -118,6 +118,23 @@ namespace EditorTest {
     int hotspotX = 0, hotspotY = 0, width = 0, height = 0;
   };
 
+  // Marca de los mensajes de ratón de la prueba.
+  inline constexpr WPARAM TEST_MOUSE_MARK = 0x00010000;
+
+  // Anula el ratón real antes de que lo vea SFML.
+  inline LRESULT CALLBACK DropRealMouse(int code, WPARAM removal, LPARAM data) {
+    if (code == HC_ACTION) {
+      MSG *message = reinterpret_cast<MSG *>(data);
+      const UINT id = message->message;
+      const bool mouse = (id >= WM_MOUSEFIRST && id <= WM_MOUSELAST) || (id >= WM_NCMOUSEMOVE && id <= WM_NCXBUTTONDBLCLK) ||
+                         (id >= WM_NCMOUSEHOVER && id <= WM_MOUSELEAVE);
+      if (mouse && (message->wParam & TEST_MOUSE_MARK) == 0) {
+        message->message = WM_NULL;
+      }
+    }
+    return CallNextHookEx(nullptr, code, removal, data);
+  }
+
   inline CursorProbe ProbeCursor(HWND window, WORD hitTest = HTCLIENT) {
     CursorProbe probe;
     SendMessageW(window, WM_SETCURSOR, reinterpret_cast<WPARAM>(window), MAKELPARAM(hitTest, WM_MOUSEMOVE));
@@ -179,7 +196,10 @@ namespace EditorTest {
     std::optional<sf::Keyboard::Scan> expectKey_; // tecla publicada esperada
     bool held_ = false; // la prueba mantiene pulsado el botón izquierdo
     int lost_ = 0; // mensajes que no llegaron a ninguna ventana del editor
+    std::optional<AeEditor::ScreenRect> confined_; // donde se habría encerrado el ratón
+    int confineCalls_ = 0; // veces que el editor encerró o soltó el ratón
     HWND userWindow_ = nullptr; // ventana con el foco antes del editor
+    HHOOK realMouse_ = nullptr; // gancho que ignora el ratón real
 
     static std::uintptr_t Id(HWND window) { return reinterpret_cast<std::uintptr_t>(window); }
 
@@ -244,12 +264,13 @@ namespace EditorTest {
       expect_ = expect;
       expectWindow_ = target;
       expectAt_ = {static_cast<int>(std::lround(at.x - origin.x)), static_cast<int>(std::lround(at.y - origin.y))};
-      const WPARAM keys = (held_ || expect == Expect::Press) ? MK_LBUTTON : 0;
+      const WPARAM keys = ((held_ || expect == Expect::Press) ? MK_LBUTTON : 0) | TEST_MOUSE_MARK;
       PostMessageW(target, message, keys, MAKELPARAM(static_cast<WORD>(static_cast<short>(expectAt_.x)), static_cast<WORD>(static_cast<short>(expectAt_.y))));
     }
 
   public:
     explicit Session(SessionOptions options) : options_(std::move(options)) {
+      realMouse_ = SetWindowsHookExW(WH_GETMESSAGE, DropRealMouse, nullptr, GetCurrentThreadId()); // antes de crear ninguna ventana
       AeEditor::EditorOptions editor;
       editor.home = options_.home;
       editor.runDirectory = AE_TEST_EDITOR_RUN_DIR;
@@ -272,6 +293,11 @@ namespace EditorTest {
       editor.probeWidgets = true;
       editor.realMouse = false;
       editor.activateWindows = false;
+      // Encerrar el ratón se anota sin hacerlo.
+      editor.confineCursor = [this](const std::optional<AeEditor::ScreenRect> &area) {
+        confined_ = area;
+        ++confineCalls_;
+      };
       editor.acceptEvent = [this](std::uintptr_t window, const sf::Event &event) {
         const bool accepted = Accept(window, event);
         if (accepted) {
@@ -289,6 +315,15 @@ namespace EditorTest {
         app_->AddPanel(std::make_unique<SamplePanel>("gamma", "Gamma", DockSlot::Left, AeEditor::WorkspaceBit(AeEditor::Workspace::Debug)));
       }
     }
+
+    ~Session() {
+      app_.reset(); // cierra con el gancho puesto para ignorar el ratón real
+      if (realMouse_ != nullptr) {
+        UnhookWindowsHookEx(realMouse_);
+      }
+    }
+    Session(const Session &) = delete;
+    Session &operator=(const Session &) = delete;
 
     bool Start() {
       userWindow_ = GetForegroundWindow();
@@ -311,6 +346,8 @@ namespace EditorTest {
     AeEditor::EditorApp &App() { return *app_; }
     HWND Window() const { return window_; }
     int Lost() const { return lost_; } // mensajes de ratón que Windows habría entregado a otra aplicación
+    const std::optional<AeEditor::ScreenRect> &Confined() const { return confined_; } // el rectángulo de pantalla, sin encerrar nada
+    int ConfineCalls() const { return confineCalls_; }
 
     // Corre frames, false si el editor salió.
     bool Frames(int count) {
@@ -541,6 +578,28 @@ namespace EditorTest {
       point.y += offset;
     }
     return point;
+  }
+
+  // Punto libre fuera de la principal donde soltar el panel.
+  inline std::optional<ImVec2> OutsideSpot(HWND main, ImVec2 size, float shift = 0.f) {
+    RECT frame{};
+    GetWindowRect(main, &frame);
+    const float margin = 40.f + shift;
+    const std::vector<ImVec2> candidates = {
+        ImVec2(static_cast<float>(frame.right) + margin + size.x * 0.5f, static_cast<float>(frame.top) + 80.f + shift), // a la derecha
+        ImVec2(static_cast<float>(frame.left) - margin - size.x * 0.5f, static_cast<float>(frame.top) + 80.f + shift),  // a la izquierda
+        ImVec2(static_cast<float>(frame.left) + 200.f + shift, static_cast<float>(frame.bottom) + margin + 20.f),        // debajo
+    };
+    for (const ImVec2 point : candidates) {
+      for (const ImGuiPlatformMonitor &monitor : ImGui::GetPlatformIO().Monitors) {
+        const float left = monitor.WorkPos.x + 8.f, top = monitor.WorkPos.y + 8.f;
+        const float right = monitor.WorkPos.x + monitor.WorkSize.x - 8.f, bottom = monitor.WorkPos.y + monitor.WorkSize.y - 8.f;
+        if (point.x - size.x * 0.5f >= left && point.x + size.x * 0.5f <= right && point.y - 20.f >= top && point.y + size.y <= bottom) {
+          return point;
+        }
+      }
+    }
+    return std::nullopt;
   }
 
   // Avisos de la consola que nombran el archivo.

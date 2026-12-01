@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Editor/MonitorLayout.h"
+
 #include <SFML/Graphics/Image.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Window/Cursor.hpp>
@@ -9,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 // Ventanas del sistema para paneles fuera de la principal.
 namespace AeEditor::Viewports {
@@ -53,7 +56,9 @@ namespace AeEditor::Viewports {
   void RenderSecondary(); // tras la principal, crea, mueve y presenta los paneles
 
   void SetCursor(const sf::Cursor *cursor); // el cursor del motor en las ventanas de los paneles
+  void SetCursorVisible(std::uintptr_t window, bool visible); // en un panel, como la vista de juego suelta
   bool AppFocused(); // alguna ventana del editor está en primer plano
+  std::vector<MonitorArea> Monitors(); // conectados con su nombre, vacío si inactivo
 
   // Consultas para las pruebas y el diagnóstico.
   const Stats &GetStats();

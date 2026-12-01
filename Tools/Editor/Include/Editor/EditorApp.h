@@ -61,6 +61,7 @@ namespace AeEditor {
     std::function<void(BuildSettings &)> adjustBuild; // retoca cada compilación con simulador o PATH
     std::filesystem::path samplesManifest; // manifiesto de muestras de las pruebas, si no vacío
     std::function<void(SampleSettings &)> adjustSamples; // si existe, retoca cada descarga de muestras (simulador, PATH)
+    std::function<void(const std::optional<ScreenRect> &)> confineCursor; // si existe, sustituye a encerrar el ratón del sistema
   };
 
   // Ventana del editor con menús, paneles y barra de estado.
@@ -152,7 +153,8 @@ namespace AeEditor {
     ViewArea viewArea_; // imagen del frame anterior, dice si el ratón está encima
     ViewArea drawnArea_; // la que el panel anota en este frame
     bool viewMaximized_ = false; // Alt+Enter, la vista llena el área de acoplamiento
-    bool cursorHidden_ = false; // cursor del sistema oculto por la escena o la captura
+    std::uintptr_t cursorHiddenIn_ = 0; // ventana con el cursor oculto por la escena, 0 ninguna
+    std::optional<ScreenRect> confinedTo_; // zona donde el juego encierra el ratón, vacío si libre
     std::string lastViewGame_; // juego anterior de ProjectView, si cambia fue la interfaz
     std::string lastScene_; // escena del frame anterior, si cambia fue el juego
 
@@ -266,6 +268,9 @@ namespace AeEditor {
     bool OverView(std::uintptr_t window, const sf::Event &event) const; // el evento cae sobre la imagen visible de la vista
     void SyncGameSelection(); // selector de juego y escena se siguen mutuamente
     void UpdateGameCursor(); // con foco de juego manda la escena en la vista
+    void SetCursorVisible(std::uintptr_t window, bool visible); // en la principal o en la ventana de un panel
+    void UpdateMouseConfinement(); // encierra el ratón en la imagen si la escena lo pide
+    void ConfineCursor(const std::optional<ScreenRect> &area); // el del sistema, o el de la prueba
     void DrawPanels();
     void DrawStatusBar(float height);
     void DrawSaveLayoutDialog();
@@ -279,6 +284,7 @@ namespace AeEditor {
 
     Layout CaptureLayout() const; // la distribución tal como está ahora
     void ApplyLayout(const Layout &layout); // entre dos frames
+    ScreenRect MainScreenRect() const; // área cliente de la principal, vacía si minimizada
     void SaveSession();
     void SavePreferences();
     void Report(const DocumentResult &result, const char *what); // deja en el registro el diagnóstico de un archivo

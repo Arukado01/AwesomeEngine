@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Editor/MonitorLayout.h"
+
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -13,6 +15,8 @@ namespace AeEditor::Platform {
   // El HWND en Windows, sin efecto en otros sistemas.
   bool IsMaximized(void *nativeWindow);
   bool IsMinimized(void *nativeWindow); // en la barra de tareas, SFML no lo dice
+  ScreenRect ClientArea(void *nativeWindow); // área cliente en pantalla, vacía si no se sabe
+  void ConfineCursor(const std::optional<ScreenRect> &area); // encierra el ratón ahí, sin valor lo suelta
   std::filesystem::path DocumentsFolder(); // Documentos del usuario, vacía si el sistema no la da
   bool IsLink(const std::filesystem::path &path); // enlace o punto de montaje que no se sigue
   // Abre el archivo en el editor configurado o el del sistema.

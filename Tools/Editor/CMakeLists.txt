@@ -46,6 +46,7 @@ add_library(awesome_engine_editor STATIC
     Source/GameInput.cpp
     Source/GameSession.cpp
     Source/LayoutStore.cpp
+    Source/MonitorLayout.cpp
     Source/Platform.cpp
     Source/Preferences.cpp
     Source/ProjectManager.cpp

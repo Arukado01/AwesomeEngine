@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Editor/Document.h"
+#include "Editor/MonitorLayout.h"
 
 #include <cstddef>
 #include <filesystem>
@@ -20,6 +21,7 @@ namespace AeEditor {
     std::string workspace = "general"; // espacio de trabajo del que partió
     std::map<std::string, bool> panels; // identificador de panel -> abierto
     std::string imgui; // posiciones y acoplamiento en formato de Dear ImGui
+    std::vector<PanelAnchor> monitors; // monitor de cada panel con ventana propia
   };
 
   // Tamaño sin maximizar, 0 deja decidir al editor.

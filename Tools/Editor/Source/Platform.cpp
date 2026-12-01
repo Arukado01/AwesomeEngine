@@ -57,6 +57,25 @@ namespace AeEditor::Platform {
 
   bool IsMinimized(void *nativeWindow) { return nativeWindow != nullptr && IsIconic(static_cast<HWND>(nativeWindow)) != 0; }
 
+  ScreenRect ClientArea(void *nativeWindow) {
+    RECT client{};
+    POINT origin{0, 0};
+    const HWND window = static_cast<HWND>(nativeWindow);
+    if (window == nullptr || !GetClientRect(window, &client) || !ClientToScreen(window, &origin)) {
+      return {};
+    }
+    return {origin.x, origin.y, client.right - client.left, client.bottom - client.top};
+  }
+
+  void ConfineCursor(const std::optional<ScreenRect> &area) {
+    if (!area) {
+      ClipCursor(nullptr);
+      return;
+    }
+    const RECT clip{area->x, area->y, area->x + area->width, area->y + area->height};
+    ClipCursor(&clip);
+  }
+
   std::filesystem::path DocumentsFolder() {
     PWSTR path = nullptr;
     std::filesystem::path folder;
@@ -386,6 +405,10 @@ namespace AeEditor::Platform {
   bool IsMaximized(void *) { return false; }
 
   bool IsMinimized(void *) { return false; }
+
+  ScreenRect ClientArea(void *) { return {}; }
+
+  void ConfineCursor(const std::optional<ScreenRect> &) {}
 
   std::filesystem::path DocumentsFolder() {
     const char *home = std::getenv("HOME");

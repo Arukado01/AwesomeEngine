@@ -44,6 +44,7 @@ namespace AeEditor {
     virtual std::string Scene() const = 0; // escena activa
     virtual bool ChangeScene(const std::string &name) = 0; // false si no existe o ya hay un cambio pendiente
     virtual bool CursorHidden() const = 0; // la escena oculta el cursor dentro de la vista
+    virtual bool MouseConfined() const = 0; // el motor pide encerrar el ratón en la vista
     virtual bool PauseMenuOpen() const = 0; // la pausa del propio juego (Esc)
     virtual bool TakeMaximizeRequest() = 0; // Alt+Enter del juego, true una vez para maximizar
   };

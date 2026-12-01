@@ -623,6 +623,14 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Monitores de los paneles sin ventana.
+    ae_editor_test(monitor_layout MonitorLayoutTests.cpp
+        SOURCES MonitorLayout.cpp
+        LABELS headless
+    )
+
+    ##################################################################################################
+
     # Imagen del cursor dibujada en CPU.
     ae_editor_test(cursor CursorTests.cpp
         SOURCES CursorImage.cpp
@@ -809,6 +817,21 @@ if(AE_BUILD_EDITOR)
             AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
         )
         set_tests_properties(editor.viewports PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Paneles que vuelven a su monitor o a la principal.
+        ae_editor_test(monitors MonitorsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_monitors_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+        )
+        set_tests_properties(editor.monitors PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

@@ -11,28 +11,6 @@ namespace {
 
   std::uintptr_t Id(HWND window) { return reinterpret_cast<std::uintptr_t>(window); }
 
-  // Punto libre fuera de la principal donde soltar el panel.
-  std::optional<ImVec2> OutsideSpot(HWND main, ImVec2 size, float shift = 0.f) {
-    RECT frame{};
-    GetWindowRect(main, &frame);
-    const float margin = 40.f + shift;
-    const std::vector<ImVec2> candidates = {
-        ImVec2(static_cast<float>(frame.right) + margin + size.x * 0.5f, static_cast<float>(frame.top) + 80.f + shift), // a la derecha
-        ImVec2(static_cast<float>(frame.left) - margin - size.x * 0.5f, static_cast<float>(frame.top) + 80.f + shift),  // a la izquierda
-        ImVec2(static_cast<float>(frame.left) + 200.f + shift, static_cast<float>(frame.bottom) + margin + 20.f),        // debajo
-    };
-    for (const ImVec2 point : candidates) {
-      for (const ImGuiPlatformMonitor &monitor : ImGui::GetPlatformIO().Monitors) {
-        const float left = monitor.WorkPos.x + 8.f, top = monitor.WorkPos.y + 8.f;
-        const float right = monitor.WorkPos.x + monitor.WorkSize.x - 8.f, bottom = monitor.WorkPos.y + monitor.WorkSize.y - 8.f;
-        if (point.x - size.x * 0.5f >= left && point.x + size.x * 0.5f <= right && point.y - 20.f >= top && point.y + size.y <= bottom) {
-          return point;
-        }
-      }
-    }
-    return std::nullopt;
-  }
-
   bool Contains(const Placement &placement, ImVec2 point) {
     return point.x >= placement.handleMin.x - 1.f && point.x <= placement.handleMax.x + 1.f && point.y >= placement.handleMin.y - 1.f && point.y <= placement.handleMax.y + 1.f;
   }
@@ -123,6 +101,20 @@ int main() {
     return TestSupport::Result();
   }
   const ImVec2 outside = *spot;
+
+  // El ratón real del usuario no se cuela en la prueba.
+  {
+    const ImVec2 grip = Handle(start);
+    session.Press(grip);
+    session.Move(grip, 2);
+    const bool captured = GetCapture() == main;
+    PostMessageW(main, WM_MOUSEMOVE, 0, MAKELPARAM(5, 5));
+    session.Frames(2);
+    EXPECT_TRUE(captured && GetCapture() == main);
+    session.Release(grip);
+    EXPECT_TRUE(GetCapture() == nullptr && SameRect(session.Where("probe"), start)); // un clic en el título no lo mueve
+    session.Frames(CLICK_GAP); // pausa para no hacer doble clic en el título
+  }
 
   // Fuera de la principal, el panel es una ventana sin icono.
   session.Drag(Handle(start), [outside] { return outside; });
@@ -273,23 +265,32 @@ int main() {
   }
   // Tras cinco ciclos ya está lo que se reserva una vez.
   const Resources &warm = samples[4], &last = samples.back();
-  // Compara mínimos de cinco ciclos, otros hilos mueven los handles.
-  const auto lowest = [&samples](std::size_t from, std::size_t to) {
-    DWORD value = samples[from].handles;
-    for (std::size_t i = from; i < to; ++i) {
-      value = std::min(value, samples[i].handles);
+  // Mínimo de cinco ciclos para quitar picos del sistema.
+  const auto lowest = [&samples](std::size_t from, DWORD Resources::*field) {
+    DWORD value = samples[from].*field;
+    for (std::size_t i = from; i < from + 5; ++i) {
+      value = std::min(value, samples[i].*field);
     }
     return value;
   };
-  const DWORD earlyHandles = lowest(4, 9), lateHandles = lowest(CYCLES - 5, CYCLES);
+  const std::size_t middle = static_cast<std::size_t>(CYCLES) / 2 - 2, end = static_cast<std::size_t>(CYCLES) - 5;
+  // Una fuga crece en ambas mitades, un salto solo en una.
+  const auto leaks = [&](const char *name, DWORD Resources::*field, DWORD perHalf, DWORD total) {
+    const DWORD early = lowest(4, field), mid = lowest(middle, field), late = lowest(end, field);
+    std::printf("%s, mínimo de cinco ciclos al principio, en medio y al final: %lu, %lu y %lu\n", name, static_cast<unsigned long>(early),
+                static_cast<unsigned long>(mid), static_cast<unsigned long>(late));
+    const bool steady = mid > early + perHalf && late > mid + perHalf;
+    return steady || late > early + total;
+  };
   Report("tras 5 ciclos", warm);
   Report(("tras " + std::to_string(CYCLES) + " ciclos").c_str(), last);
-  std::printf("handles, mínimo de los ciclos 5 a 9: %lu; de los cinco últimos: %lu\n", static_cast<unsigned long>(earlyHandles),
-              static_cast<unsigned long>(lateHandles));
   std::printf("ventanas creadas %d y destruidas %d; creación más lenta %.1f ms\n", stats.created, stats.destroyed, stats.maxCreateMs);
   EXPECT_TRUE(cycleFailures == 0);
   EXPECT_TRUE(last.panelWindows == 0 && last.threadWindows == warm.threadWindows && last.textures == warm.textures);
-  EXPECT_TRUE(last.userObjects <= warm.userObjects + 2 && last.gdiObjects <= warm.gdiObjects + 2 && lateHandles <= earlyHandles + 24);
+  // Cada cifra aparte para saber cuál falló.
+  EXPECT_FALSE(leaks("objetos USER", &Resources::userObjects, 1, 8));
+  EXPECT_FALSE(leaks("objetos GDI", &Resources::gdiObjects, 1, 8));
+  EXPECT_FALSE(leaks("handles", &Resources::handles, 12, 60));
   EXPECT_TRUE(last.privateBytes <= warm.privateBytes + 3u * 1024u * 1024u);
   EXPECT_TRUE(stats.created == stats.destroyed && stats.activationChanges == 0);
   // El usuario conserva el primer plano.

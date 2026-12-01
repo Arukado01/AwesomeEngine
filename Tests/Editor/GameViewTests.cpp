@@ -33,6 +33,30 @@ namespace {
 
   // El cursor de la principal está oculto.
   bool CursorHidden(Session &session) { return ProbeCursor(session.Window()).handle == nullptr; }
+
+  // El ratón se encierra en la imagen de la vista.
+  bool ConfinedToView(Session &session) {
+    const std::optional<AeEditor::UiRect> view = ViewRect(session);
+    const std::optional<AeEditor::ScreenRect> &area = session.Confined();
+    if (!view || !area) {
+      return false;
+    }
+    POINT origin{0, 0};
+    ClientToScreen(session.Window(), &origin);
+    return Near(static_cast<float>(area->x), static_cast<float>(origin.x) + view->min.x) &&
+           Near(static_cast<float>(area->y), static_cast<float>(origin.y) + view->min.y) &&
+           Near(static_cast<float>(area->width), view->max.x - view->min.x) && Near(static_cast<float>(area->height), view->max.y - view->min.y);
+  }
+
+  // El clic llegó al centro de la textura.
+  bool ClickAtCenter(const std::optional<AeEditor::UiRect> &view, const std::optional<PresentationSurface> &surface) {
+    if (!view || !surface) {
+      return false;
+    }
+    const ImVec2 center((view->min.x + view->max.x) * 0.5f, (view->min.y + view->max.y) * 0.5f);
+    return Near(static_cast<float>(Probe::counters.lastClick.x), center.x - static_cast<float>(surface->position.x), 1.5f) &&
+           Near(static_cast<float>(Probe::counters.lastClick.y), center.y - static_cast<float>(surface->position.y), 1.5f);
+  }
 } // namespace
 
 int main() {
@@ -59,6 +83,7 @@ int main() {
     AeEditor::AddBuiltinPanels(app);
     AeEditor::AddProjectPanels(app); // el que aporta Probe, como en ae_game_root_editor
   };
+  std::optional<Placement> floating; // vista suelta al cerrar, si hay varias ventanas
   {
     Session session(options);
     EXPECT_TRUE(session.Start());
@@ -204,6 +229,77 @@ int main() {
     session.Run([&app] { app.PreferencesState().SetPauseWithoutGameFocus(false); }, 2);
     EXPECT_TRUE(UpdatesIn(session, 10) == 10);
 
+    // El ratón encerrado se limita a la vista.
+    Probe::control.capture = true;
+    session.Frames(4);
+    EXPECT_FALSE(session.Confined().has_value()); // sin foco de juego el motor lo suelta
+    EXPECT_TRUE(session.Click("game.view"));
+    session.Frames(2);
+    EXPECT_TRUE(ConfinedToView(session));
+    // La pausa suelta el ratón y al cerrarla lo encierra.
+    session.Key(VK_ESCAPE, sf::Keyboard::Scan::Escape);
+    session.Frames(2);
+    EXPECT_FALSE(session.Confined().has_value());
+    session.Key(VK_ESCAPE, sf::Keyboard::Scan::Escape);
+    session.Frames(2);
+    EXPECT_TRUE(ConfinedToView(session));
+    // Mayús+F1 siempre suelta el ratón.
+    session.Key(VK_F1, sf::Keyboard::Scan::F1, true);
+    session.Frames(2);
+    EXPECT_FALSE(session.Confined().has_value());
+    Probe::control.capture = false;
+    session.Frames(2);
+
+    // La vista suelta sigue las mismas reglas.
+    if (app.ViewportsActive()) {
+      const Placement docked = session.Where("game");
+      const std::optional<ImVec2> spot = OutsideSpot(session.Window(), ImVec2(docked.max.x - docked.min.x, docked.max.y - docked.min.y));
+      EXPECT_TRUE(spot.has_value());
+      if (spot) {
+        session.Drag(Handle(docked), [spot] { return *spot; });
+        session.Frames(4);
+        const Placement out = session.Where("game");
+        const HWND panel = session.WindowOf(out);
+        EXPECT_TRUE(out.shown && !out.inMainViewport && panel != nullptr && panel != session.Window());
+        // La imagen sigue 1:1 aunque quede fuera.
+        const std::optional<AeEditor::UiRect> view = ViewRect(session);
+        const std::optional<PresentationSurface> now = game->Surface();
+        EXPECT_TRUE(view && now && game->Texture().getSize() == now->size);
+        if (view && now) {
+          EXPECT_TRUE(Near(view->min.x, static_cast<float>(now->position.x), 1.f) && Near(view->min.y, static_cast<float>(now->position.y), 1.f));
+          EXPECT_TRUE(view->min.x >= session.Display().x || view->max.x <= 0.f || view->min.y >= session.Display().y || view->max.y <= 0.f);
+        }
+        // Un clic en la vista suelta da el foco.
+        const int clicks = Probe::counters.clicks;
+        EXPECT_TRUE(session.Click("game.view"));
+        EXPECT_TRUE(app.GameFocused() && Probe::counters.clicks == clicks + 1);
+        EXPECT_TRUE(ClickAtCenter(view, now));
+        // En el panel suelto la vista oculta el cursor.
+        EXPECT_TRUE(ProbeCursor(panel).handle == nullptr);
+        EXPECT_FALSE(CursorHidden(session));
+        const int keys = Probe::counters.keys;
+        session.Key('A', sf::Keyboard::Scan::A);
+        EXPECT_TRUE(Probe::counters.keys == keys + 1);
+        // El ratón queda en la imagen del panel.
+        Probe::control.capture = true;
+        session.Frames(4);
+        EXPECT_TRUE(ConfinedToView(session));
+        // Encerrado, el cursor tampoco se ve en el borde.
+        if (const std::optional<AeEditor::UiRect> image = session.App().Probe().Find("game.view")) {
+          session.Move(ImVec2(image->max.x - 1.f, std::round((image->min.y + image->max.y) * 0.5f)), 2);
+          EXPECT_TRUE(ProbeCursor(panel).handle == nullptr);
+        }
+        Probe::control.capture = false;
+        session.Frames(4);
+        EXPECT_FALSE(session.Confined().has_value());
+        // Mayús+F1 devuelve foco y cursor en el panel.
+        session.Key(VK_F1, sf::Keyboard::Scan::F1, true);
+        EXPECT_FALSE(app.GameFocused());
+        EXPECT_TRUE(ProbeCursor(panel).handle != nullptr);
+        floating = session.Where("game");
+      }
+    }
+
     // «Abrir juego» también lleva el juego a la vista.
     EXPECT_TRUE(session.Click("play.stop"));
     EXPECT_TRUE(game->Scene() == "Menu");
@@ -230,6 +326,12 @@ int main() {
     AeEditor::GameView *game = session.App().Game();
     EXPECT_TRUE(game != nullptr && game->Scene() == "Menu");
     EXPECT_TRUE(session.App().View().CurrentGame() == "Probe");
+    // La vista suelta vuelve a su monitor y sitio.
+    if (floating) {
+      session.Frames(4);
+      const Placement back = session.Where("game");
+      EXPECT_TRUE(back.shown && !back.inMainViewport && SameRect(back, *floating, 2.f) && Reachable(session, back));
+    }
   }
 
   // La prueba no deja archivos del jugador.
