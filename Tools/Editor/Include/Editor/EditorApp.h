@@ -61,6 +61,7 @@ namespace AeEditor {
     std::function<void(BuildSettings &)> adjustBuild; // si existe, retoca cada compilación (simulador, PATH, dependencias sin red)
     std::filesystem::path samplesManifest; // si no está vacío, sustituye al manifiesto de muestras del motor (pruebas)
     std::function<void(SampleSettings &)> adjustSamples; // si existe, retoca cada descarga de muestras (simulador, PATH)
+    std::function<void(const std::optional<ScreenRect> &)> confineCursor; // si existe, sustituye a encerrar el ratón del sistema
   };
 
   // Ventana del editor: barra de menús, área de acoplamiento con sus paneles, distribuciones y barra de estado.
@@ -152,7 +153,8 @@ namespace AeEditor {
     ViewArea viewArea_; // donde se vio la imagen en el frame anterior: decide si el ratón está sobre la vista
     ViewArea drawnArea_; // la que el panel anota en este frame
     bool viewMaximized_ = false; // Alt+Enter en el juego: la vista ocupa todo el área de acoplamiento
-    bool cursorHidden_ = false; // el cursor del sistema está oculto porque la escena oculta el suyo o captura el ratón
+    std::uintptr_t cursorHiddenIn_ = 0; // ventana donde se ocultó el cursor del sistema porque la escena lo pide; 0 en ninguna
+    std::optional<ScreenRect> confinedTo_; // donde el editor encerró el ratón porque el juego lo pidió (4E.4); vacío si está libre
     std::string lastViewGame_; // juego activo de ProjectView en el frame anterior: si cambia, lo eligió la interfaz
     std::string lastScene_; // escena del motor en el frame anterior: si cambia, la cambió el juego
 
@@ -266,6 +268,9 @@ namespace AeEditor {
     bool OverView(std::uintptr_t window, const sf::Event &event) const; // el evento cae sobre la imagen visible de la vista
     void SyncGameSelection(); // el selector de juego y la escena del motor se siguen en los dos sentidos
     void UpdateGameCursor(); // R29: dentro de la vista con foco de juego manda la escena
+    void SetCursorVisible(std::uintptr_t window, bool visible); // en la principal o en la ventana de un panel
+    void UpdateMouseConfinement(); // 4E.4: el ratón que encierra la escena, dentro de la imagen de la vista
+    void ConfineCursor(const std::optional<ScreenRect> &area); // el del sistema, o el de la prueba si lo sustituye
     void DrawPanels();
     void DrawStatusBar(float height);
     void DrawSaveLayoutDialog();

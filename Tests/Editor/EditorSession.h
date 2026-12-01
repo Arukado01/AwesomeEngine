@@ -201,6 +201,8 @@ namespace EditorTest {
     std::optional<sf::Keyboard::Scan> expectKey_; // otra tecla publicada: su pulsación y su suelta cuentan
     bool held_ = false; // la prueba mantiene pulsado el botón izquierdo
     int lost_ = 0; // mensajes que no llegaron a ninguna ventana del editor
+    std::optional<AeEditor::ScreenRect> confined_; // donde el editor habría encerrado el ratón; vacío si lo soltó
+    int confineCalls_ = 0; // veces que el editor encerró o soltó el ratón
     HWND userWindow_ = nullptr; // la ventana que tenía el foco antes de abrir el editor
     HHOOK realMouse_ = nullptr; // el gancho que deja fuera el ratón real mientras dura la sesión
 
@@ -298,6 +300,11 @@ namespace EditorTest {
       editor.probeWidgets = true;
       editor.realMouse = false;
       editor.activateWindows = false;
+      // Encerrar el ratón se anota y no se hace: el de quien usa el equipo nunca queda atrapado por una prueba (4E.4).
+      editor.confineCursor = [this](const std::optional<AeEditor::ScreenRect> &area) {
+        confined_ = area;
+        ++confineCalls_;
+      };
       editor.acceptEvent = [this](std::uintptr_t window, const sf::Event &event) {
         const bool accepted = Accept(window, event);
         if (accepted) {
@@ -346,6 +353,8 @@ namespace EditorTest {
     AeEditor::EditorApp &App() { return *app_; }
     HWND Window() const { return window_; }
     int Lost() const { return lost_; } // mensajes de ratón que Windows habría entregado a otra aplicación
+    const std::optional<AeEditor::ScreenRect> &Confined() const { return confined_; } // el rectángulo de pantalla, sin encerrar nada
+    int ConfineCalls() const { return confineCalls_; }
 
     // Deja correr frames; false si el editor pidió salir.
     bool Frames(int count) {

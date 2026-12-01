@@ -18,6 +18,7 @@ namespace AeEditor {
       bool pauseWithoutGameFocus = false;
       bool closeRequested = false;
       bool maximizeRequested = false;
+      bool mouseConfined = false; // el motor pide encerrar el ratón; el editor lo encierra en la imagen de la vista (4E.4)
 
       sf::RenderWindow *Window() override { return window; }
       std::string FirstScene() const override { return firstScene; }
@@ -29,6 +30,11 @@ namespace AeEditor {
       bool DrawEngineCursor() const override { return false; }
       void OnCloseRequest() override { closeRequested = true; } // «Quit» de la pausa del juego: dentro del editor es Detener
       void OnDisplayModeRequest() override { maximizeRequested = true; } // Alt+Enter: maximizar la vista sin recrear la ventana
+      // En la ventana del editor encerraría el ratón en toda ella, aunque la vista esté en otro panel o en otra ventana.
+      bool ConfineMouse(bool confine) override {
+        mouseConfined = confine;
+        return true;
+      }
     };
 
     class GameSession final : public GameView {
@@ -78,6 +84,7 @@ namespace AeEditor {
         const CursorManager &cursor = engine_->Context().cursor;
         return !cursor.IsVisible() || (cursor.IsCaptured() && !engine_->IsPauseMenuOpen());
       }
+      bool MouseConfined() const override { return host_.mouseConfined; }
       bool PauseMenuOpen() const override { return engine_->IsPauseMenuOpen(); }
       bool TakeMaximizeRequest() override { return std::exchange(host_.maximizeRequested, false); }
     };

@@ -57,6 +57,7 @@ namespace AeEditor::Viewports {
   void RenderSecondary(); // después de dibujar la principal: crea, mueve, dibuja y presenta las ventanas de los paneles
 
   void SetCursor(const sf::Cursor *cursor); // el cursor del motor en las ventanas de los paneles (R29)
+  void SetCursorVisible(std::uintptr_t window, bool visible); // en la ventana de un panel: la vista de juego suelta (4E.4)
   bool AppFocused(); // alguna ventana del editor está en primer plano
   std::vector<MonitorArea> Monitors(); // los conectados, con su nombre en el sistema; vacío si no está activo (4E.4)
 

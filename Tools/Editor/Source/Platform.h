@@ -16,6 +16,7 @@ namespace AeEditor::Platform {
   bool IsMaximized(void *nativeWindow);
   bool IsMinimized(void *nativeWindow); // en la barra de tareas: SFML conserva el último tamaño y no lo dice
   ScreenRect ClientArea(void *nativeWindow); // su área cliente en la pantalla; vacía si el sistema no la da
+  void ConfineCursor(const std::optional<ScreenRect> &area); // encierra el ratón del sistema en ese rectángulo; sin valor, lo suelta
   std::filesystem::path DocumentsFolder(); // Documentos del usuario; vacía si el sistema no la da
   bool IsLink(const std::filesystem::path &path); // enlace simbólico o punto de montaje (unión de Windows): no se sigue
   // Abre un archivo en el editor de código. command vacío: la aplicación que el sistema asocia al archivo. Si no, se

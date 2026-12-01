@@ -63,6 +63,9 @@ void Game::BindInputs() {
 
 void Game::Update() {
   ++counters.updates;
+  if (ctx.cursor.IsCaptured() != control.capture) {
+    ctx.cursor.SetCaptured(control.capture); // la prueba de la vista de juego pide encerrar o soltar el ratón
+  }
   UpdateMarker();
 }
 
