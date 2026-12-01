@@ -54,6 +54,8 @@ Cada raíz tiene **su propio editor**, porque las escenas son C++ compilado. «A
 - Un clic en la vista le da el teclado y el ratón al juego; Mayús+F1 o un clic fuera se los devuelven al editor. Sin ellos, los atajos del juego (Esc, M, R, F12) no se disparan.
 - Al cambiar el código, **Compilar → Compilar y reabrir**: el editor se cierra, el gestor lo vuelve a compilar y lo abre con la misma distribución y la misma escena.
 
+Los paneles que sacas de la ventana, la Vista de juego incluida, se guardan con su monitor: al reabrir vuelven a él aunque haya cambiado de sitio, y si ya no está conectado aparecen dentro de la ventana principal. Si un juego encierra el ratón, el editor lo encierra en la Vista de juego, esté donde esté; Mayús+F1 o Esc lo sueltan.
+
 Un proyecto puede añadir paneles propios a su editor sin tocar el motor (más abajo, en «Arquitectura y configuración»). Los paneles de cada sistema del motor llegan en la siguiente entrega.
 
 ## Capturas de pantalla
@@ -177,7 +179,7 @@ El menú vive en el motor y cada proyecto añade sus botones. Los controles prop
 
 El bucle principal llama a `ProcessEvent()`, `Update()` y `Render()`. Cada juego implementa [Scene](Engine/Include/Scene/Scene.h) y recibe acceso al [EngineContext](Engine/Include/Core/EngineContext.h). La fábrica conserva las escenas y `SceneManager` solicita sus transiciones.
 
-Un programa puede alojar el motor en su propia ventana a través de [EngineHost](Engine/Include/Core/EngineHost.h): decide el rectángulo donde se ve el juego (o una textura), qué eventos le llegan, cuándo tiene el foco y si avanza, se pausa, da un paso o se detiene. Es lo que hace la Vista de juego del editor. Sin anfitrión, como en el ejecutable de cada proyecto, el motor se comporta igual que siempre.
+Un programa puede alojar el motor en su propia ventana a través de [EngineHost](Engine/Include/Core/EngineHost.h): decide el rectángulo donde se ve el juego (o una textura), qué eventos le llegan, cuándo tiene el foco, si avanza, se pausa, da un paso o se detiene, y dónde encerrar el ratón cuando el juego lo pide. Es lo que hace la Vista de juego del editor. Sin anfitrión, como en el ejecutable de cada proyecto, el motor se comporta igual que siempre.
 
 Un proyecto añade paneles propios a su editor desde su `CMakeLists.txt`. Cada panel deriva de [EditorPanel](Tools/Editor/Include/Editor/EditorPanel.h), y una función del proyecto los registra con `app.AddPanel(...)`. El juego no enlaza esas fuentes:
 
