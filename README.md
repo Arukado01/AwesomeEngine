@@ -56,7 +56,9 @@ Cada raíz tiene **su propio editor**, porque las escenas son C++ compilado. «A
 
 Los paneles que sacas de la ventana, la Vista de juego incluida, se guardan con su monitor: al reabrir vuelven a él aunque haya cambiado de sitio, y si ya no está conectado aparecen dentro de la ventana principal. Si un juego encierra el ratón, el editor lo encierra en la Vista de juego, esté donde esté; Mayús+F1 o Esc lo sueltan.
 
-Un proyecto puede añadir paneles propios a su editor sin tocar el motor (más abajo, en «Arquitectura y configuración»). Los paneles de cada sistema del motor llegan en la siguiente entrega.
+Con **Ventana → Espacio de trabajo → Depuración**, el editor de una raíz muestra los sistemas del motor mientras el juego corre: tiempo, entrada, audio, animaciones, partículas, guardado, recursos cargados y fallidos, y el coste de cada frame (p50 y p95). Los volúmenes se cambian desde su panel, y la política de render, desde el botón «Vista» de la barra. Las claves de `Save.json` se editan siempre con confirmación. **Proyecto → Ajustes del proyecto** edita `Content/Config.json` y marca, antes de guardar, cada valor que el motor no aceptaría, con su campo y su causa.
+
+Un proyecto puede añadir paneles propios a su editor sin tocar el motor (más abajo, en «Arquitectura y configuración»).
 
 ## Capturas de pantalla
 
