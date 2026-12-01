@@ -35,12 +35,18 @@ add_library(ae_file_lock STATIC Engine/Source/Utils/FileLock.cpp)
 target_include_directories(ae_file_lock PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
 target_compile_features(ae_file_lock PUBLIC cxx_std_20)
 
-# Biblioteca del motor: todo Engine/Source salvo el main, la fábrica de escenas (los enlaza cada ejecutable) y el bloqueo.
+# SHA-256 compartido por el motor (páginas de los catálogos de personajes) y ae-project, por la misma razón.
+add_library(ae_sha256 STATIC Engine/Source/Utils/Sha256.cpp)
+target_include_directories(ae_sha256 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
+target_compile_features(ae_sha256 PUBLIC cxx_std_20)
+
+# Biblioteca del motor: todo Engine/Source salvo el main, la fábrica de escenas (los enlaza cada ejecutable), el bloqueo y el SHA-256.
 file(GLOB_RECURSE AE_ENGINE_SOURCES CONFIGURE_DEPENDS Engine/Source/*.cpp)
 list(REMOVE_ITEM AE_ENGINE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Main.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Scene/ProjectSceneFactory.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/Sha256.cpp"
 )
 if(NOT AE_ENABLE_LAN)
   list(FILTER AE_ENGINE_SOURCES EXCLUDE REGEX "/Engine/Source/Network/") # transporte LAN solo con la opción en ON
@@ -51,7 +57,7 @@ add_library(AwesomeEngine::Engine ALIAS awesome_engine)
 target_include_directories(awesome_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
 target_compile_features(awesome_engine PUBLIC cxx_std_20)
 target_link_libraries(awesome_engine PUBLIC
-  ae_file_lock SFML::Graphics SFML::Audio nlohmann_json::nlohmann_json spdlog::spdlog TGUI::TGUI magic_enum::magic_enum)
+  ae_file_lock ae_sha256 SFML::Graphics SFML::Audio nlohmann_json::nlohmann_json spdlog::spdlog TGUI::TGUI magic_enum::magic_enum)
 if(AE_ENABLE_LAN)
   target_link_libraries(awesome_engine PUBLIC SFML::Network)
 endif()
@@ -65,7 +71,7 @@ target_link_libraries(awesome_engine_runner PUBLIC awesome_engine)
 add_library(awesome_engine_project_factory OBJECT Engine/Source/Scene/ProjectSceneFactory.cpp)
 target_link_libraries(awesome_engine_project_factory PUBLIC awesome_engine)
 
-foreach(target ae_file_lock awesome_engine awesome_engine_runner awesome_engine_project_factory)
+foreach(target ae_file_lock ae_sha256 awesome_engine awesome_engine_runner awesome_engine_project_factory)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4)
   else()
