@@ -99,6 +99,7 @@ namespace AeEditor {
     bool ok = false;
     std::string asset; // ruta del asset importado, relativa a Content/
     std::string message; // la causa si no salió bien, con archivo y campo
+    bool retry = false; // conflicto sin escribir nada, repetir puede funcionar
   };
   // Copia un archivo externo a Content/ sin sustituir nada.
   EditResult ImportAsset(const std::filesystem::path &root, const std::filesystem::path &file, const std::string &game,

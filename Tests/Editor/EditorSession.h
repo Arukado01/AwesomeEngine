@@ -177,6 +177,7 @@ namespace EditorTest {
     fs::path samplesManifest; // manifiesto de muestras con remoto local
     std::function<void(AeEditor::SampleSettings &)> adjustSamples; // retoca cada descarga de muestras
     std::function<void(AeEditor::EditorApp &)> panels; // paneles de la prueba, o los del editor
+    std::function<void(const std::string &)> copyText; // portapapeles falso, el del usuario no se toca
   };
 
   // Sesión del editor manejada por la prueba.
@@ -288,6 +289,7 @@ namespace EditorTest {
       editor.adjustBuild = options_.adjustBuild;
       editor.samplesManifest = options_.samplesManifest;
       editor.adjustSamples = options_.adjustSamples;
+      editor.copyText = options_.copyText ? options_.copyText : [](const std::string &) {}; // una prueba nunca escribe en el portapapeles real
       editor.focus = options_.focus;
       editor.fixedDelta = FRAME_SECONDS;
       editor.probeWidgets = true;
@@ -486,6 +488,23 @@ namespace EditorTest {
       Frames(2);
       expectKey_.reset();
       SetKeyboardState(saved);
+      // Suelta Mayús y Alt después, como un teclado.
+      if (shift) {
+        ReleaseModifier(VK_SHIFT, sf::Keyboard::Scan::LShift);
+      }
+      if (alt) {
+        ReleaseModifier(VK_MENU, sf::Keyboard::Scan::LAlt);
+      }
+    }
+
+    // Suelta un modificador para no arrastrarlo.
+    void ReleaseModifier(UINT virtualKey, sf::Keyboard::Scan key) {
+      const UINT scanCode = MapVirtualKeyW(virtualKey, MAPVK_VK_TO_VSC);
+      textWindow_ = window_;
+      expectKey_ = key;
+      PostMessageW(window_, WM_KEYUP, virtualKey, static_cast<LPARAM>(1u | (scanCode << 16) | (1u << 30) | (1u << 31)));
+      Frames(2);
+      expectKey_.reset();
     }
 
     void Maximize() {

@@ -143,6 +143,11 @@ namespace AeEditor::DockLayout {
     if (found->DockNode->TabBar != nullptr) {
       found->DockNode->TabBar->NextSelectedTabId = found->TabId;
     }
+    // El foco pasa al panel para que ImGui lo mantenga.
+    const ImGuiWindow *focused = ImGui::GetCurrentContext()->NavWindow;
+    if (focused != nullptr && focused->RootWindow != found && focused->RootWindow != nullptr && focused->RootWindow->DockNode == found->DockNode) {
+      ImGui::FocusWindow(found);
+    }
   }
 
   bool TabSelected(const char *window) {

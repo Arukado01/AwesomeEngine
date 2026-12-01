@@ -150,6 +150,13 @@ void InputManager::SetPaused(bool paused) {
   }
 }
 
+// Copia ordenada por acción.
+std::vector<std::pair<int, Input::Binding>> InputManager::Bindings() const {
+  std::vector<std::pair<int, Input::Binding>> list(bindings_.begin(), bindings_.end());
+  std::ranges::stable_sort(list, {}, &std::pair<int, Input::Binding>::first);
+  return list;
+}
+
 // Pulsada si lo está cualquiera de sus bindings.
 bool InputManager::IsDown(int action) const {
   const auto [first, last] = bindings_.equal_range(action);

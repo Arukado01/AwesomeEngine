@@ -3,7 +3,9 @@
 #include <SFML/System/Time.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <cstddef>
+#include <iosfwd>
 #include <string>
+#include <string_view>
 #include <vector>
 
 /* Juego registrado para el menú principal, cargado desde Config.json. */
@@ -30,9 +32,14 @@ struct EngineConfig {
   std::vector<std::string> issues; // un mensaje por problema
 
   EngineConfig(); // nunca lanza
+  // Lee un Config.json sin tocar gConfig.
+  static EngineConfig Parse(std::string_view text);
 
 private:
+  struct Unread {}; // solo los valores por defecto, sin leer nada
+  explicit EngineConfig(Unread) {}
   void ReadFile(); // lee Content/Config.json campo a campo
+  void Read(std::istream &input); // lee un documento ya abierto
 };
 
 namespace GeneratedProjects {

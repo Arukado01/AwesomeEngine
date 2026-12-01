@@ -6,6 +6,8 @@
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
 // Teclado, ratón y mando en este instante.
 class InputDevice {
@@ -55,6 +57,10 @@ public:
   void ProcessEvent(const sf::Event &event); // anota pulsaciones, sueltas y giros de rueda
   void Update(); // calcula los flancos antes de la escena
   void SetPaused(bool paused); // al pausar o perder el foco todo vuelve a neutro
+
+  // Consultas para las herramientas.
+  std::vector<std::pair<int, Input::Binding>> Bindings() const; // cada control enlazado, ordenado por acción
+  bool IsPaused() const { return paused_; } // en neutro, nada cuenta como pulsado
 
 private:
   bool IsDown(int action) const; // nivel real, sin tener en cuenta la pausa

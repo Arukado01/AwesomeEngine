@@ -7,10 +7,24 @@
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 using AnimationHandle = std::uint64_t;
 using AnimationGroup = std::uint64_t;
 inline constexpr AnimationHandle INVALID_ANIMATION = 0;
+
+// Un animador visto desde las herramientas.
+struct AnimationInfo {
+  AnimationHandle handle = INVALID_ANIMATION;
+  AnimationGroup group = 0;
+  SpriteAnimationClip clip{0, 0, 0}; // clip configurado
+  int frame = 0; // cuadro visible dentro del clip, desde cero
+  float speed = 1; // factor de velocidad sobre el clip
+  SpritePlaybackMode mode = SpritePlaybackMode::Loop;
+  bool playing = false; // está avanzando
+  bool finished = false; // una reproducción única llegó a su último cuadro
+  bool groupPaused = false; // su grupo está en pausa
+};
 
 class AnimationManager {
 private:
@@ -65,4 +79,7 @@ public:
 
   /* Devuelve la cantidad de animadores activos. */
   std::size_t Count() const;
+
+  // Animadores activos, para las herramientas.
+  std::vector<AnimationInfo> Snapshot() const;
 };

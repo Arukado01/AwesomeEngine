@@ -1,6 +1,15 @@
 #pragma once
 #include "Managers/AudioGroup.h"
 #include <SFML/System/Vector3.hpp>
+#include <cstddef>
+
+// Lo que suena ahora, contado para las herramientas.
+struct AudioStats {
+  std::size_t groups = 0; // grupos de escenas que siguen vivos
+  std::size_t sources = 0; // fuentes registradas en esos grupos
+  std::size_t playing = 0; // las que suenan ahora
+  std::size_t paused = 0; // pausadas por su grupo o por la escena
+};
 
 class AudioManager {
 private:
@@ -8,6 +17,7 @@ private:
 
 public:
   AudioGroup CreateGroup() const;
+  AudioStats Stats() const; // estadísticas para las herramientas
   void SetChannelVolume(AudioChannel channel, float volume);
   float GetChannelVolume(AudioChannel channel) const;
   void SetGlobalVolume(float volume);

@@ -64,13 +64,23 @@ namespace AeEditor {
   // Detalles del juego o del archivo elegido.
   class DetailsPanel final : public EditorPanel {
   private:
+    // El menú tal como está en los campos.
+    struct MenuDraft {
+      std::string title;
+      std::string controls;
+      int order = 0; // 0 sin posición fija
+      bool visible = true;
+
+      bool operator==(const MenuDraft &) const = default;
+    };
+
     EditorApp &app_;
     std::string editing_; // juego cuyo menú está en los campos
     int revision_ = -1;
-    std::string title_;
-    std::string controls_;
-    int order_ = 0;
-    bool visible_ = true;
+    MenuDraft draft_; // lo que hay en los campos
+    MenuDraft base_; // menú leído, un campo igual no lo tocó el usuario
+    bool changedOnDisk_ = false; // otro escritor cambió un campo aún sin guardar
+    bool retry_ = false; // chocó con otro escritor, repetir puede funcionar
     std::string message_;
     bool messageIsError_ = false;
     std::string removeId_; // juego que se va a retirar

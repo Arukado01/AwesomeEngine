@@ -479,6 +479,37 @@ set_tests_properties(core.project_registry PROPERTIES
 
 ##################################################################################################
 
+# Consultas de solo lectura de los gestores.
+add_executable(ae_manager_queries_tests
+    Core/ManagerQueriesTests.cpp
+    Core/ProjectRegistryStub.cpp
+)
+
+target_include_directories(ae_manager_queries_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(ae_manager_queries_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_manager_queries_tests PRIVATE awesome_engine)
+
+if(MSVC)
+    target_compile_options(ae_manager_queries_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_manager_queries_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Es de integración porque abre el audio.
+add_test(NAME core.manager_queries COMMAND ae_manager_queries_tests)
+set_tests_properties(core.manager_queries PROPERTIES
+    LABELS "core;integration;audio;animation"
+)
+
+add_test(NAME core.manager_queries.detects_failure COMMAND ae_manager_queries_tests)
+set_tests_properties(core.manager_queries.detects_failure PROPERTIES
+    ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+    WILL_FAIL TRUE
+    LABELS "core;integration;negative"
+)
+
+##################################################################################################
+
 # El motor no contiene juegos ni sus assets.
 add_test(NAME engine.boundary
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
@@ -575,7 +606,7 @@ if(AE_BUILD_EDITOR)
     # Raíz de prueba con un juego mínimo.
     add_subdirectory(Editor/GameRoot)
 
-    # Suite del editor con sus fuentes, bibliotecas y etiquetas.
+    # Suite del editor, con el registro vacío si hay ventana.
     function(ae_editor_test topic file)
         cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "SOURCES;LIBS;LABELS")
         list(TRANSFORM AE_SOURCES PREPEND ${AE_EDITOR_DIR}/Source/)
@@ -657,6 +688,23 @@ if(AE_BUILD_EDITOR)
         SOURCES GameInput.cpp
         LIBS awesome_engine
         LABELS headless input
+    )
+
+    ##################################################################################################
+
+    # Paneles de los sistemas sin ventana.
+    ae_editor_test(system_views SystemViewsTests.cpp
+        SOURCES SystemViews.cpp ProjectSettings.cpp Storage.cpp
+        LIBS awesome_engine ae_project_core
+        LABELS headless persistence
+    )
+    target_sources(ae_editor_system_views_tests PRIVATE Core/ProjectRegistryStub.cpp)
+
+    add_test(NAME editor.system_views.detects_failure COMMAND ae_editor_system_views_tests)
+    set_tests_properties(editor.system_views.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "editor;headless;negative"
     )
 
     ##################################################################################################
@@ -785,7 +833,7 @@ if(AE_BUILD_EDITOR)
     # Marco de ventanas con mensajes, sin foco ni ratón.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_frame_tests PRIVATE
@@ -810,7 +858,7 @@ if(AE_BUILD_EDITOR)
 
         # Paneles fuera de la ventana principal.
         ae_editor_test(viewports ViewportsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_viewports_tests PRIVATE
@@ -825,7 +873,7 @@ if(AE_BUILD_EDITOR)
 
         # Paneles que vuelven a su monitor o a la principal.
         ae_editor_test(monitors MonitorsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_monitors_tests PRIVATE
@@ -840,7 +888,7 @@ if(AE_BUILD_EDITOR)
 
         # Gestor de proyectos con ventana.
         ae_editor_test(projects ProjectsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_projects_tests PRIVATE
@@ -858,7 +906,7 @@ if(AE_BUILD_EDITOR)
 
         # Explorador, Contenido y Detalles con ventana.
         ae_editor_test(explorer ExplorerTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_explorer_tests PRIVATE
@@ -873,9 +921,25 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
+        # Detalles conserva lo escrito ante otro escritor.
+        ae_editor_test(details DetailsTests.cpp
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_details_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+            AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        )
+        set_tests_properties(editor.details PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
         # Limpiar, eliminar y restaurar con ventana.
         ae_editor_test(root_actions RootActionsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics persistence
         )
         target_compile_definitions(ae_editor_root_actions_tests PRIVATE
@@ -891,7 +955,7 @@ if(AE_BUILD_EDITOR)
 
         # Compilar y ejecutar con el simulador de CMake.
         ae_editor_test(build BuildTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_build_tests PRIVATE
@@ -909,7 +973,7 @@ if(AE_BUILD_EDITOR)
 
         # Muestras opcionales con ventana.
         ae_editor_test(samples_ui SamplesUiTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_samples_ui_tests PRIVATE
@@ -927,7 +991,7 @@ if(AE_BUILD_EDITOR)
 
         # Editor de una raíz y su arranque.
         ae_editor_test(root_editor RootEditorTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_root_editor_tests PRIVATE
@@ -956,6 +1020,24 @@ if(AE_BUILD_EDITOR)
         )
         add_dependencies(ae_editor_game_view_tests ae_game_root_editor)
         set_tests_properties(editor.game_view PROPERTIES
+            WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_game_root_editor>"
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Paneles de los sistemas con el juego Probe.
+        ae_editor_test(system_panels SystemPanelsTests.cpp
+            LIBS awesome_engine_editor ae_game_root_scenes ae_game_root_editor_panels awesome_engine_project_factory psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_system_panels_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="$<TARGET_FILE_DIR:ae_game_root_editor>"
+            AE_TEST_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/GameRoot"
+        )
+        add_dependencies(ae_editor_system_panels_tests ae_game_root_editor)
+        set_tests_properties(editor.system_panels PROPERTIES
             WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_game_root_editor>"
             TIMEOUT 300
             RUN_SERIAL TRUE

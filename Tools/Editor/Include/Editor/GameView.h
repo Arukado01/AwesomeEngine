@@ -12,6 +12,8 @@
 #include <span>
 #include <string>
 
+struct EngineContext;
+
 // El juego dentro del editor de una raíz.
 namespace AeEditor {
   class EditorApp;
@@ -47,6 +49,7 @@ namespace AeEditor {
     virtual bool MouseConfined() const = 0; // el motor pide encerrar el ratón en la vista
     virtual bool PauseMenuOpen() const = 0; // la pausa del propio juego (Esc)
     virtual bool TakeMaximizeRequest() = 0; // Alt+Enter del juego, true una vez para maximizar
+    virtual EngineContext &Context() = 0; // gestores del motor para los paneles
   };
 
   // Crea la vista con las escenas enlazadas, desde firstScene.

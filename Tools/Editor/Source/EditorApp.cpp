@@ -1,8 +1,11 @@
 #include "Editor/EditorApp.h"
 
+#include "Core/EngineConfig.h"
+#include "Core/EngineContext.h"
 #include "Editor/BuildInfo.h"
 #include "Editor/DockLayout.h"
 #include "Editor/Panels/GamePanel.h"
+#include "Editor/Panels/ProjectSettingsPanel.h"
 #include "Editor/RootEditor.h"
 #include "Editor/Strings.h"
 #include "Platform.h"
@@ -23,6 +26,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <format>
 #include <system_error>
 #include <utility>
 
@@ -280,6 +284,9 @@ namespace AeEditor {
     const float elapsed = frameClock_.restart().asSeconds();
     io.DeltaTime = options_.fixedDelta > 0.f ? options_.fixedDelta : std::max(elapsed, 0.0001f);
     frameMs_ += (elapsed * 1000.f - frameMs_) * 0.1f;
+    if (std::exchange(frameMeasured_, true)) {
+      editorFrames_.Add(elapsed * 1000.f);
+    }
     // Foco si alguna ventana está delante, sin eventos de foco.
     const bool focused = options_.focus ? *options_.focus : (Viewports::Active() ? Viewports::AppFocused() : window_.hasFocus());
     input_.Focus(focused, io);
@@ -306,10 +313,12 @@ namespace AeEditor {
     BuildInterface();
     if (game_) {
       SyncGameSelection();
+      const sf::Clock gameClock; // coste de CPU del juego para Rendimiento
       game_->Update();
       if (!minimized && drawnArea_.window != 0) {
         game_->Compose(); // antes de ImGui para mostrar la imagen de este frame
       }
+      gameCost_.Add(gameClock.getElapsedTime().asSeconds() * 1000.f);
       if (drawnArea_.window == 0 && gameInput_.Focused()) {
         gameInput_.SetFocus(false); // vista cerrada u oculta, el foco vuelve al editor
       }
@@ -1138,7 +1147,15 @@ namespace AeEditor {
 
     if (BeginMenu(Strings::MENU_PROJECT, "menu.project")) {
       soon(Strings::PROJECT_SHOW_IN_FOLDER);
-      soon(Strings::PROJECT_SETTINGS);
+      // Content/Config.json de la raíz, con juego o sin él.
+      if (ImGui::MenuItem(Strings::PROJECT_SETTINGS, nullptr, IsPanelOpen(PROJECT_SETTINGS_PANEL), view_.IsOpen() && FindPanel(PROJECT_SETTINGS_PANEL) != nullptr)) {
+        if (IsPanelOpen(PROJECT_SETTINGS_PANEL)) {
+          SetPanelOpen(PROJECT_SETTINGS_PANEL, false);
+        } else {
+          ShowPanel(PROJECT_SETTINGS_PANEL);
+        }
+      }
+      probe_.MarkLastItem("menu.project.settings");
       ImGui::EndMenu();
     }
 
@@ -1557,6 +1574,8 @@ namespace AeEditor {
       viewMaximized_ = !viewMaximized_;
     }
     probe_.MarkLastItem("play.maximize");
+    ImGui::SameLine();
+    DrawViewMenu();
     // Estado de la compilación, con detalle en su panel.
     if (build_.State() == BuildState::Running) {
       ImGui::SameLine();
@@ -1578,6 +1597,86 @@ namespace AeEditor {
     ImGui::PopFont();
     ImGui::End();
     return height;
+  }
+
+  void EditorApp::DrawViewMenu() {
+    if (ImGui::Button(Strings::PLAY_VIEW)) {
+      ImGui::OpenPopup("##AeViewMenu");
+    }
+    probe_.MarkLastItem("play.view");
+    if (!ImGui::BeginPopup("##AeViewMenu")) {
+      return;
+    }
+    EngineContext &engine = game_->Context();
+    // Política de render de la escena, restaurada al cambiar.
+    RenderPolicy policy = engine.renderer.GetPolicy();
+    bool changed = ImGui::Checkbox(Strings::VIEW_EFFECTS, &policy.effects);
+    probe_.MarkLastItem("play.view.effects");
+    changed = ImGui::Checkbox(Strings::VIEW_SMOOTH, &policy.smooth) || changed;
+    probe_.MarkLastItem("play.view.smooth");
+    changed = ImGui::Checkbox(Strings::VIEW_INTEGER, &policy.integerScale) || changed;
+    probe_.MarkLastItem("play.view.integer");
+    if (changed) {
+      engine.renderer.SetPolicy(policy);
+    }
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 20.f);
+    ImGui::TextDisabled("%s", Strings::VIEW_POLICY_HELP);
+    ImGui::PopTextWrapPos();
+    ImGui::Separator();
+    if (ImGui::MenuItem(Strings::VIEW_SCREENSHOT)) {
+      engine.screenshot.Take(); // como F12, el juego sin el editor en Content/Screenshots
+    }
+    probe_.MarkLastItem("play.view.screenshot");
+    if (ImGui::MenuItem(Strings::VIEW_DIAGNOSTIC)) {
+      CopyText(Diagnostic());
+    }
+    probe_.MarkLastItem("play.view.diagnostic");
+    ImGui::EndPopup();
+  }
+
+  void EditorApp::CopyText(const std::string &text) {
+    if (options_.copyText) {
+      options_.copyText(text);
+    } else if (game_) {
+      game_->Context().clipboard.SetString(sf::String::fromUtf8(text.begin(), text.end())); // ClipboardManager
+    } else {
+      ImGui::SetClipboardText(text.c_str());
+    }
+  }
+
+  std::string EditorApp::Diagnostic() const {
+    // En inglés, para pegar en un informe de fallo.
+    const auto milliseconds = [](float value) { return std::format("{:.2f} ms", value); };
+    std::string text = std::format("AwesomeEngine editor diagnostic\nEngine: {} ({})\n", BuildInfo::EngineCommit(), BuildInfo::Configuration());
+    if (currentRoot_) {
+      text += std::format("Root: {}\n", Utf8(currentRoot_->path));
+    }
+    if (game_) {
+      const PlaybackState state = game_->Playback();
+      text += std::format("Scene: {} ({})\n", game_->Scene(),
+                          state == PlaybackState::Playing  ? "playing"
+                          : state == PlaybackState::Paused ? "paused"
+                                                           : "stopped");
+      if (const std::optional<PresentationSurface> surface = game_->Surface()) {
+        text += std::format("Surface: {}x{} at ({}, {})\n", surface->size.x, surface->size.y, surface->position.x, surface->position.y);
+      }
+      const RenderPolicy policy = game_->Context().renderer.GetPolicy();
+      text += std::format("Render policy: effects {}, smooth {}, integer scale {}\n", policy.effects, policy.smooth, policy.integerScale);
+      text += std::format("Game focus: {}; mouse confined: {}\n", gameInput_.Focused(), game_->MouseConfined());
+      text += std::format("Game cost (Update + Compose): p50 {}, p95 {}\n", milliseconds(gameCost_.Percentile(0.5f)), milliseconds(gameCost_.Percentile(0.95f)));
+    }
+    text += std::format("Editor frame: p50 {}, p95 {} over {} frames\n", milliseconds(editorFrames_.Percentile(0.5f)), milliseconds(editorFrames_.Percentile(0.95f)),
+                        editorFrames_.Count());
+    text += std::format("Content/Config.json at start: {} issue(s)\n", gConfig.issues.size());
+    for (const std::string &issue : gConfig.issues) {
+      text += "  " + issue + "\n";
+    }
+    return text;
+  }
+
+  void EditorApp::ResetPerformance() {
+    editorFrames_.Reset();
+    gameCost_.Reset();
   }
 
   void EditorApp::DrawMaximizedView(float top, float statusHeight) {

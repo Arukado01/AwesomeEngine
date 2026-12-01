@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <string>
 #include <utility>
@@ -68,6 +69,7 @@ namespace {
     ImVec2 hostSize;
     bool reset = false;
     int defaultsBuilt = 0; // veces que hizo falta construir la distribución predeterminada
+    std::function<void()> afterPanels; // una vez en el próximo frame, tras los paneles
 
     explicit HeadlessEditor(ImVec2 display = ImVec2(1280.f, 720.f)) {
       ImGui::CreateContext();
@@ -128,6 +130,9 @@ namespace {
           ImGui::Begin(panel.window);
           ImGui::TextUnformatted("contenido");
           ImGui::End();
+        }
+        if (afterPanels) {
+          std::exchange(afterPanels, nullptr)();
         }
         ImGui::Render(); // cierra el frame sin dibujar
       }
@@ -487,6 +492,20 @@ int main() {
     editor.Frames(4);
     const Placement loose = editor.Where("loose");
     EXPECT_TRUE(loose.handleMin.x < 200.f && loose.handleMin.y < 150.f && loose.handleMax.x > 0.f && loose.handleMax.y > 0.f); // su título se puede agarrar
+  }
+
+  // Pone un panel delante aunque otro tenga el foco.
+  {
+    HeadlessEditor editor;
+    editor.panels.push_back({"Tiempo###time", DockSlot::Right});
+    editor.Frames(4);
+    EXPECT_TRUE(editor.Where("time").node == editor.Where("details").node && editor.Where("details").node != 0);
+    editor.afterPanels = [] { ImGui::SetWindowFocus("Detalles###details"); }; // un clic dentro de Detalles
+    editor.Frames(3);
+    EXPECT_TRUE(AeEditor::DockLayout::TabSelected("Detalles###details"));
+    editor.afterPanels = [] { AeEditor::DockLayout::SelectTab("Tiempo###time"); };
+    editor.Frames(3);
+    EXPECT_TRUE(AeEditor::DockLayout::TabSelected("Tiempo###time") && !AeEditor::DockLayout::TabSelected("Detalles###details"));
   }
 
   // Una ventana desconocida no tiene sitio.
