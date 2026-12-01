@@ -494,6 +494,23 @@ namespace EditorTest {
       Frames(2);
       expectKey_.reset();
       SetKeyboardState(saved);
+      // Después se sueltan Mayús y Alt, como en un teclado: Dear ImGui toma los modificadores del último evento de tecla.
+      if (shift) {
+        ReleaseModifier(VK_SHIFT, sf::Keyboard::Scan::LShift);
+      }
+      if (alt) {
+        ReleaseModifier(VK_MENU, sf::Keyboard::Scan::LAlt);
+      }
+    }
+
+    // La suelta de un modificador, ya fuera de la tabla de teclado: sin ella, cada clic siguiente sería un Mayús+clic.
+    void ReleaseModifier(UINT virtualKey, sf::Keyboard::Scan key) {
+      const UINT scanCode = MapVirtualKeyW(virtualKey, MAPVK_VK_TO_VSC);
+      textWindow_ = window_;
+      expectKey_ = key;
+      PostMessageW(window_, WM_KEYUP, virtualKey, static_cast<LPARAM>(1u | (scanCode << 16) | (1u << 30) | (1u << 31)));
+      Frames(2);
+      expectKey_.reset();
     }
 
     void Maximize() {
