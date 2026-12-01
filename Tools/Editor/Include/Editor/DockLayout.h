@@ -46,6 +46,7 @@ namespace AeEditor::DockLayout {
   };
 
   Central DescribeCentral(ImGuiID dockspace);
+  bool Dragging(); // se está arrastrando una ventana: el área de acoplamiento enseña sus casillas y nada debe taparlas
 
   // Escribe un aviso centrado en el nodo central mientras esté vacío, con la fuente y el color de texto apagado vigentes.
   // Se dibuja en el propio fondo del área de acoplamiento: cualquier panel, acoplado o flotante, queda por encima.

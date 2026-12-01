@@ -120,6 +120,8 @@ namespace AeEditor::DockLayout {
     return central;
   }
 
+  bool Dragging() { return ImGui::GetCurrentContext() != nullptr && ImGui::GetCurrentContext()->MovingWindow != nullptr; }
+
   void DrawCentralHint(ImGuiID dockspace, const char *text) {
     const ImGuiDockNode *node = ImGui::DockBuilderGetCentralNode(dockspace);
     if (node == nullptr || node->HostWindow == nullptr || node->Windows.Size > 0 || node->ChildNodes[0] != nullptr) {
