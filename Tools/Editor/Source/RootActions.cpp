@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cwctype>
 #include <map>
+#include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -122,7 +124,19 @@ namespace AeEditor {
       fs::remove(holding.parent_path(), ec); // .ae-staging, si quedó vacía
     }
 
-    fs::path LockFile(const fs::path &home, const fs::path &root) { return home / "locks" / (RootFileStem(root) + ".lock"); }
+    // Un bloqueo por raíz y por proceso: el gestor que la abre al compilar y su editor de raíz tienen cada uno el suyo.
+    fs::path LockFile(const fs::path &home, const fs::path &root) {
+      return home / "locks" / (RootFileStem(root) + "." + std::to_string(Platform::CurrentProcessId()) + ".lock");
+    }
+
+    // El archivo es un bloqueo de esa raíz: <raíz>.<proceso>.lock o <raíz>.lock, el de un editor anterior a 4C.9.
+    bool IsLockOf(const std::string &name, const std::string &stem) {
+      if (!name.starts_with(stem) || !name.ends_with(".lock")) {
+        return false;
+      }
+      const std::string_view middle = std::string_view(name).substr(stem.size(), name.size() - stem.size() - 5); // "" o ".<proceso>"
+      return middle.empty() || (middle.size() > 1 && middle.front() == '.' && std::ranges::all_of(middle.substr(1), [](char c) { return c >= '0' && c <= '9'; }));
+    }
   } // namespace
 
   std::string RootFileStem(const std::filesystem::path &root) { return AeProject::Sha256Hex(Utf8(fs::path(Key(root)))).substr(0, 32); }
@@ -347,12 +361,18 @@ namespace AeEditor {
     if (editorHome.empty()) {
       return false;
     }
+    // Basta con que un editor la tenga: se prueba el bloqueo de cada proceso que la abrió.
+    const std::string stem = RootFileStem(root);
     std::error_code ec;
-    const fs::path file = LockFile(editorHome, root);
-    if (!fs::exists(file, ec)) {
-      return false;
+    for (fs::directory_iterator it(editorHome / "locks", ec), end; !ec && it != end; it.increment(ec)) {
+      if (!IsLockOf(Utf8(it->path().filename()), stem)) {
+        continue;
+      }
+      const FileLock probe(it->path()); // si lo consigue, su editor ya no está; al salir de aquí lo suelta
+      if (probe.Busy() || !probe.Held()) {
+        return true;
+      }
     }
-    const FileLock probe(file); // si lo consigue, nadie la tenía; al salir de aquí lo suelta
-    return probe.Busy() || !probe.Held();
+    return false;
   }
 } // namespace AeEditor

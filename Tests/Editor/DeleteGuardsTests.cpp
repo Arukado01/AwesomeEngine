@@ -10,6 +10,7 @@
 #include "RecycleBin.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
+#include "Utils/FileLock.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -138,9 +139,33 @@ int main() {
     const AeEditor::RootLock open(home, good); // un editor la tiene abierta
     EXPECT_TRUE(open.Held() && Has(AeEditor::CheckDelete(good, context), Guard::Open));
     const AeEditor::RootLock second(home, good);
-    EXPECT_FALSE(second.Held()); // la misma raíz no se abre dos veces
+    EXPECT_FALSE(second.Held()); // el mismo proceso no la bloquea dos veces
   }
   EXPECT_FALSE(Has(AeEditor::CheckDelete(good, context), Guard::Open)); // al cerrarla, el bloqueo se suelta
+  {
+    // Cada proceso tiene su bloqueo: el gestor la abrió al compilar y su editor de raíz, en otro proceso, también.
+    // 4242 no es un identificador de proceso de Windows, que siempre es múltiplo de 4: no puede ser el de esta prueba.
+    const FileLock other(home / "locks" / (AeEditor::RootFileStem(good) + ".4242.lock"));
+    EXPECT_TRUE(other.Held() && Has(AeEditor::CheckDelete(good, context), Guard::Open));
+    {
+      const AeEditor::RootLock mine(home, good);
+      EXPECT_TRUE(mine.Held()); // otro proceso la tiene, y aun así este deja constancia de que también la abrió
+    }
+    EXPECT_TRUE(Has(AeEditor::CheckDelete(good, context), Guard::Open)); // al cerrarla aquí, el otro la sigue teniendo
+  }
+  EXPECT_FALSE(Has(AeEditor::CheckDelete(good, context), Guard::Open));
+  {
+    const FileLock unrelated(home / "locks" / (AeEditor::RootFileStem(engine) + ".4242.lock")); // el de otra raíz no cuenta
+    const FileLock foreign(home / "locks" / (AeEditor::RootFileStem(good) + ".tmp.lock")); // ni un nombre que no lleva un proceso
+    EXPECT_TRUE(unrelated.Held() && foreign.Held() && !Has(AeEditor::CheckDelete(good, context), Guard::Open));
+  }
+  {
+    const FileLock legacy(home / "locks" / (AeEditor::RootFileStem(good) + ".lock")); // el de un editor anterior a 4C.9
+    EXPECT_TRUE(legacy.Held() && Has(AeEditor::CheckDelete(good, context), Guard::Open));
+    const AeEditor::RootLock mine(home, good);
+    EXPECT_TRUE(mine.Held()); // otro editor la tiene con el nombre de siempre, y este también deja constancia con el suyo
+  }
+  EXPECT_FALSE(Has(AeEditor::CheckDelete(good, context), Guard::Open));
 
   // 3. Las demás guardas.
   EXPECT_TRUE(Has(AeEditor::CheckDelete(projects, context), Guard::ProjectsFolder));
