@@ -609,6 +609,7 @@ if(AE_BUILD_EDITOR)
     add_subdirectory(Editor/GameRoot)
 
     # ae_editor_test(<tema> <Archivo>Tests.cpp [SOURCES <cpp del editor>...] [LIBS <bibliotecas>...] [LABELS <etiquetas>...])
+    # Las de ventana sin juego propio enlazan, como AwesomeEditor, el registro vacío del motor: el editor lee gConfig (4C.8).
     function(ae_editor_test topic file)
         cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "SOURCES;LIBS;LABELS")
         list(TRANSFORM AE_SOURCES PREPEND ${AE_EDITOR_DIR}/Source/)
@@ -690,6 +691,23 @@ if(AE_BUILD_EDITOR)
         SOURCES GameInput.cpp
         LIBS awesome_engine
         LABELS headless input
+    )
+
+    ##################################################################################################
+
+    # Paneles de los sistemas (ED-09, 4C.8), sin ventana.
+    # Percentiles de frame, controles en palabras, cargas fallidas y cambios de Save.json.
+    ae_editor_test(system_views SystemViewsTests.cpp
+        SOURCES SystemViews.cpp
+        LIBS awesome_engine
+        LABELS headless persistence
+    )
+
+    add_test(NAME editor.system_views.detects_failure COMMAND ae_editor_system_views_tests)
+    set_tests_properties(editor.system_views.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "editor;headless;negative"
     )
 
     ##################################################################################################
@@ -824,7 +842,7 @@ if(AE_BUILD_EDITOR)
     # no necesita el foco ni mueve el ratón de quien usa el equipo (H-12). Solo en Windows, que es donde existe esa vía.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_frame_tests PRIVATE
@@ -850,7 +868,7 @@ if(AE_BUILD_EDITOR)
         # Paneles fuera de la ventana principal (ED-12): desacoplar, responder, acoplar dentro, devolver, minimizar
         # y cincuenta ciclos sin crecer. Con AE_EDITOR_MULTIVIEWPORT en OFF comprueba que los paneles no salen.
         ae_editor_test(viewports ViewportsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_viewports_tests PRIVATE
@@ -866,7 +884,7 @@ if(AE_BUILD_EDITOR)
         # Distribuciones con paneles fuera de la principal (ED-13, 4E.4): vuelven a su monitor, y a la principal si este no está.
         # Con un solo monitor, la sesión guardada simula el que falta o el que cambió de sitio (H-29).
         ae_editor_test(monitors MonitorsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_monitors_tests PRIVATE
@@ -882,7 +900,7 @@ if(AE_BUILD_EDITOR)
         # Gestor de proyectos con ventana (ED-03): arranca solo con el gestor, añade raíces, crea con el asistente y abre
         # el editor de la raíz creada (4C.7), con el simulador como CMake y como ese editor.
         ae_editor_test(projects ProjectsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_projects_tests PRIVATE
@@ -900,7 +918,7 @@ if(AE_BUILD_EDITOR)
 
         # Explorador, Contenido y Detalles con ventana (ED-14). Con AE_TEST_DEMOS_ROOT recorre también AwesomeDemos.
         ae_editor_test(explorer ExplorerTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_explorer_tests PRIVATE
@@ -918,7 +936,7 @@ if(AE_BUILD_EDITOR)
         # Detalles mientras otro escritor cambia la raíz (ED-09, 4C.8): lo escrito sin guardar sobrevive y se guardan los dos cambios.
         # El conflicto de 05 §6 se provoca con add-part en otro hilo, parado con el bloqueo de autoría tomado.
         ae_editor_test(details DetailsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_details_tests PRIVATE
@@ -935,7 +953,7 @@ if(AE_BUILD_EDITOR)
         # Eliminar sin perder nada con ventana (ED-04): limpiar, eliminar con sus guardas, quitar de la lista, y retirar y
         # restaurar un juego desde Detalles y el Explorador. Con AE_TEST_RECYCLE_BIN=1, también la papelera de Windows.
         ae_editor_test(root_actions RootActionsTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics persistence
         )
         target_compile_definitions(ae_editor_root_actions_tests PRIVATE
@@ -953,7 +971,7 @@ if(AE_BUILD_EDITOR)
         # repite el recorrido con las herramientas de verdad sobre una raíz recién creada: son minutos, así que en la QA se
         # lanza el ejecutable directamente y no pasa por el límite de CTest.
         ae_editor_test(build BuildTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_build_tests PRIVATE
@@ -973,7 +991,7 @@ if(AE_BUILD_EDITOR)
         # local, compilar y jugar la muestra con el simulador y quitarla. Con AE_TEST_NETWORK=1, AE_TEST_REAL_BUILD=1 y
         # AE_TEST_DEPS_DIR, las demos de verdad desde GitHub hasta su menú: en la QA, lanzando el ejecutable directamente.
         ae_editor_test(samples_ui SamplesUiTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_samples_ui_tests PRIVATE
@@ -992,7 +1010,7 @@ if(AE_BUILD_EDITOR)
         # Editor de una raíz (ED-08): el archivo que ae_add_project deja junto a <proyecto>_editor, su sesión aparte y el
         # arranque con la raíz abierta y sin el gestor, sobre la raíz de prueba Editor/GameRoot y su ae_game_root_editor.
         ae_editor_test(root_editor RootEditorTests.cpp
-            LIBS awesome_engine_editor psapi
+            LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
         )
         target_compile_definitions(ae_editor_root_editor_tests PRIVATE
@@ -1023,6 +1041,26 @@ if(AE_BUILD_EDITOR)
         )
         add_dependencies(ae_editor_game_view_tests ae_game_root_editor)
         set_tests_properties(editor.game_view PROPERTIES
+            WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_game_root_editor>"
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Paneles de los sistemas (ED-09, 4C.8) con el juego Probe: lectura en vivo y cambios por la API pública.
+        # También Guardado con confirmación y la barra «Vista».
+        # Corre en la carpeta de ae_game_root_editor, como editor.game_view, y deja su Content/ como estaba.
+        ae_editor_test(system_panels SystemPanelsTests.cpp
+            LIBS awesome_engine_editor ae_game_root_scenes ae_game_root_editor_panels awesome_engine_project_factory psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_system_panels_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="$<TARGET_FILE_DIR:ae_game_root_editor>"
+            AE_TEST_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/GameRoot"
+        )
+        add_dependencies(ae_editor_system_panels_tests ae_game_root_editor)
+        set_tests_properties(editor.system_panels PROPERTIES
             WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_game_root_editor>"
             TIMEOUT 300
             RUN_SERIAL TRUE

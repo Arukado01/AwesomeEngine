@@ -353,6 +353,132 @@
   X(LAUNCH_CANNOT_START, "El sistema no pudo abrir el editor de «%s».")                               \
   X(LAUNCH_OUTPUT, "Salida de la compilación")                                                        \
   X(BUILD_REOPEN_NEEDS_MANAGER, "Solo si este editor se abrió desde el gestor de proyectos y el gestor sigue abierto.") \
+  /* Paneles de los sistemas del motor (4C.8) */                                                    \
+  X(ANSWER_YES, "sí")                                                                                 \
+  X(ANSWER_NO, "no")                                                                                  \
+  X(PANEL_TIME, "Tiempo")                                                                             \
+  X(TIME_STATE, "Reproducción")                                                                       \
+  X(TIME_CLOCK, "Reloj de juego")                                                                     \
+  X(TIME_CLOCK_RUNNING, "en marcha")                                                                  \
+  X(TIME_CLOCK_STOPPED, "parado")                                                                     \
+  X(TIME_DELTA, "Delta del último frame")                                                             \
+  X(TIME_REAL, "Tiempo real")                                                                         \
+  X(TIME_GAME, "Tiempo de juego")                                                                     \
+  X(TIME_HELP, "El reloj de juego se para con la pausa del juego, con Pausa en la barra y sin el foco del sistema; el real nunca.") \
+  X(PANEL_INPUT, "Entrada")                                                                           \
+  X(INPUT_NEUTRAL, "Entrada en neutro")                                                               \
+  X(INPUT_NEUTRAL_HELP, "Sin foco de juego o con la pausa del juego abierta, la escena ve todo suelto.") \
+  X(INPUT_GAME_FOCUS, "Foco de juego")                                                                \
+  X(INPUT_ACTIONS, "Acciones enlazadas")                                                              \
+  X(INPUT_NO_BINDINGS, "La escena no enlazó ninguna acción.")                                         \
+  X(INPUT_COLUMN_ACTION, "Acción")                                                                    \
+  X(INPUT_COLUMN_CONTROLS, "Controles")                                                               \
+  X(INPUT_COLUMN_LEVEL, "Nivel")                                                                      \
+  X(INPUT_COLUMN_EDGES, "Flancos")                                                                    \
+  X(INPUT_ACTION, "Acción %d")                                                                        \
+  X(INPUT_DOWN, "pulsada")                                                                            \
+  X(INPUT_UP, "suelta")                                                                               \
+  X(INPUT_PRESSED_AGO, "pulsó hace %s s")                                                             \
+  X(INPUT_RELEASED_AGO, "soltó hace %s s")                                                            \
+  X(INPUT_PADS, "Mandos")                                                                             \
+  X(INPUT_NO_PADS, "Ningún mando conectado.")                                                         \
+  X(INPUT_PAD, "Mando %u: %s (%u botones)")                                                           \
+  X(INPUT_MOUSE_TITLE, "Ratón")                                                                       \
+  X(INPUT_CAPTURE_REQUESTED, "La escena pide encerrar el ratón")                                      \
+  X(INPUT_CAPTURE_APPLIED, "El motor lo encierra ahora (con foco de juego)")                          \
+  X(INPUT_CURSOR_VISIBLE, "Cursor de la escena visible")                                              \
+  X(BINDING_KEYBOARD, "Teclado")                                                                      \
+  X(BINDING_MOUSE, "Ratón")                                                                           \
+  X(BINDING_GAMEPAD, "Mando %d")                                                                      \
+  X(BINDING_AXIS, "eje %s%s (umbral %.2f)")                                                           \
+  X(KEY_CODE, "tecla %d")                                                                             \
+  X(MOUSE_LEFT, "izquierdo")                                                                          \
+  X(MOUSE_RIGHT, "derecho")                                                                           \
+  X(MOUSE_MIDDLE, "central")                                                                          \
+  X(PAD_WEST, "Oeste")                                                                                \
+  X(PAD_SOUTH, "Sur")                                                                                 \
+  X(PAD_EAST, "Este")                                                                                 \
+  X(PAD_NORTH, "Norte")                                                                               \
+  X(PANEL_AUDIO, "Audio")                                                                             \
+  X(AUDIO_GLOBAL, "Volumen global")                                                                   \
+  X(AUDIO_MUSIC, "Música")                                                                            \
+  X(AUDIO_EFFECTS, "Efectos")                                                                         \
+  X(AUDIO_SOURCES, "Grupos: %d · fuentes: %d · sonando: %d · en pausa: %d")                            \
+  X(AUDIO_HELP, "Los cambios se aplican al momento por la API del motor y duran hasta cerrar el editor. El volumen con el que arranca el juego está en Ajustes del proyecto.") \
+  X(PANEL_ANIMATION, "Animación")                                                                     \
+  X(ANIMATION_COUNT, "Animadores activos: %d")                                                        \
+  X(ANIMATION_NONE, "Ningún animador activo.")                                                        \
+  X(ANIMATION_COLUMN_ID, "Id")                                                                        \
+  X(ANIMATION_COLUMN_GROUP, "Grupo")                                                                  \
+  X(ANIMATION_COLUMN_CLIP, "Clip")                                                                    \
+  X(ANIMATION_COLUMN_FRAME, "Cuadro")                                                                 \
+  X(ANIMATION_COLUMN_SPEED, "Velocidad")                                                              \
+  X(ANIMATION_COLUMN_STATE, "Estado")                                                                 \
+  X(ANIMATION_CLIP, "cuadros %d a %d, %s por segundo")                                                \
+  X(ANIMATION_NO_CLIP, "sin clip")                                                                    \
+  X(ANIMATION_PLAYING, "avanza")                                                                      \
+  X(ANIMATION_PAUSED, "en pausa")                                                                     \
+  X(ANIMATION_FINISHED, "terminada")                                                                  \
+  X(ANIMATION_GROUP_PAUSED, "grupo en pausa")                                                         \
+  X(PANEL_PARTICLES, "Partículas")                                                                    \
+  X(PARTICLES_COUNT, "%d de %d")                                                                      \
+  X(PARTICLES_HELP, "Las vivas frente al cupo del motor: con el cupo lleno, las nuevas no se crean.") \
+  X(PANEL_SAVE, "Guardado")                                                                           \
+  X(SAVE_FILE, "Content/Save.json de la carpeta de este editor")                                      \
+  X(SAVE_STATUS_OK, "Se leyó bien.")                                                                  \
+  X(SAVE_STATUS_MISSING, "Todavía no existe: se crea al escribir la primera clave.")                  \
+  X(SAVE_STATUS_BLOCKED, "No se pudo leer y el motor no lo sobrescribe; aquí tampoco se puede cambiar: %s") \
+  X(SAVE_PENDING, "El juego tiene cambios sin escribir: se escriben al cerrar o al confirmar un cambio aquí.") \
+  X(SAVE_KEYS, "Claves")                                                                              \
+  X(SAVE_NO_KEYS, "Save.json no tiene claves.")                                                       \
+  X(SAVE_COLUMN_KEY, "Clave")                                                                         \
+  X(SAVE_COLUMN_VALUE, "Valor")                                                                       \
+  X(SAVE_EDIT, "Editar")                                                                              \
+  X(SAVE_DELETE, "Borrar")                                                                            \
+  X(SAVE_APPLY, "Guardar...")                                                                         \
+  X(SAVE_NEW_KEY, "Clave nueva")                                                                      \
+  X(SAVE_VALUE_HINT, "Valor en JSON: 42, \"texto\", true")                                            \
+  X(SAVE_ADD, "Añadir...")                                                                            \
+  X(SAVE_NOT_JSON, "El valor no es JSON: %s")                                                         \
+  X(SAVE_CONFIRM_TITLE, "Cambiar Save.json")                                                          \
+  X(SAVE_CONFIRM_SET, "Se escribirá «%s» = %s en Save.json, ahora mismo.")                            \
+  X(SAVE_CONFIRM_ERASE, "Se borrará «%s» de Save.json, ahora mismo.")                                 \
+  X(SAVE_CONFIRM, "Escribir")                                                                         \
+  X(SAVE_DONE, "Save.json se escribió.")                                                              \
+  X(SAVE_FAILED, "Save.json no se escribió: %s")                                                      \
+  X(SAVE_SLOTS, "Slots")                                                                              \
+  X(SAVE_NO_SLOTS, "No hay slots en Content/Slots.")                                                  \
+  X(SAVE_SLOT_VERSION, "Versión %d")                                                                  \
+  X(SAVE_SLOT_ERROR, "No se pudo leer: %s")                                                           \
+  X(PANEL_PERFORMANCE, "Rendimiento")                                                                 \
+  X(PERFORMANCE_FRAME, "Frame del editor")                                                            \
+  X(PERFORMANCE_GAME, "Coste del juego")                                                              \
+  X(PERFORMANCE_LAST, "Último")                                                                       \
+  X(PERFORMANCE_MAX, "Máximo")                                                                        \
+  X(PERFORMANCE_MEAN, "Media")                                                                        \
+  X(PERFORMANCE_SAMPLES, "%d frames medidos")                                                         \
+  X(PERFORMANCE_RESET, "Reiniciar")                                                                   \
+  X(PERFORMANCE_HELP, "Desde que se abrió el editor o desde Reiniciar. El frame del editor incluye la espera a la pantalla; el coste del juego es lo que tardan su Update y su Compose en la CPU.") \
+  X(PANEL_RESOURCES, "Recursos")                                                                      \
+  X(RESOURCES_LOADED, "Cargados por el juego")                                                        \
+  X(RESOURCES_TEXTURES, "Texturas (%d)")                                                              \
+  X(RESOURCES_SOUNDS, "Sonidos (%d)")                                                                 \
+  X(RESOURCES_FONTS, "Fuentes (%d)")                                                                  \
+  X(RESOURCES_MUSIC_NOTE, "Las músicas no se guardan en la caché: se abren cada vez que suenan.")    \
+  X(RESOURCES_FAILED, "Cargas fallidas (%d)")                                                         \
+  X(RESOURCES_NO_FAILURES, "Ninguna desde que se abrió el editor.")                                   \
+  X(RESOURCES_FAILURE, "%s: %s (%d veces)")                                                           \
+  X(RESOURCES_KIND_TEXTURE, "Textura")                                                                \
+  X(RESOURCES_KIND_SOUND, "Sonido")                                                                   \
+  X(RESOURCES_KIND_FONT, "Fuente")                                                                    \
+  X(RESOURCES_KIND_MUSIC, "Música")                                                                   \
+  X(PLAY_VIEW, "Vista")                                                                               \
+  X(VIEW_EFFECTS, "Efectos (bloom y monitor)")                                                        \
+  X(VIEW_SMOOTH, "Filtro suave")                                                                      \
+  X(VIEW_INTEGER, "Escala entera")                                                                    \
+  X(VIEW_POLICY_HELP, "La política de render de la escena: vuelve a la suya al cambiar de escena.")   \
+  X(VIEW_SCREENSHOT, "Capturar la imagen (F12)")                                                      \
+  X(VIEW_DIAGNOSTIC, "Copiar diagnóstico")                                                            \
   /* Catálogo */                                                                                      \
   X(PANEL_CATALOG, "Catálogo")                                                                        \
   X(CATALOG_HEADER, "Catálogo v%d: %s")                                                               \

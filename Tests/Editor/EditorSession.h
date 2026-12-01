@@ -181,6 +181,7 @@ namespace EditorTest {
     fs::path samplesManifest; // en lugar del manifiesto de muestras del motor: un remoto local
     std::function<void(AeEditor::SampleSettings &)> adjustSamples; // retoca cada descarga de muestras
     std::function<void(AeEditor::EditorApp &)> panels; // registra los paneles de la prueba; vacío: los del editor y tres de muestra
+    std::function<void(const std::string &)> copyText; // en lugar del portapapeles: el del usuario no se toca (4C.8)
   };
 
   // Una sesión del editor manejada por la prueba. Cada acción publica un mensaje y deja correr frames.
@@ -295,6 +296,7 @@ namespace EditorTest {
       editor.adjustBuild = options_.adjustBuild;
       editor.samplesManifest = options_.samplesManifest;
       editor.adjustSamples = options_.adjustSamples;
+      editor.copyText = options_.copyText ? options_.copyText : [](const std::string &) {}; // una prueba nunca escribe en el portapapeles real
       editor.focus = options_.focus;
       editor.fixedDelta = FRAME_SECONDS;
       editor.probeWidgets = true;

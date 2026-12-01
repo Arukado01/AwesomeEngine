@@ -1,5 +1,7 @@
 #include "Editor/EditorApp.h"
 
+#include "Core/EngineConfig.h"
+#include "Core/EngineContext.h"
 #include "Editor/BuildInfo.h"
 #include "Editor/DockLayout.h"
 #include "Editor/Panels/GamePanel.h"
@@ -23,6 +25,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <format>
 #include <system_error>
 #include <utility>
 
@@ -280,6 +283,9 @@ namespace AeEditor {
     const float elapsed = frameClock_.restart().asSeconds();
     io.DeltaTime = options_.fixedDelta > 0.f ? options_.fixedDelta : std::max(elapsed, 0.0001f);
     frameMs_ += (elapsed * 1000.f - frameMs_) * 0.1f;
+    if (std::exchange(frameMeasured_, true)) {
+      editorFrames_.Add(elapsed * 1000.f);
+    }
     // Foco de la aplicación (R27): que cualquiera de sus ventanas esté en primer plano. No se usan sus eventos de foco.
     const bool focused = options_.focus ? *options_.focus : (Viewports::Active() ? Viewports::AppFocused() : window_.hasFocus());
     input_.Focus(focused, io);
@@ -306,10 +312,12 @@ namespace AeEditor {
     BuildInterface();
     if (game_) {
       SyncGameSelection();
+      const sf::Clock gameClock; // lo que cuesta el juego en la CPU de este frame, para el panel Rendimiento
       game_->Update();
       if (!minimized && drawnArea_.window != 0) {
         game_->Compose(); // antes de dibujar Dear ImGui: la imagen de la vista es la de este frame
       }
+      gameCost_.Add(gameClock.getElapsedTime().asSeconds() * 1000.f);
       if (drawnArea_.window == 0 && gameInput_.Focused()) {
         gameInput_.SetFocus(false); // la vista se cerró o no se ve: el foco vuelve al editor
       }
@@ -1561,6 +1569,8 @@ namespace AeEditor {
       viewMaximized_ = !viewMaximized_;
     }
     probe_.MarkLastItem("play.maximize");
+    ImGui::SameLine();
+    DrawViewMenu();
     // Estado de la compilación (Docs 12 §6): el detalle está en el panel Compilación.
     if (build_.State() == BuildState::Running) {
       ImGui::SameLine();
@@ -1582,6 +1592,86 @@ namespace AeEditor {
     ImGui::PopFont();
     ImGui::End();
     return height;
+  }
+
+  void EditorApp::DrawViewMenu() {
+    if (ImGui::Button(Strings::PLAY_VIEW)) {
+      ImGui::OpenPopup("##AeViewMenu");
+    }
+    probe_.MarkLastItem("play.view");
+    if (!ImGui::BeginPopup("##AeViewMenu")) {
+      return;
+    }
+    EngineContext &engine = game_->Context();
+    // La política de render que pidió la escena (Docs 12 §7), por la API pública: vuelve a su valor al cambiar de escena.
+    RenderPolicy policy = engine.renderer.GetPolicy();
+    bool changed = ImGui::Checkbox(Strings::VIEW_EFFECTS, &policy.effects);
+    probe_.MarkLastItem("play.view.effects");
+    changed = ImGui::Checkbox(Strings::VIEW_SMOOTH, &policy.smooth) || changed;
+    probe_.MarkLastItem("play.view.smooth");
+    changed = ImGui::Checkbox(Strings::VIEW_INTEGER, &policy.integerScale) || changed;
+    probe_.MarkLastItem("play.view.integer");
+    if (changed) {
+      engine.renderer.SetPolicy(policy);
+    }
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 20.f);
+    ImGui::TextDisabled("%s", Strings::VIEW_POLICY_HELP);
+    ImGui::PopTextWrapPos();
+    ImGui::Separator();
+    if (ImGui::MenuItem(Strings::VIEW_SCREENSHOT)) {
+      engine.screenshot.Take(); // como F12: la textura del juego, sin la interfaz del editor, en Content/Screenshots
+    }
+    probe_.MarkLastItem("play.view.screenshot");
+    if (ImGui::MenuItem(Strings::VIEW_DIAGNOSTIC)) {
+      CopyText(Diagnostic());
+    }
+    probe_.MarkLastItem("play.view.diagnostic");
+    ImGui::EndPopup();
+  }
+
+  void EditorApp::CopyText(const std::string &text) {
+    if (options_.copyText) {
+      options_.copyText(text);
+    } else if (game_) {
+      game_->Context().clipboard.SetString(sf::String::fromUtf8(text.begin(), text.end())); // ClipboardManager, como pide Docs 12 §7
+    } else {
+      ImGui::SetClipboardText(text.c_str());
+    }
+  }
+
+  std::string EditorApp::Diagnostic() const {
+    // En inglés, como el registro: es lo que se pega en un informe de fallo.
+    const auto milliseconds = [](float value) { return std::format("{:.2f} ms", value); };
+    std::string text = std::format("AwesomeEngine editor diagnostic\nEngine: {} ({})\n", BuildInfo::EngineCommit(), BuildInfo::Configuration());
+    if (currentRoot_) {
+      text += std::format("Root: {}\n", Utf8(currentRoot_->path));
+    }
+    if (game_) {
+      const PlaybackState state = game_->Playback();
+      text += std::format("Scene: {} ({})\n", game_->Scene(),
+                          state == PlaybackState::Playing  ? "playing"
+                          : state == PlaybackState::Paused ? "paused"
+                                                           : "stopped");
+      if (const std::optional<PresentationSurface> surface = game_->Surface()) {
+        text += std::format("Surface: {}x{} at ({}, {})\n", surface->size.x, surface->size.y, surface->position.x, surface->position.y);
+      }
+      const RenderPolicy policy = game_->Context().renderer.GetPolicy();
+      text += std::format("Render policy: effects {}, smooth {}, integer scale {}\n", policy.effects, policy.smooth, policy.integerScale);
+      text += std::format("Game focus: {}; mouse confined: {}\n", gameInput_.Focused(), game_->MouseConfined());
+      text += std::format("Game cost (Update + Compose): p50 {}, p95 {}\n", milliseconds(gameCost_.Percentile(0.5f)), milliseconds(gameCost_.Percentile(0.95f)));
+    }
+    text += std::format("Editor frame: p50 {}, p95 {} over {} frames\n", milliseconds(editorFrames_.Percentile(0.5f)), milliseconds(editorFrames_.Percentile(0.95f)),
+                        editorFrames_.Count());
+    text += std::format("Content/Config.json at start: {} issue(s)\n", gConfig.issues.size());
+    for (const std::string &issue : gConfig.issues) {
+      text += "  " + issue + "\n";
+    }
+    return text;
+  }
+
+  void EditorApp::ResetPerformance() {
+    editorFrames_.Reset();
+    gameCost_.Reset();
   }
 
   void EditorApp::DrawMaximizedView(float top, float statusHeight) {

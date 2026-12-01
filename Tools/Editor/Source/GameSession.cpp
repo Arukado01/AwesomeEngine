@@ -87,6 +87,7 @@ namespace AeEditor {
       bool MouseConfined() const override { return host_.mouseConfined; }
       bool PauseMenuOpen() const override { return engine_->IsPauseMenuOpen(); }
       bool TakeMaximizeRequest() override { return std::exchange(host_.maximizeRequested, false); }
+      EngineContext &Context() override { return engine_->Context(); }
     };
   } // namespace
 

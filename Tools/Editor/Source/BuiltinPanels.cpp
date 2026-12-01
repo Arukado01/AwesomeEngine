@@ -5,6 +5,7 @@
 #include "Editor/Panels/GamePanel.h"
 #include "Editor/Panels/PreferencesPanel.h"
 #include "Editor/Panels/RootPanels.h"
+#include "Editor/Panels/SystemPanels.h"
 
 namespace AeEditor {
   // Registro explícito (Docs 12 §6): ningún panel se registra solo al cargarse su unidad de traducción.
@@ -18,6 +19,7 @@ namespace AeEditor {
     app.AddPanel(std::make_unique<BuildPanel>(app)); // Compilación (4C.4): también solo con una raíz abierta
     if (app.HostsGame()) {
       app.AddPanel(std::make_unique<GamePanel>(app)); // Vista de juego (4C.7): solo en el editor de una raíz
+      AddSystemPanels(app); // los sistemas del motor en vivo (4C.8): necesitan el juego
     }
   }
 } // namespace AeEditor
