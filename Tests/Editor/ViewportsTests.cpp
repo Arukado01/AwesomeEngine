@@ -13,29 +13,6 @@ namespace {
 
   std::uintptr_t Id(HWND window) { return reinterpret_cast<std::uintptr_t>(window); }
 
-  // Un punto libre fuera de la ventana principal y dentro del área de trabajo de un monitor, con sitio para un panel de ese tamaño.
-  // Es donde queda el centro del título del panel al soltarlo.
-  std::optional<ImVec2> OutsideSpot(HWND main, ImVec2 size, float shift = 0.f) {
-    RECT frame{};
-    GetWindowRect(main, &frame);
-    const float margin = 40.f + shift;
-    const std::vector<ImVec2> candidates = {
-        ImVec2(static_cast<float>(frame.right) + margin + size.x * 0.5f, static_cast<float>(frame.top) + 80.f + shift), // a la derecha
-        ImVec2(static_cast<float>(frame.left) - margin - size.x * 0.5f, static_cast<float>(frame.top) + 80.f + shift),  // a la izquierda
-        ImVec2(static_cast<float>(frame.left) + 200.f + shift, static_cast<float>(frame.bottom) + margin + 20.f),        // debajo
-    };
-    for (const ImVec2 point : candidates) {
-      for (const ImGuiPlatformMonitor &monitor : ImGui::GetPlatformIO().Monitors) {
-        const float left = monitor.WorkPos.x + 8.f, top = monitor.WorkPos.y + 8.f;
-        const float right = monitor.WorkPos.x + monitor.WorkSize.x - 8.f, bottom = monitor.WorkPos.y + monitor.WorkSize.y - 8.f;
-        if (point.x - size.x * 0.5f >= left && point.x + size.x * 0.5f <= right && point.y - 20.f >= top && point.y + size.y <= bottom) {
-          return point;
-        }
-      }
-    }
-    return std::nullopt;
-  }
-
   bool Contains(const Placement &placement, ImVec2 point) {
     return point.x >= placement.handleMin.x - 1.f && point.x <= placement.handleMax.x + 1.f && point.y >= placement.handleMin.y - 1.f && point.y <= placement.handleMax.y + 1.f;
   }

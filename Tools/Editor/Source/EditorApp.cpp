@@ -1667,7 +1667,17 @@ namespace AeEditor {
     std::size_t size = 0;
     const char *settings = ImGui::SaveIniSettingsToMemory(&size);
     layout.imgui.assign(settings, size);
+    if (Viewports::Active()) {
+      layout.monitors = AnchorPanels(layout.imgui, Viewports::Monitors()); // fase 4E: en qué monitor vive cada panel que salió
+    }
     return layout;
+  }
+
+  ScreenRect EditorApp::MainScreenRect() const {
+    if (Platform::IsMinimized(Native(window_))) {
+      return {}; // minimizada, Windows la pone muy lejos de la pantalla; oculta (con el gestor delante) conserva su sitio
+    }
+    return Platform::ClientArea(Native(window_));
   }
 
   void EditorApp::ApplyLayout(const Layout &layout) {
@@ -1678,9 +1688,21 @@ namespace AeEditor {
         state.open = saved->second && (!state.panel->Info().needsRoot || view_.IsOpen()); // sin raíz no hay nada que mostrar
       }
     }
+    // Los paneles que vivían fuera vuelven a su monitor; si ya no está y quedaban fuera de todos, a la ventana principal (ED-13).
+    std::string imgui = layout.imgui;
+    if (Viewports::Active()) {
+      PanelPlacement placement = PlacePanels(layout.imgui, layout.monitors, Viewports::Monitors(), MainScreenRect());
+      for (const std::string &panel : placement.moved) {
+        LOG_INFO("Layout: {} is back on its monitor, which changed place or size", panel);
+      }
+      for (const std::string &panel : placement.returned) {
+        LOG_INFO("Layout: {} was on a monitor that is not connected; it is now inside the main window", panel);
+      }
+      imgui = std::move(placement.imgui);
+    }
     // Sustituye los nodos de acoplamiento y recoloca las ventanas.
     // Si el texto no trae el área de acoplamiento, DrawDockSpace construye la predeterminada: el editor nunca queda vacío.
-    ImGui::LoadIniSettingsFromMemory(layout.imgui.c_str(), layout.imgui.size());
+    ImGui::LoadIniSettingsFromMemory(imgui.c_str(), imgui.size());
     resetLayout_ = false;
     sessionDirty_ = true;
   }

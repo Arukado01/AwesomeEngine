@@ -624,6 +624,14 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
+    # Paneles fuera de la principal y sus monitores (ED-13, 4E.4): qué monitor se anota y adónde vuelve cada panel, sin ventana.
+    ae_editor_test(monitor_layout MonitorLayoutTests.cpp
+        SOURCES MonitorLayout.cpp
+        LABELS headless
+    )
+
+    ##################################################################################################
+
     # Imagen del cursor del motor (R29): geometría y dibujo en CPU, con el icono real del motor leído en solo lectura.
     ae_editor_test(cursor CursorTests.cpp
         SOURCES CursorImage.cpp
@@ -817,6 +825,22 @@ if(AE_BUILD_EDITOR)
             AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
         )
         set_tests_properties(editor.viewports PROPERTIES
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Distribuciones con paneles fuera de la principal (ED-13, 4E.4): vuelven a su monitor, y a la principal si este no está.
+        # Con un solo monitor, la sesión guardada simula el que falta o el que cambió de sitio (H-29).
+        ae_editor_test(monitors MonitorsTests.cpp
+            LIBS awesome_engine_editor psapi
+            LABELS integration graphics
+        )
+        target_compile_definitions(ae_editor_monitors_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="${AE_EDITOR_RUN_DIR}"
+        )
+        set_tests_properties(editor.monitors PROPERTIES
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

@@ -279,6 +279,7 @@ namespace AeEditor {
 
     Layout CaptureLayout() const; // la distribución tal como está ahora
     void ApplyLayout(const Layout &layout); // entre dos frames
+    ScreenRect MainScreenRect() const; // el área cliente de la principal en la pantalla; vacía si está minimizada
     void SaveSession();
     void SavePreferences();
     void Report(const DocumentResult &result, const char *what); // deja en el registro el diagnóstico de un archivo

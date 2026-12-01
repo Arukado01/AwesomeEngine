@@ -30,6 +30,13 @@ namespace AeEditor {
       data["workspace"] = layout.workspace;
       data["panels"] = std::move(panels);
       data["imgui"] = layout.imgui;
+      if (!layout.monitors.empty()) {
+        nlohmann::json monitors = nlohmann::json::array();
+        for (const PanelAnchor &anchor : layout.monitors) {
+          monitors.push_back({{"panel", anchor.panel}, {"monitor", anchor.monitor}, {"x", anchor.x}, {"y", anchor.y}});
+        }
+        data["monitors"] = std::move(monitors); // solo si algún panel vivía fuera: las distribuciones de siempre no cambian
+      }
       return data;
     }
 
@@ -66,6 +73,22 @@ namespace AeEditor {
         return "field 'imgui': expected text";
       }
       read.imgui = imgui->get<std::string>();
+      // Opcional: las distribuciones anteriores a 4E.4 no lo traen y sus paneles se recolocan solo si quedan fuera de todo monitor.
+      if (const auto monitors = data.find("monitors"); monitors != data.end()) {
+        if (!monitors->is_array()) {
+          return "field 'monitors': expected a list of panels and their monitor";
+        }
+        for (std::size_t index = 0; index < monitors->size(); ++index) {
+          const nlohmann::json &item = (*monitors)[index];
+          const bool valid = item.is_object() && item.contains("panel") && item["panel"].is_string() && item.contains("monitor") &&
+                             item["monitor"].is_string() && item.contains("x") && item["x"].is_number_integer() && item.contains("y") &&
+                             item["y"].is_number_integer();
+          if (!valid) {
+            return "field 'monitors[" + std::to_string(index) + "]': expected panel, monitor, x and y";
+          }
+          read.monitors.push_back({item["panel"].get<std::string>(), item["monitor"].get<std::string>(), item["x"].get<int>(), item["y"].get<int>()});
+        }
+      }
       layout = std::move(read);
       return {};
     }

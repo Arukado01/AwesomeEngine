@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Editor/MonitorLayout.h"
+
 #include <SFML/Graphics/Image.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Window/Cursor.hpp>
@@ -9,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 // Ventanas del sistema para los paneles que salen de la ventana principal (fase 4E, R27 y R28). Privado del editor.
 // La principal sigue con ImGui-SFML; esto crea, mueve, dibuja y sondea las ventanas de los paneles. Solo Windows.
@@ -55,6 +58,7 @@ namespace AeEditor::Viewports {
 
   void SetCursor(const sf::Cursor *cursor); // el cursor del motor en las ventanas de los paneles (R29)
   bool AppFocused(); // alguna ventana del editor está en primer plano
+  std::vector<MonitorArea> Monitors(); // los conectados, con su nombre en el sistema; vacío si no está activo (4E.4)
 
   // Consultas para las pruebas y el diagnóstico.
   const Stats &GetStats();
