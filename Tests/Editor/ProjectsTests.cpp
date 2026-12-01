@@ -195,6 +195,36 @@ int main() {
     EXPECT_TRUE(app.IsPanelOpen("catalog") && app.Probe().Find("catalog.profile.minimal@1").has_value() &&
                 app.Probe().Find("catalog.module.save-json").has_value());
     session.Capture("05-panel-catalogo");
+
+    // Una raíz abierta en el gestor indica dónde se juega.
+    if (!own) {
+      EXPECT_TRUE(session.Click("projects.open_empty")); // sin varias ventanas el gestor tapa el centro
+    }
+    app.OpenRoot(created);
+    session.Frames(4);
+    const std::optional<AeEditor::UiRect> offer = app.Probe().Find("center.open_root_editor");
+    EXPECT_TRUE(app.CurrentRoot().has_value() && !app.ProjectsOpen() && offer.has_value());
+    session.Capture("06-raiz-en-la-ventana-general");
+    // Al arrastrar, el aviso no tapa la casilla central.
+    if (offer) {
+      const ImVec2 middle = offer->Center();
+      bool hiddenWhileDragging = true;
+      session.Drag(Handle(session.Where("console")), [middle] { return middle; },
+                   [&app, &hiddenWhileDragging](ImVec2) { hiddenWhileDragging = hiddenWhileDragging && !app.Probe().Find("center.open_root_editor").has_value(); });
+      session.Frames(4);
+      EXPECT_TRUE(hiddenWhileDragging && session.Where("console").docked && !app.Probe().Find("center.open_root_editor").has_value());
+    }
+    session.Run([&app] { app.ResetLayout(); }, 8); // la Consola vuelve abajo y el centro se vacía
+    fs::remove(editorFolder / "quit.flag"); // si siguiera, el nuevo editor se cerraría
+    fs::remove(editorFolder / "launches.txt");
+    EXPECT_TRUE(session.Click("center.open_root_editor"));
+    EXPECT_TRUE(app.ProjectsOpen());
+    EXPECT_TRUE(own || !app.Probe().Find("center.open_root_editor").has_value()); // con el gestor dentro, el aviso no se pinta
+    EXPECT_TRUE(WaitFor(session, [&app] { return app.Editors().State() != AeEditor::LaunchState::Building; }, 60));
+    EXPECT_TRUE(app.Editors().State() == AeEditor::LaunchState::Launched && app.Editors().IsOpen(created));
+    EXPECT_TRUE(WaitFor(session, [&editorFolder] { return ReadBytes(editorFolder / "launches.txt").find("--manager") != std::string::npos; }, 30));
+    WriteBytes(editorFolder / "quit.flag", "");
+    EXPECT_TRUE(WaitFor(session, [&app] { return !app.Editors().AnyOpen(); }, 30));
     EXPECT_TRUE(session.Close());
   }
 

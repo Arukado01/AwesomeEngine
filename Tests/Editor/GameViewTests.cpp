@@ -6,6 +6,8 @@
 #include "TempWorkspace.h"
 #include "TestSupport.h"
 
+#include <chrono>
+#include <cstdio>
 #include <cstdlib>
 
 namespace {
@@ -332,6 +334,31 @@ int main() {
       const Placement back = session.Where("game");
       EXPECT_TRUE(back.shown && !back.inMainViewport && SameRect(back, *floating, 2.f) && Reachable(session, back));
     }
+  }
+
+  // Con el juego en la vista, los frames esperan durmiendo.
+  {
+    SessionOptions paced = options;
+    paced.verticalSync = true;
+    Session session(paced);
+    EXPECT_TRUE(session.Start());
+    AeEditor::EditorApp &app = session.App();
+    session.Run([&app] { app.ResetLayout(); }, 8); // la vista dentro de la principal
+    EXPECT_TRUE(app.Game() != nullptr && session.Where("game").inMainViewport);
+    const auto threadMs = [] {
+      FILETIME creation{}, exit{}, kernel{}, user{};
+      GetThreadTimes(GetCurrentThread(), &creation, &exit, &kernel, &user);
+      const auto ticks = [](FILETIME time) { return (static_cast<unsigned long long>(time.dwHighDateTime) << 32) | time.dwLowDateTime; };
+      return static_cast<double>(ticks(kernel) + ticks(user)) / 10000.0;
+    };
+    const double cpuBefore = threadMs();
+    const auto start = std::chrono::steady_clock::now();
+    session.Frames(60);
+    const double wall = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    const double used = threadMs() - cpuBefore;
+    std::printf("60 frames con el juego esperando a la pantalla: %.0f ms; procesador del hilo: %.0f ms (%.0f %%)\n", wall, used, 100.0 * used / wall);
+    EXPECT_TRUE(wall >= 200.0); // algo espera, como mucho 250 frames por segundo
+    EXPECT_TRUE(used < wall * 0.5);
   }
 
   // La prueba no deja archivos del jugador.

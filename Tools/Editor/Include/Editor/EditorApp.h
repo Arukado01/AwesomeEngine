@@ -133,6 +133,7 @@ namespace AeEditor {
     std::unique_ptr<ProjectWindow> projectWindow_;
     bool projectsOpen_ = false;
     bool mainHidden_ = false; // principal oculta mientras solo se ve el gestor
+    bool presentPacing_ = false; // la principal espera al compositor, no al controlador
     std::optional<RootEntry> currentRoot_;
     ProjectView view_; // la raíz abierta vista desde sus archivos
     std::optional<RootLock> rootLock_; // avisa a otros editores para que no la eliminen
@@ -272,6 +273,7 @@ namespace AeEditor {
     void CopyText(const std::string &text); // al portapapeles del motor, o a la prueba
     void DrawMaximizedView(float top, float statusHeight); // la vista ocupando todo el área de acoplamiento
     void DrawDockSpace(float top, float statusHeight);
+    void DrawRootEditorOffer(); // dónde está el juego y el botón de su editor
     void StartGame(); // crea el motor y su vista, un fallo va a la Consola
     BuildSettings MakeBuildSettings(const std::string &configuration) const; // motor, configuración y lo que retoquen las pruebas
     void ServeEditors(); // oculta el gestor y espera a sus editores de raíz

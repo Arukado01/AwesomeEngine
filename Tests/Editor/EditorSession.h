@@ -165,6 +165,7 @@ namespace EditorTest {
     fs::path captures; // carpeta de capturas, vacía no guarda
     bool focus = true; // fija el foco sin depender del real
     bool viewports = true; // paneles fuera de la principal si se admite
+    bool verticalSync = false; // VSync solo para la prueba principal
     sf::Vector2i position{60, 60}; // esquina de la ventana principal
     bool showProjects = false; // arranca solo con el gestor de proyectos
     fs::path root; // arranca como el editor de esa raíz
@@ -277,7 +278,7 @@ namespace EditorTest {
       editor.runDirectory = AE_TEST_EDITOR_RUN_DIR;
       editor.windowSize = {1280, 720};
       editor.windowPosition = options_.position;
-      editor.verticalSync = false; // la prueba no espera a la pantalla
+      editor.verticalSync = options_.verticalSync; // sin VSync salvo que se pida
       editor.viewports = options_.viewports;
       editor.showProjects = options_.showProjects;
       editor.root = options_.root;

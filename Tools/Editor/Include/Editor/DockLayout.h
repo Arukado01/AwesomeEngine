@@ -44,6 +44,7 @@ namespace AeEditor::DockLayout {
   };
 
   Central DescribeCentral(ImGuiID dockspace);
+  bool Dragging(); // se arrastra una ventana, nada debe tapar las casillas
 
   // Aviso centrado en el nodo central mientras esté vacío.
   void DrawCentralHint(ImGuiID dockspace, const char *text);

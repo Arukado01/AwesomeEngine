@@ -8,6 +8,7 @@
 #include "RecycleBin.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
+#include "Utils/FileLock.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -136,9 +137,32 @@ int main() {
     const AeEditor::RootLock open(home, good); // un editor la tiene abierta
     EXPECT_TRUE(open.Held() && Has(AeEditor::CheckDelete(good, context), Guard::Open));
     const AeEditor::RootLock second(home, good);
-    EXPECT_FALSE(second.Held()); // la misma raíz no se abre dos veces
+    EXPECT_FALSE(second.Held()); // el mismo proceso no la bloquea dos veces
   }
   EXPECT_FALSE(Has(AeEditor::CheckDelete(good, context), Guard::Open)); // al cerrarla, el bloqueo se suelta
+  {
+    // Cada proceso tiene su bloqueo, con un PID imposible.
+    const FileLock other(home / "locks" / (AeEditor::RootFileStem(good) + ".4242.lock"));
+    EXPECT_TRUE(other.Held() && Has(AeEditor::CheckDelete(good, context), Guard::Open));
+    {
+      const AeEditor::RootLock mine(home, good);
+      EXPECT_TRUE(mine.Held()); // otro proceso la tiene y este también se anota
+    }
+    EXPECT_TRUE(Has(AeEditor::CheckDelete(good, context), Guard::Open)); // al cerrarla aquí, el otro la sigue teniendo
+  }
+  EXPECT_FALSE(Has(AeEditor::CheckDelete(good, context), Guard::Open));
+  {
+    const FileLock unrelated(home / "locks" / (AeEditor::RootFileStem(engine) + ".4242.lock")); // el de otra raíz no cuenta
+    const FileLock foreign(home / "locks" / (AeEditor::RootFileStem(good) + ".tmp.lock")); // ni un nombre que no lleva un proceso
+    EXPECT_TRUE(unrelated.Held() && foreign.Held() && !Has(AeEditor::CheckDelete(good, context), Guard::Open));
+  }
+  {
+    const FileLock legacy(home / "locks" / (AeEditor::RootFileStem(good) + ".lock")); // el de un editor anterior
+    EXPECT_TRUE(legacy.Held() && Has(AeEditor::CheckDelete(good, context), Guard::Open));
+    const AeEditor::RootLock mine(home, good);
+    EXPECT_TRUE(mine.Held()); // otro editor la tiene y este también se anota
+  }
+  EXPECT_FALSE(Has(AeEditor::CheckDelete(good, context), Guard::Open));
 
   // Las demás guardas.
   EXPECT_TRUE(Has(AeEditor::CheckDelete(projects, context), Guard::ProjectsFolder));
@@ -182,21 +206,29 @@ int main() {
     EXPECT_FALSE(fs::exists(good / ".git"));
   }
 
-  // Limpiar borra Build y conserva lo del jugador.
+  // Limpiar Build conserva los archivos del jugador.
   {
     const fs::path build = good / "Build";
+    const fs::path editorContent = build / "Editor" / "Content";
     Write(build / "Content" / "Save.json", "{\"puntos\": 42}\n");
     Write(build / "Content" / "Slots" / "partida-1.json", "{\"nivel\": 3}\n");
     Write(build / "Content" / "Screenshots" / "captura.png", std::string("\x89PNG\r\n", 6));
     Write(build / "Content" / "Textures" / "Copia.png", "copiada por configure");
+    Write(editorContent / "Save.json", "{\"puntos\": 7}\n");
+    Write(editorContent / "Slots" / "editor-1.json", "{\"nivel\": 1}\n");
+    Write(editorContent / "Screenshots" / "vista.png", std::string("\x89PNG\r\nE", 7));
+    Write(editorContent / "Textures" / "Copia.png", "copiada por configure");
+    Write(build / "Editor" / "Bueno_editor.exe", "ejecutable del editor");
     Write(build / "CMakeCache.txt", "CMAKE_PROJECT_NAME:STATIC=Bueno\n");
     Write(build / "obj" / "Isla.cpp.obj", "objeto");
     EXPECT_TRUE(Junction(build / "fuera", outside)); // quita el enlace sin borrar su destino
     EXPECT_TRUE(AeEditor::PlayerFiles(good) ==
-                (std::vector<std::string>{"Content/Save.json", "Content/Screenshots/captura.png", "Content/Slots/partida-1.json"}));
+                (std::vector<std::string>{"Content/Save.json", "Content/Screenshots/captura.png", "Content/Slots/partida-1.json",
+                                          "Editor/Content/Save.json", "Editor/Content/Screenshots/vista.png", "Editor/Content/Slots/editor-1.json"}));
     auto outsideBuild = Snapshot(good);
     std::erase_if(outsideBuild, [](const auto &entry) { return entry.first.rfind("Build", 0) == 0; });
     const std::string save = Read(build / "Content" / "Save.json");
+    const std::string editorSave = Read(editorContent / "Save.json");
 
 #ifdef _WIN32
     // Con un archivo abierto en Build no se borra nada.
@@ -206,14 +238,18 @@ int main() {
     CloseHandle(busy);
     EXPECT_TRUE(refused.outcome == AeEditor::CleanOutcome::InUse);
     EXPECT_TRUE(fs::exists(build / "CMakeCache.txt") && Read(build / "Content" / "Save.json") == save && fs::exists(build / "Content" / "Slots" / "partida-1.json"));
+    EXPECT_TRUE(Read(editorContent / "Save.json") == editorSave && fs::exists(editorContent / "Screenshots" / "vista.png"));
     EXPECT_FALSE(fs::exists(good / "Games" / "Projects" / ".ae-staging"));
 #endif
 
     const AeEditor::CleanResult cleaned = AeEditor::CleanBuild(good);
-    EXPECT_TRUE(cleaned.outcome == AeEditor::CleanOutcome::Cleaned && cleaned.kept.size() == 3);
+    EXPECT_TRUE(cleaned.outcome == AeEditor::CleanOutcome::Cleaned && cleaned.kept.size() == 6);
     EXPECT_TRUE(Read(build / "Content" / "Save.json") == save && Read(build / "Content" / "Slots" / "partida-1.json") == "{\"nivel\": 3}\n");
     EXPECT_TRUE(Read(build / "Content" / "Screenshots" / "captura.png") == std::string("\x89PNG\r\n", 6));
+    EXPECT_TRUE(Read(editorContent / "Save.json") == editorSave && Read(editorContent / "Slots" / "editor-1.json") == "{\"nivel\": 1}\n");
+    EXPECT_TRUE(Read(editorContent / "Screenshots" / "vista.png") == std::string("\x89PNG\r\nE", 7));
     EXPECT_FALSE(fs::exists(build / "CMakeCache.txt") || fs::exists(build / "obj") || fs::exists(build / "Content" / "Textures") || fs::exists(build / "fuera"));
+    EXPECT_FALSE(fs::exists(editorContent / "Textures") || fs::exists(build / "Editor" / "Bueno_editor.exe"));
     EXPECT_TRUE(Read(outside / "secreto.txt") == "de otra carpeta\n"); // lo de detrás del enlace sigue entero
     auto outsideAfter = Snapshot(good);
     std::erase_if(outsideAfter, [](const auto &entry) { return entry.first.rfind("Build", 0) == 0; });
@@ -229,6 +265,7 @@ int main() {
     fs::rename(build, holding / "old");
     EXPECT_TRUE(AeEditor::CleanBuild(good).outcome == AeEditor::CleanOutcome::Cleaned);
     EXPECT_TRUE(Read(build / "Content" / "Save.json") == save && fs::exists(build / "Content" / "Slots" / "partida-1.json"));
+    EXPECT_TRUE(Read(editorContent / "Save.json") == editorSave && fs::exists(editorContent / "Slots" / "editor-1.json"));
     EXPECT_FALSE(fs::exists(build / "CMakeCache.txt") || fs::exists(holding));
     EXPECT_TRUE(AeEditor::CleanBuild(projects / "Anidada").outcome == AeEditor::CleanOutcome::NothingToClean);
 
@@ -243,12 +280,23 @@ int main() {
     if (deepClean.outcome != AeEditor::CleanOutcome::Cleaned) {
       std::printf("limpiar con una ruta larga: %d (%s)\n", static_cast<int>(deepClean.outcome), deepClean.detail.c_str());
     }
-    EXPECT_TRUE(deepClean.outcome == AeEditor::CleanOutcome::Cleaned && deepClean.kept.size() == 3);
+    EXPECT_TRUE(deepClean.outcome == AeEditor::CleanOutcome::Cleaned && deepClean.kept.size() == 6);
     EXPECT_FALSE(fs::exists(build / "_deps") || fs::exists(holding) || fs::exists(good / "Games" / "Projects" / ".ae-staging"));
-    EXPECT_TRUE(Read(build / "Content" / "Save.json") == save);
+    EXPECT_TRUE(Read(build / "Content" / "Save.json") == save && Read(editorContent / "Save.json") == editorSave);
+
+    // Un enlace en Build/Editor no se sigue.
+    fs::remove_all(build / "Editor");
+    Write(outside / "Content" / "Save.json", "{\"ajeno\": true}\n");
+    EXPECT_TRUE(Junction(build / "Editor", outside));
+    const std::vector<std::string> linked = AeEditor::PlayerFiles(good);
+    EXPECT_TRUE(std::ranges::none_of(linked, [](const std::string &file) { return file.starts_with("Editor/"); }));
+    EXPECT_TRUE(AeEditor::CleanBuild(good).outcome == AeEditor::CleanOutcome::Cleaned);
+    EXPECT_TRUE(Read(outside / "Content" / "Save.json") == "{\"ajeno\": true}\n" && Read(outside / "secreto.txt") == "de otra carpeta\n");
+    EXPECT_FALSE(fs::exists(build / "Editor"));
 
     // Sin datos del jugador también se limpia.
     fs::remove_all(build / "Content");
+    fs::remove_all(build / "Editor");
     Write(build / "CMakeCache.txt", "CMAKE_PROJECT_NAME:STATIC=Bueno\n");
     EXPECT_TRUE(AeEditor::PlayerFiles(good).empty());
     const AeEditor::CleanResult bare = AeEditor::CleanBuild(good);

@@ -13,7 +13,10 @@
 #include <algorithm>
 #include <cwctype>
 #include <map>
+#include <string>
+#include <string_view>
 #include <system_error>
+#include <utility>
 
 namespace AeEditor {
   namespace {
@@ -121,7 +124,19 @@ namespace AeEditor {
       fs::remove(holding.parent_path(), ec); // .ae-staging, si quedó vacía
     }
 
-    fs::path LockFile(const fs::path &home, const fs::path &root) { return home / "locks" / (RootFileStem(root) + ".lock"); }
+    // Un bloqueo por raíz y por proceso.
+    fs::path LockFile(const fs::path &home, const fs::path &root) {
+      return home / "locks" / (RootFileStem(root) + "." + std::to_string(Platform::CurrentProcessId()) + ".lock");
+    }
+
+    // Bloqueo de esa raíz, por proceso o de un editor antiguo.
+    bool IsLockOf(const std::string &name, const std::string &stem) {
+      if (!name.starts_with(stem) || !name.ends_with(".lock")) {
+        return false;
+      }
+      const std::string_view middle = std::string_view(name).substr(stem.size(), name.size() - stem.size() - 5); // "" o ".<proceso>"
+      return middle.empty() || (middle.size() > 1 && middle.front() == '.' && std::ranges::all_of(middle.substr(1), [](char c) { return c >= '0' && c <= '9'; }));
+    }
   } // namespace
 
   std::string RootFileStem(const std::filesystem::path &root) { return AeProject::Sha256Hex(Utf8(fs::path(Key(root)))).substr(0, 32); }
@@ -129,20 +144,27 @@ namespace AeEditor {
   std::vector<std::string> PlayerFiles(const std::filesystem::path &root) {
     std::vector<std::string> files;
     const fs::path build = root / "Build";
-    const fs::path content = build / "Content";
-    if (Platform::IsLink(build) || Platform::IsLink(content)) {
+    if (Platform::IsLink(build)) {
       return files;
     }
-    std::error_code ec;
-    for (fs::directory_iterator it(content, ec), end; !ec && it != end; it.increment(ec)) {
-      std::error_code status;
-      const std::string name = Utf8(it->path().filename());
-      if (!Platform::IsLink(it->path()) && it->is_regular_file(status) && name.starts_with("Save")) {
-        files.push_back("Content/" + name); // Save.json y lo que SaveManager deja junto a él
+    // Carpetas de ejecución del juego y del editor de la raíz.
+    const std::pair<fs::path, std::string> runs[] = {{build, "Content/"}, {build / "Editor", "Editor/Content/"}};
+    for (const auto &[run, prefix] : runs) {
+      const fs::path content = run / "Content";
+      if (Platform::IsLink(run) || Platform::IsLink(content)) {
+        continue;
       }
-    }
-    for (const char *folder : {"Slots", "Screenshots"}) {
-      Files(build, content / folder, files);
+      std::error_code ec;
+      for (fs::directory_iterator it(content, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code status;
+        const std::string name = Utf8(it->path().filename());
+        if (!Platform::IsLink(it->path()) && it->is_regular_file(status) && name.starts_with("Save")) {
+          files.push_back(prefix + name); // Save.json y lo que SaveManager deja junto a él
+        }
+      }
+      for (const char *folder : {"Slots", "Screenshots"}) {
+        Files(build, content / folder, files);
+      }
     }
     std::ranges::sort(files);
     return files;
@@ -338,12 +360,18 @@ namespace AeEditor {
     if (editorHome.empty()) {
       return false;
     }
+    // Prueba el bloqueo de cada proceso que la abrió.
+    const std::string stem = RootFileStem(root);
     std::error_code ec;
-    const fs::path file = LockFile(editorHome, root);
-    if (!fs::exists(file, ec)) {
-      return false;
+    for (fs::directory_iterator it(editorHome / "locks", ec), end; !ec && it != end; it.increment(ec)) {
+      if (!IsLockOf(Utf8(it->path().filename()), stem)) {
+        continue;
+      }
+      const FileLock probe(it->path()); // si lo toma, su editor ya no está
+      if (probe.Busy() || !probe.Held()) {
+        return true;
+      }
     }
-    const FileLock probe(file); // si lo toma nadie compilaba, y lo suelta al salir
-    return probe.Busy() || !probe.Held();
+    return false;
   }
 } // namespace AeEditor

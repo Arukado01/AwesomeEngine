@@ -2,9 +2,11 @@
 
 #include "Editor/MonitorLayout.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 // Lo que el editor pide al sistema y SFML no ofrece.
 namespace AeEditor::Platform {
@@ -19,6 +21,16 @@ namespace AeEditor::Platform {
   void ConfineCursor(const std::optional<ScreenRect> &area); // encierra el ratón ahí, sin valor lo suelta
   std::filesystem::path DocumentsFolder(); // Documentos del usuario, vacía si el sistema no la da
   bool IsLink(const std::filesystem::path &path); // enlace o punto de montaje que no se sigue
+  // Entrada de carpeta con tipo, tamaño y última escritura.
+  struct FolderEntry {
+    std::filesystem::path name;
+    bool directory = false;
+    bool link = false; // enlace o punto de montaje, no se entra
+    std::uintmax_t size = 0;
+    long long written = 0; // última escritura, solo para comparar
+  };
+  // Contenido de una carpeta en una sola lectura.
+  std::vector<FolderEntry> ListFolder(const std::filesystem::path &folder);
   // Abre el archivo en el editor configurado o el del sistema.
   bool OpenInEditor(const std::string &command, const std::filesystem::path &file, int line);
   // Diálogo modal para elegir un archivo, vacío si se cancela.
@@ -26,6 +38,8 @@ namespace AeEditor::Platform {
   // Diálogo modal para elegir una carpeta, vacío si se cancela.
   std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start);
   void Maximize(void *nativeWindow);
+  // Duerme hasta la próxima composición, false si no hay.
+  bool WaitForPresent();
   unsigned long CurrentProcessId();
   bool ProcessRunning(unsigned long id); // false si ya terminó o no existe
 

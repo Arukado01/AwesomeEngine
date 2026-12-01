@@ -38,6 +38,7 @@ namespace AeEditor {
     constexpr float SESSION_SAVE_SECONDS = 2.f; // guarda la sesión como mucho una vez en este tiempo
     constexpr int BACKGROUND_FRAME_MS = 40; // pausa por frame sin foco ni ratón
     constexpr int HIDDEN_FRAME_MS = 16; // frame mínimo con la principal oculta
+    constexpr int MIN_FRAME_MS = 4; // tope de unos 250 fps si el compositor no espera
 
     constexpr const char *TITLE_FONT = "Content/Fonts/Relidux.otf";
     constexpr const char *CONTENT_FONT = "EditorAssets/Fonts/Roboto-Medium.ttf";
@@ -358,6 +359,13 @@ namespace AeEditor {
       }
     } else if (minimized) {
       sf::sleep(sf::milliseconds(20)); // sin presentar, la sincronía vertical no frena el bucle
+    } else if (presentPacing_) {
+      // Duerme hasta la composición, con tope si no la hay.
+      const sf::Time floor = sf::milliseconds(Platform::WaitForPresent() ? MIN_FRAME_MS : HIDDEN_FRAME_MS);
+      const sf::Time spent = frameStart.getElapsedTime();
+      if (spent < floor) {
+        sf::sleep(floor - spent);
+      }
     }
     return running_;
   }
@@ -480,7 +488,9 @@ namespace AeEditor {
       return;
     }
     window_.setMinimumSize(MINIMUM_WINDOW);
-    window_.setVerticalSyncEnabled(options_.verticalSync);
+    // Espera al compositor, que duerme, en vez de al controlador.
+    presentPacing_ = options_.verticalSync && Platform::WaitForPresent();
+    window_.setVerticalSyncEnabled(options_.verticalSync && !presentPacing_);
     window_.setKeyRepeatEnabled(true); // los campos de texto repiten al mantener una tecla
     if (options_.windowPosition) {
       window_.setPosition(*options_.windowPosition);
@@ -1235,7 +1245,9 @@ namespace AeEditor {
     ImGui::DockSpace(dockspace_, ImVec2(0.f, 0.f), ImGuiDockNodeFlags_None);
     // El centro vacío avisa del sitio de la vista de juego.
     ImGui::PushFont(contentFont_);
-    if (currentRoot_) {
+    if (currentRoot_ && !game_) {
+      DrawRootEditorOffer();
+    } else if (currentRoot_) {
       char hint[512];
       std::snprintf(hint, sizeof(hint), Strings::STATUS_PROJECT, currentRoot_->name.c_str());
       DockLayout::DrawCentralHint(dockspace_, hint);
@@ -1243,6 +1255,47 @@ namespace AeEditor {
       DockLayout::DrawCentralHint(dockspace_, Strings::STATUS_NO_PROJECT);
     }
     ImGui::PopFont();
+    ImGui::End();
+  }
+
+  void EditorApp::DrawRootEditorOffer() {
+    // El centro vacío dice dónde jugar y ofrece su editor.
+    const DockLayout::Central central = DockLayout::DescribeCentral(dockspace_);
+    if (!central.exists || !central.empty || DockLayout::Dragging() || (projectsOpen_ && !Viewports::Active())) {
+      return;
+    }
+    char text[512];
+    std::snprintf(text, sizeof(text), Strings::CENTER_ROOT_GAME, currentRoot_->name.c_str());
+    char label[256];
+    std::snprintf(label, sizeof(label), Strings::CENTER_OPEN_ROOT_EDITOR, currentRoot_->name.c_str());
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const ImVec2 textSize = ImGui::CalcTextSize(text);
+    const float buttonWidth = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.f;
+    const ImVec2 size(std::max(textSize.x, buttonWidth) + style.WindowPadding.x * 2.f,
+                      textSize.y + style.ItemSpacing.y + ImGui::GetFrameHeight() + style.WindowPadding.y * 2.f);
+    const float width = central.max.x - central.min.x;
+    const float height = central.max.y - central.min.y;
+    if (width < size.x || height < size.y * 2.f) {
+      return; // sin sitio, mejor nada que texto cortado
+    }
+    // Ventana propia sin marco ni fondo sobre el área vacía.
+    ImGui::SetNextWindowPos(ImVec2(std::floor(central.min.x + (width - size.x) * 0.5f), std::floor(central.min.y + (height - size.y) * 0.5f)));
+    ImGui::SetNextWindowSize(size);
+    ImGui::SetNextWindowViewport(ImGui::GetMainViewport()->ID);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking |
+                                   ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoFocusOnAppearing;
+    if (ImGui::Begin("##AeRootEditorOffer", nullptr, flags)) {
+      ImGui::SetCursorPosX(std::floor((size.x - textSize.x) * 0.5f));
+      ImGui::TextDisabled("%s", text);
+      ImGui::SetCursorPosX(std::floor((size.x - buttonWidth) * 0.5f));
+      ImGui::BeginDisabled(rootEditors_.Busy());
+      if (ImGui::Button(label)) {
+        OpenRootEditor(currentRoot_->path); // lo compila si hace falta y lo abre aparte
+        OpenProjects(false); // el gestor enseña la preparación del editor y cómo cancelarla
+      }
+      ImGui::EndDisabled();
+      probe_.MarkLastItem("center.open_root_editor");
+    }
     ImGui::End();
   }
 

@@ -16,6 +16,7 @@
 
 #include <cstdio>
 #include <string>
+#include <string_view>
 
 namespace AeEditor::Platform {
   std::optional<std::filesystem::path> Environment(const char *name) {
@@ -128,6 +129,31 @@ namespace AeEditor::Platform {
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0; // enlaces y uniones
   }
 
+  std::vector<FolderEntry> ListFolder(const std::filesystem::path &folder) {
+    // Una enumeración trae tipo, tamaño y fecha de cada entrada.
+    std::vector<FolderEntry> entries;
+    WIN32_FIND_DATAW data{};
+    const HANDLE find = FindFirstFileExW((folder / L"*").c_str(), FindExInfoBasic, &data, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (find == INVALID_HANDLE_VALUE) {
+      return entries;
+    }
+    do {
+      const std::wstring_view name(data.cFileName);
+      if (name == L"." || name == L"..") {
+        continue;
+      }
+      FolderEntry entry;
+      entry.name = std::filesystem::path(name);
+      entry.link = (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0; // enlaces y uniones, como IsLink
+      entry.directory = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+      entry.size = (static_cast<std::uintmax_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+      entry.written = static_cast<long long>((static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime);
+      entries.push_back(std::move(entry));
+    } while (FindNextFileW(find, &data));
+    FindClose(find);
+    return entries;
+  }
+
   bool OpenInEditor(const std::string &command, const std::filesystem::path &file, int line) {
     if (command.empty()) {
       return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", file.c_str(), nullptr, file.parent_path().c_str(), SW_SHOWNORMAL)) > 32;
@@ -195,6 +221,17 @@ namespace AeEditor::Platform {
     if (nativeWindow != nullptr) {
       ShowWindow(static_cast<HWND>(nativeWindow), SW_MAXIMIZE);
     }
+  }
+
+  // Esperar al compositor bloquea sin gastar procesador.
+  bool WaitForPresent() {
+    // Se busca una vez en dwmapi.dll para no enlazarla.
+    using Flush = HRESULT(WINAPI *)();
+    static const Flush flush = [] {
+      const HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+      return dwm != nullptr ? reinterpret_cast<Flush>(reinterpret_cast<void *>(GetProcAddress(dwm, "DwmFlush"))) : nullptr;
+    }();
+    return flush != nullptr && SUCCEEDED(flush());
   }
 
   unsigned long CurrentProcessId() { return GetCurrentProcessId(); }
@@ -422,11 +459,32 @@ namespace AeEditor::Platform {
     return std::filesystem::is_symlink(path, error);
   }
 
+  std::vector<FolderEntry> ListFolder(const std::filesystem::path &folder) {
+    // Fuera de Windows, una consulta por entrada.
+    std::vector<FolderEntry> entries;
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+      std::error_code status;
+      FolderEntry entry;
+      entry.name = it->path().filename();
+      entry.link = it->is_symlink(status);
+      entry.directory = !entry.link && it->is_directory(status);
+      if (!entry.link && !entry.directory) {
+        entry.size = it->file_size(status);
+        entry.written = static_cast<long long>(it->last_write_time(status).time_since_epoch().count());
+      }
+      entries.push_back(std::move(entry));
+    }
+    return entries;
+  }
+
   bool OpenInEditor(const std::string &, const std::filesystem::path &, int) { return false; } // sin validar fuera de Windows
 
   std::optional<std::filesystem::path> PickFile(void *, const std::string &) { return std::nullopt; }
 
   void Maximize(void *) {}
+
+  bool WaitForPresent() { return false; } // sin compositor, espera la sincronía del controlador
 
   unsigned long CurrentProcessId() { return 0; } // sin validar fuera de Windows
 
