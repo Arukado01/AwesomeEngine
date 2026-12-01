@@ -29,7 +29,7 @@ namespace AeProject {
         {"Navigation/HexGrid", "Navigation/HexGrid.h", true},
         {"Navigation/WeightedSearch", "Navigation/WeightedSearch.h", true},
         {"Graphics/Projection/Axonometric2D", "Graphics/Projection/Axonometric2D.h", true},
-        {"Graphics/Characters", "", false},
+        {"Graphics/Characters", "Graphics/Characters/CharacterSprite2D.h", true},
         {"Network/LanTransport", "", false},
     }};
 

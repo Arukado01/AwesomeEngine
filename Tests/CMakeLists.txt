@@ -542,6 +542,32 @@ endforeach()
 
 ##################################################################################################
 
+# Consumidor de character-2d enlazado como un juego.
+add_executable(ae_characters_consumer_tests
+    Characters/ConsumerTests.cpp
+    Core/ProjectRegistryStub.cpp
+)
+
+target_include_directories(ae_characters_consumer_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(ae_characters_consumer_tests PRIVATE cxx_std_20)
+target_compile_definitions(ae_characters_consumer_tests PRIVATE
+    AE_TEST_CHARACTER_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Characters"
+)
+target_link_libraries(ae_characters_consumer_tests PRIVATE awesome_engine)
+
+if(MSVC)
+    target_compile_options(ae_characters_consumer_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_characters_consumer_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME characters.consumer COMMAND ae_characters_consumer_tests)
+set_tests_properties(characters.consumer PROPERTIES
+    LABELS "characters;graphics;generator"
+)
+
+##################################################################################################
+
 # Rejilla del menú sin juegos.
 add_executable(ae_menu_layout_tests
     Core/MenuLayoutTests.cpp
