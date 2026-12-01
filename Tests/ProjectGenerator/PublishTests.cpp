@@ -504,57 +504,103 @@ namespace {
     EXPECT_TRUE(ReadText(out / "ProjectRegistry.cpp").find("games.push_back({\"IslaDemo\"") != std::string::npos);
   }
 
-  // Un proyecto ajeno a ambos juegos elige perfil, añade Rules y después declara su catálogo de personajes.
+  // Un proyecto ajeno a ambos juegos elige perfil, añade Rules y después declara su catálogo de personajes (F5A: character-2d publicada).
   void TestCharacterCatalogRule() {
     TestSupport::TempWorkspace workspace("ae_publish_characters");
-    const fs::path catalogRoot = CopyCatalog(workspace.Root() / "catalog");
-    // Fixture técnico: character-2d disponible, con una integración ya existente para el registro.
-    WriteText(catalogRoot / "Catalog/Modules/character-2d.json",
-              ModuleJson("character-2d", "available", {"render-2d", "animation", "resources"}, {}, {}, "ctx.resources"));
-    const Catalog fixture = LoadCatalog(catalogRoot);
+    const Catalog catalog = LoadCatalog(CATALOG);
     const fs::path root = workspace.Root() / "atlas";
 
-    CreateRequest atlas = IslaRequest(root, fixture);
+    CreateRequest atlas = IslaRequest(root, catalog);
     atlas.descriptor.id = "Atlas";
     atlas.descriptor.file = DescriptorPath("Atlas");
     atlas.descriptor.enable = {"character-2d"};
     atlas.descriptor.parts = {};
     atlas.descriptor.menu = {true, "Atlas", ""};
-    Create(fixture, atlas);
-    AddPart(fixture, root, "Atlas", "Rules");
+    Create(catalog, atlas);
+    AddPart(catalog, root, "Atlas", "Rules");
     CreateRequest compass = atlas;
     compass.descriptor.id = "Brujula";
     compass.descriptor.file = DescriptorPath("Brujula");
     compass.descriptor.enable = {};
-    Create(fixture, compass);
+    Create(catalog, compass);
 
-    const auto declare = [&](const std::string &id, const std::string &catalogId) {
+    const auto declare = [&](const std::string &id, const std::string &catalogId, const std::string &manifest) {
       nlohmann::ordered_json json = nlohmann::ordered_json::parse(ReadText(root / DescriptorPath(id)));
-      json["characterCatalog"] = {{"catalogId", catalogId}, {"catalogVersion", "1.0.0"},
-                                  {"manifest", "Characters/" + id + "/1.0.0/catalog.json"}};
+      json["characterCatalog"] = {{"catalogId", catalogId}, {"catalogVersion", "1.0.0"}, {"manifest", manifest}};
       WriteText(root / DescriptorPath(id), json.dump(2) + "\n");
     };
-    declare("Atlas", "atlas");
-    std::vector<Problem> problems;
-    const ProjectSet set = LoadProjects(fixture, root, OFF, ResolveMode::Strict, problems);
+    // El manifiesto que lee el host: la cabecera y lo que cita; el resto es del Character System.
+    const fs::path manifestPath = root / "Content/Characters/Atlas/1.0.0/catalog.json";
+    const auto manifest = [&](const nlohmann::json &changes) {
+      nlohmann::json json = {{"schemaVersion", 1}, {"catalogId", "atlas"}, {"catalogVersion", "1.0.0"}, {"imports", nlohmann::json::array()},
+                             {"definitions", nlohmann::json::array()}, {"parts", nlohmann::json::array()}, {"rigs2d", nlohmann::json::array()},
+                             {"clips2d", nlohmann::json::array()}, {"pages", nlohmann::json::array()}};
+      json.update(changes);
+      WriteText(manifestPath, json.dump(2) + "\n");
+    };
+    const auto load = [&] {
+      std::vector<Problem> found;
+      const ProjectSet set = LoadProjects(catalog, root, OFF, ResolveMode::Strict, found);
+      return std::pair{set, found};
+    };
+    declare("Atlas", "atlas", "Characters/Atlas/1.0.0/catalog.json");
+    WriteText(root / "Content/Characters/Atlas/1.0.0/parts/hero.json", "{}\n");
+    WriteText(root / "Content/Textures/Atlas/1.0.0/body.png", "png");
+    manifest({{"parts", {"parts/hero.json"}}, {"pages", {{{"pageId", "body"}, {"texture", "Atlas/1.0.0/body.png"}}}}});
+    // Con el catálogo real, character-2d está disponible: validate y registry aceptan el manifiesto y emiten la fila (05 §4).
+    auto [set, problems] = load();
     EXPECT_TRUE(problems.empty() && set.projects.size() == 2);
-    const std::string source = RenderRegistry(fixture, set.projects)[2].bytes;
-    EXPECT_TRUE(source.find("{\"Atlas\", \"atlas\", \"1.0.0\", \"Characters/Atlas/1.0.0/catalog.json\"},") != std::string::npos);
-    EXPECT_TRUE(source.find("std::array<CatalogReference, 1>") != std::string::npos); // Brujula no tiene fila
+    const std::vector<RegistryFile> files = RenderRegistry(catalog, set.projects);
+    bool row = false;
+    bool capability = false;
+    for (const RegistryFile &generated : files) {
+      // Una sola fila: Brujula no declara catálogo.
+      if (generated.bytes.find("CATALOG_REFERENCES") != std::string::npos) {
+        row = generated.bytes.find("{\"Atlas\", \"atlas\", \"1.0.0\", \"Characters/Atlas/1.0.0/catalog.json\"},") != std::string::npos &&
+              generated.bytes.find("std::array<CatalogReference, 1>") != std::string::npos;
+      }
+      // Las capacidades de Atlas incluyen la cabecera del compositor: el compilador comprueba que puede usarla.
+      capability = capability || (generated.name.find("Atlas") != std::string::npos &&
+                                  generated.bytes.find("#include \"Graphics/Characters/CharacterSprite2D.h\"") != std::string::npos);
+    }
+    EXPECT_TRUE(row && capability);
+
+    // El host rechaza, con proyecto y campo, lo que el motor no podría abrir; cada caso parte del manifiesto bueno.
+    const auto rejects = [&](const std::function<void()> &breakIt, std::initializer_list<std::string_view> expected) {
+      breakIt();
+      const bool found = HasProblem(load().second, expected);
+      manifest({{"parts", {"parts/hero.json"}}, {"pages", {{{"pageId", "body"}, {"texture", "Atlas/1.0.0/body.png"}}}}});
+      declare("Atlas", "atlas", "Characters/Atlas/1.0.0/catalog.json");
+      return found;
+    };
+    EXPECT_TRUE(rejects([&] { fs::remove(manifestPath); }, {"Games/Projects/Atlas.json", "characterCatalog.manifest", "does not exist under Content/"}));
+    EXPECT_TRUE(rejects([&] { manifest({{"catalogVersion", "1.0.1"}}); }, {"Games/Projects/Atlas.json", "characterCatalog", "atlas@1.0.1", "atlas@1.0.0"}));
+    EXPECT_TRUE(rejects([&] { manifest({{"catalogId", "brujula"}}); }, {"characterCatalog", "brujula@1.0.0, not the declared atlas@1.0.0"}));
+    EXPECT_TRUE(rejects([&] { manifest({{"schemaVersion", 2}}); }, {"characterCatalog.manifest", "schemaVersion 1"}));
+    EXPECT_TRUE(rejects([&] { WriteText(manifestPath, "{ not json"); }, {"characterCatalog.manifest", "not a readable JSON object"}));
+    EXPECT_TRUE(rejects([&] { manifest({{"parts", {"parts/missing.json"}}}); }, {"characterCatalog.manifest", "Characters/Atlas/1.0.0/parts/missing.json"}));
+    EXPECT_TRUE(rejects([&] { manifest({{"pages", {{{"texture", "Atlas/1.0.0/missing.png"}}}}}); }, {"characterCatalog.manifest", "Textures/Atlas/1.0.0/missing.png"}));
+    EXPECT_TRUE(rejects([&] { manifest({{"imports", {{{"manifest", "Characters/Common/1.0.0/catalog.json"}}}}}); },
+                        {"characterCatalog.manifest", "Characters/Common/1.0.0/catalog.json"}));
+    EXPECT_TRUE(rejects([&] { manifest({{"parts", {"Parts/hero.json"}}}); }, {"characterCatalog.manifest", "exact capitalization"}));
+    // La carpeta del manifiesto lleva su versión, como la lee el Character System.
+    EXPECT_TRUE(rejects([&] {
+      WriteText(root / "Content/Characters/Atlas/catalog.json", ReadText(manifestPath));
+      declare("Atlas", "atlas", "Characters/Atlas/catalog.json");
+    }, {"characterCatalog.manifest", "Characters/<owner>/1.0.0/"}));
+    EXPECT_TRUE(load().second.empty());
 
     // characterCatalog no activa módulos: sin character-2d en el conjunto resuelto se rechaza.
-    declare("Brujula", "brujula");
-    problems.clear();
-    LoadProjects(fixture, root, OFF, ResolveMode::Strict, problems);
-    EXPECT_TRUE(HasProblem(problems, {"Games/Projects/Brujula.json", "characterCatalog", "resolved set"}));
+    declare("Brujula", "brujula", "Characters/Brujula/1.0.0/catalog.json");
+    EXPECT_TRUE(HasProblem(load().second, {"Games/Projects/Brujula.json", "characterCatalog", "resolved set"}));
 
-    // Con el catálogo publicado, character-2d sigue planificada (fase 5): la referencia no se puede publicar.
-    problems.clear();
-    LoadProjects(LoadCatalog(CATALOG), root, OFF, ResolveMode::Strict, problems);
-    EXPECT_TRUE(HasProblem(problems, {"Games/Projects/Atlas.json", "characterCatalog", "planned for phase 5"}));
-    EXPECT_TRUE(HasProblem(problems, {"Games/Projects/Atlas.json", "enable[0]", "planned"}));
-  }
-} // namespace
+    // Un catálogo de módulos en el que character-2d siguiera planificada no deja publicar la referencia.
+    const fs::path catalogRoot = CopyCatalog(workspace.Root() / "catalog");
+    WriteText(catalogRoot / "Catalog/Modules/character-2d.json", ModuleJson("character-2d", "planned", {"render-2d", "animation", "resources"}, {}, {}, "Graphics/Characters"));
+    std::vector<Problem> planned;
+    LoadProjects(LoadCatalog(catalogRoot), root, OFF, ResolveMode::Strict, planned);
+    EXPECT_TRUE(HasProblem(planned, {"Games/Projects/Atlas.json", "characterCatalog", "planned for phase"}));
+  }} // namespace
 
 int main() {
   TestCreateIdempotence();

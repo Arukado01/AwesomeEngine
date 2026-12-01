@@ -70,7 +70,7 @@ int main() {
                              " --id IslaDemo --profile minimal@1 --enable save-json --part Rules --title \"Isla de prueba\"";
 
   EXPECT_TRUE(Run(log, "list --all") == EXIT_OK);
-  EXPECT_TRUE(Contains(log, "minimal@1") && Contains(log, "planned (phase 5)"));
+  EXPECT_TRUE(Contains(log, "minimal@1") && Contains(log, "planned (phase 7)") && !Contains(log, "planned (phase 5)")); // character-2d, publicada en F5A
   EXPECT_TRUE(Run(log, "describe --profile minimal@1") == EXIT_OK && Contains(log, "scene-basic@1"));
   EXPECT_TRUE(Run(log, "plan --root " + Quote(root) + " --id IslaDemo --profile minimal@1") == EXIT_OK);
   EXPECT_TRUE(Contains(log, "Games/Source/IslaDemo.cpp") && !fs::exists(root / "Games")); // plan no escribe
