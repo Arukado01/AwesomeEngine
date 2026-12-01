@@ -127,6 +127,21 @@ int main() {
   }
   const ImVec2 outside = *spot;
 
+  // 0. El ratón real de quien usa el equipo no se cuela en la prueba (H-33).
+  // Con un arrastre a medias, un movimiento sin la marca de la prueba ni botón, como los suyos, no quita la captura a la principal.
+  {
+    const ImVec2 grip = Handle(start);
+    session.Press(grip);
+    session.Move(grip, 2);
+    const bool captured = GetCapture() == main;
+    PostMessageW(main, WM_MOUSEMOVE, 0, MAKELPARAM(5, 5));
+    session.Frames(2);
+    EXPECT_TRUE(captured && GetCapture() == main);
+    session.Release(grip);
+    EXPECT_TRUE(GetCapture() == nullptr && SameRect(session.Where("probe"), start)); // fue un clic en su título: el panel no se movió
+    session.Frames(CLICK_GAP); // el arrastre siguiente empieza en el mismo título: sin esta pausa sería un doble clic y lo plegaría
+  }
+
   // 1. Arrastrar un panel fuera de la principal: pasa a ser una ventana del sistema, sin icono en la barra de tareas.
   session.Drag(Handle(start), [outside] { return outside; });
   const Placement out = session.Where("probe");
