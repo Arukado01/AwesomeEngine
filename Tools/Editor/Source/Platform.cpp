@@ -16,6 +16,7 @@
 
 #include <cstdio>
 #include <string>
+#include <string_view>
 
 namespace AeEditor::Platform {
   std::optional<std::filesystem::path> Environment(const char *name) {
@@ -126,6 +127,31 @@ namespace AeEditor::Platform {
   bool IsLink(const std::filesystem::path &path) {
     const DWORD attributes = GetFileAttributesW(path.c_str());
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0; // enlaces y uniones
+  }
+
+  std::vector<FolderEntry> ListFolder(const std::filesystem::path &folder) {
+    // Una sola enumeración trae el tipo, el tamaño y la fecha de cada entrada: sin una consulta más por archivo.
+    std::vector<FolderEntry> entries;
+    WIN32_FIND_DATAW data{};
+    const HANDLE find = FindFirstFileExW((folder / L"*").c_str(), FindExInfoBasic, &data, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (find == INVALID_HANDLE_VALUE) {
+      return entries;
+    }
+    do {
+      const std::wstring_view name(data.cFileName);
+      if (name == L"." || name == L"..") {
+        continue;
+      }
+      FolderEntry entry;
+      entry.name = std::filesystem::path(name);
+      entry.link = (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0; // enlaces y uniones, como IsLink
+      entry.directory = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+      entry.size = (static_cast<std::uintmax_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+      entry.written = static_cast<long long>((static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime);
+      entries.push_back(std::move(entry));
+    } while (FindNextFileW(find, &data));
+    FindClose(find);
+    return entries;
   }
 
   bool OpenInEditor(const std::string &command, const std::filesystem::path &file, int line) {
@@ -421,6 +447,25 @@ namespace AeEditor::Platform {
   bool IsLink(const std::filesystem::path &path) {
     std::error_code error;
     return std::filesystem::is_symlink(path, error);
+  }
+
+  std::vector<FolderEntry> ListFolder(const std::filesystem::path &folder) {
+    // Sin una enumeración que traiga todo, una consulta por entrada; sin validar fuera de Windows (H-08).
+    std::vector<FolderEntry> entries;
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+      std::error_code status;
+      FolderEntry entry;
+      entry.name = it->path().filename();
+      entry.link = it->is_symlink(status);
+      entry.directory = !entry.link && it->is_directory(status);
+      if (!entry.link && !entry.directory) {
+        entry.size = it->file_size(status);
+        entry.written = static_cast<long long>(it->last_write_time(status).time_since_epoch().count());
+      }
+      entries.push_back(std::move(entry));
+    }
+    return entries;
   }
 
   bool OpenInEditor(const std::string &, const std::filesystem::path &, int) { return false; } // sin validar fuera de Windows (H-08)

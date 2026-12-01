@@ -112,6 +112,21 @@ int main() {
   // 4. El enlace se lista y no se sigue: nada de lo que hay detrás aparece.
   EXPECT_TRUE(tree.links == std::vector<std::string>{"Content/Externa"});
   EXPECT_TRUE(std::ranges::none_of(tree.onDisk, [](const std::string &path) { return path.find("secreto.txt") != std::string::npos; }));
+  // La carpeta leída de una vez (4C.9) da lo mismo que std::filesystem: nombres, carpetas, enlaces y tamaños.
+  {
+    const fs::path folder = layout.root / "Content";
+    std::set<std::string> fromPlatform;
+    for (const AeEditor::Platform::FolderEntry &entry : AeEditor::Platform::ListFolder(folder)) {
+      fromPlatform.insert(AeProject::Text::PathToUtf8(entry.name) + (entry.link ? "|link" : entry.directory ? "|dir" : "|" + std::to_string(entry.size)));
+    }
+    std::set<std::string> fromStd;
+    for (const fs::directory_entry &entry : fs::directory_iterator(folder)) {
+      const bool link = AeEditor::Platform::IsLink(entry.path());
+      fromStd.insert(AeProject::Text::PathToUtf8(entry.path().filename()) + (link ? "|link" : entry.is_directory() ? "|dir" : "|" + std::to_string(entry.file_size())));
+    }
+    EXPECT_TRUE(fromPlatform == fromStd && fromPlatform.contains("Externa|link") && fromPlatform.contains("Textures|dir"));
+    EXPECT_TRUE(AeEditor::Platform::ListFolder(layout.root / "NoExiste").empty());
+  }
 
   // 5. La base del motor, en solo lectura y aparte.
   EXPECT_TRUE(std::ranges::find(tree.engineBase, "Fonts/Relidux.otf") != tree.engineBase.end());
@@ -129,6 +144,18 @@ int main() {
   EXPECT_TRUE(view.RefreshIfChanged() && view.Revision() > revision);
   EXPECT_TRUE(HasPath(view.Tree().common, "Content/Textures/Nueva.png"));
   EXPECT_TRUE(std::ranges::any_of(view.Assets(), [](const AeEditor::AssetEntry &asset) { return asset.path == "Textures/Nueva.png"; }));
+  // Un cambio que no altera el tamaño también se ve: la huella lleva la fecha de escritura de cada archivo.
+  {
+    const fs::path readme = layout.root / "README.md";
+    std::string text = RootFixture::Read(readme);
+    EXPECT_FALSE(text.empty());
+    text[0] = text[0] == 'X' ? 'Y' : 'X';
+    const int beforeSameSize = view.Revision();
+    EXPECT_FALSE(view.RefreshIfChanged());
+    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // la fecha de escritura avanza a saltos del reloj del sistema
+    RootFixture::Write(readme, text);
+    EXPECT_TRUE(view.RefreshIfChanged() && view.Revision() > beforeSameSize);
+  }
   // Lo que pide un panel mientras dibuja se aplica una sola vez, cuando el editor lo recoge antes del siguiente frame.
   const int beforeRequest = view.Revision();
   view.RequestRefresh();
