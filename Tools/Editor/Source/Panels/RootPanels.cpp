@@ -537,45 +537,73 @@ namespace AeEditor {
     if (game == nullptr) {
       return;
     }
-    if (editing_ != game->id || revision_ != view.Revision()) {
+    const MenuDraft onDisk{game->menu.title, game->menu.controls, game->menu.order.value_or(0), game->menu.visible};
+    if (editing_ != game->id) {
       editing_ = game->id;
       revision_ = view.Revision();
-      title_ = game->menu.title;
-      controls_ = game->menu.controls;
-      order_ = game->menu.order.value_or(0);
-      visible_ = game->menu.visible;
+      draft_ = base_ = onDisk;
+      changedOnDisk_ = false;
+    } else if (revision_ != view.Revision()) {
+      // Otro escritor tocó la raíz (add-part, el Explorador, un editor de texto): lo escrito en los campos no se pierde.
+      revision_ = view.Revision();
+      const auto merge = [this, &onDisk](auto field) {
+        if (draft_.*field == base_.*field) {
+          draft_.*field = onDisk.*field; // el usuario no lo tocó: vale lo nuevo del disco
+        } else if (onDisk.*field != base_.*field) {
+          changedOnDisk_ = true; // los dos cambiaron el mismo campo: al guardar gana lo escrito aquí
+        }
+      };
+      merge(&MenuDraft::title);
+      merge(&MenuDraft::controls);
+      merge(&MenuDraft::order);
+      merge(&MenuDraft::visible);
+      base_ = onDisk;
     }
     ImGui::SeparatorText((game->menu.title + "  (" + game->id + ")").c_str());
     ImGui::TextDisabled("%s", game->profile.c_str());
-    Widgets::InputString(Strings::WIZARD_MENU_TITLE, title_);
+    Widgets::InputString(Strings::WIZARD_MENU_TITLE, draft_.title);
     context.probe.MarkLastItem("details.title");
     ImGui::TextUnformatted(Strings::WIZARD_MENU_CONTROLS);
-    Widgets::InputStringMultiline("##controls", controls_);
+    Widgets::InputStringMultiline("##controls", draft_.controls);
     context.probe.MarkLastItem("details.controls");
     ImGui::SetNextItemWidth(120.f * context.scale);
-    if (ImGui::InputInt(Strings::WIZARD_MENU_ORDER, &order_)) {
-      order_ = std::clamp(order_, 0, AeProject::MAX_MENU_ORDER);
+    if (ImGui::InputInt(Strings::WIZARD_MENU_ORDER, &draft_.order, 1, 100, ImGuiInputTextFlags_AutoSelectAll)) {
+      draft_.order = std::clamp(draft_.order, 0, AeProject::MAX_MENU_ORDER);
     }
     context.probe.MarkLastItem("details.order");
-    ImGui::Checkbox(Strings::WIZARD_MENU_VISIBLE, &visible_);
+    ImGui::Checkbox(Strings::WIZARD_MENU_VISIBLE, &draft_.visible);
     context.probe.MarkLastItem("details.visible");
-    const bool dirty = title_ != game->menu.title || controls_ != game->menu.controls || order_ != game->menu.order.value_or(0) || visible_ != game->menu.visible;
-    ImGui::BeginDisabled(!dirty || view.Catalog() == nullptr);
+    if (changedOnDisk_) {
+      Widgets::Warning(Strings::DETAILS_KEPT);
+      context.probe.MarkLastItem("details.kept");
+    }
+    ImGui::BeginDisabled(draft_ == onDisk || view.Catalog() == nullptr);
     if (ImGui::Button(Strings::DETAILS_SAVE)) {
       AeProject::MenuEntry menu;
-      menu.title = title_;
-      menu.controls = controls_;
-      menu.order = order_ > 0 ? std::optional<int>(order_) : std::nullopt;
-      menu.visible = visible_;
+      menu.title = draft_.title;
+      menu.controls = draft_.controls;
+      menu.order = draft_.order > 0 ? std::optional<int>(draft_.order) : std::nullopt;
+      menu.visible = draft_.visible;
+      // El protocolo de 05 §6 aplica el menú sobre el descriptor que hay ahora en el disco: lo que otro escribió se conserva.
       const EditResult saved = SaveMenu(*view.Catalog(), view.Root(), game->id, menu);
-      message_ = saved.ok ? std::string(Strings::DETAILS_SAVED) : saved.message;
+      if (saved.ok) {
+        message_ = Strings::DETAILS_SAVED;
+        base_ = draft_; // lo escrito es la nueva base: la relectura del siguiente frame ya no lo ve como cambio pendiente
+        changedOnDisk_ = false;
+      } else {
+        message_ = saved.retry ? std::string(Strings::DETAILS_RETRY) + "\n" + saved.message : saved.message;
+      }
       messageIsError_ = !saved.ok;
+      retry_ = saved.retry;
       view.RequestRefresh(); // game sigue apuntando a lo leído hasta el siguiente frame
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("details.save");
     if (!message_.empty()) {
       (messageIsError_ ? Widgets::Error : Widgets::Hint)(message_);
+      if (retry_) {
+        context.probe.MarkLastItem("details.retry");
+      }
     }
     const auto list = [](const char *label, const std::vector<std::string> &values) {
       std::string text;

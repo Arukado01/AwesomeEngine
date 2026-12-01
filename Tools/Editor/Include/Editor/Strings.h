@@ -308,6 +308,8 @@
   X(DETAILS_OPEN_FILE, "Abrir en el editor de código")                                                \
   X(DETAILS_SAVE, "Guardar en el descriptor")                                                         \
   X(DETAILS_SAVED, "Guardado en el descriptor.")                                                      \
+  X(DETAILS_KEPT, "Otro programa cambió en el disco un campo que estás editando. Al guardar se escribe el tuyo; el resto del menú ya es el nuevo.") \
+  X(DETAILS_RETRY, "El descriptor cambió o estaba ocupado mientras se guardaba; no se escribió nada. Tus cambios siguen aquí: pulsa Guardar otra vez.") \
   X(DETAILS_ENABLE, "Capacidades pedidas")                                                            \
   X(DETAILS_DISABLE, "Desactivadas")                                                                  \
   X(DETAILS_PARTS, "Partes")                                                                          \

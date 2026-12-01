@@ -100,6 +100,7 @@ namespace AeEditor {
     bool ok = false;
     std::string asset; // con Import: la ruta del asset nuevo, relativa a Content/
     std::string message; // la causa si no salió bien, con archivo y campo
+    bool retry = false; // conflicto de 05 §6: otro escritor tenía el descriptor o lo cambió; no se escribió nada y repetir puede funcionar
   };
   // Copia un archivo de fuera al Content/ de la raíz; con game, a la carpeta de ese juego. Nunca sustituye un archivo ni
   // escribe fuera de la raíz o a través de un enlace. El audio va a Sounds/ salvo que as diga Music: el motor solo abre
