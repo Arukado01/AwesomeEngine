@@ -49,6 +49,9 @@ public:
   virtual void OnCloseRequest() {}
   // Con ventana del anfitrión: el juego pidió alternar la pantalla completa (Alt+Enter). El motor no recrea esa ventana.
   virtual void OnDisplayModeRequest() {}
+  // La escena pidió encerrar el ratón (true) o se suelta (false); llega solo cuando cambia, y el motor ya comprobó foco y pausa.
+  // true: lo encierra el anfitrión donde se ve el juego; false: el motor lo encierra en su ventana, como el juego independiente.
+  virtual bool ConfineMouse(bool) { return false; }
 };
 
 // Traslada al origen de la textura del juego las posiciones del ratón y del tacto de un evento; los demás eventos no cambian.

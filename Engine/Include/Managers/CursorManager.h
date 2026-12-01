@@ -3,6 +3,8 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/View.hpp>
 
+#include <functional>
+
 class ResourceManager;
 class RenderManager;
 
@@ -15,6 +17,7 @@ private:
   bool visible_;
   bool captureRequested_ = false; // la escena pide encerrar el ratón dentro de la ventana
   bool captureApplied_ = false; // estado real de la ventana: el motor lo suelta en pausa o sin foco
+  std::function<bool(bool)> confine_; // el anfitrión encierra el ratón él mismo si devuelve true (EngineHost::ConfineMouse)
 
 public:
   CursorManager(sf::RenderWindow &window, ResourceManager &resources,
@@ -39,4 +42,5 @@ private:
   void Render(sf::RenderTarget &target) const; // la ventana o la textura de la superficie, con la vista de encaje ya puesta
   void ApplyCapture(bool allowed); // aplica la petición si está permitido; solo llama a SFML cuando cambia
   void ForgetCapture(); // la ventana recreada nace sin captura
+  void SetConfine(std::function<bool(bool)> confine); // quién encierra el ratón antes que la ventana: el anfitrión
 };

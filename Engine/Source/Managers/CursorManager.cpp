@@ -4,6 +4,7 @@
 #include <SFML/Window/Mouse.hpp>
 
 #include <algorithm>
+#include <utility>
 
 #include "Core/EngineConfig.h"
 #include "Managers/RenderManager.h"
@@ -81,9 +82,14 @@ bool CursorManager::IsCaptured() const { return captureRequested_; }
 void CursorManager::ApplyCapture(bool allowed) {
   const bool grab = captureRequested_ && allowed;
   if (grab != captureApplied_) {
-    window_.setMouseCursorGrabbed(grab); // Windows encierra el ratón en el área de la ventana o lo libera
+    // Un anfitrión puede encerrarlo donde se ve el juego (el editor, en su vista); si no, Windows lo encierra en la ventana.
+    if (!confine_ || !confine_(grab)) {
+      window_.setMouseCursorGrabbed(grab);
+    }
     captureApplied_ = grab;
   }
 }
 
 void CursorManager::ForgetCapture() { captureApplied_ = false; }
+
+void CursorManager::SetConfine(std::function<bool(bool)> confine) { confine_ = std::move(confine); }
