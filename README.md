@@ -34,9 +34,9 @@ Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la bibl
 
 La arquitectura organiza estos servicios en **15 gestores dentro de `EngineContext`**. Las colisiones y reglas de juego se implementan en las escenas y sus utilidades. El alcance actual es 2D: no hay un ECS, un sistema físico general ni un backend de red.
 
-El **editor** está en desarrollo. Hoy ofrece su marco de ventanas, con paneles acoplables que también pueden salir de la ventana principal, distribuciones guardadas, consola, preferencias y el cursor del motor. Se abre con el **gestor de proyectos**, en su propia ventana: lista las raíces con su estado, añade una que ya existe y crea juegos con un asistente que produce lo mismo que `ae-project create`. Al abrir una raíz, el **Explorador** muestra los archivos de cada juego, **Contenido** reúne sus texturas, sonidos, músicas y fuentes con su vista previa, y **Detalles** edita el menú del juego en su descriptor. Un doble clic abre el archivo en el editor de código que se configure en Preferencias. Eliminar nunca pierde nada sin avisar:
+El **editor** ofrece un marco de ventanas, con paneles acoplables que también pueden salir de la ventana principal, distribuciones guardadas, consola, preferencias y el cursor del motor. Se abre con el **gestor de proyectos**, en su propia ventana: lista las raíces con su estado, añade una que ya existe y crea juegos con un asistente que produce lo mismo que `ae-project create`. Al abrir una raíz, el **Explorador** muestra los archivos de cada juego, **Contenido** reúne sus texturas, sonidos, músicas y fuentes con su vista previa, y **Detalles** edita el menú del juego en su descriptor. Un doble clic abre el archivo en el editor de código que se configure en Preferencias. Eliminar nunca pierde nada sin avisar:
 - Desde el gestor, una raíz se quita de la lista sin tocar su carpeta.
-- Su compilación se limpia conservando los guardados, los slots y las capturas.
+- Su compilación se limpia conservando los guardados, los slots y las capturas, también los de lo que se jugó dentro del editor.
 - Una raíz se envía entera a la papelera de Windows tras escribir su nombre, y solo si pasa las guardas de seguridad.
 
 Desde Detalles, un juego se retira de su raíz y vuelve desde el Explorador. Lo mismo se puede hacer por línea de órdenes, con `ae-project remove` y `ae-project restore`.
@@ -116,7 +116,8 @@ Las nueve demos forman el proyecto **[AwesomeDemos](https://github.com/Arukado01
 - Compilador con C++20 y una biblioteca estándar compatible con `std::format`.
 - **CMake 3.28 o posterior**, **Git** y conexión para la primera descarga de dependencias, que se bajan por git.
 - **Ninja** si utilizas los comandos siguientes.
-- En Windows, una terminal con el compilador y sus herramientas disponibles en `PATH`. La configuración del editor usa MinGW/GCC y GDB; CMake también contempla MSVC.
+- En Windows, una terminal con el compilador y sus herramientas disponibles en `PATH`. La configuración de `.vscode` usa MinGW/GCC y GDB; CMake también contempla MSVC.
+- Para compilar desde el editor, esas herramientas tienen que estar en el `PATH` de Windows, no solo en el de una terminal: el editor las lanza él mismo.
 
 Desde una terminal:
 
