@@ -429,6 +429,38 @@ set_tests_properties(graphics.axonometric2d PROPERTIES
 
 ##################################################################################################
 
+# Núcleo lógico del Character System sin SFML.
+add_executable(ae_characters_appearance_tests
+    Characters/AppearanceTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterAppearance.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/SaveManager.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp
+)
+
+target_include_directories(ae_characters_appearance_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_characters_appearance_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_characters_appearance_tests PRIVATE
+    nlohmann_json::nlohmann_json
+    spdlog::spdlog
+)
+
+if(MSVC)
+    target_compile_options(ae_characters_appearance_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_characters_appearance_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME characters.appearance COMMAND ae_characters_appearance_tests)
+set_tests_properties(characters.appearance PROPERTIES
+    LABELS "characters;headless;persistence"
+)
+
+##################################################################################################
+
 # Rejilla del menú sin juegos.
 add_executable(ae_menu_layout_tests
     Core/MenuLayoutTests.cpp
@@ -543,6 +575,15 @@ add_test(NAME engine.boundary.detects_characterlab
 set_tests_properties(engine.boundary.detects_characterlab PROPERTIES
     PASS_REGULAR_EXPRESSION "the engine tree contains CharacterLab sources:.*Tools/CharacterLab/PixelCanvas\\.cpp"
     LABELS "engine;headless;boundary;negative"
+)
+
+# Dependencias prohibidas del Character System fallan.
+add_test(NAME engine.boundary.detects_character_dependency
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryCharacters -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
+)
+set_tests_properties(engine.boundary.detects_character_dependency PROPERTIES
+    PASS_REGULAR_EXPRESSION "the Character System includes .*Characters/CharacterSprite2D\\.h.*Characters/CharacterAppearance\\.cpp"
+    LABELS "engine;headless;boundary;negative;characters"
 )
 
 ##################################################################################################
