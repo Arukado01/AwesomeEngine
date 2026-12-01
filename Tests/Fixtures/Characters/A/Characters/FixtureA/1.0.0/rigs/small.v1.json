@@ -1,0 +1,107 @@
+{
+  "rigId": "small.v1",
+  "revision": 1,
+  "projection": "topdown",
+  "scale": 1,
+  "canvas": [48, 64],
+  "root": [24, 58],
+  "directions": 4,
+  "hysteresis": 10,
+  "sockets": [
+    {"socketId": "body"},
+    {"socketId": "head", "parent": "body"},
+    {"socketId": "hand.right", "parent": "body"},
+    {"socketId": "hand.left", "parent": "body"}
+  ],
+  "layers": ["torso", "face", "hair", "head.top", "tool.right"],
+  "order": {"S": ["torso", "face", "hair", "head.top", "tool.right"], "E": ["torso", "face", "hair", "head.top", "tool.right"], "N": ["tool.right", "torso", "hair", "head.top"], "W": ["tool.right", "torso", "face", "hair", "head.top"]},
+  "actions": {"idle": "idle", "walk": "walk", "attack": "attack", "death": "death"},
+  "poses": {
+    "idle": {
+      "S": [
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]}
+      ],
+      "E": [
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]}
+      ],
+      "N": [
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]}
+      ]
+    },
+    "walk": {
+      "S": [
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 41], "head": [24, 23], "hand.right": [17, 41], "hand.left": [31, 41]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 41], "head": [24, 23], "hand.right": [17, 41], "hand.left": [31, 41]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 41], "head": [24, 23], "hand.right": [17, 41], "hand.left": [31, 41]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 41], "head": [24, 23], "hand.right": [17, 41], "hand.left": [31, 41]}
+      ],
+      "E": [
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 41], "head": [26, 23], "hand.right": [31, 38], "hand.left": [20, 39]},
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 41], "head": [26, 23], "hand.right": [31, 38], "hand.left": [20, 39]},
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 41], "head": [26, 23], "hand.right": [31, 38], "hand.left": [20, 39]},
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 41], "head": [26, 23], "hand.right": [31, 38], "hand.left": [20, 39]}
+      ],
+      "N": [
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 41], "head": [24, 23], "hand.right": [31, 41], "hand.left": [17, 41]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 41], "head": [24, 23], "hand.right": [31, 41], "hand.left": [17, 41]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 41], "head": [24, 23], "hand.right": [31, 41], "hand.left": [17, 41]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 41], "head": [24, 23], "hand.right": [31, 41], "hand.left": [17, 41]}
+      ]
+    },
+    "attack": {
+      "S": [
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]}
+      ],
+      "E": [
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]}
+      ],
+      "N": [
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]}
+      ]
+    },
+    "death": {
+      "S": [
+        {"body": [24, 40], "head": [24, 22], "hand.right": [17, 40], "hand.left": [31, 40]},
+        {"body": [24, 44], "head": [24, 26], "hand.right": [17, 44], "hand.left": [31, 44]},
+        {"body": [24, 48], "head": [24, 30], "hand.right": [17, 48], "hand.left": [31, 48]}
+      ],
+      "E": [
+        {"body": [24, 40], "head": [26, 22], "hand.right": [31, 37], "hand.left": [20, 38]},
+        {"body": [24, 44], "head": [26, 26], "hand.right": [31, 41], "hand.left": [20, 42]},
+        {"body": [24, 48], "head": [26, 30], "hand.right": [31, 45], "hand.left": [20, 46]}
+      ],
+      "N": [
+        {"body": [24, 40], "head": [24, 22], "hand.right": [31, 40], "hand.left": [17, 40]},
+        {"body": [24, 44], "head": [24, 26], "hand.right": [31, 44], "hand.left": [17, 44]},
+        {"body": [24, 48], "head": [24, 30], "hand.right": [31, 48], "hand.left": [17, 48]}
+      ]
+    }
+  },
+  "fallbacks": [
+    {"view": "W", "from": "E", "operation": "mirror"}
+  ]
+}

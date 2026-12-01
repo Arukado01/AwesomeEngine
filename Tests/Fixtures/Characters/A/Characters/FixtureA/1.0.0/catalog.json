@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "fixture-a",
+  "catalogVersion": "1.0.0",
+  "shared": false,
+  "imports": [
+    {"alias": "common", "catalogId": "fixture-common", "catalogVersion": "1.0.0", "manifest": "Characters/Common/1.0.0/catalog.json", "exports": ["hat01"]}
+  ],
+  "definitions": ["definitions/settler.json", "definitions/scout.json"],
+  "parts": ["parts/linen01.json", "parts/short02.json", "parts/face01.json", "parts/lantern01.json"],
+  "rigs2d": ["rigs/small.v1.json", "rigs/small8.v1.json"],
+  "clips2d": ["clips/idle.json", "clips/walk.json", "clips/attack.json", "clips/death.json"],
+  "pages": [
+    {"pageId": "body", "texture": "FixtureA/1.0.0/body.png", "width": 128, "height": 64, "sha256": "ff85a813540f528d05c1fa9c5c5a51bd5f18b2254100e1b7ad9f69f98db65d69"},
+    {"pageId": "props", "texture": "FixtureA/1.0.0/props.png", "width": 128, "height": 64, "sha256": "caecac1c20c492b7480c8bcd6ccfe1b5ff07e0d8055bc6f5ae5d39cc30d7319f"}
+  ],
+  "migrations": []
+}

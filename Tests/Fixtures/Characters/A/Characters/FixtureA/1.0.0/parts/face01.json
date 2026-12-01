@@ -1,0 +1,32 @@
+{
+  "partId": "face01",
+  "slot": "face",
+  "families": ["human.small"],
+  "variants": ["standard"],
+  "channels": [],
+  "visibilityEditable": false,
+  "representations": {
+    "2d": {
+      "mirror": true,
+      "hides": [],
+      "regions": {
+        "face.s": {"page": "body", "rect": [0, 32, 8, 6], "pivot": [4, 1]},
+        "face.se": {"page": "body", "rect": [8, 32, 8, 6], "pivot": [4, 1]},
+        "face.e": {"page": "body", "rect": [16, 32, 8, 6], "pivot": [4, 1]}
+      },
+      "fragments": [
+        {
+          "fragmentId": "face",
+          "layer": "face",
+          "socket": "head",
+          "poses": {
+            "idle": {"S": ["face.s", "face.s"], "SE": ["face.se", "face.se"], "E": ["face.e", "face.e"]},
+            "walk": {"S": ["face.s", "face.s", "face.s", "face.s", "face.s", "face.s", "face.s", "face.s"], "SE": ["face.se", "face.se", "face.se", "face.se", "face.se", "face.se", "face.se", "face.se"], "E": ["face.e", "face.e", "face.e", "face.e", "face.e", "face.e", "face.e", "face.e"]},
+            "attack": {"S": ["face.s", "face.s", "face.s", "face.s"], "SE": ["face.se", "face.se", "face.se", "face.se"], "E": ["face.e", "face.e", "face.e", "face.e"]},
+            "death": {"S": ["face.s", "face.s", "face.s"], "SE": ["face.se", "face.se", "face.se"], "E": ["face.e", "face.e", "face.e"]}
+          }
+        }
+      ]
+    }
+  }
+}

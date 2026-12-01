@@ -1,129 +1,18 @@
 #include "Graphics/Characters/CharacterAppearance.h"
+#include "CharacterJson.h"
 
 #include <algorithm>
 #include <functional>
-#include <initializer_list>
 #include <set>
 #include <utility>
 
-namespace {
-  using Json = nlohmann::json;
+using namespace CharacterJson;
 
+namespace {
   constexpr std::size_t MAX_SLOTS = 64; // slots de una definición
   constexpr std::size_t MAX_LIST = 1024; // elementos de una lista de IDs
   constexpr std::size_t MAX_CHANNELS = 16; // canales tintables de una pieza
   constexpr std::size_t MAX_VERSION_LENGTH = 32; // "1.0.0" y similares; más largo es un error de datos
-
-  void Report(CharacterProblems &problems, std::string code, std::string catalog, std::string file, std::string field,
-              std::string id, std::string detail) {
-    problems.push_back({std::move(code), std::move(catalog), std::move(file), std::move(field), std::move(id), std::move(detail)});
-  }
-
-  std::string Join(const std::string &prefix, std::string_view key) {
-    return prefix.empty() ? std::string(key) : prefix + "." + std::string(key);
-  }
-
-  std::string Index(const std::string &field, std::size_t index) { return field + "[" + std::to_string(index) + "]"; }
-
-  bool Contains(const std::vector<std::string> &list, std::string_view value) { return std::ranges::find(list, value) != list.end(); }
-
-  // Una clave que v1 no conoce es un error de escritura: no debe pasar callada con un valor por defecto.
-  void RejectUnknown(const Json &json, std::initializer_list<std::string_view> known, const std::string &file,
-                     const std::string &prefix, CharacterProblems &problems) {
-    for (const auto &item : json.items()) {
-      if (std::ranges::find(known, std::string_view(item.key())) == known.end()) {
-        Report(problems, "unknown-field", "", file, Join(prefix, item.key()), "", "is not a field of this record");
-      }
-    }
-  }
-
-  const Json *Field(const Json &object, std::string_view key, bool required, const std::string &file, const std::string &prefix,
-                    CharacterProblems &problems) {
-    const auto found = object.find(std::string(key));
-    if (found == object.end()) {
-      if (required) {
-        Report(problems, "missing-field", "", file, Join(prefix, key), "", "is required");
-      }
-      return nullptr;
-    }
-    return &*found;
-  }
-
-  std::optional<std::string> ReadString(const Json &object, std::string_view key, bool required, const std::string &file,
-                                        const std::string &prefix, CharacterProblems &problems) {
-    const Json *value = Field(object, key, required, file, prefix, problems);
-    if (!value) {
-      return std::nullopt;
-    }
-    if (!value->is_string()) {
-      Report(problems, "invalid-type", "", file, Join(prefix, key), "", "must be a string");
-      return std::nullopt;
-    }
-    return value->get<std::string>();
-  }
-
-  // Un ID local, o con reference también "alias:id"; el texto del error explica la regla.
-  std::optional<std::string> ReadId(const Json &object, std::string_view key, bool required, bool reference, const std::string &file,
-                                    const std::string &prefix, CharacterProblems &problems) {
-    std::optional<std::string> text = ReadString(object, key, required, file, prefix, problems);
-    if (text && !(reference ? CharacterIds::IsReference(*text) : CharacterIds::IsLocal(*text))) {
-      Report(problems, "invalid-id", "", file, Join(prefix, key), *text,
-             reference ? "must be an ID or alias:id with lowercase ASCII letters, digits, '.', '_' or '-'"
-                       : "must use lowercase ASCII letters, digits, '.', '_' or '-', start with a letter and have at most 64 characters");
-      return std::nullopt;
-    }
-    return text;
-  }
-
-  std::optional<bool> ReadBool(const Json &object, std::string_view key, bool required, const std::string &file,
-                               const std::string &prefix, CharacterProblems &problems) {
-    const Json *value = Field(object, key, required, file, prefix, problems);
-    if (!value) {
-      return std::nullopt;
-    }
-    if (!value->is_boolean()) {
-      Report(problems, "invalid-type", "", file, Join(prefix, key), "", "must be true or false");
-      return std::nullopt;
-    }
-    return value->get<bool>();
-  }
-
-  // Lista de IDs sin repetidos; una lista opcional ausente queda vacía.
-  std::optional<std::vector<std::string>> ReadIds(const Json &object, std::string_view key, bool required, bool reference,
-                                                  std::size_t limit, const std::string &file, const std::string &prefix,
-                                                  CharacterProblems &problems) {
-    const Json *value = Field(object, key, required, file, prefix, problems);
-    if (!value) {
-      return required ? std::nullopt : std::optional(std::vector<std::string>{});
-    }
-    const std::string field = Join(prefix, key);
-    if (!value->is_array()) {
-      Report(problems, "invalid-type", "", file, field, "", "must be a list of IDs");
-      return std::nullopt;
-    }
-    if (value->size() > limit) {
-      Report(problems, "too-many", "", file, field, "", "has more than " + std::to_string(limit) + " entries");
-      return std::nullopt;
-    }
-    std::vector<std::string> ids;
-    bool valid = true;
-    for (std::size_t i = 0; i < value->size(); ++i) {
-      const Json &item = (*value)[i];
-      const bool good = item.is_string() && (reference ? CharacterIds::IsReference(item.get_ref<const std::string &>())
-                                                       : CharacterIds::IsLocal(item.get_ref<const std::string &>()));
-      if (!good) {
-        Report(problems, "invalid-id", "", file, Index(field, i), item.is_string() ? item.get<std::string>() : "",
-               "must be an ID with lowercase ASCII letters, digits, '.', '_' or '-'");
-        valid = false;
-      } else if (Contains(ids, item.get_ref<const std::string &>())) {
-        Report(problems, "duplicate-id", "", file, Index(field, i), item.get<std::string>(), "appears twice in the list");
-        valid = false;
-      } else {
-        ids.push_back(item.get<std::string>());
-      }
-    }
-    return valid ? std::optional(std::move(ids)) : std::nullopt;
-  }
 
   // Mapa de alias "anterior -> nuevo" de un paso de migración.
   std::map<std::string, std::string> ReadAliases(const Json &object, std::string_view key, bool reference, const std::string &file,

@@ -1,0 +1,11 @@
+{
+  "clipId": "death",
+  "frames": 3,
+  "fps": 6,
+  "mode": "once",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [
+    {"frame": 2, "markId": "fall"}
+  ]
+}

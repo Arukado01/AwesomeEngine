@@ -1,0 +1,35 @@
+{
+  "partId": "short02",
+  "slot": "hair",
+  "families": ["human.small"],
+  "variants": ["standard"],
+  "channels": ["hair"],
+  "visibilityEditable": true,
+  "representations": {
+    "2d": {
+      "mirror": true,
+      "hides": [],
+      "regions": {
+        "hair.s": {"page": "body", "rect": [20, 40, 12, 8], "pivot": [6, 6]},
+        "hair.se": {"page": "body", "rect": [20, 30, 12, 8], "pivot": [6, 6]},
+        "hair.e": {"page": "body", "rect": [20, 20, 12, 8], "pivot": [6, 6]},
+        "hair.ne": {"page": "body", "rect": [20, 10, 12, 8], "pivot": [6, 6]},
+        "hair.n": {"page": "body", "rect": [20, 0, 12, 8], "pivot": [6, 6]}
+      },
+      "fragments": [
+        {
+          "fragmentId": "hair",
+          "layer": "hair",
+          "socket": "head",
+          "channel": "hair",
+          "poses": {
+            "idle": {"S": ["hair.s", "hair.s"], "SE": ["hair.se", "hair.se"], "E": ["hair.e", "hair.e"], "NE": ["hair.ne", "hair.ne"], "N": ["hair.n", "hair.n"]},
+            "walk": {"S": ["hair.s", "hair.s", "hair.s", "hair.s", "hair.s", "hair.s", "hair.s", "hair.s"], "SE": ["hair.se", "hair.se", "hair.se", "hair.se", "hair.se", "hair.se", "hair.se", "hair.se"], "E": ["hair.e", "hair.e", "hair.e", "hair.e", "hair.e", "hair.e", "hair.e", "hair.e"], "NE": ["hair.ne", "hair.ne", "hair.ne", "hair.ne", "hair.ne", "hair.ne", "hair.ne", "hair.ne"], "N": ["hair.n", "hair.n", "hair.n", "hair.n", "hair.n", "hair.n", "hair.n", "hair.n"]},
+            "attack": {"S": ["hair.s", "hair.s", "hair.s", "hair.s"], "SE": ["hair.se", "hair.se", "hair.se", "hair.se"], "E": ["hair.e", "hair.e", "hair.e", "hair.e"], "NE": ["hair.ne", "hair.ne", "hair.ne", "hair.ne"], "N": ["hair.n", "hair.n", "hair.n", "hair.n"]},
+            "death": {"S": ["hair.s", "hair.s", "hair.s"], "SE": ["hair.se", "hair.se", "hair.se"], "E": ["hair.e", "hair.e", "hair.e"], "NE": ["hair.ne", "hair.ne", "hair.ne"], "N": ["hair.n", "hair.n", "hair.n"]}
+          }
+        }
+      ]
+    }
+  }
+}

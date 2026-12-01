@@ -1,0 +1,32 @@
+{
+  "partId": "hat01",
+  "slot": "head",
+  "families": ["human.small"],
+  "variants": ["standard"],
+  "channels": [],
+  "visibilityEditable": true,
+  "representations": {
+    "2d": {
+      "mirror": true,
+      "hides": ["hair"],
+      "regions": {
+        "hat.s": {"page": "hats", "rect": [0, 0, 14, 6], "pivot": [7, 10]},
+        "hat.e": {"page": "hats", "rect": [14, 0, 14, 6], "pivot": [7, 10]},
+        "hat.n": {"page": "hats", "rect": [28, 0, 14, 6], "pivot": [7, 10]}
+      },
+      "fragments": [
+        {
+          "fragmentId": "hat",
+          "layer": "head.top",
+          "socket": "head",
+          "poses": {
+            "idle": {"S": ["hat.s", "hat.s"], "E": ["hat.e", "hat.e"], "N": ["hat.n", "hat.n"]},
+            "walk": {"S": ["hat.s", "hat.s", "hat.s", "hat.s", "hat.s", "hat.s", "hat.s", "hat.s"], "E": ["hat.e", "hat.e", "hat.e", "hat.e", "hat.e", "hat.e", "hat.e", "hat.e"], "N": ["hat.n", "hat.n", "hat.n", "hat.n", "hat.n", "hat.n", "hat.n", "hat.n"]},
+            "attack": {"S": ["hat.s", "hat.s", "hat.s", "hat.s"], "E": ["hat.e", "hat.e", "hat.e", "hat.e"], "N": ["hat.n", "hat.n", "hat.n", "hat.n"]},
+            "death": {"S": ["hat.s", "hat.s", "hat.s"], "E": ["hat.e", "hat.e", "hat.e"], "N": ["hat.n", "hat.n", "hat.n"]}
+          }
+        }
+      ]
+    }
+  }
+}
