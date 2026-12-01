@@ -695,13 +695,15 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Paneles de los sistemas (ED-09, 4C.8), sin ventana.
-    # Percentiles de frame, controles en palabras, cargas fallidas y cambios de Save.json.
+    # Paneles de los sistemas y Ajustes del proyecto (ED-09, 4C.8), sin ventana.
+    # Percentiles de frame, controles en palabras, cargas fallidas, cambios de Save.json y el borrador de Content/Config.json.
+    # El doble del registro generado completa gConfig y EngineConfig::Parse, como en core.engine_config.
     ae_editor_test(system_views SystemViewsTests.cpp
-        SOURCES SystemViews.cpp
-        LIBS awesome_engine
+        SOURCES SystemViews.cpp ProjectSettings.cpp Storage.cpp
+        LIBS awesome_engine ae_project_core
         LABELS headless persistence
     )
+    target_sources(ae_editor_system_views_tests PRIVATE Core/ProjectRegistryStub.cpp)
 
     add_test(NAME editor.system_views.detects_failure COMMAND ae_editor_system_views_tests)
     set_tests_properties(editor.system_views.detects_failure PROPERTIES
@@ -1049,7 +1051,7 @@ if(AE_BUILD_EDITOR)
         ##################################################################################################
 
         # Paneles de los sistemas (ED-09, 4C.8) con el juego Probe: lectura en vivo y cambios por la API pública.
-        # También Guardado con confirmación y la barra «Vista».
+        # También Guardado con confirmación, la barra «Vista» y Ajustes del proyecto.
         # Corre en la carpeta de ae_game_root_editor, como editor.game_view, y deja su Content/ como estaba.
         ae_editor_test(system_panels SystemPanelsTests.cpp
             LIBS awesome_engine_editor ae_game_root_scenes ae_game_root_editor_panels awesome_engine_project_factory psapi

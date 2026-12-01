@@ -1,5 +1,6 @@
 // Paneles de los sistemas del motor (ED-09, 4C.8) con el juego Probe: cada uno lee en vivo y cambia por la API pública.
-// También la barra «Vista» y Guardado con confirmación.
+// También la barra «Vista», Guardado con confirmación y Ajustes del proyecto, que valida Content/Config.json como el motor.
+#include "Core/EngineConfig.h"
 #include "Core/EngineContext.h"
 #include "Editor/ProjectPanels.h"
 #include "EditorSession.h"
@@ -74,6 +75,7 @@ int main() {
   const std::set<fs::path> shotsBefore = Listing(run / "Content" / "Screenshots");
   const fs::path root = workspace.Root() / "Raiz de prueba";
   fs::copy(AeProject::Text::PathFromUtf8(AE_TEST_GAME_ROOT), root, fs::copy_options::recursive);
+  const fs::path config = root / "Content" / "Config.json";
 
   std::vector<std::string> copied; // lo que el editor habría dejado en el portapapeles
   SessionOptions options;
@@ -258,7 +260,24 @@ int main() {
     EXPECT_TRUE(session.Click("play.game") && session.Click("play.game.Probe"));
     EXPECT_TRUE(game->Scene() == "Probe");
 
-    // 11. Al cerrar, ningún Save.json cambia sin una acción explícita: un cambio sin confirmar y otro a medio escribir.
+    // 11. Ajustes del proyecto: un valor inválido muestra archivo, campo y causa y no se guarda; uno válido, sí (ED-09).
+    const std::string configBefore = Read(config);
+    EXPECT_TRUE(session.Click("menu.project") && session.Click("menu.project.settings"));
+    EXPECT_TRUE(app.IsPanelOpen("project_settings") && Visible(session, "settings.globalVolume"));
+    EXPECT_TRUE(session.Click("settings.globalVolume")); // el número queda elegido: lo escrito lo sustituye
+    session.Type(L"150");
+    session.Frames(2);
+    EXPECT_TRUE(Visible(session, "settings.issue.Content/Config.json: field 'globalVolume' must be between 0 and 100 (found 150); using the default value"));
+    EXPECT_TRUE(session.Click("settings.save"));
+    EXPECT_TRUE(Read(config) == configBefore && !Visible(session, "settings.saved"));
+    EXPECT_TRUE(session.Click("settings.globalVolume"));
+    session.Type(L"35");
+    EXPECT_TRUE(session.Click("settings.save") && Visible(session, "settings.saved"));
+    const std::string configAfter = Read(config);
+    EXPECT_TRUE(Contains(configAfter, "\"globalVolume\": 35,") && EngineConfig::Parse(configAfter).issues.empty());
+    EXPECT_NEAR(gConfig.globalVolume, 100.0, 0.001); // el motor en marcha no lo vuelve a leer: se aplica al volver a arrancar
+
+    // 12. Al cerrar, ningún Save.json cambia sin una acción explícita: un cambio sin confirmar y otro a medio escribir.
     // Detalles mientras add-part escribe la misma raíz, la otra parte de ED-09, está en editor.details.
     Show(session, "save");
     EXPECT_TRUE(session.Click("save.edit.Probe:Nombre") && session.Click("save.apply") && session.Click("save.cancel"));
