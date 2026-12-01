@@ -39,6 +39,8 @@ namespace AeEditor::Platform {
   // Diálogo del sistema para elegir una carpeta, modal sobre owner. Vacío si se canceló o no se pudo abrir.
   std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start);
   void Maximize(void *nativeWindow);
+  // Espera, durmiendo, a la próxima composición del escritorio (en Windows, DwmFlush); false si el sistema no la ofrece.
+  bool WaitForPresent();
   unsigned long CurrentProcessId();
   bool ProcessRunning(unsigned long id); // false si ya terminó o no existe
 

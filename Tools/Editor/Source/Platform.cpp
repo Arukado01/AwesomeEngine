@@ -223,6 +223,17 @@ namespace AeEditor::Platform {
     }
   }
 
+  // El compositor del escritorio presenta al ritmo de la pantalla: esperarlo bloquea el hilo sin gastar procesador.
+  bool WaitForPresent() {
+    // Se busca una vez en dwmapi.dll: así ni el editor ni las pruebas que compilan este archivo tienen que enlazarla.
+    using Flush = HRESULT(WINAPI *)();
+    static const Flush flush = [] {
+      const HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+      return dwm != nullptr ? reinterpret_cast<Flush>(reinterpret_cast<void *>(GetProcAddress(dwm, "DwmFlush"))) : nullptr;
+    }();
+    return flush != nullptr && SUCCEEDED(flush());
+  }
+
   unsigned long CurrentProcessId() { return GetCurrentProcessId(); }
 
   bool ProcessRunning(unsigned long id) {
@@ -473,6 +484,8 @@ namespace AeEditor::Platform {
   std::optional<std::filesystem::path> PickFile(void *, const std::string &) { return std::nullopt; }
 
   void Maximize(void *) {}
+
+  bool WaitForPresent() { return false; } // sin compositor conocido: espera la sincronización vertical del controlador
 
   unsigned long CurrentProcessId() { return 0; } // sin validar fuera de Windows (H-08)
 

@@ -133,6 +133,7 @@ namespace AeEditor {
     std::unique_ptr<ProjectWindow> projectWindow_;
     bool projectsOpen_ = false;
     bool mainHidden_ = false; // la ventana principal está oculta mientras solo se ve el gestor
+    bool presentPacing_ = false; // la principal espera a la composición del escritorio en lugar de a la sincronización del controlador
     std::optional<RootEntry> currentRoot_;
     ProjectView view_; // la raíz abierta vista desde sus archivos (4C.2B)
     std::optional<RootLock> rootLock_; // otro editor sabe que esta raíz está abierta y no deja eliminarla (4C.3)

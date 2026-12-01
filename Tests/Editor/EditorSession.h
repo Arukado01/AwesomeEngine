@@ -169,6 +169,7 @@ namespace EditorTest {
     fs::path captures; // carpeta de capturas; vacía: no se guardan
     bool focus = true; // fija si el editor se cree activo, para no depender de qué ventana tenga el foco real
     bool viewports = true; // los paneles pueden salir de la principal, si el build lo admite
+    bool verticalSync = false; // la principal espera a la pantalla como en el editor real; las demás pruebas no esperan
     sf::Vector2i position{60, 60}; // esquina de la ventana principal
     bool showProjects = false; // arranca como AwesomeEditor: solo con el gestor de proyectos
     fs::path root; // arranca como el editor de esa raíz (<proyecto>_editor): abierta, sin el gestor y con su sesión aparte
@@ -284,7 +285,7 @@ namespace EditorTest {
       editor.runDirectory = AE_TEST_EDITOR_RUN_DIR;
       editor.windowSize = {1280, 720};
       editor.windowPosition = options_.position;
-      editor.verticalSync = false; // la prueba no espera a la pantalla
+      editor.verticalSync = options_.verticalSync; // salvo que la prueba lo pida, no espera a la pantalla
       editor.viewports = options_.viewports;
       editor.showProjects = options_.showProjects;
       editor.root = options_.root;
