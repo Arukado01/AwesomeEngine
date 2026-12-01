@@ -495,6 +495,53 @@ set_tests_properties(characters.catalog PROPERTIES
 
 ##################################################################################################
 
+# Compositor y reloj (5A.3): el consumidor técnico sin ventana y la prueba que dibuja en una textura de render.
+foreach(suite IN ITEMS sprite render)
+    if(suite STREQUAL "sprite")
+        set(source Characters/SpriteTests.cpp)
+        set(labels "characters;headless;animation")
+    else()
+        set(source Characters/RenderTests.cpp)
+        set(labels "characters;graphics")
+    endif()
+    add_executable(ae_characters_${suite}_tests
+        ${source}
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterAppearance.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterCatalog2D.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterSprite2D.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/SpriteAnimator/SpriteAnimator.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/AnimationManager.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/ResourceManager.cpp
+    )
+    target_include_directories(ae_characters_${suite}_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PROJECT_SOURCE_DIR}/Engine/Include
+    )
+    target_compile_features(ae_characters_${suite}_tests PRIVATE cxx_std_20)
+    target_compile_definitions(ae_characters_${suite}_tests PRIVATE
+        AE_TEST_CHARACTER_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Characters"
+    )
+    # ResourceManager trae el audio aunque estas pruebas solo pidan texturas.
+    target_link_libraries(ae_characters_${suite}_tests PRIVATE
+        SFML::Graphics
+        SFML::Audio
+        nlohmann_json::nlohmann_json
+        spdlog::spdlog
+        ae_sha256
+    )
+    if(MSVC)
+        target_compile_options(ae_characters_${suite}_tests PRIVATE /W4)
+    else()
+        target_compile_options(ae_characters_${suite}_tests PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME characters.${suite} COMMAND ae_characters_${suite}_tests)
+    set_tests_properties(characters.${suite} PROPERTIES
+        LABELS "${labels}"
+    )
+endforeach()
+
+##################################################################################################
+
 # Rejilla del menú sin ventana: el caso sin juegos no calcula columnas ni divide entre cero.
 add_executable(ae_menu_layout_tests
     Core/MenuLayoutTests.cpp
