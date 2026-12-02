@@ -1,0 +1,53 @@
+{
+  "partId": "torso01",
+  "slot": "torso",
+  "families": ["human.halves"],
+  "variants": ["standard"],
+  "channels": ["cloth"],
+  "visibilityEditable": false,
+  "representations": {
+    "2d": {
+      "mirror": true,
+      "hides": [],
+      "regions": {
+        "torso.s": {"page": "halves", "rect": [0, 14, 10, 12], "pivot": [5, 11]},
+        "arm.s": {"page": "halves", "rect": [0, 26, 4, 6], "pivot": [2, 1]},
+        "torso.se": {"page": "halves", "rect": [12, 14, 10, 12], "pivot": [5, 11]},
+        "arm.se": {"page": "halves", "rect": [12, 26, 4, 6], "pivot": [2, 1]},
+        "torso.e": {"page": "halves", "rect": [24, 14, 10, 12], "pivot": [5, 11]},
+        "arm.e": {"page": "halves", "rect": [24, 26, 4, 6], "pivot": [2, 1]},
+        "torso.ne": {"page": "halves", "rect": [36, 14, 10, 12], "pivot": [5, 11]},
+        "arm.ne": {"page": "halves", "rect": [36, 26, 4, 6], "pivot": [2, 1]},
+        "torso.n": {"page": "halves", "rect": [48, 14, 10, 12], "pivot": [5, 11]},
+        "arm.n": {"page": "halves", "rect": [48, 26, 4, 6], "pivot": [2, 1]}
+      },
+      "fragments": [
+        {
+          "fragmentId": "torso",
+          "layer": "torso",
+          "socket": "pelvis",
+          "channel": "cloth",
+          "poses": {
+            "idle": {"S": ["torso.s", "torso.s"], "SE": ["torso.se", "torso.se"], "E": ["torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne"], "N": ["torso.n", "torso.n"]},
+            "walk": {"S": ["torso.s", "torso.s", "torso.s", "torso.s"], "SE": ["torso.se", "torso.se", "torso.se", "torso.se"], "E": ["torso.e", "torso.e", "torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne", "torso.ne", "torso.ne"], "N": ["torso.n", "torso.n", "torso.n", "torso.n"]},
+            "aim": {"S": ["torso.s", "torso.s", "torso.s"], "SE": ["torso.se", "torso.se", "torso.se"], "E": ["torso.e", "torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne", "torso.ne"], "N": ["torso.n", "torso.n", "torso.n"]},
+            "prone": {"S": ["torso.s", "torso.s"], "SE": ["torso.se", "torso.se"], "E": ["torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne"], "N": ["torso.n", "torso.n"]},
+            "crawl": {"S": ["torso.s", "torso.s", "torso.s", "torso.s"], "SE": ["torso.se", "torso.se", "torso.se", "torso.se"], "E": ["torso.e", "torso.e", "torso.e", "torso.e"], "NE": ["torso.ne", "torso.ne", "torso.ne", "torso.ne"], "N": ["torso.n", "torso.n", "torso.n", "torso.n"]}
+          }
+        },
+        {
+          "fragmentId": "arm",
+          "layer": "arm",
+          "socket": "hand",
+          "poses": {
+            "idle": {"S": ["arm.s", "arm.s"], "SE": ["arm.se", "arm.se"], "E": ["arm.e", "arm.e"], "NE": ["arm.ne", "arm.ne"], "N": ["arm.n", "arm.n"]},
+            "walk": {"S": ["arm.s", "arm.s", "arm.s", "arm.s"], "SE": ["arm.se", "arm.se", "arm.se", "arm.se"], "E": ["arm.e", "arm.e", "arm.e", "arm.e"], "NE": ["arm.ne", "arm.ne", "arm.ne", "arm.ne"], "N": ["arm.n", "arm.n", "arm.n", "arm.n"]},
+            "aim": {"S": ["arm.s", "arm.s", "arm.s"], "SE": ["arm.se", "arm.se", "arm.se"], "E": ["arm.e", "arm.e", "arm.e"], "NE": ["arm.ne", "arm.ne", "arm.ne"], "N": ["arm.n", "arm.n", "arm.n"]},
+            "prone": {"S": ["arm.s", "arm.s"], "SE": ["arm.se", "arm.se"], "E": ["arm.e", "arm.e"], "NE": ["arm.ne", "arm.ne"], "N": ["arm.n", "arm.n"]},
+            "crawl": {"S": ["arm.s", "arm.s", "arm.s", "arm.s"], "SE": ["arm.se", "arm.se", "arm.se", "arm.se"], "E": ["arm.e", "arm.e", "arm.e", "arm.e"], "NE": ["arm.ne", "arm.ne", "arm.ne", "arm.ne"], "N": ["arm.n", "arm.n", "arm.n", "arm.n"]}
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "clipId": "walk",
+  "frames": 4,
+  "fps": 8,
+  "mode": "loop",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [
+    {"frame": 1, "markId": "step"},
+    {"frame": 3, "markId": "step"}
+  ]
+}

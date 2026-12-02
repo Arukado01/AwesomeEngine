@@ -19,6 +19,10 @@
 enum class CharacterView : std::uint8_t { N, NE, E, SE, S, SW, W, NW };
 inline constexpr std::size_t CHARACTER_VIEW_COUNT = 8;
 
+// Regiones de una pieza: un cuerpo de noTrace con tres capas de 4544 cuadros (13632) cabe con margen (04 §17).
+inline constexpr std::size_t CHARACTER_MAX_REGIONS = 16384;
+inline constexpr std::size_t CHARACTER_MAX_TRACKS = 8; // pistas de un rig
+
 std::string_view CharacterViewName(CharacterView view); // "N", "NE", ..., "NW"
 std::optional<CharacterView> ParseCharacterView(std::string_view name); // vacío si no es una de las ocho
 CharacterView MirrorCharacterView(CharacterView view); // E y W, NE y NW, SE y SW se cambian; N y S se quedan
@@ -93,6 +97,27 @@ struct CharacterFallback2D {
 
 using CharacterPoseFrames2D = std::vector<std::vector<CharacterPoint>>; // cuadro -> posición de cada socket, en el orden del rig
 
+// Una pista del rig (04 §17): sus capas llevan su propia acción, su reloj y sus marcas, como las piernas y el torso de noTrace.
+struct CharacterTrack2D {
+  std::string id; // trackId; vacío en la pista única de un rig que no declara pistas, como los de 5A
+  std::vector<std::string> layers; // capas que dibuja; cada capa del rig está en una sola pista
+  std::vector<std::string> actions; // acciones que admite; vacío: todas las del rig
+  std::string anchorTrack; // pista a la que se une en su cuadro actual; vacío: va a los pies del actor
+  std::string anchorSocket; // socket que coincide en las dos pistas, como la pelvis
+
+  bool Admits(std::string_view action) const;
+  bool Draws(std::string_view layer) const;
+};
+
+// Orden de capas de una postura (04 §17): mientras la acción de su pista es una de las suyas, sustituye al de la vista.
+struct CharacterPosture2D {
+  std::string track; // pista cuya acción decide
+  std::vector<std::string> actions; // acciones de esa pista que lo activan, como tumbarse
+  std::array<std::optional<std::vector<std::string>>, CHARACTER_VIEW_COUNT> order; // de atrás adelante por vista; sin la vista, manda el normal
+
+  const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // como CharacterRig2D::Order; nullptr si no tiene
+};
+
 // El esqueleto 2D de autoría de una familia: lienzo, sockets por pose, capas, vistas y acciones (04 §4).
 struct CharacterRig2D {
   std::string id; // rigId
@@ -109,8 +134,12 @@ struct CharacterRig2D {
   std::map<std::string, std::string, std::less<>> actions; // acción -> clipId
   std::map<std::string, std::array<CharacterPoseFrames2D, CHARACTER_VIEW_COUNT>, std::less<>> poses; // acción y vista -> cuadros; vacío: sin pose
   std::vector<CharacterFallback2D> fallbacks; // en el orden declarado
+  std::vector<CharacterTrack2D> tracks; // al menos una; la primera no se une a otra y da la acción, el cuadro y los sockets por defecto
+  std::vector<CharacterPosture2D> postures; // en el orden declarado: manda la primera cuya pista hace una de sus acciones
 
   std::optional<std::size_t> SocketIndex(std::string_view socket) const;
+  std::optional<std::size_t> TrackIndex(std::string_view track) const;
+  std::optional<std::size_t> TrackOfLayer(std::string_view layer) const; // la pista que dibuja esa capa
   const CharacterPoseFrames2D *Pose(std::string_view action, CharacterView view) const; // nullptr si esa vista no está autorada
   std::vector<CharacterView> Outputs() const; // las vistas que da el selector: cuatro u ocho
   const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // la de la vista pedida o, si no tiene, la de la autorada
@@ -177,12 +206,14 @@ public:
   const std::vector<CharacterMigrationStep> &Migrations() const { return migrations_; }
 
   // La autorada si todo el conjunto la cubre; si no, la primera alternativa apta, para que todo comparta geometría (04 §4).
+  // Con una pista, solo cuentan los fragmentos de sus capas: cada pista resuelve su vista con su propia acción (04 §17).
   std::optional<CharacterViewSource> ResolveView(const CharacterRig2D &rig, std::string_view action, CharacterView requested,
-                                                 std::span<const CharacterEquipped2D> equipped) const;
+                                                 std::span<const CharacterEquipped2D> equipped, const CharacterTrack2D *track = nullptr) const;
 
   // Una pieza cubre una alternativa: arte para la vista de origen o, si se refleja, arte propio de la pedida o permiso de espejo.
+  // Hace falta arte en las capas que dibuja la vista o alguna postura; con una pista, solo en las suyas.
   static bool Covers(const CharacterRig2D &rig, const CharacterClip2D &clip, const CharacterEquipped2D &part, std::string_view action,
-                     CharacterView requested, CharacterView from, bool mirror);
+                     CharacterView requested, CharacterView from, bool mirror, const CharacterTrack2D *track = nullptr);
 
 private:
   CharacterCatalog2D() = default;

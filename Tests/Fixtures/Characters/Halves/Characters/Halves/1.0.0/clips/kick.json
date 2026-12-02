@@ -1,0 +1,11 @@
+{
+  "clipId": "kick",
+  "frames": 2,
+  "fps": 4,
+  "mode": "once",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [
+    {"frame": 1, "markId": "hit"}
+  ]
+}

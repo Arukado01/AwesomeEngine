@@ -27,6 +27,8 @@ namespace {
     const float difference = std::fabs(a - b);
     return std::min(difference, 360.f - difference);
   }
+
+  const std::string NO_ACTION; // lo que devuelve la acción de una pista que no existe o no tiene acción
 } // namespace
 
 CharacterDirectionSelector::CharacterDirectionSelector(int directions, float hysteresis, CharacterView initial)
@@ -90,10 +92,10 @@ std::shared_ptr<const CharacterAtlas2D> CharacterAtlas2D::Load(std::shared_ptr<c
 
 const sf::Texture *CharacterAtlas2D::Texture(std::size_t page) const { return page < textures_.size() ? textures_[page] : nullptr; }
 
-// La cola de marcas vive en el montón: el reloj la llena desde AnimationManager sin conocer al actor.
+// La cola de marcas vive en el montón: los relojes la llenan desde AnimationManager sin conocer al actor.
 struct CharacterSprite2D::Shared {
   std::vector<CharacterMarkEvent> marks;
-  std::uint64_t generation = 0;
+  std::vector<std::uint64_t> generations; // reproducción en curso de cada pista
 };
 
 CharacterSprite2D::CharacterSprite2D(std::shared_ptr<const CharacterCatalog2D> catalog, std::string_view definition, AnimationManager &animations,
@@ -105,20 +107,26 @@ CharacterSprite2D::CharacterSprite2D(std::shared_ptr<const CharacterCatalog2D> c
   CharacterProblems ignored;
   const std::optional<CharacterAppearance> initial = catalog_->Model().DefaultAppearance(definition, ignored);
   rig_ = catalog_->RigOf(definition);
-  if (!initial || !rig_) {
+  if (!initial || !rig_ || rig_->tracks.empty()) {
     return;
   }
   appearance_ = *initial;
   selector_ = CharacterDirectionSelector(rig_->directions, rig_->hysteresis);
   requested_ = selector_.Current();
-  handle_ = animations_.Create(group);
+  // Un reloj por pista, todos en el grupo de la escena: pausarla o acelerarla los mueve juntos.
+  for (std::size_t i = 0; i < rig_->tracks.size(); ++i) {
+    tracks_.push_back({animations_.Create(group), nullptr, {}});
+  }
+  shared_->generations.assign(rig_->tracks.size(), 0);
   valid_ = true;
   Rebuild();
 }
 
 CharacterSprite2D::~CharacterSprite2D() {
-  if (handle_ != INVALID_ANIMATION) {
-    animations_.Remove(handle_);
+  for (const Track &track : tracks_) {
+    if (track.handle != INVALID_ANIMATION) {
+      animations_.Remove(track.handle);
+    }
   }
   shared_->marks.clear();
 }
@@ -151,12 +159,44 @@ bool CharacterSprite2D::ApplyAppearance(const CharacterAppearance &appearance, C
   return true;
 }
 
+bool CharacterSprite2D::Play(std::size_t index, const CharacterClip2D &clip, const std::string &action) {
+  Track &track = tracks_[index];
+  const std::uint64_t generation = shared_->generations[index] + 1;
+  const std::string trackId = rig_->tracks[index].id;
+  // El reloj solo encola: lleva el estado compartido y el catálogo, nunca al actor, que puede desaparecer antes.
+  const bool configured = animations_.Configure(track.handle, {0, clip.frames, clip.fps}, clip.loop ? SpritePlaybackMode::Loop : SpritePlaybackMode::Once,
+                                                [shared = shared_, catalog = catalog_, clip = &clip, action, trackId, generation](int frame) {
+                                                  for (const CharacterMark2D &mark : clip->marks) {
+                                                    if (mark.frame == frame) {
+                                                      shared->marks.push_back({action, mark.id, frame, false, generation, trackId});
+                                                    }
+                                                  }
+                                                });
+  if (!configured) {
+    return false;
+  }
+  // Una interrupción descarta las marcas pendientes de la reproducción anterior de esa pista, no las de las demás (04 §5).
+  shared_->generations[index] = generation;
+  std::erase_if(shared_->marks, [&](const CharacterMarkEvent &mark) { return mark.track == trackId; });
+  for (const std::string &mark : clip.entryMarks) {
+    shared_->marks.push_back({action, mark, 0, true, generation, trackId});
+  }
+  track.action = action;
+  track.clip = &clip;
+  return true;
+}
+
+std::optional<std::size_t> CharacterSprite2D::FindTrack(std::string_view track, CharacterProblems *problems) const {
+  const std::optional<std::size_t> index = valid_ ? rig_->TrackIndex(track) : std::nullopt;
+  if (!index && valid_ && problems) {
+    problems->push_back({"unknown-track", catalog_->Identity(), "", "track", std::string(track), "the rig '" + rig_->id + "' has no such track"});
+  }
+  return index;
+}
+
 bool CharacterSprite2D::SetAction(std::string_view action, CharacterProblems *problems) {
   if (!valid_) {
     return false;
-  }
-  if (clip_ && action == action_) {
-    return true; // la misma acción sigue: orientar o equipar no reinicia el clip
   }
   const CharacterClip2D *clip = catalog_->ClipOf(*rig_, action);
   if (!clip) {
@@ -165,51 +205,105 @@ bool CharacterSprite2D::SetAction(std::string_view action, CharacterProblems *pr
     }
     return false;
   }
-  const std::uint64_t generation = shared_->generation + 1;
+  // Todas o ninguna: si una pista no la admite, ninguna cambia.
+  for (const CharacterTrack2D &track : rig_->tracks) {
+    if (!track.Admits(action)) {
+      if (problems) {
+        problems->push_back({"unknown-action", catalog_->Identity(), "", "action", std::string(action),
+                             "the track '" + track.id + "' of rig '" + rig_->id + "' does not play this action"});
+      }
+      return false;
+    }
+  }
   const std::string name(action);
-  // El reloj solo encola: lleva el estado compartido y el catálogo, nunca al actor, que puede desaparecer antes.
-  const bool configured = animations_.Configure(handle_, {0, clip->frames, clip->fps}, clip->loop ? SpritePlaybackMode::Loop : SpritePlaybackMode::Once,
-                                                [shared = shared_, catalog = catalog_, clip, name, generation](int frame) {
-                                                  for (const CharacterMark2D &mark : clip->marks) {
-                                                    if (mark.frame == frame) {
-                                                      shared->marks.push_back({name, mark.id, frame, false, generation});
-                                                    }
-                                                  }
-                                                });
-  if (!configured) {
+  bool played = true;
+  for (std::size_t i = 0; i < tracks_.size(); ++i) {
+    if (tracks_[i].clip && tracks_[i].action == name) {
+      continue; // la misma acción sigue: orientar o equipar no reinicia el clip
+    }
+    played = Play(i, *clip, name) && played;
+  }
+  return played;
+}
+
+bool CharacterSprite2D::SetTrackAction(std::string_view track, std::string_view action, CharacterProblems *problems) {
+  const std::optional<std::size_t> index = FindTrack(track, problems);
+  if (!index) {
     return false;
   }
-  // Una interrupción descarta las marcas pendientes de la reproducción anterior (04 §5).
-  shared_->generation = generation;
-  shared_->marks.clear();
-  for (const std::string &mark : clip->entryMarks) {
-    shared_->marks.push_back({name, mark, 0, true, generation});
+  const CharacterClip2D *clip = catalog_->ClipOf(*rig_, action);
+  if (!clip || !rig_->tracks[*index].Admits(action)) {
+    if (problems) {
+      problems->push_back({"unknown-action", catalog_->Identity(), "", "action", std::string(action),
+                           clip ? "the track '" + rig_->tracks[*index].id + "' of rig '" + rig_->id + "' does not play this action"
+                                : "the rig '" + rig_->id + "' has no such action"});
+    }
+    return false;
   }
-  action_ = name;
-  clip_ = clip;
-  return true;
+  if (tracks_[*index].clip && tracks_[*index].action == action) {
+    return true;
+  }
+  return Play(*index, *clip, std::string(action));
 }
 
 bool CharacterSprite2D::Restart() {
-  if (!clip_) {
+  if (!valid_ || std::ranges::any_of(tracks_, [](const Track &track) { return track.clip == nullptr; })) {
     return false;
   }
-  // Sin clip, SetAction no ve «la misma acción» y la configura de nuevo; si no puede, todo queda como estaba.
-  const CharacterClip2D *previous = std::exchange(clip_, nullptr);
-  if (!SetAction(std::string(action_))) {
-    clip_ = previous;
-    return false;
+  bool restarted = true;
+  for (std::size_t i = 0; i < tracks_.size(); ++i) {
+    const std::string action = tracks_[i].action;
+    restarted = Play(i, *tracks_[i].clip, action) && restarted;
   }
-  return true;
+  return restarted;
 }
 
-int CharacterSprite2D::Frame() const {
-  const SpriteAnimator *animator = handle_ != INVALID_ANIMATION ? animations_.Get(handle_) : nullptr;
-  return animator && clip_ ? animator->CurrentFrame(clip_->frames) : 0;
+bool CharacterSprite2D::RestartTrack(std::string_view track) {
+  const std::optional<std::size_t> index = FindTrack(track, nullptr);
+  if (!index || !tracks_[*index].clip) {
+    return false;
+  }
+  const std::string action = tracks_[*index].action;
+  return Play(*index, *tracks_[*index].clip, action);
+}
+
+bool CharacterSprite2D::SetTrackPaused(std::string_view track, bool paused) {
+  const std::optional<std::size_t> index = FindTrack(track, nullptr);
+  return index && animations_.SetPaused(tracks_[*index].handle, paused);
+}
+
+const std::vector<CharacterTrack2D> &CharacterSprite2D::Tracks() const {
+  static const std::vector<CharacterTrack2D> none;
+  return valid_ ? rig_->tracks : none;
+}
+
+const std::string &CharacterSprite2D::Action() const { return tracks_.empty() ? NO_ACTION : tracks_.front().action; }
+
+const std::string &CharacterSprite2D::TrackAction(std::string_view track) const {
+  const std::optional<std::size_t> index = FindTrack(track, nullptr);
+  return index ? tracks_[*index].action : NO_ACTION;
+}
+
+int CharacterSprite2D::FrameOf(std::size_t track) const {
+  const SpriteAnimator *animator = track < tracks_.size() ? animations_.Get(tracks_[track].handle) : nullptr;
+  return animator && tracks_[track].clip ? animator->CurrentFrame(tracks_[track].clip->frames) : 0;
+}
+
+int CharacterSprite2D::Frame() const { return FrameOf(0); }
+
+int CharacterSprite2D::TrackFrame(std::string_view track) const {
+  const std::optional<std::size_t> index = FindTrack(track, nullptr);
+  return index ? FrameOf(*index) : 0;
 }
 
 bool CharacterSprite2D::Finished() const {
-  const SpriteAnimator *animator = handle_ != INVALID_ANIMATION ? animations_.Get(handle_) : nullptr;
+  const SpriteAnimator *animator = tracks_.empty() ? nullptr : animations_.Get(tracks_.front().handle);
+  return animator && animator->IsFinished();
+}
+
+bool CharacterSprite2D::TrackFinished(std::string_view track) const {
+  const std::optional<std::size_t> index = FindTrack(track, nullptr);
+  const SpriteAnimator *animator = index ? animations_.Get(tracks_[*index].handle) : nullptr;
   return animator && animator->IsFinished();
 }
 
@@ -221,45 +315,100 @@ void CharacterSprite2D::SetView(CharacterView view) { requested_ = view; }
 
 void CharacterSprite2D::ForgetHeadingHistory() { selector_.ForgetHistory(); }
 
-std::optional<CharacterViewSource> CharacterSprite2D::ResolvedView() const {
-  if (!valid_ || !clip_) {
+std::optional<CharacterViewSource> CharacterSprite2D::SourceOf(std::size_t track) const {
+  if (!valid_ || track >= tracks_.size() || !tracks_[track].clip) {
     return std::nullopt;
   }
-  return catalog_->ResolveView(*rig_, action_, requested_, art_);
+  return catalog_->ResolveView(*rig_, tracks_[track].action, requested_, art_, &rig_->tracks[track]);
 }
 
-std::optional<sf::Vector2f> CharacterSprite2D::Socket(std::string_view socket) const {
-  const std::optional<CharacterViewSource> source = ResolvedView();
-  const std::optional<std::size_t> index = rig_ ? rig_->SocketIndex(socket) : std::nullopt;
-  const CharacterPoseFrames2D *pose = source ? rig_->Pose(action_, source->from) : nullptr;
-  if (!pose || !index) {
+std::optional<CharacterViewSource> CharacterSprite2D::ResolvedView() const { return SourceOf(0); }
+
+std::optional<CharacterViewSource> CharacterSprite2D::ResolvedView(std::string_view track) const {
+  const std::optional<std::size_t> index = FindTrack(track, nullptr);
+  return index ? SourceOf(*index) : std::nullopt;
+}
+
+CharacterPoint CharacterSprite2D::PointOf(const Placement &placement, std::size_t socket) const {
+  CharacterPoint point = (*placement.pose)[placement.frame][socket];
+  // El espejo refleja sobre el lienzo, x -> ancho - x; respecto de los pies es el mismo reflejo.
+  if (placement.source.mirror) {
+    point.x = rig_->canvas.x - point.x;
+  }
+  return point;
+}
+
+sf::Vector2f CharacterSprite2D::World(const Placement &placement, CharacterPoint point) const {
+  return {placement.origin.x + static_cast<float>(point.x - placement.root.x) * scale_, placement.origin.y + static_cast<float>(point.y - placement.root.y) * scale_};
+}
+
+std::optional<CharacterSprite2D::Placement> CharacterSprite2D::Place(std::size_t track, std::size_t depth) const {
+  const std::optional<CharacterViewSource> source = depth <= tracks_.size() ? SourceOf(track) : std::nullopt;
+  const CharacterPoseFrames2D *pose = source ? rig_->Pose(tracks_[track].action, source->from) : nullptr;
+  if (!pose) {
     return std::nullopt;
   }
-  CharacterPoint point = (*pose)[static_cast<std::size_t>(Frame())][*index];
-  CharacterPoint root = rig_->root;
-  // El espejo refleja sobre el lienzo, x -> ancho - x; respecto de los pies es el mismo reflejo.
+  Placement placement{*source, pose, static_cast<std::size_t>(FrameOf(track)), rig_->root, feet_};
   if (source->mirror) {
-    point.x = rig_->canvas.x - point.x;
-    root.x = rig_->canvas.x - root.x;
+    placement.root.x = rig_->canvas.x - placement.root.x;
   }
-  return sf::Vector2f(feet_.x + static_cast<float>(point.x - root.x) * scale_, feet_.y + static_cast<float>(point.y - root.y) * scale_);
+  // Unida a otra pista: su origen se desplaza para que el socket de la unión caiga donde cae en esa pista, en su cuadro actual (04 §17).
+  const CharacterTrack2D &own = rig_->tracks[track];
+  if (!own.anchorTrack.empty()) {
+    const std::optional<std::size_t> target = rig_->TrackIndex(own.anchorTrack);
+    const std::optional<std::size_t> socket = rig_->SocketIndex(own.anchorSocket);
+    const std::optional<Placement> base = target && socket ? Place(*target, depth + 1) : std::nullopt;
+    if (!base) {
+      return std::nullopt; // sin la pista a la que se une, no hay dónde ponerla
+    }
+    const sf::Vector2f joint = World(*base, PointOf(*base, *socket));
+    const sf::Vector2f mine = World(placement, PointOf(placement, *socket));
+    placement.origin += joint - mine;
+  }
+  return placement;
+}
+
+std::optional<sf::Vector2f> CharacterSprite2D::SocketAt(std::size_t track, std::string_view socket) const {
+  const std::optional<std::size_t> index = valid_ ? rig_->SocketIndex(socket) : std::nullopt;
+  const std::optional<Placement> placement = index ? Place(track) : std::nullopt;
+  if (!placement) {
+    return std::nullopt;
+  }
+  return World(*placement, PointOf(*placement, *index));
+}
+
+std::optional<sf::Vector2f> CharacterSprite2D::Socket(std::string_view socket) const { return SocketAt(0, socket); }
+
+std::optional<sf::Vector2f> CharacterSprite2D::Socket(std::string_view socket, std::string_view track) const {
+  const std::optional<std::size_t> index = FindTrack(track, nullptr);
+  return index ? SocketAt(*index, socket) : std::nullopt;
 }
 
 std::vector<CharacterMarkEvent> CharacterSprite2D::TakeMarks() { return std::exchange(shared_->marks, {}); }
 
 const std::vector<CharacterDrawFragment> &CharacterSprite2D::Fragments() const {
   fragments_.clear();
-  const std::optional<CharacterViewSource> source = ResolvedView();
-  const CharacterPoseFrames2D *pose = source ? rig_->Pose(action_, source->from) : nullptr;
-  const std::vector<std::string> *order = source ? rig_->Order(source->requested, source->from) : nullptr;
-  if (!pose || !order) {
+  if (!valid_) {
     return fragments_;
   }
-  const std::size_t frame = static_cast<std::size_t>(Frame());
-  const std::vector<CharacterPoint> &sockets = (*pose)[frame];
-  CharacterPoint root = rig_->root;
-  if (source->mirror) {
-    root.x = rig_->canvas.x - root.x;
+  std::vector<std::optional<Placement>> placements;
+  for (std::size_t i = 0; i < tracks_.size(); ++i) {
+    placements.push_back(Place(i));
+  }
+  // El orden de capas sale de la vista de la pista principal, o de la primera postura cuya pista hace una de sus acciones.
+  const std::optional<Placement> &main = placements.front();
+  const std::vector<std::string> *order = main ? rig_->Order(main->source.requested, main->source.from) : nullptr;
+  for (const CharacterPosture2D &posture : rig_->postures) {
+    const std::optional<std::size_t> owner = posture.track.empty() ? std::optional<std::size_t>(0) : rig_->TrackIndex(posture.track);
+    if (main && owner && std::ranges::find(posture.actions, tracks_[*owner].action) != posture.actions.end()) {
+      if (const std::vector<std::string> *own = posture.Order(main->source.requested, main->source.from)) {
+        order = own; // tumbado, por ejemplo, el torso detrás de las piernas
+      }
+      break;
+    }
+  }
+  if (!order) {
+    return fragments_;
   }
   for (const Equipped &equipped : equipped_) {
     if (!equipped.selection->visible || !equipped.art) {
@@ -274,38 +423,37 @@ const std::vector<CharacterDrawFragment> &CharacterSprite2D::Fragments() const {
       const bool hidden = std::ranges::any_of(equipped_, [&](const Equipped &other) {
         return &other != &equipped && other.selection->visible && other.art && std::ranges::find(other.art->hides, fragment.layer) != other.art->hides.end();
       });
-      if (hidden) {
-        continue;
+      const std::optional<std::size_t> track = rig_->TrackOfLayer(fragment.layer);
+      if (hidden || !track || !placements[*track]) {
+        continue; // tapado, o su pista no tiene vista ni pose para su acción
       }
+      const Placement &placement = *placements[*track];
       // Reflejada: una pieza asimétrica usa su propio dibujo de la vista pedida, sin girar, en la geometría reflejada.
+      const std::string &action = tracks_[*track].action;
       const std::vector<std::size_t> *frames = nullptr;
       bool flipped = false;
-      if (!source->mirror) {
-        frames = fragment.Frames(action_, source->from);
-      } else if ((frames = fragment.Frames(action_, source->requested)) == nullptr) {
-        frames = fragment.Frames(action_, source->from);
+      if (!placement.source.mirror) {
+        frames = fragment.Frames(action, placement.source.from);
+      } else if ((frames = fragment.Frames(action, placement.source.requested)) == nullptr) {
+        frames = fragment.Frames(action, placement.source.from);
         flipped = true;
       }
       const std::optional<std::size_t> socket = rig_->SocketIndex(fragment.socket);
-      if (!frames || !socket || frame >= frames->size()) {
+      if (!frames || !socket || placement.frame >= frames->size()) {
         continue;
       }
-      const CharacterRegion2D &region = equipped.art->regions[(*frames)[frame]];
-      CharacterPoint point = sockets[*socket];
-      if (source->mirror) {
-        point.x = rig_->canvas.x - point.x;
-      }
+      const CharacterRegion2D &region = equipped.art->regions[(*frames)[placement.frame]];
       const int pivotX = flipped ? region.rect.width - region.pivot.x : region.pivot.x;
-      // Pies + socket - raíz - pivote, con la escala visual aplicada una vez (04 §4).
-      const sf::Vector2f grip(feet_.x + static_cast<float>(point.x - root.x) * scale_, feet_.y + static_cast<float>(point.y - root.y) * scale_);
+      // Origen de la pista + socket - raíz - pivote, con la escala visual aplicada una vez (04 §4).
+      const sf::Vector2f grip = World(placement, PointOf(placement, *socket));
       CharacterColor color;
       if (!fragment.channel.empty()) {
         const auto found = equipped.selection->colors.find(fragment.channel);
         color = found == equipped.selection->colors.end() ? CharacterColor{} : found->second;
       }
       fragments_.push_back({region.page, region.rect,
-                            sf::Vector2f(grip.x - static_cast<float>(pivotX) * scale_, grip.y - static_cast<float>(region.pivot.y) * scale_), scale_,
-                            flipped, color, equipped.part->id, fragment.id, fragment.layer, static_cast<std::size_t>(depth - order->begin())});
+                            sf::Vector2f(grip.x - static_cast<float>(pivotX) * scale_, grip.y - static_cast<float>(region.pivot.y) * scale_), scale_, flipped,
+                            color, equipped.part->id, fragment.id, fragment.layer, static_cast<std::size_t>(depth - order->begin()), rig_->tracks[*track].id});
     }
   }
   std::ranges::stable_sort(fragments_, {}, &CharacterDrawFragment::depth);

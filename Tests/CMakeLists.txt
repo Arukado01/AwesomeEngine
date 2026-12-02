@@ -496,9 +496,13 @@ set_tests_properties(characters.catalog PROPERTIES
 ##################################################################################################
 
 # Compositor y reloj (5A.3): el consumidor técnico sin ventana y la prueba que dibuja en una textura de render.
-foreach(suite IN ITEMS sprite render)
+# Pistas (5B.2B, 04 §17): piernas y torso con acciones distintas unidos por la pelvis, posturas y límites a la medida de noTrace.
+foreach(suite IN ITEMS sprite render tracks)
     if(suite STREQUAL "sprite")
         set(source Characters/SpriteTests.cpp)
+        set(labels "characters;headless;animation")
+    elseif(suite STREQUAL "tracks")
+        set(source Characters/TrackTests.cpp)
         set(labels "characters;headless;animation")
     else()
         set(source Characters/RenderTests.cpp)

@@ -1,0 +1,199 @@
+{
+  "rigId": "halves.v1",
+  "revision": 1,
+  "projection": "topdown",
+  "scale": 1,
+  "canvas": [32, 48],
+  "root": [16, 44],
+  "directions": 8,
+  "hysteresis": 5,
+  "sockets": [
+    {"socketId": "base"},
+    {"socketId": "pelvis", "parent": "base"},
+    {"socketId": "chest", "parent": "pelvis"},
+    {"socketId": "hand", "parent": "chest"}
+  ],
+  "layers": ["legs", "torso", "arm"],
+  "order": {"S": ["legs", "torso", "arm"], "SE": ["legs", "torso", "arm"], "E": ["legs", "torso", "arm"], "NE": ["arm", "legs", "torso"], "N": ["arm", "legs", "torso"]},
+  "actions": {"idle": "idle", "walk": "walk", "aim": "aim", "prone": "prone", "crawl": "crawl", "kick": "kick"},
+  "poses": {
+    "idle": {
+      "S": [
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [20, 26]},
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [20, 26]}
+      ],
+      "SE": [
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [22, 26]},
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [22, 26]}
+      ],
+      "E": [
+        {"base": [16, 44], "pelvis": [18, 30], "chest": [18, 22], "hand": [24, 26]},
+        {"base": [16, 44], "pelvis": [18, 30], "chest": [18, 22], "hand": [24, 26]}
+      ],
+      "NE": [
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [22, 26]},
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [22, 26]}
+      ],
+      "N": [
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [20, 26]},
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [20, 26]}
+      ]
+    },
+    "walk": {
+      "S": [
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [20, 26]},
+        {"base": [16, 44], "pelvis": [16, 29], "chest": [16, 21], "hand": [20, 25]},
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [20, 26]},
+        {"base": [16, 44], "pelvis": [16, 29], "chest": [16, 21], "hand": [20, 25]}
+      ],
+      "SE": [
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [22, 26]},
+        {"base": [16, 44], "pelvis": [17, 29], "chest": [17, 21], "hand": [22, 25]},
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [22, 26]},
+        {"base": [16, 44], "pelvis": [17, 29], "chest": [17, 21], "hand": [22, 25]}
+      ],
+      "E": [
+        {"base": [16, 44], "pelvis": [18, 30], "chest": [18, 22], "hand": [24, 26]},
+        {"base": [16, 44], "pelvis": [18, 29], "chest": [18, 21], "hand": [24, 25]},
+        {"base": [16, 44], "pelvis": [18, 30], "chest": [18, 22], "hand": [24, 26]},
+        {"base": [16, 44], "pelvis": [18, 29], "chest": [18, 21], "hand": [24, 25]}
+      ],
+      "NE": [
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [22, 26]},
+        {"base": [16, 44], "pelvis": [17, 29], "chest": [17, 21], "hand": [22, 25]},
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [22, 26]},
+        {"base": [16, 44], "pelvis": [17, 29], "chest": [17, 21], "hand": [22, 25]}
+      ],
+      "N": [
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [20, 26]},
+        {"base": [16, 44], "pelvis": [16, 29], "chest": [16, 21], "hand": [20, 25]},
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [20, 26]},
+        {"base": [16, 44], "pelvis": [16, 29], "chest": [16, 21], "hand": [20, 25]}
+      ]
+    },
+    "aim": {
+      "S": [
+        {"base": [16, 44], "pelvis": [16, 32], "chest": [16, 24], "hand": [22, 26]},
+        {"base": [16, 44], "pelvis": [16, 31], "chest": [16, 23], "hand": [22, 25]},
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [22, 24]}
+      ],
+      "SE": [
+        {"base": [16, 44], "pelvis": [17, 32], "chest": [17, 24], "hand": [24, 26]},
+        {"base": [16, 44], "pelvis": [17, 31], "chest": [17, 23], "hand": [24, 25]},
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [24, 24]}
+      ],
+      "E": [
+        {"base": [16, 44], "pelvis": [18, 32], "chest": [18, 24], "hand": [26, 26]},
+        {"base": [16, 44], "pelvis": [18, 31], "chest": [18, 23], "hand": [26, 25]},
+        {"base": [16, 44], "pelvis": [18, 30], "chest": [18, 22], "hand": [26, 24]}
+      ],
+      "NE": [
+        {"base": [16, 44], "pelvis": [17, 32], "chest": [17, 24], "hand": [24, 26]},
+        {"base": [16, 44], "pelvis": [17, 31], "chest": [17, 23], "hand": [24, 25]},
+        {"base": [16, 44], "pelvis": [17, 30], "chest": [17, 22], "hand": [24, 24]}
+      ],
+      "N": [
+        {"base": [16, 44], "pelvis": [16, 32], "chest": [16, 24], "hand": [22, 26]},
+        {"base": [16, 44], "pelvis": [16, 31], "chest": [16, 23], "hand": [22, 25]},
+        {"base": [16, 44], "pelvis": [16, 30], "chest": [16, 22], "hand": [22, 24]}
+      ]
+    },
+    "prone": {
+      "S": [
+        {"base": [16, 44], "pelvis": [16, 40], "chest": [16, 32], "hand": [20, 36]},
+        {"base": [16, 44], "pelvis": [16, 40], "chest": [16, 32], "hand": [20, 36]}
+      ],
+      "SE": [
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [22, 36]},
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [22, 36]}
+      ],
+      "E": [
+        {"base": [16, 44], "pelvis": [18, 40], "chest": [18, 32], "hand": [24, 36]},
+        {"base": [16, 44], "pelvis": [18, 40], "chest": [18, 32], "hand": [24, 36]}
+      ],
+      "NE": [
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [22, 36]},
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [22, 36]}
+      ],
+      "N": [
+        {"base": [16, 44], "pelvis": [16, 40], "chest": [16, 32], "hand": [20, 36]},
+        {"base": [16, 44], "pelvis": [16, 40], "chest": [16, 32], "hand": [20, 36]}
+      ]
+    },
+    "crawl": {
+      "S": [
+        {"base": [16, 44], "pelvis": [16, 40], "chest": [16, 32], "hand": [20, 36]},
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [21, 36]},
+        {"base": [16, 44], "pelvis": [16, 40], "chest": [16, 32], "hand": [20, 36]},
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [21, 36]}
+      ],
+      "SE": [
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [22, 36]},
+        {"base": [16, 44], "pelvis": [18, 40], "chest": [18, 32], "hand": [23, 36]},
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [22, 36]},
+        {"base": [16, 44], "pelvis": [18, 40], "chest": [18, 32], "hand": [23, 36]}
+      ],
+      "E": [
+        {"base": [16, 44], "pelvis": [18, 40], "chest": [18, 32], "hand": [24, 36]},
+        {"base": [16, 44], "pelvis": [19, 40], "chest": [19, 32], "hand": [25, 36]},
+        {"base": [16, 44], "pelvis": [18, 40], "chest": [18, 32], "hand": [24, 36]},
+        {"base": [16, 44], "pelvis": [19, 40], "chest": [19, 32], "hand": [25, 36]}
+      ],
+      "NE": [
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [22, 36]},
+        {"base": [16, 44], "pelvis": [18, 40], "chest": [18, 32], "hand": [23, 36]},
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [22, 36]},
+        {"base": [16, 44], "pelvis": [18, 40], "chest": [18, 32], "hand": [23, 36]}
+      ],
+      "N": [
+        {"base": [16, 44], "pelvis": [16, 40], "chest": [16, 32], "hand": [20, 36]},
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [21, 36]},
+        {"base": [16, 44], "pelvis": [16, 40], "chest": [16, 32], "hand": [20, 36]},
+        {"base": [16, 44], "pelvis": [17, 40], "chest": [17, 32], "hand": [21, 36]}
+      ]
+    },
+    "kick": {
+      "S": [
+        {"base": [16, 44], "pelvis": [16, 31], "chest": [16, 23], "hand": [20, 27]},
+        {"base": [16, 44], "pelvis": [16, 31], "chest": [16, 23], "hand": [20, 27]}
+      ],
+      "SE": [
+        {"base": [16, 44], "pelvis": [17, 31], "chest": [17, 23], "hand": [22, 27]},
+        {"base": [16, 44], "pelvis": [17, 31], "chest": [17, 23], "hand": [22, 27]}
+      ],
+      "E": [
+        {"base": [16, 44], "pelvis": [18, 31], "chest": [18, 23], "hand": [24, 27]},
+        {"base": [16, 44], "pelvis": [18, 31], "chest": [18, 23], "hand": [24, 27]}
+      ],
+      "NE": [
+        {"base": [16, 44], "pelvis": [17, 31], "chest": [17, 23], "hand": [22, 27]},
+        {"base": [16, 44], "pelvis": [17, 31], "chest": [17, 23], "hand": [22, 27]}
+      ],
+      "N": [
+        {"base": [16, 44], "pelvis": [16, 31], "chest": [16, 23], "hand": [20, 27]},
+        {"base": [16, 44], "pelvis": [16, 31], "chest": [16, 23], "hand": [20, 27]}
+      ]
+    }
+  },
+  "fallbacks": [
+    {"view": "SW", "from": "SE", "operation": "mirror"},
+    {"view": "W", "from": "E", "operation": "mirror"},
+    {"view": "NW", "from": "NE", "operation": "mirror"}
+  ],
+  "tracks": [
+    {"trackId": "lower", "layers": ["legs"]},
+    {
+      "trackId": "upper",
+      "layers": ["torso", "arm"],
+      "actions": ["idle", "walk", "aim", "prone", "crawl"],
+      "anchor": {"track": "lower", "socket": "pelvis"}
+    }
+  ],
+  "postures": [
+    {
+      "track": "lower",
+      "actions": ["prone", "crawl"],
+      "order": {"S": ["torso", "arm", "legs"], "SE": ["torso", "arm", "legs"], "E": ["torso", "arm", "legs"], "NE": ["arm", "torso", "legs"]}
+    }
+  ]
+}
