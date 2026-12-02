@@ -495,10 +495,13 @@ set_tests_properties(characters.catalog PROPERTIES
 
 ##################################################################################################
 
-# Compositor y reloj, sin ventana y dibujando en textura.
-foreach(suite IN ITEMS sprite render)
+# Compositor, reloj y pistas con piernas y torso separados.
+foreach(suite IN ITEMS sprite render tracks)
     if(suite STREQUAL "sprite")
         set(source Characters/SpriteTests.cpp)
+        set(labels "characters;headless;animation")
+    elseif(suite STREQUAL "tracks")
+        set(source Characters/TrackTests.cpp)
         set(labels "characters;headless;animation")
     else()
         set(source Characters/RenderTests.cpp)

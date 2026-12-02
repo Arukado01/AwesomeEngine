@@ -19,6 +19,10 @@
 enum class CharacterView : std::uint8_t { N, NE, E, SE, S, SW, W, NW };
 inline constexpr std::size_t CHARACTER_VIEW_COUNT = 8;
 
+// Regiones máximas de una pieza.
+inline constexpr std::size_t CHARACTER_MAX_REGIONS = 16384;
+inline constexpr std::size_t CHARACTER_MAX_TRACKS = 8; // pistas de un rig
+
 std::string_view CharacterViewName(CharacterView view); // "N", "NE", ..., "NW"
 std::optional<CharacterView> ParseCharacterView(std::string_view name); // vacío si no es una de las ocho
 CharacterView MirrorCharacterView(CharacterView view); // cambia el este por el oeste
@@ -93,6 +97,27 @@ struct CharacterFallback2D {
 
 using CharacterPoseFrames2D = std::vector<std::vector<CharacterPoint>>; // posición de cada socket por cuadro
 
+// Pista del rig con su propia acción y reloj.
+struct CharacterTrack2D {
+  std::string id; // ID de la pista
+  std::vector<std::string> layers; // capas que dibuja
+  std::vector<std::string> actions; // acciones que admite, todas si está vacío
+  std::string anchorTrack; // pista a la que se une, vacío para los pies
+  std::string anchorSocket; // socket que coincide en las dos pistas, como la pelvis
+
+  bool Admits(std::string_view action) const;
+  bool Draws(std::string_view layer) const;
+};
+
+// Orden de capas de una postura.
+struct CharacterPosture2D {
+  std::string track; // pista cuya acción decide
+  std::vector<std::string> actions; // acciones de esa pista que lo activan, como tumbarse
+  std::array<std::optional<std::vector<std::string>>, CHARACTER_VIEW_COUNT> order; // orden de capas por vista
+
+  const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // orden de capas de la vista, o nullptr
+};
+
 // Esqueleto 2D de una familia.
 struct CharacterRig2D {
   std::string id; // rigId
@@ -109,8 +134,12 @@ struct CharacterRig2D {
   std::map<std::string, std::string, std::less<>> actions; // acción -> clipId
   std::map<std::string, std::array<CharacterPoseFrames2D, CHARACTER_VIEW_COUNT>, std::less<>> poses; // cuadros por acción y vista
   std::vector<CharacterFallback2D> fallbacks; // en el orden declarado
+  std::vector<CharacterTrack2D> tracks; // pistas, la primera es la principal
+  std::vector<CharacterPosture2D> postures; // posturas, manda la primera que encaja
 
   std::optional<std::size_t> SocketIndex(std::string_view socket) const;
+  std::optional<std::size_t> TrackIndex(std::string_view track) const;
+  std::optional<std::size_t> TrackOfLayer(std::string_view layer) const; // la pista que dibuja esa capa
   const CharacterPoseFrames2D *Pose(std::string_view action, CharacterView view) const; // nullptr si esa vista no está autorada
   std::vector<CharacterView> Outputs() const; // vistas del selector
   const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // orden de la vista pedida o de la autorada
@@ -176,13 +205,13 @@ public:
   const CharacterPart2D *FindArt(std::string_view part) const; // busca el arte de una pieza
   const std::vector<CharacterMigrationStep> &Migrations() const { return migrations_; }
 
-  // La autorada si todo la cubre, si no la primera apta.
+  // Vista que usa todo el conjunto equipado.
   std::optional<CharacterViewSource> ResolveView(const CharacterRig2D &rig, std::string_view action, CharacterView requested,
-                                                 std::span<const CharacterEquipped2D> equipped) const;
+                                                 std::span<const CharacterEquipped2D> equipped, const CharacterTrack2D *track = nullptr) const;
 
-  // Una pieza cubre si tiene arte o permiso de espejo.
+  // Comprueba que una pieza cubre una alternativa.
   static bool Covers(const CharacterRig2D &rig, const CharacterClip2D &clip, const CharacterEquipped2D &part, std::string_view action,
-                     CharacterView requested, CharacterView from, bool mirror);
+                     CharacterView requested, CharacterView from, bool mirror, const CharacterTrack2D *track = nullptr);
 
 private:
   CharacterCatalog2D() = default;

@@ -1,0 +1,11 @@
+{
+  "clipId": "crawl",
+  "frames": 4,
+  "fps": 4,
+  "mode": "loop",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [
+    {"frame": 2, "markId": "shuffle"}
+  ]
+}

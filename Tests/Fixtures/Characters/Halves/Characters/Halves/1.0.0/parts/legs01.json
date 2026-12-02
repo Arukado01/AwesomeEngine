@@ -1,0 +1,37 @@
+{
+  "partId": "legs01",
+  "slot": "legs",
+  "families": ["human.halves"],
+  "variants": ["standard"],
+  "channels": ["cloth"],
+  "visibilityEditable": false,
+  "representations": {
+    "2d": {
+      "mirror": true,
+      "hides": [],
+      "regions": {
+        "legs.s": {"page": "halves", "rect": [0, 0, 8, 14], "pivot": [4, 13]},
+        "legs.se": {"page": "halves", "rect": [12, 0, 8, 14], "pivot": [4, 13]},
+        "legs.e": {"page": "halves", "rect": [24, 0, 8, 14], "pivot": [4, 13]},
+        "legs.ne": {"page": "halves", "rect": [36, 0, 8, 14], "pivot": [4, 13]},
+        "legs.n": {"page": "halves", "rect": [48, 0, 8, 14], "pivot": [4, 13]}
+      },
+      "fragments": [
+        {
+          "fragmentId": "legs",
+          "layer": "legs",
+          "socket": "base",
+          "channel": "cloth",
+          "poses": {
+            "idle": {"S": ["legs.s", "legs.s"], "SE": ["legs.se", "legs.se"], "E": ["legs.e", "legs.e"], "NE": ["legs.ne", "legs.ne"], "N": ["legs.n", "legs.n"]},
+            "walk": {"S": ["legs.s", "legs.s", "legs.s", "legs.s"], "SE": ["legs.se", "legs.se", "legs.se", "legs.se"], "E": ["legs.e", "legs.e", "legs.e", "legs.e"], "NE": ["legs.ne", "legs.ne", "legs.ne", "legs.ne"], "N": ["legs.n", "legs.n", "legs.n", "legs.n"]},
+            "aim": {"S": ["legs.s", "legs.s", "legs.s"], "SE": ["legs.se", "legs.se", "legs.se"], "E": ["legs.e", "legs.e", "legs.e"], "NE": ["legs.ne", "legs.ne", "legs.ne"], "N": ["legs.n", "legs.n", "legs.n"]},
+            "prone": {"S": ["legs.s", "legs.s"], "SE": ["legs.se", "legs.se"], "E": ["legs.e", "legs.e"], "NE": ["legs.ne", "legs.ne"], "N": ["legs.n", "legs.n"]},
+            "crawl": {"S": ["legs.s", "legs.s", "legs.s", "legs.s"], "SE": ["legs.se", "legs.se", "legs.se", "legs.se"], "E": ["legs.e", "legs.e", "legs.e", "legs.e"], "NE": ["legs.ne", "legs.ne", "legs.ne", "legs.ne"], "N": ["legs.n", "legs.n", "legs.n", "legs.n"]},
+            "kick": {"S": ["legs.s", "legs.s"], "SE": ["legs.se", "legs.se"], "E": ["legs.e", "legs.e"], "NE": ["legs.ne", "legs.ne"], "N": ["legs.n", "legs.n"]}
+          }
+        }
+      ]
+    }
+  }
+}

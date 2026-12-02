@@ -1,0 +1,11 @@
+{
+  "clipId": "aim",
+  "frames": 3,
+  "fps": 6,
+  "mode": "once",
+  "mirror": true,
+  "entryMarks": ["raise"],
+  "marks": [
+    {"frame": 2, "markId": "steady"}
+  ]
+}
