@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <thread>
 
 namespace AeEditor::Platform {
   std::optional<std::filesystem::path> Environment(const char *name) {
@@ -87,40 +88,72 @@ namespace AeEditor::Platform {
     return folder;
   }
 
-  std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start) {
-    // El diálogo moderno de Windows es un objeto COM: se inicializa en este hilo solo mientras dura.
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    std::optional<std::filesystem::path> chosen;
-    IFileOpenDialog *dialog = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
-      DWORD options = 0;
-      dialog->GetOptions(&options);
-      dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
-      const int length = MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, nullptr, 0);
-      std::wstring wide(static_cast<std::size_t>(length > 0 ? length : 1), L'\0');
-      MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, wide.data(), length);
-      dialog->SetTitle(wide.c_str());
-      IShellItem *folder = nullptr;
-      if (!start.empty() && SUCCEEDED(SHCreateItemFromParsingName(start.c_str(), nullptr, IID_PPV_ARGS(&folder)))) {
-        dialog->SetFolder(folder);
-        folder->Release();
+  void RunInStaThread(const std::function<void()> &work) {
+    const HANDLE finished = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (finished == nullptr) {
+      work(); // sin evento no se puede esperar atendiendo mensajes: se ejecuta aquí, como antes
+      return;
+    }
+    std::thread worker([&work, finished] {
+      const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+      work();
+      if (SUCCEEDED(com)) {
+        CoUninitialize();
       }
-      if (SUCCEEDED(dialog->Show(static_cast<HWND>(owner)))) {
-        IShellItem *result = nullptr;
-        if (SUCCEEDED(dialog->GetResult(&result))) {
-          PWSTR path = nullptr;
-          if (SUCCEEDED(result->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path != nullptr) {
-            chosen = std::filesystem::path(path);
-          }
-          CoTaskMemFree(path);
-          result->Release();
+      SetEvent(finished);
+    });
+    // Mientras tanto este hilo contesta lo que el diálogo manda a su dueña (deshabilitarla, activarla): sin eso se esperan los dos.
+    std::optional<WPARAM> quit; // un WM_QUIT recogido aquí vuelve a la cola al terminar
+    while (MsgWaitForMultipleObjectsEx(1, &finished, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1) {
+      MSG message;
+      while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+        if (message.message == WM_QUIT) {
+          quit = message.wParam;
+        } else {
+          TranslateMessage(&message);
+          DispatchMessageW(&message);
         }
       }
-      dialog->Release();
     }
-    if (SUCCEEDED(com)) {
-      CoUninitialize();
+    worker.join();
+    CloseHandle(finished);
+    if (quit) {
+      PostQuitMessage(static_cast<int>(*quit));
     }
+  }
+
+  std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start) {
+    // El diálogo moderno de Windows es un objeto COM: vive en un hilo STA propio mientras dura (H-53).
+    std::optional<std::filesystem::path> chosen;
+    RunInStaThread([&] {
+      IFileOpenDialog *dialog = nullptr;
+      if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+        DWORD options = 0;
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        const int length = MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, nullptr, 0);
+        std::wstring wide(static_cast<std::size_t>(length > 0 ? length : 1), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, wide.data(), length);
+        dialog->SetTitle(wide.c_str());
+        IShellItem *folder = nullptr;
+        if (!start.empty() && SUCCEEDED(SHCreateItemFromParsingName(start.c_str(), nullptr, IID_PPV_ARGS(&folder)))) {
+          dialog->SetFolder(folder);
+          folder->Release();
+        }
+        if (SUCCEEDED(dialog->Show(static_cast<HWND>(owner)))) {
+          IShellItem *result = nullptr;
+          if (SUCCEEDED(dialog->GetResult(&result))) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(result->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path != nullptr) {
+              chosen = std::filesystem::path(path);
+            }
+            CoTaskMemFree(path);
+            result->Release();
+          }
+        }
+        dialog->Release();
+      }
+    });
     return chosen;
   }
 
@@ -187,33 +220,31 @@ namespace AeEditor::Platform {
   }
 
   std::optional<std::filesystem::path> PickFile(void *owner, const std::string &title) {
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     std::optional<std::filesystem::path> chosen;
-    IFileOpenDialog *dialog = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
-      DWORD options = 0;
-      dialog->GetOptions(&options);
-      dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
-      const int length = MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, nullptr, 0);
-      std::wstring wide(static_cast<std::size_t>(length > 0 ? length : 1), L'\0');
-      MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, wide.data(), length);
-      dialog->SetTitle(wide.c_str());
-      if (SUCCEEDED(dialog->Show(static_cast<HWND>(owner)))) {
-        IShellItem *result = nullptr;
-        if (SUCCEEDED(dialog->GetResult(&result))) {
-          PWSTR path = nullptr;
-          if (SUCCEEDED(result->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path != nullptr) {
-            chosen = std::filesystem::path(path);
+    RunInStaThread([&] {
+      IFileOpenDialog *dialog = nullptr;
+      if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+        DWORD options = 0;
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+        const int length = MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, nullptr, 0);
+        std::wstring wide(static_cast<std::size_t>(length > 0 ? length : 1), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, wide.data(), length);
+        dialog->SetTitle(wide.c_str());
+        if (SUCCEEDED(dialog->Show(static_cast<HWND>(owner)))) {
+          IShellItem *result = nullptr;
+          if (SUCCEEDED(dialog->GetResult(&result))) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(result->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path != nullptr) {
+              chosen = std::filesystem::path(path);
+            }
+            CoTaskMemFree(path);
+            result->Release();
           }
-          CoTaskMemFree(path);
-          result->Release();
         }
+        dialog->Release();
       }
-      dialog->Release();
-    }
-    if (SUCCEEDED(com)) {
-      CoUninitialize();
-    }
+    });
     return chosen;
   }
 
@@ -480,6 +511,8 @@ namespace AeEditor::Platform {
   }
 
   bool OpenInEditor(const std::string &, const std::filesystem::path &, int) { return false; } // sin validar fuera de Windows (H-08)
+
+  void RunInStaThread(const std::function<void()> &work) { work(); } // sin COM: se ejecuta aquí
 
   std::optional<std::filesystem::path> PickFile(void *, const std::string &) { return std::nullopt; }
 

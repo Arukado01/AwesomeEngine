@@ -1074,6 +1074,12 @@ if(AE_BUILD_EDITOR)
         target_compile_definitions(ae_editor_process_runner_tests PRIVATE AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>")
         add_dependencies(ae_editor_process_runner_tests ae_test_child)
 
+        # Diálogos del sistema con el hilo del editor en MTA (H-53): el trabajo va a un hilo STA y la dueña contesta mientras espera.
+        ae_editor_test(dialog_thread DialogThreadTests.cpp
+            LIBS awesome_engine_editor
+            LABELS headless
+        )
+
         # Muestras opcionales sin ventana (ED-06): el manifiesto fijado y la descarga verificada con remotos locales (file://).
         # Con AE_TEST_NETWORK=1, además las demos de verdad desde GitHub.
         ae_editor_test(samples SamplesTests.cpp
@@ -1369,6 +1375,24 @@ if(AE_BUILD_EDITOR)
     ae_characterlab_test(workbench WorkbenchTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence characters
+    )
+
+    # Trazado y selección del editor de dibujo (5B.2): líneas, formas, pincel, relleno, espejo y transformaciones.
+    ae_characterlab_test(raster RasterTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless
+    )
+
+    # Herramientas sobre un documento (5B.2): trazos, formas, relleno, espejo, selección, flotante y portapapeles.
+    ae_characterlab_test(painter PainterTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless
+    )
+
+    # Paletas (propias, GIMP y .hex) e imágenes PNG de ida y vuelta, también desde la sesión (5B.2).
+    ae_characterlab_test(palettes PaletteTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence
     )
 
     # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.

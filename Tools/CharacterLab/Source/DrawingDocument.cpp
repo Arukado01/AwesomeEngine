@@ -274,12 +274,79 @@ namespace AeCharacterLab {
     });
   }
 
-  bool DrawingDocument::Paint(int x, int y, Rgba color) {
+  bool DrawingDocument::Paint(int x, int y, Rgba color) { return PaintPoints({Point{x, y}}, color); }
+
+  bool DrawingDocument::PaintPoints(const std::vector<Point> &points, Rgba color) {
     const Layer *layer = ActiveLayer();
-    if (!CanPaint() || !layer->pixels || !layer->pixels->Contains(x, y) || layer->pixels->At(x, y) == color) {
+    if (!CanPaint() || !layer->pixels) {
+      return false;
+    }
+    const Bitmap &current = *layer->pixels;
+    if (std::ranges::none_of(points, [&](Point point) { return current.Contains(point.x, point.y) && current.At(point.x, point.y) != color; })) {
       return false; // sin cambio no se copia la imagen ni se abre paso
     }
-    return Action(Strings::STEP_PAINT, [&] { return state_.layers.Pixels(state_.active)->Set(x, y, color); });
+    return Action(Strings::STEP_PAINT, [&] {
+      Bitmap *pixels = state_.layers.Pixels(state_.active);
+      bool changed = false;
+      for (const Point point : points) {
+        changed = pixels->Set(point.x, point.y, color) || changed;
+      }
+      return changed;
+    });
+  }
+
+  bool DrawingDocument::Stamp(const Floating &floating) {
+    if (!CanPaint()) {
+      return false;
+    }
+    return Action(Strings::STEP_PASTE, [&] {
+      Bitmap *pixels = state_.layers.Pixels(state_.active);
+      bool changed = false;
+      for (int y = 0; y < floating.pixels.Height(); ++y) {
+        for (int x = 0; x < floating.pixels.Width(); ++x) {
+          const Rgba color = floating.pixels.At(x, y);
+          if (color.a > 0) {
+            changed = pixels->Set(floating.origin.x + x, floating.origin.y + y, color) || changed;
+          }
+        }
+      }
+      return changed;
+    });
+  }
+
+  bool DrawingDocument::AddLayerFrom(std::string name, const Bitmap &pixels, Point origin) {
+    if (!CanAddLayer() || !ValidLayerName(name)) {
+      return false;
+    }
+    return Action(Strings::STEP_IMPORT_LAYER, [&] {
+      const std::optional<std::size_t> active = state_.layers.IndexOf(state_.active);
+      state_.active = state_.layers.Insert(active ? *active + 1 : state_.layers.Count(), std::move(name));
+      Bitmap *target = state_.layers.Pixels(state_.active);
+      for (int y = 0; y < pixels.Height(); ++y) {
+        for (int x = 0; x < pixels.Width(); ++x) {
+          target->Set(origin.x + x, origin.y + y, pixels.At(x, y)); // lo que cae fuera del lienzo se pierde
+        }
+      }
+      return true;
+    });
+  }
+
+  void DrawingDocument::Rollback() {
+    if (!open_) {
+      return;
+    }
+    if (openChanged_) {
+      state_ = std::move(open_->state);
+      ++revision_;
+    }
+    open_.reset();
+    openChanged_ = false;
+  }
+
+  void DrawingDocument::Relabel(std::string label) {
+    if (open_) {
+      open_->label = std::move(label);
+    }
   }
 
   bool DrawingDocument::SelectLayer(LayerId id) {

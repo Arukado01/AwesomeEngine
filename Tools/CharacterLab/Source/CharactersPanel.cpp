@@ -3,8 +3,10 @@
 #include "CharacterLab/Workspace.h"
 #include "Panels.h"
 
+#include "Editor/EditorApp.h"
 #include "Editor/UiProbe.h"
 #include "Editor/Widgets.h"
+#include "ProjectGenerator/Text.h"
 
 #include <imgui.h>
 
@@ -12,6 +14,8 @@
 #include <cfloat>
 #include <cstddef>
 #include <cstdio>
+#include <filesystem>
+#include <optional>
 #include <string>
 
 namespace AeCharacterLab {
@@ -52,6 +56,7 @@ namespace AeCharacterLab {
         if (ImGui::Selectable(ProjectLabel(entry).c_str(), selected != nullptr && selected->id == entry.id)) {
           problem_.clear();
           creating_ = false;
+          lab_->Settle(); // lo que flota entra en el dibujo antes de guardarlo y cerrarlo
           (void)bench.Select(entry.id); // si el dibujo abierto no se pudo guardar, sigue elegido el anterior
         }
         context.probe.MarkLastItem("characterlab.project." + entry.id);
@@ -90,6 +95,7 @@ namespace AeCharacterLab {
       if (ImGui::Selectable(name.c_str(), isOpen) && !isOpen) {
         problem_.clear();
         creating_ = false;
+        lab_->Settle();
         (void)bench.Open(name, problem_); // si falla, el dibujo anterior sigue abierto y aquí se dice por qué
       }
       context.probe.MarkLastItem("characterlab.drawing." + name);
@@ -105,10 +111,20 @@ namespace AeCharacterLab {
     ImGui::BeginDisabled(bench.Document() == nullptr);
     if (ImGui::Button(Strings::CLOSE_DRAWING)) {
       problem_.clear();
+      lab_->Settle();
       (void)bench.Close(problem_);
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.close");
+    if (ImGui::Button(Strings::NEW_FROM_PNG)) {
+      problem_.clear();
+      creating_ = false;
+      lab_->Settle();
+      if (const auto file = lab_->App().PickFile(ImGui::GetWindowViewport()->PlatformHandle, Strings::PICK_PNG)) {
+        (void)bench.CreateFromImage(*file, problem_);
+      }
+    }
+    context.probe.MarkLastItem("characterlab.new_from_png");
 
     if (creating_) {
       AeEditor::Widgets::InputString(Strings::DRAWING_NAME, newName_);
@@ -122,6 +138,7 @@ namespace AeCharacterLab {
       newHeight_ = std::clamp(newHeight_, 1, MAX_SIDE);
       if (ImGui::Button(Strings::CREATE)) {
         problem_.clear();
+        lab_->Settle();
         if (bench.Create(newName_, newWidth_, newHeight_, problem_)) {
           creating_ = false;
         }
@@ -146,6 +163,22 @@ namespace AeCharacterLab {
       context.probe.MarkLastItem("characterlab.status");
       if (!bench.SaveProblem().empty()) {
         AeEditor::Widgets::Error(bench.SaveProblem());
+      }
+      // PNG del dibujo compuesto o de la capa activa, en la carpeta exports/ del proyecto.
+      for (const bool layer : {false, true}) {
+        if (layer) {
+          ImGui::SameLine();
+        }
+        if (ImGui::Button(layer ? Strings::EXPORT_LAYER : Strings::EXPORT_DRAWING)) {
+          problem_.clear();
+          lab_->Settle();
+          const std::optional<std::filesystem::path> file = bench.ExportImage(layer, problem_);
+          exported_ = file ? AeProject::Text::PathToUtf8(*file) : std::string();
+        }
+        context.probe.MarkLastItem(layer ? "characterlab.export.layer" : "characterlab.export.drawing");
+      }
+      if (!exported_.empty()) {
+        ImGui::TextWrapped(Strings::EXPORTED, exported_.c_str());
       }
     }
   }

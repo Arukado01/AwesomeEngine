@@ -24,7 +24,14 @@ namespace AeCharacterLab {
   // Letras ASCII, dígitos, «-» y «_», hasta 48, empezando por letra o dígito; nunca un nombre reservado de Windows.
   bool ValidDrawingName(std::string_view name, std::string &problem);
   std::vector<std::string> ListDrawings(const std::filesystem::path &folder); // los nombres, sin «.json», ordenados
-  // Escribe el dibujo sin dejarlo a medias: temporal en la misma carpeta y sustitución atómica. Vacío si salió bien.
+  // Escribe sin dejar el archivo a medias: bloqueo, temporal en la misma carpeta y sustitución atómica. Vacío si salió bien.
+  std::string WriteAtomically(const std::filesystem::path &file, std::string_view bytes);
   std::string SaveDrawing(const std::filesystem::path &file, const DrawingDocument &document);
   std::optional<DrawingDocument> LoadDrawing(const std::filesystem::path &file, std::string &problem);
+
+  // Imágenes sueltas: importar y exportar PNG RGBA (04 §9.1). Escribir da los mismos bytes para la misma imagen.
+  inline constexpr int MAX_IMPORT_SIDE = 8192; // una imagen mayor no se importa: el tope de una página de catálogo
+  std::optional<Bitmap> ReadPng(const std::filesystem::path &file, std::string &problem);
+  std::string WritePng(const std::filesystem::path &file, const Bitmap &image); // atómico; vacío si salió bien
+  std::string FileStem(const std::filesystem::path &file, std::size_t limit); // nombre válido para un dibujo o un archivo: ASCII, '-' y '_'
 } // namespace AeCharacterLab

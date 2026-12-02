@@ -35,6 +35,70 @@
   X(UNDO_STEP, "Deshacer: %s")                                                                                    \
   X(REDO_STEP, "Rehacer: %s")                                                                                     \
   X(ZOOM, "Zoom %d×")                                                                                             \
+  X(ZOOM_IN, "+")                                                                                                 \
+  X(ZOOM_OUT, "-")                                                                                                \
+  X(ZOOM_FIT, "Ajustar")                                                                                          \
+  X(GRID, "Cuadrícula")                                                                                           \
+  X(GRID8, "Rejilla de 8")                                                                                        \
+  X(TOOL_PENCIL, "Lápiz")                                                                                         \
+  X(TOOL_ERASER, "Borrador")                                                                                      \
+  X(TOOL_FILL, "Relleno")                                                                                         \
+  X(TOOL_LINE, "Línea")                                                                                           \
+  X(TOOL_RECTANGLE, "Rectángulo")                                                                                 \
+  X(TOOL_ELLIPSE, "Elipse")                                                                                       \
+  X(TOOL_PICKER, "Cuentagotas")                                                                                   \
+  X(TOOL_SELECT, "Selección")                                                                                     \
+  X(TOOL_LASSO, "Lazo")                                                                                           \
+  X(TOOL_MOVE, "Mover")                                                                                           \
+  X(TOOL_HINT, "%s (tecla %s)")                                                                                   \
+  X(BRUSH_LABEL, "Pincel")                                                                                        \
+  X(BRUSH_SIZE, "%d px")                                                                                          \
+  X(FILLED, "Llena")                                                                                              \
+  X(MIRROR_HORIZONTAL, "Espejo horizontal")                                                                       \
+  X(MIRROR_VERTICAL, "Espejo vertical")                                                                           \
+  X(AXIS_X, "Eje X")                                                                                              \
+  X(AXIS_Y, "Eje Y")                                                                                              \
+  X(SELECTION_ALL, "Todo")                                                                                        \
+  X(SELECTION_NONE, "Nada")                                                                                       \
+  X(COPY, "Copiar")                                                                                               \
+  X(CUT, "Cortar")                                                                                                \
+  X(PASTE, "Pegar")                                                                                               \
+  X(DUPLICATE, "Duplicar")                                                                                        \
+  X(DELETE_SELECTION, "Borrar")                                                                                   \
+  X(COMMIT, "Asentar")                                                                                            \
+  X(TRANSFORM, "Transformar...")                                                                                  \
+  X(ROTATE_RIGHT, "Girar 90° a la derecha")                                                                       \
+  X(ROTATE_LEFT, "Girar 90° a la izquierda")                                                                      \
+  X(ROTATE_HALF, "Girar 180°")                                                                                    \
+  X(FLIP_HORIZONTAL, "Voltear en horizontal")                                                                     \
+  X(FLIP_VERTICAL, "Voltear en vertical")                                                                         \
+  X(SCALE_DOUBLE, "Escalar ×2")                                                                                   \
+  X(SCALE_TRIPLE, "Escalar ×3")                                                                                   \
+  X(SCALE_HALF, "Escalar ×½")                                                                                     \
+  X(FLOATING_HINT, "Arrastra con Mover; Intro asienta y Esc cancela.")                                            \
+  X(LOCKED_HINT, "La capa activa está bloqueada: no se pinta en ella.")                                           \
+  X(EXPORT_DRAWING, "Exportar PNG")                                                                               \
+  X(EXPORT_LAYER, "Exportar capa")                                                                                \
+  X(EXPORTED, "Exportado en %s")                                                                                  \
+  /* Colores y paletas */                                                                                         \
+  X(PANEL_COLORS, "Colores")                                                                                      \
+  X(COLOR_PRIMARY, "Principal")                                                                                   \
+  X(COLOR_SECONDARY, "Secundario")                                                                                \
+  X(COLOR_SWAP, "Intercambiar")                                                                                   \
+  X(PALETTE, "Paleta")                                                                                            \
+  X(PALETTE_NEW, "Nueva")                                                                                         \
+  X(PALETTE_CLONE, "Clonar")                                                                                      \
+  X(PALETTE_IMPORT, "Importar...")                                                                                \
+  X(PALETTE_EXPORT, "Exportar")                                                                                   \
+  X(PALETTE_ADD, "Añadir el principal")                                                                           \
+  X(PALETTE_REMOVE, "Quitar el elegido")                                                                          \
+  X(PALETTE_HINT, "Clic: color principal. Clic derecho: secundario.")                                             \
+  X(PALETTE_UNSAVED, "Paleta de partida: se guarda en el proyecto al cambiarla.")                                 \
+  X(PALETTE_NEW_NAME, "Paleta")                                                                                   \
+  X(PICK_PNG, "Elige una imagen PNG")                                                                             \
+  X(PICK_PALETTE, "Elige una paleta (.gpl, .hex o .json)")                                                        \
+  X(NEW_FROM_PNG, "Nuevo desde PNG...")                                                                           \
+  X(LAYER_IMPORT, "Importar PNG...")                                                                              \
   /* Capas */                                                                                                     \
   X(LAYER_VISIBLE, "Visible")                                                                                     \
   X(LAYER_LOCKED, "Bloqueada")                                                                                    \
@@ -61,7 +125,18 @@
   X(STEP_LOCK_LAYER, "Bloquear o desbloquear capa")                                                               \
   X(STEP_LAYER_OPACITY, "Opacidad de capa")                                                                       \
   X(STEP_SYMMETRY, "Simetría")                                                                                    \
-  X(STEP_PAINT, "Pintar")
+  X(STEP_PAINT, "Pintar")                                                                                         \
+  X(STEP_ERASE, "Borrar")                                                                                         \
+  X(STEP_FILL, "Rellenar")                                                                                        \
+  X(STEP_LINE, "Línea")                                                                                           \
+  X(STEP_RECTANGLE, "Rectángulo")                                                                                 \
+  X(STEP_ELLIPSE, "Elipse")                                                                                       \
+  X(STEP_MOVE_SELECTION, "Mover selección")                                                                       \
+  X(STEP_DELETE, "Borrar selección")                                                                              \
+  X(STEP_TRANSFORM, "Transformar")                                                                                \
+  X(STEP_PASTE, "Pegar")                                                                                          \
+  X(STEP_DUPLICATE, "Duplicar selección")                                                                         \
+  X(STEP_IMPORT_LAYER, "Importar capa")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

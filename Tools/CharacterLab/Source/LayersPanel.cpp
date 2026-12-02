@@ -2,6 +2,7 @@
 #include "CharacterLab/Workspace.h"
 #include "Panels.h"
 
+#include "Editor/EditorApp.h"
 #include "Editor/UiProbe.h"
 #include "Editor/Widgets.h"
 
@@ -56,7 +57,7 @@ namespace AeCharacterLab {
       AeEditor::Widgets::Hint(Strings::NO_DRAWING);
       return;
     }
-    HistoryShortcuts(*document);
+    HistoryShortcuts(*document, lab_->Tools());
 
     // De delante (arriba) a atrás (abajo), como se ven; los índices de las marcas cuentan desde el fondo.
     std::optional<Request> request;
@@ -93,6 +94,7 @@ namespace AeCharacterLab {
       ImGui::PopID();
     }
     if (request) {
+      lab_->Settle(); // lo que flota se asienta en la capa de la que salió antes de cambiar nada
       switch (request->kind) {
       case Request::Kind::Visible:
         document->SetLayerVisible(request->id, request->value);
@@ -122,6 +124,7 @@ namespace AeCharacterLab {
     context.probe.MarkLastItem("characterlab.layer.name");
     nameActive_ = ImGui::IsItemActive();
     if (ImGui::IsItemDeactivatedAfterEdit()) {
+      lab_->Settle();
       nameRejected_ = name_ != active->name && !document->RenameLayer(id, name_);
     }
     if (nameRejected_) {
@@ -135,6 +138,7 @@ namespace AeCharacterLab {
     context.probe.MarkLastItem("characterlab.layer.opacity");
     ImGui::SetItemTooltip("%s", Strings::LAYER_OPACITY);
     if (ImGui::IsItemActivated()) {
+      lab_->Settle();
       document->Begin(Strings::STEP_LAYER_OPACITY);
       opacityActive_ = true;
     }
@@ -150,11 +154,13 @@ namespace AeCharacterLab {
     const std::size_t index = document->Layers().IndexOf(id).value_or(0);
     ImGui::BeginDisabled(!document->CanAddLayer());
     if (ImGui::Button(Strings::LAYER_ADD)) {
+      lab_->Settle();
       document->AddLayer(NewLayerName(document->Layers()));
     }
     context.probe.MarkLastItem("characterlab.layers.add");
     ImGui::SameLine();
     if (ImGui::Button(Strings::LAYER_DUPLICATE)) {
+      lab_->Settle();
       document->DuplicateLayer(id, CopyName(document->ActiveLayer()->name));
     }
     context.probe.MarkLastItem("characterlab.layers.duplicate");
@@ -162,12 +168,14 @@ namespace AeCharacterLab {
     ImGui::SameLine();
     ImGui::BeginDisabled(!document->CanRemoveLayer(id));
     if (ImGui::Button(Strings::LAYER_REMOVE)) {
+      lab_->Settle();
       document->RemoveLayer(id);
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.layers.remove");
     ImGui::BeginDisabled(index + 1 >= document->Layers().Count());
     if (ImGui::Button(Strings::LAYER_UP)) {
+      lab_->Settle();
       document->MoveLayer(id, index + 1);
     }
     ImGui::EndDisabled();
@@ -175,9 +183,24 @@ namespace AeCharacterLab {
     ImGui::SameLine();
     ImGui::BeginDisabled(index == 0);
     if (ImGui::Button(Strings::LAYER_DOWN)) {
+      lab_->Settle();
       document->MoveLayer(id, index - 1);
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.layers.down");
+
+    // Una imagen PNG como capa nueva, encima de la activa y recortada al lienzo.
+    ImGui::SameLine();
+    if (ImGui::Button(Strings::LAYER_IMPORT)) {
+      lab_->Settle();
+      problem_.clear();
+      if (const auto file = lab_->App().PickFile(ImGui::GetWindowViewport()->PlatformHandle, Strings::PICK_PNG)) {
+        (void)bench.ImportLayer(*file, problem_);
+      }
+    }
+    context.probe.MarkLastItem("characterlab.layers.import");
+    if (!problem_.empty()) {
+      AeEditor::Widgets::Error(problem_);
+    }
   }
 } // namespace AeCharacterLab

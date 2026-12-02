@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -34,6 +35,9 @@ namespace AeEditor::Platform {
   // Abre un archivo en el editor de código. command vacío: la aplicación que el sistema asocia al archivo. Si no, se
   // sustituyen {file} y {line} (sin {file}, la ruta va al final, entre comillas). false si no se pudo lanzar.
   bool OpenInEditor(const std::string &command, const std::filesystem::path &file, int line);
+  // Ejecuta work en un hilo propio en STA, el modelo que piden los diálogos de Windows, y atiende los mensajes de este hilo hasta que acaba.
+  // Así un diálogo abre aunque este hilo esté en MTA (el audio de SFML lo deja así) y su dueña le contesta mientras espera (H-53).
+  void RunInStaThread(const std::function<void()> &work);
   // Diálogo del sistema para elegir un archivo, modal sobre owner. Vacío si se canceló.
   std::optional<std::filesystem::path> PickFile(void *owner, const std::string &title);
   // Diálogo del sistema para elegir una carpeta, modal sobre owner. Vacío si se canceló o no se pudo abrir.
