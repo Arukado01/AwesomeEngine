@@ -118,10 +118,10 @@ set_property(SOURCE Source/BuildInfo.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     AE_EDITOR_BUILD_OPTIONS="AE_ENABLE_LAN=${_ae_editor_lan}"
 )
 
-# Main del editor compilado una vez para todos los editores.
+# Runner común del editor con CharacterLab.
 add_library(awesome_engine_editor_runner OBJECT Source/Main.cpp)
 add_library(AwesomeEngine::EditorRunner ALIAS awesome_engine_editor_runner)
-target_link_libraries(awesome_engine_editor_runner PUBLIC awesome_engine_editor)
+target_link_libraries(awesome_engine_editor_runner PUBLIC awesome_engine_editor awesome_engine_characterlab)
 
 foreach(target awesome_engine_editor awesome_engine_editor_runner)
   if(MSVC)

@@ -1,0 +1,41 @@
+# CharacterLab, autoría de personajes dentro del editor.
+
+# Núcleo sin interfaz con dibujo, historial, borradores y sesión.
+add_library(awesome_engine_characterlab_core STATIC
+    Source/Base64.cpp
+    Source/Bitmap.cpp
+    Source/DrawingDocument.cpp
+    Source/DrawingFile.cpp
+    Source/LayerStack.cpp
+    Source/Workbench.cpp
+)
+add_library(AwesomeEngine::CharacterLabCore ALIAS awesome_engine_characterlab_core)
+target_include_directories(awesome_engine_characterlab_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Include)
+target_compile_features(awesome_engine_characterlab_core PUBLIC cxx_std_20)
+# Usa el motor y el núcleo del generador.
+target_link_libraries(awesome_engine_characterlab_core PUBLIC awesome_engine ae_project_core)
+
+# Paneles del espacio «Personajes».
+add_library(awesome_engine_characterlab STATIC
+    Source/CanvasPanel.cpp
+    Source/CharactersPanel.cpp
+    Source/LayersPanel.cpp
+    Source/Workspace.cpp
+)
+add_library(AwesomeEngine::CharacterLab ALIAS awesome_engine_characterlab)
+target_include_directories(awesome_engine_characterlab
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/Include
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Source
+)
+target_compile_features(awesome_engine_characterlab PUBLIC cxx_std_20)
+target_link_libraries(awesome_engine_characterlab PUBLIC awesome_engine_characterlab_core awesome_engine_editor)
+
+foreach(target awesome_engine_characterlab_core awesome_engine_characterlab)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 /utf-8)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra)
+  endif()
+endforeach()

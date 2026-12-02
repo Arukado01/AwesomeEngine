@@ -6,14 +6,16 @@ namespace AeEditor {
   class UiProbe;
 
   // Cada espacio de trabajo abre los paneles de una tarea.
-  enum class Workspace { General, Debug };
+  enum class Workspace { General, Debug, Characters };
 
   // Zona de la distribución predeterminada donde nace un panel.
   enum class DockSlot { Center, Left, Right, Bottom, Floating };
 
   constexpr unsigned WorkspaceBit(Workspace workspace) { return 1u << static_cast<unsigned>(workspace); }
   inline constexpr unsigned NO_WORKSPACE = 0u; // el panel solo se abre cuando el usuario lo pide
-  inline constexpr unsigned EVERY_WORKSPACE = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug);
+  inline constexpr unsigned EVERY_WORKSPACE = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug) | WorkspaceBit(Workspace::Characters);
+  // Espacios que abren los paneles del juego de la raíz.
+  inline constexpr unsigned GAME_WORKSPACES = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug);
 
   struct PanelInfo {
     const char *id; // estable, identifica al panel en las distribuciones

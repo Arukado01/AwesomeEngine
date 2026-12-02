@@ -90,6 +90,8 @@ include(cmake/AwesomeEngineProject.cmake)
 # Sin la opción no se compila nada del editor.
 if(AE_BUILD_EDITOR)
   add_subdirectory(Tools/Editor)
+  # CharacterLab, el espacio «Personajes» del editor.
+  add_subdirectory(Tools/CharacterLab)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)
