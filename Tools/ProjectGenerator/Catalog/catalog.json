@@ -13,7 +13,7 @@
     "CharacterRect", "CharacterRegion2D", "CharacterResolvedSlot", "CharacterRig2D", "CharacterSelection", "CharacterSlot",
     "CharacterSocket2D", "CharacterSprite2D", "CharacterView", "CharacterViewSource", "ClipboardManager", "Collision",
     "CollisionManager", "Cooldown", "CursorManager",
-    "DisplayConfirmation", "DisplayMode", "DisplayPrompt", "DisplayPromptChoice", "Effect", "EffectBloom",
+    "DisplayConfirmation", "DisplayMode", "DisplayPrompt", "DisplayPromptChoice", "DocumentScene", "DocumentWorld", "Effect", "EffectBloom",
     "EffectGlitch", "EffectInverted", "EffectMonitor", "Engine", "EngineConfig", "EngineContext", "EngineVisitor",
     "FileLock", "FrameProfiler", "GameEntry", "GamepadButton", "Generated", "GeneratedProjects", "GuiManager",
     "HexGrid", "Input", "InputDevice", "InputManager", "Menu", "Overlay", "OverlaySelection", "Particle",

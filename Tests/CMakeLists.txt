@@ -606,6 +606,73 @@ set_tests_properties(core.scene_document.detects_failure PROPERTIES
 
 ##################################################################################################
 
+# Nivel en ejecución (4D.2): instancias, orden de actualización, disparadores y cambios diferidos, sin ventana ni recursos.
+add_executable(ae_document_world_tests
+    Core/DocumentWorldTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Scene/Document/DocumentWorld.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Scene/Document/SceneDocument.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/AnimationManager.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/SpriteAnimator/SpriteAnimator.cpp
+)
+
+target_include_directories(ae_document_world_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_document_world_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_document_world_tests PRIVATE SFML::Graphics nlohmann_json::nlohmann_json)
+
+if(MSVC)
+    target_compile_options(ae_document_world_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_document_world_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME core.document_world COMMAND ae_document_world_tests)
+set_tests_properties(core.document_world PROPERTIES
+    LABELS "core;headless;animation"
+)
+
+add_test(NAME core.document_world.detects_failure COMMAND ae_document_world_tests)
+set_tests_properties(core.document_world.detects_failure PROPERTIES
+    ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+    WILL_FAIL TRUE
+    LABELS "core;headless;negative"
+)
+
+##################################################################################################
+
+# Escena documental (4D.2): con ventana, texturas y audio, como un juego. Su TempWorkspace copia la base de Content/
+# del motor que el contexto lee al construirse, nunca Save.json; el doble del registro da el menú que pide gConfig.
+add_executable(ae_document_scene_tests
+    Core/DocumentSceneTests.cpp
+    Core/ProjectRegistryStub.cpp
+)
+
+target_include_directories(ae_document_scene_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(ae_document_scene_tests PRIVATE cxx_std_20)
+target_compile_definitions(ae_document_scene_tests PRIVATE
+    AE_TEST_ENGINE_CONTENT="${PROJECT_SOURCE_DIR}/Content"
+    AE_TEST_TEMPLATE_LEVEL="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator/Templates/scene-doc@1/Main.json.in"
+)
+target_link_libraries(ae_document_scene_tests PRIVATE awesome_engine)
+
+if(MSVC)
+    target_compile_options(ae_document_scene_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_document_scene_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME core.document_scene COMMAND ae_document_scene_tests)
+set_tests_properties(core.document_scene PROPERTIES
+    LABELS "core;integration;graphics;audio"
+    RUN_SERIAL TRUE
+    TIMEOUT 300
+)
+
+##################################################################################################
+
 # Rejilla del menú sin ventana: el caso sin juegos no calcula columnas ni divide entre cero.
 add_executable(ae_menu_layout_tests
     Core/MenuLayoutTests.cpp

@@ -19,8 +19,9 @@ namespace AeProject {
     using Strings = std::vector<std::string>;
 
     // Integraciones que este motor sabe exponer; el campo binding de cada ficha debe nombrar una de ellas.
-    constexpr std::array<Binding, 11> BINDINGS = {{
+    constexpr std::array<Binding, 12> BINDINGS = {{
         {"Scene", "Scene/Scene.h", true},
+        {"Scene/Document", "Scene/Document/DocumentScene.h", true},
         {"ctx.input", "Managers/InputManager.h", true},
         {"ctx.renderer", "Managers/RenderManager.h", true},
         {"ctx.save", "Managers/SaveManager.h", true},

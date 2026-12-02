@@ -6,6 +6,7 @@
 #include "ProjectGenerator/Text.h"
 
 #include <array>
+#include <optional>
 
 namespace AeProject {
   namespace {
@@ -70,7 +71,7 @@ namespace AeProject {
       problems.push_back({file, "", "must be a JSON object"});
       throw Failure(FailureKind::Invalid, problems);
     }
-    JsonFields::RejectUnknown(*json, {"id", "version", "summary", "defaultControls", "files"}, file, "", problems);
+    JsonFields::RejectUnknown(*json, {"id", "version", "summary", "defaultControls", "files", "content"}, file, "", problems);
     const auto id = JsonFields::String(*json, "id", true, file, "", problems);
     const auto version = JsonFields::Integer(*json, "version", 1, 1000, file, "", problems);
     if (id && version && *id + "@" + std::to_string(*version) != key) {
@@ -103,6 +104,39 @@ namespace AeProject {
           plate.texts.emplace(std::string(role), Text::NormalizeNewlines(*text)); // el checkout puede traer CRLF
         } else {
           problems.push_back({TemplateFile(key, *name), "", "is missing (role '" + std::string(role) + "')"});
+        }
+      }
+    }
+
+    // Contenido opcional (13 §6): ruta bajo Content/ -> archivo de la plantilla, siempre en la carpeta del proyecto.
+    if (const JsonFields::Json *content = JsonFields::Field(*json, "content", false, file, "", problems)) {
+      if (!content->is_object()) {
+        problems.push_back({file, "content", "must map each path under Content/ to a file of the template"});
+      } else {
+        for (auto it = content->begin(); it != content->end(); ++it) {
+          const std::string field = "content." + it.key();
+          const std::string path = it.key();
+          const std::size_t first = path.find('/');
+          if (const std::string problem = Text::RelativePathProblem(path); !problem.empty()) {
+            problems.push_back({file, field, "the path " + problem});
+            continue;
+          }
+          // <tipo>/@ID@/<archivo>: como Content/Textures/<ID>/, el contenido de un proyecto no pisa el de otro.
+          if (first == std::string::npos || path.compare(first, 6, "/@ID@/") != 0 || path.size() <= first + 6) {
+            problems.push_back({file, field, "must be <type>/@ID@/<file>, inside the project's own folder of Content/"});
+            continue;
+          }
+          const auto name = it.value().is_string() ? std::optional(it.value().get<std::string>()) : std::nullopt;
+          if (!name || name->empty() || name->find('/') != std::string::npos || name->find('\\') != std::string::npos ||
+              name->starts_with(".")) {
+            problems.push_back({file, field, "must name a file inside the template folder"});
+            continue;
+          }
+          if (const auto text = Files::Read(folder / Text::PathFromUtf8(*name))) {
+            plate.content.emplace_back(path, Text::NormalizeNewlines(*text));
+          } else {
+            problems.push_back({TemplateFile(key, *name), "", "is missing (content '" + path + "')"});
+          }
         }
       }
     }
@@ -142,6 +176,11 @@ namespace AeProject {
     files.push_back({paths.source, fill("source"), FileRole::Source});
     for (const std::string &part : descriptor.parts) {
       files.push_back(RenderPart(plate, descriptor.id, part).back());
+    }
+    // El contenido va después de las fuentes y antes del descriptor, que sigue siendo la marca final.
+    for (const auto &[path, text] : plate.content) {
+      files.push_back({"Content/" + Fill(path, values, TemplateFile(plate.key, "template.json")),
+                       Fill(text, values, TemplateFile(plate.key, path)), FileRole::Content});
     }
     return files;
   }

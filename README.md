@@ -30,6 +30,7 @@ Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la bibl
 | **Interfaz** | Widgets TGUI, overlay de pausa y cursor propio. |
 | **Partículas** | Emisión y actualización en CPU, utilizadas por escenas como Runner. |
 | **Personajes** | Character System: personajes 2D por piezas sobre catálogos versionados, con apariencias que se guardan como JSON, cuatro u ocho direcciones con espejo autorizado y un reloj por actor. |
+| **Niveles** | Documento de escena en JSON con capas, cámara, marcadores, disparadores y comportamientos C++ registrados por nombre; el perfil `level-2d@1` de `ae-project` crea un juego que lo valida, lo carga y lo juega. |
 | **Persistencia** | Configuración y guardado local en JSON. |
 | **Herramientas** | Capturas PNG con F12, tiempo, temporizadores, azar, portapapeles y logs. |
 
