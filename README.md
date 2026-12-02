@@ -62,6 +62,8 @@ Los paneles que sacas de la ventana, la Vista de juego incluida, se guardan con 
 
 Con **Ventana → Espacio de trabajo → Depuración**, el editor de una raíz muestra los sistemas del motor mientras el juego corre: tiempo, entrada, audio, animaciones, partículas, guardado, recursos cargados y fallidos, y el coste de cada frame (p50 y p95). Los volúmenes se cambian desde su panel, y la política de render, desde el botón «Vista» de la barra. Las claves de `Save.json` se editan siempre con confirmación. **Proyecto → Ajustes del proyecto** edita `Content/Config.json` y marca, antes de guardar, cada valor que el motor no aceptaría, con su campo y su causa.
 
+Con **Ventana → Espacio de trabajo → Personajes** se abre **CharacterLab**, la herramienta de personajes del motor, en AwesomeEditor y en el editor de cada raíz. Se elige un juego de la raíz con catálogo de personajes, el Character System comprueba ese catálogo y CharacterLab guarda dibujos por capas, con deshacer y rehacer, como borradores de la raíz fuera de `Content/`. Las herramientas de dibujo, la importación de arte y la publicación de piezas llegan con el resto de la fase 5B. Los juegos no enlazan CharacterLab.
+
 Un proyecto puede añadir paneles propios a su editor sin tocar el motor (más abajo, en «Arquitectura y configuración»).
 
 ## Capturas de pantalla
@@ -235,6 +237,7 @@ AwesomeEngine/
 │   ├── Include/         Contratos, contexto, gestores y utilidades
 │   └── Source/          Bucle, escenas, menú, renderizado y servicios
 ├── Tools/
+│   ├── CharacterLab/    CharacterLab: autoría de personajes, dentro del editor
 │   ├── Editor/          Editor: marco de ventanas, paneles y sus recursos
 │   └── ProjectGenerator/  ae-project: catálogo, plantillas y generador de proyectos
 ├── cmake/               ae_add_project para los proyectos y la descarga fijada de dependencias

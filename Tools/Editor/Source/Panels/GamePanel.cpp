@@ -14,7 +14,7 @@
 namespace AeEditor {
   const PanelInfo &GamePanel::Info() const {
     // En el centro, en los dos espacios de trabajo y solo con la raíz abierta, que en su editor lo está siempre.
-    static const PanelInfo info{GAME_PANEL, Strings::PANEL_GAME, DockSlot::Center, EVERY_WORKSPACE, ImVec2(320.f, 240.f), true, true};
+    static const PanelInfo info{GAME_PANEL, Strings::PANEL_GAME, DockSlot::Center, GAME_WORKSPACES, ImVec2(320.f, 240.f), true, true};
     return info;
   }
 

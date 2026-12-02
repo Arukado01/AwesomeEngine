@@ -120,9 +120,10 @@ set_property(SOURCE Source/BuildInfo.cpp APPEND PROPERTY COMPILE_DEFINITIONS
 )
 
 # Runner del editor: su main, compilado una sola vez para AwesomeEditor y para el editor de cada raíz.
+# Registra también los paneles de CharacterLab (R34, Tools/CharacterLab): el espacio de trabajo «Personajes» está en todos.
 add_library(awesome_engine_editor_runner OBJECT Source/Main.cpp)
 add_library(AwesomeEngine::EditorRunner ALIAS awesome_engine_editor_runner)
-target_link_libraries(awesome_engine_editor_runner PUBLIC awesome_engine_editor)
+target_link_libraries(awesome_engine_editor_runner PUBLIC awesome_engine_editor awesome_engine_characterlab)
 
 foreach(target awesome_engine_editor awesome_engine_editor_runner)
   if(MSVC)

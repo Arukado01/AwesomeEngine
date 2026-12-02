@@ -59,7 +59,7 @@ namespace AeEditor {
   }
 
   const PanelInfo &BuildPanel::Info() const {
-    static const PanelInfo info{"build", Strings::PANEL_BUILD, DockSlot::Bottom, EVERY_WORKSPACE, ImVec2(320.f, 160.f), true};
+    static const PanelInfo info{"build", Strings::PANEL_BUILD, DockSlot::Bottom, GAME_WORKSPACES, ImVec2(320.f, 160.f), true};
     return info;
   }
 

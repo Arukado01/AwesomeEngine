@@ -20,6 +20,7 @@
   X(WINDOW_WORKSPACE, "Espacio de trabajo")                                                           \
   X(WORKSPACE_GENERAL, "General")                                                                     \
   X(WORKSPACE_DEBUG, "Depuración")                                                                    \
+  X(WORKSPACE_CHARACTERS, "Personajes")                                                               \
   X(LAYOUT_DAMAGED, "%s (dañada)")                                                                    \
   X(MENU_PROJECT, "Proyecto")                                                                         \
   X(PROJECT_SHOW_IN_FOLDER, "Mostrar en carpeta")                                                     \

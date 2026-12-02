@@ -47,8 +47,23 @@ namespace AeEditor {
     constexpr const char *SAVE_LAYOUT_DIALOG = "###ae-save-layout";
     constexpr const char *ABOUT_DIALOG = "###ae-about";
 
-    const char *WorkspaceId(Workspace workspace) { return workspace == Workspace::Debug ? "debug" : "general"; }
-    Workspace WorkspaceFromId(std::string_view id) { return id == "debug" ? Workspace::Debug : Workspace::General; }
+    const char *WorkspaceId(Workspace workspace) {
+      switch (workspace) {
+      case Workspace::Debug:
+        return "debug";
+      case Workspace::Characters:
+        return "characters";
+      case Workspace::General:
+        break;
+      }
+      return "general";
+    }
+    Workspace WorkspaceFromId(std::string_view id) {
+      if (id == "debug") {
+        return Workspace::Debug;
+      }
+      return id == "characters" ? Workspace::Characters : Workspace::General; // uno desconocido vuelve a General
+    }
 
     std::string Utf8(const std::filesystem::path &path) { return AeProject::Text::PathToUtf8(path); }
 
@@ -1151,6 +1166,10 @@ namespace AeEditor {
             SetWorkspace(Workspace::Debug);
           }
           probe_.MarkLastItem("menu.window.workspace.debug");
+          if (ImGui::MenuItem(Strings::WORKSPACE_CHARACTERS, nullptr, workspace_ == Workspace::Characters)) {
+            SetWorkspace(Workspace::Characters);
+          }
+          probe_.MarkLastItem("menu.window.workspace.characters");
           ImGui::EndMenu();
         }
       }
