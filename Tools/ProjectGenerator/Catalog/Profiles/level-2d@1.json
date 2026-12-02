@@ -1,0 +1,14 @@
+{
+  "id": "level-2d",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "context": "general",
+  "template": "scene-doc@1",
+  "required": ["scene", "input", "render-2d", "resources", "animation", "scene-doc"],
+  "defaults": [],
+  "optional": ["save-json", "character-2d"],
+  "summary": "Juego con niveles como datos: objetos colocados en Content/Scenes que una escena documental ejecuta.",
+  "example": "ae-project create --root <carpeta> --id IslaNiveles --profile level-2d@1",
+  "acceptanceTest": "LVL-02: el proyecto compila, abre su nivel inicial, pausa, reinicia y vuelve al menú"
+}

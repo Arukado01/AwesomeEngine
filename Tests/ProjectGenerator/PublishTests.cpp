@@ -3,9 +3,11 @@
 #include "ProjectGenerator/Registry.h"
 #include "TempWorkspace.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <iterator>
 #include <latch>
 #include <optional>
 #include <thread>
@@ -221,6 +223,67 @@ namespace {
     CreateRequest other = IslaRequest(changed, catalog);
     other.descriptor.menu.title = "Otra isla";
     EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, other); }), {".ae-journal", "with different options"}));
+  }
+
+  // La plantilla scene-doc@1 publica el nivel sin pisar otro.
+  void TestTemplateContent() {
+    TestSupport::TempWorkspace workspace("ae_publish_content");
+    const Catalog catalog = LoadCatalog(CATALOG);
+    const auto request = [&](const fs::path &root) {
+      Descriptor descriptor;
+      descriptor.catalogVersion = catalog.catalogVersion;
+      descriptor.id = "IslaNiveles";
+      descriptor.profile = "level-2d@1";
+      descriptor.menu = {true, "Isla de niveles", "Llega a la meta"};
+      descriptor.file = DescriptorPath(descriptor.id);
+      return CreateRequest{root, descriptor, OFF};
+    };
+    const std::string level = "Content/Scenes/IslaNiveles/Main.json";
+    const std::string expected = Text::NormalizeNewlines(ReadText(CATALOG / "Templates" / "scene-doc@1" / "Main.json.in"));
+
+    // El plan lo pone nuevo antes del descriptor.
+    const fs::path root = workspace.Root() / "niveles";
+    const CreatePlan plan = PlanCreate(catalog, request(root));
+    const auto at = std::ranges::find(plan.files, level, [](const FilePlan &entry) { return entry.file.path; });
+    EXPECT_TRUE(at != plan.files.end() && at->status == FileStatus::New && at->file.role == FileRole::Content);
+    EXPECT_TRUE(at != plan.files.end() && std::next(at) != plan.files.end() && std::next(at)->file.role == FileRole::Descriptor);
+
+    const PublishReport created = Create(catalog, request(root));
+    EXPECT_TRUE(created.outcome == Outcome::Created && ReadText(root / level) == expected);
+    EXPECT_TRUE(std::ranges::find(created.published, level) != created.published.end());
+    EXPECT_TRUE(Clean(root) && LockIsFree(root) && CompleteProjects(catalog, root) == 1);
+    const auto reference = Snapshot(root);
+
+    // Repetir create termina cualquier corte.
+    int steps = 0;
+    for (int step = 0; step < 32; ++step) {
+      const fs::path cut = workspace.Root() / ("corte" + std::to_string(step));
+      bool interrupted = false;
+      try {
+        Create(catalog, request(cut), InterruptAfter(step));
+      } catch (const Interrupted &) {
+        interrupted = true;
+      }
+      if (!interrupted) {
+        break;
+      }
+      ++steps;
+      Create(catalog, request(cut));
+      EXPECT_TRUE(Snapshot(cut) == reference && Clean(cut));
+    }
+    EXPECT_TRUE(steps >= 9); // diario, ocho archivos y el descriptor como marca final
+
+    // Un nivel existente se respeta.
+    const fs::path kept = workspace.Root() / "conservado";
+    WriteText(kept / level, "{\"mio\": true}\n");
+    std::optional<PublishReport> respected;
+    const std::vector<Problem> conflicts = ProblemsOf([&] { respected = Create(catalog, request(kept)); });
+    EXPECT_TRUE(conflicts.empty() && respected && respected->outcome == Outcome::Created);
+    EXPECT_TRUE(ReadText(kept / level) == "{\"mio\": true}\n");
+    EXPECT_TRUE(respected && std::ranges::find(respected->kept, level) != respected->kept.end());
+    for (const Problem &problem : conflicts) {
+      std::fprintf(stderr, "  %s\n", Format(problem).c_str());
+    }
   }
 
   // Dos autores con el mismo ID, un proyecto o un conflicto.
@@ -606,6 +669,7 @@ int main() {
   TestProjectNameAndOrder();
   TestProfileConflict();
   TestInterruptionAtEachStep();
+  TestTemplateContent();
   TestConcurrentCreate();
   TestAddPart();
   TestDescriptorEdit();

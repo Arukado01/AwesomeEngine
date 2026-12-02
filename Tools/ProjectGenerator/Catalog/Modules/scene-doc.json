@@ -1,0 +1,13 @@
+{
+  "id": "scene-doc",
+  "version": 1,
+  "status": "available",
+  "phase": "",
+  "requires": ["scene", "render-2d", "resources", "animation"],
+  "conflicts": [],
+  "buildOptions": [],
+  "binding": "Scene/Document",
+  "summary": "Niveles como datos: un documento de escena que DocumentScene carga, ejecuta con comportamientos C++ y dibuja por capas.",
+  "example": "class Game : public DocumentScene { Game(EngineContext &ctx) : DocumentScene(ctx, \"IslaNiveles\") { RegisterBehavior<Player>(\"Player\"); } };",
+  "acceptanceTest": "core.scene_document, core.document_world y core.document_scene"
+}

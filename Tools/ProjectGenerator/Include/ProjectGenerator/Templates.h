@@ -29,6 +29,7 @@ namespace AeProject {
     Root, // archivo de raíz nueva, se conserva si existe
     Header, // se publica antes que cualquier fuente
     Source, // .cpp que CMake compilará en cuanto exista el descriptor
+    Content, // archivo de Content/ de la plantilla, se respeta si existe
     Descriptor, // marca final de proyecto completo
   };
 
@@ -44,6 +45,7 @@ namespace AeProject {
     std::string summary; // qué dibuja la muestra
     std::string defaultControls; // ayuda que se usa si el autor no pasa --controls
     std::map<std::string, std::string> texts; // papel -> texto con marcadores @ID@, @PART@, @PROJECT@, @TEMPLATE@
+    std::vector<std::pair<std::string, std::string>> content; // ruta bajo Content/ y texto con @ID@, opcional
   };
 
   // Comprueba que la plantilla de cada perfil está completa.

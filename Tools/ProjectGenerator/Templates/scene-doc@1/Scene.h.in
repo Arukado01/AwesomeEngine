@@ -1,0 +1,24 @@
+#pragma once
+
+#include "Types/@ID@Types.h"
+
+// Escena de @ID@ creada con la plantilla @TEMPLATE@, ahora es del autor.
+namespace @ID@ {
+  class Game : public DocumentScene {
+  private:
+    sf::Text hint{GetDefaultFont()}; // recordatorio de controles
+
+  public:
+    Game(EngineContext &context);
+
+    // --- Ciclo de vida heredado de DocumentScene ---
+    void Start() override;
+    void Render() const override;
+
+  protected:
+    void OnLevelUpdate() override; // reglas del juego, tras los disparadores de cada actualización
+
+  private:
+    void BindInputs(); // enlaza las acciones a teclado y mando
+  };
+} // namespace @ID@

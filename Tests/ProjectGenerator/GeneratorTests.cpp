@@ -144,6 +144,17 @@ namespace {
     EXPECT_FALSE(catalog.ReservedReason("CharacterSprite2D").empty() || catalog.ReservedReason("Sha256").empty());
     // Ningún proyecto puede llamarse SceneDocument.
     EXPECT_FALSE(catalog.ReservedReason("SceneDocument").empty());
+    // Perfil level-2d@1 y módulo scene-doc.
+    const Profile *level = catalog.FindProfile("level-2d@1");
+    EXPECT_TRUE(level && level->available && level->templateId == "scene-doc@1" && level->context == "general");
+    const Module *documents = catalog.FindModule("scene-doc");
+    EXPECT_TRUE(documents && documents->available && documents->binding == "Scene/Document");
+    const Binding *documentBinding = documents ? FindBinding(documents->binding) : nullptr;
+    EXPECT_TRUE(documentBinding && documentBinding->available && documentBinding->header == "Scene/Document/DocumentScene.h");
+    EXPECT_FALSE(catalog.ReservedReason("DocumentScene").empty() || catalog.ReservedReason("DocumentWorld").empty());
+    const Template documentTemplate = LoadTemplate(catalog.root, "scene-doc@1");
+    EXPECT_TRUE(documentTemplate.content.size() == 1 && documentTemplate.content[0].first == "Scenes/@ID@/Main.json");
+    EXPECT_TRUE(LoadTemplate(catalog.root, "scene-basic@1").content.empty()); // las demás plantillas no cambian
     const Module *lan = catalog.FindModule("lan");
     EXPECT_TRUE(lan && !lan->available && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
     EXPECT_TRUE(catalog.fingerprint.size() == 64);
@@ -184,6 +195,19 @@ namespace {
                            {"Catalog/Profiles/fixture@1.json", "template", "nope@1"}));
     EXPECT_TRUE(HasProblem(problemsFor("overlap", {{"a", ModuleJson("a")}}, {{"fixture@1", ProfileJson("fixture", 1, {"a"}, {"a"})}}),
                            {"defaults[0]", "already listed in 'required'"}));
+    // El contenido de plantilla no sale de su carpeta.
+    const auto contentProblems = [&](const std::string &name, const std::string &path) {
+      const fs::path root = FixtureCatalog(workspace.Root() / name, {{"a", ModuleJson("a")}},
+                                           {{"fixture@1", ProfileJson("fixture", 1, {"a"}, {}, {}, "available", "scene-doc@1")}});
+      const fs::path manifest = root / "Templates" / "scene-doc@1" / "template.json";
+      std::string text = ReadText(manifest);
+      const std::string from = "\"Scenes/@ID@/Main.json\"";
+      text.replace(text.find(from), from.size(), "\"" + path + "\"");
+      WriteText(manifest, text);
+      return ProblemsOf([&] { LoadCatalog(root); });
+    };
+    EXPECT_TRUE(HasProblem(contentProblems("content-shared", "Scenes/Main.json"), {"scene-doc@1", "content.Scenes/Main.json", "@ID@"}));
+    EXPECT_TRUE(HasProblem(contentProblems("content-escape", "Scenes/@ID@/../../Save.json"), {"content.Scenes/@ID@/../../Save.json", "'..'"}));
     // Las escenas heredadas siguen disponibles si se declaran.
     const Catalog legacy = LoadCatalog(FixtureCatalog(workspace.Root() / "legacy", {{"a", ModuleJson("a")}}, {}));
     EXPECT_TRUE(legacy.ReservedReason("BOUNCE").find("legacy scene 'Bounce'") != std::string::npos);

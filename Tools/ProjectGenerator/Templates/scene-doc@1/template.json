@@ -1,0 +1,19 @@
+{
+  "id": "scene-doc",
+  "version": 1,
+  "summary": "Nivel en Content/Scenes: un jugador con un comportamiento de ejemplo llega a una meta marcada con un disparador.",
+  "defaultControls": "Move: Arrows / WASD / Left Stick\nPause: Esc / Start",
+  "files": {
+    "projectCMake": "CMakeLists.txt.in",
+    "projectConfig": "Config.json.in",
+    "config": "Config.h.in",
+    "types": "Types.h.in",
+    "header": "Scene.h.in",
+    "source": "Scene.cpp.in",
+    "partHeader": "Part.h.in",
+    "partSource": "Part.cpp.in"
+  },
+  "content": {
+    "Scenes/@ID@/Main.json": "Main.json.in"
+  }
+}
