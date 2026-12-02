@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CharacterLab/DrawingDocument.h"
+#include "CharacterLab/Palette.h"
 
 #include "Graphics/Characters/CharacterCatalog2D.h"
 #include "ProjectGenerator/Descriptor.h"
@@ -50,8 +51,11 @@ namespace AeCharacterLab {
     std::uint64_t seenRevision_ = 0; // última revisión observada por Tick
     double changedAt_ = 0.0; // cuándo vio Tick esa revisión
     std::string saveProblem_; // último fallo al guardar
+    std::vector<Palette> palettes_; // paletas del proyecto, o la básica
 
     void Say(bool error, const std::string &text) const;
+    bool Place(std::string name, DrawingDocument document, std::string &problem); // guarda un dibujo nuevo y lo abre
+    std::string FreeName(const std::vector<std::string> &taken, std::string base) const; // «base», «base-2», «base-3»...
     void LoadCatalog(const ProjectEntry &entry); // lo abre con el Character System y anota el resultado
     bool Persist(); // guarda si hay cambios, false si falló
     void Drop(); // olvida el dibujo abierto, sin guardar
@@ -87,5 +91,18 @@ namespace AeCharacterLab {
     bool Save(std::string &problem); // ahora mismo, si hay cambios
     void Tick(double now); // autoguarda tras AUTOSAVE_DELAY segundos sin tocar los cambios
     const std::string &SaveProblem() const { return saveProblem_; }
+
+    // Paletas del proyecto elegido.
+    const std::vector<Palette> &Palettes() const { return palettes_; }
+    void RefreshPalettes();
+    bool StorePalette(const Palette &palette, std::string &problem); // crea o sustituye <nombre>.json
+    std::string NewPaletteName(std::string_view base) const; // un nombre libre a partir de base
+    bool ImportPalette(const std::filesystem::path &file, std::string &problem); // .gpl, .hex o una paleta de CharacterLab
+    std::optional<std::filesystem::path> ExportPalette(const Palette &palette, std::string &problem); // <nombre>.gpl y .hex en exports/
+
+    // Las hojas de sprites entran por la mesa.
+    bool CreateFromImage(const std::filesystem::path &file, std::string &problem); // dibujo nuevo con el tamaño de la imagen
+    bool ImportLayer(const std::filesystem::path &file, std::string &problem); // capa nueva en el dibujo abierto, recortada al lienzo
+    std::optional<std::filesystem::path> ExportImage(bool activeLayer, std::string &problem); // compuesto o capa activa, en exports/
   };
 } // namespace AeCharacterLab

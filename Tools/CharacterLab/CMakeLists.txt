@@ -1,12 +1,16 @@
 # CharacterLab, autoría de personajes dentro del editor.
 
-# Núcleo sin interfaz con dibujo, historial, borradores y sesión.
+# Núcleo sin interfaz con dibujo, herramientas, paletas y sesión.
 add_library(awesome_engine_characterlab_core STATIC
     Source/Base64.cpp
     Source/Bitmap.cpp
     Source/DrawingDocument.cpp
     Source/DrawingFile.cpp
     Source/LayerStack.cpp
+    Source/Painter.cpp
+    Source/Palette.cpp
+    Source/Raster.cpp
+    Source/Selection.cpp
     Source/Workbench.cpp
 )
 add_library(AwesomeEngine::CharacterLabCore ALIAS awesome_engine_characterlab_core)
@@ -19,6 +23,7 @@ target_link_libraries(awesome_engine_characterlab_core PUBLIC awesome_engine ae_
 add_library(awesome_engine_characterlab STATIC
     Source/CanvasPanel.cpp
     Source/CharactersPanel.cpp
+    Source/ColorsPanel.cpp
     Source/LayersPanel.cpp
     Source/Workspace.cpp
 )

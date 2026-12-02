@@ -1064,6 +1064,12 @@ if(AE_BUILD_EDITOR)
         target_compile_definitions(ae_editor_process_runner_tests PRIVATE AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>")
         add_dependencies(ae_editor_process_runner_tests ae_test_child)
 
+        # Diálogos del sistema desde un hilo MTA.
+        ae_editor_test(dialog_thread DialogThreadTests.cpp
+            LIBS awesome_engine_editor
+            LABELS headless
+        )
+
         # Muestras opcionales sin ventana.
         ae_editor_test(samples SamplesTests.cpp
             LIBS awesome_engine_editor
@@ -1341,6 +1347,24 @@ if(AE_BUILD_EDITOR)
     ae_characterlab_test(workbench WorkbenchTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence characters
+    )
+
+    # Trazado y selección del editor de dibujo.
+    ae_characterlab_test(raster RasterTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless
+    )
+
+    # Herramientas de dibujo sobre un documento.
+    ae_characterlab_test(painter PainterTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless
+    )
+
+    # Paletas e imágenes PNG de ida y vuelta.
+    ae_characterlab_test(palettes PaletteTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence
     )
 
     # Espacio «Personajes» con clics, solo en Windows.

@@ -2,6 +2,8 @@
 
 #include "CharacterLab/Bitmap.h"
 #include "CharacterLab/LayerStack.h"
+#include "CharacterLab/Raster.h"
+#include "CharacterLab/Selection.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -83,6 +85,9 @@ namespace AeCharacterLab {
     bool SetLayerOpacity(LayerId id, int opacity);
     bool SetSymmetry(const Symmetry &symmetry);
     bool Paint(int x, int y, Rgba color); // un píxel de la capa activa no bloqueada
+    bool PaintPoints(const std::vector<Point> &points, Rgba color); // varios en un solo paso
+    bool Stamp(const Floating &floating); // asienta un flotante sin borrar lo vacío
+    bool AddLayerFrom(std::string name, const Bitmap &pixels, Point origin); // capa nueva con una imagen, recortada al lienzo
     bool SelectLayer(LayerId id); // elegir la capa activa no es un paso del historial
 
     bool CanAddLayer() const { return state_.layers.Count() < MAX_LAYERS; }
@@ -92,6 +97,8 @@ namespace AeCharacterLab {
     // Entre Begin y End todo cuenta como un paso.
     void Begin(std::string label); // dentro de otra transacción no abre una nueva
     void End(); // sin cambios no deja paso
+    void Rollback(); // vuelve al Begin sin dejar paso
+    void Relabel(std::string label); // renombra la transacción abierta
     bool InTransaction() const { return open_.has_value(); }
 
     bool CanUndo() const { return !undo_.empty() || openChanged_; }

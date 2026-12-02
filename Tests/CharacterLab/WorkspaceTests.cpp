@@ -1,5 +1,7 @@
 // Espacio «Personajes» con una raíz real.
 #include "CharacterLab/DrawingFile.h"
+#include "CharacterLab/Palette.h"
+#include "CharacterLab/Raster.h"
 #include "CharacterLab/Strings.h"
 #include "CharacterLab/Workbench.h"
 #include "CharacterLab/Workspace.h"
@@ -78,8 +80,17 @@ int main() {
   RootFixture::Write(descriptor, json.dump(2) + "\n");
   const fs::path drawing = AeCharacterLab::DrawingsFolder(root, "Isla") / "Cabeza.json";
 
+  // Imagen del selector de prueba, nunca el del sistema.
+  const fs::path patch = workspace.Root() / "fuera" / "Parche.png";
+  AeCharacterLab::Bitmap patchPixels(4, 4); // verde abajo a la derecha para no tapar
+  for (const AeCharacterLab::Point point : AeCharacterLab::RectanglePoints({2, 2}, {3, 3}, true)) {
+    patchPixels.Set(point.x, point.y, AeCharacterLab::Rgba{0, 200, 0, 255});
+  }
+  EXPECT_TRUE(AeCharacterLab::WritePng(patch, patchPixels).empty());
+
   std::shared_ptr<AeCharacterLab::Workbench> bench;
   SessionOptions options;
+  options.pickFile = [&patch](const std::string &) -> std::optional<fs::path> { return patch; };
   options.home = workspace.Root() / "editor-home";
   options.captures = workspace.Root() / "capturas";
   fs::create_directories(options.captures);
@@ -151,6 +162,62 @@ int main() {
   EXPECT_TRUE(saved && saved->Layers().Count() == 2 && saved->Layers().IndexOf(background) == 1u && saved->Composite().At(1, 0) == BLUE);
   EXPECT_TRUE(session.Click("characterlab.drawing.Cabeza") && bench->Document() != nullptr && bench->Document()->Layers().Count() == 2);
 
+  // Dibuja con el ratón en el centro de cada píxel.
+  const auto pixelAt = [&](int x, int y) {
+    const std::optional<AeEditor::UiRect> image = app.Probe().Find("characterlab.canvas.image");
+    const float zoom = image ? (image->max.x - image->min.x) / static_cast<float>(width) : 1.f;
+    return image ? ImVec2(image->min.x + (static_cast<float>(x) + 0.5f) * zoom, image->min.y + (static_cast<float>(y) + 0.5f) * zoom) : ImVec2();
+  };
+  const auto stroke = [&](AeCharacterLab::Point from, AeCharacterLab::Point to) {
+    session.Press(pixelAt(from.x, from.y));
+    session.Move(pixelAt(to.x, to.y), 3);
+    session.Release(pixelAt(to.x, to.y));
+    session.Frames(2);
+  };
+  const auto activePixel = [&](int x, int y) { return bench->Document()->ActiveLayer()->pixels->At(x, y); };
+  constexpr AeCharacterLab::Rgba BLACK{0, 0, 0, 255};
+  constexpr AeCharacterLab::Rgba PALETTE_RED{0xd9, 0x36, 0x36, 255}; // la séptima muestra de la paleta básica
+  EXPECT_TRUE(session.Click("characterlab.tool.pencil"));
+  stroke({10, 10}, {14, 10});
+  EXPECT_TRUE(activePixel(10, 10) == BLACK && activePixel(12, 10) == BLACK && activePixel(14, 10) == BLACK);
+  EXPECT_TRUE(bench->Document()->UndoLabel() == AeCharacterLab::Strings::STEP_PAINT);
+  // Una muestra de la paleta pasa a color principal.
+  session.Run([&] { app.ShowPanel(AeCharacterLab::COLORS_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.swatch.6") && session.Click("characterlab.tool.line"));
+  stroke({2, 20}, {8, 20});
+  EXPECT_TRUE(activePixel(2, 20) == PALETTE_RED && activePixel(5, 20) == PALETTE_RED && bench->Document()->UndoLabel() == AeCharacterLab::Strings::STEP_LINE);
+  // Mover la línea seleccionada es un solo paso.
+  EXPECT_TRUE(session.Click("characterlab.tool.select"));
+  stroke({1, 19}, {9, 21});
+  EXPECT_TRUE(session.Click("characterlab.tool.move"));
+  stroke({5, 20}, {5, 25});
+  EXPECT_TRUE(session.Click("characterlab.commit"));
+  EXPECT_TRUE(activePixel(5, 25) == PALETTE_RED && activePixel(5, 20).a == 0 && bench->Document()->UndoLabel() == AeCharacterLab::Strings::STEP_MOVE_SELECTION);
+  // El zoom entero crece con «+» y vuelve con «Ajustar».
+  const std::optional<AeEditor::UiRect> fitted = app.Probe().Find("characterlab.canvas.image");
+  EXPECT_TRUE(session.Click("characterlab.zoom.in"));
+  const std::optional<AeEditor::UiRect> zoomed = app.Probe().Find("characterlab.canvas.image");
+  EXPECT_TRUE(fitted && zoomed && zoomed->max.x - zoomed->min.x > fitted->max.x - fitted->min.x);
+  EXPECT_TRUE(session.Click("characterlab.zoom.fit"));
+  // Activar el espejo y fijar el eje son dos pasos.
+  const std::size_t mirrorSteps = bench->Document()->UndoSteps();
+  EXPECT_TRUE(session.Click("characterlab.mirror.horizontal") && bench->Document()->Mirror().horizontal && bench->Document()->UndoSteps() == mirrorSteps + 1);
+  const std::optional<AeEditor::UiRect> axisField = app.Probe().Find("characterlab.mirror.axis_x");
+  EXPECT_TRUE(axisField.has_value());
+  if (axisField) {
+    session.Click(ImVec2(axisField->min.x + 8.f, axisField->Center().y)); // el texto queda a la izquierda de + y -
+    session.Type(L"10");
+    session.PressEnter();
+  }
+  EXPECT_TRUE(bench->Document()->Mirror().axisX2 == 20 && bench->Document()->UndoSteps() == mirrorSteps + 2 && !bench->Document()->InTransaction());
+  EXPECT_TRUE(bench->Document()->UndoLabel() == AeCharacterLab::Strings::STEP_SYMMETRY);
+  EXPECT_TRUE(session.Click("characterlab.undo") && bench->Document()->Mirror().horizontal && bench->Document()->Mirror().axisX2 == width);
+  EXPECT_TRUE(session.Click("characterlab.undo") && !bench->Document()->Mirror().horizontal);
+  // Importa un PNG como capa y exporta el dibujo.
+  EXPECT_TRUE(session.Click("characterlab.layers.import") && bench->Document()->Layers().Count() == 3 && bench->Document()->ActiveLayer()->name == "Parche");
+  session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.export.drawing") && fs::exists(AeCharacterLab::ExportsFolder(root, "Isla") / "Cabeza.png"));
+
   // Diez cambios de espacio de trabajo conservan el dibujo.
   for (int cycle = 0; cycle < 10; ++cycle) {
     EXPECT_TRUE(ToWorkspace(session, "general") && app.IsPanelOpen("explorer") && !app.IsPanelOpen(AeCharacterLab::CANVAS_PANEL));
@@ -159,13 +226,18 @@ int main() {
   }
   EXPECT_TRUE(Is(Shown(session, options.captures, "tras-ciclos", width, 1, 0), 0, 0, 255));
 
-  // Cerrar la raíz guarda el dibujo y pide otra raíz.
+  // Cerrar la raíz guarda también lo que flota.
+  EXPECT_TRUE(session.Click("characterlab.tool.select"));
+  stroke({2, 2}, {3, 3});
+  EXPECT_TRUE(session.Click("characterlab.tool.move"));
+  stroke({2, 2}, {12, 2});
   bench->Document()->Paint(2, 0, RED);
   app.CloseRoot();
   session.Frames(4);
   EXPECT_TRUE(bench->Document() == nullptr && bench->Projects().empty());
   saved = AeCharacterLab::LoadDrawing(drawing, problem);
   EXPECT_TRUE(saved && saved->Composite().At(2, 0) == RED);
+  EXPECT_TRUE(saved && saved->Composite().At(12, 2) == (AeCharacterLab::Rgba{0, 200, 0, 255}) && saved->Composite().At(2, 2) != (AeCharacterLab::Rgba{0, 200, 0, 255}));
   EXPECT_TRUE(session.Close());
   return TestSupport::Result();
 }

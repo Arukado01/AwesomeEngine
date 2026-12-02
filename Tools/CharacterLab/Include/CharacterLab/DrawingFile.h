@@ -25,6 +25,13 @@ namespace AeCharacterLab {
   bool ValidDrawingName(std::string_view name, std::string &problem);
   std::vector<std::string> ListDrawings(const std::filesystem::path &folder); // los nombres, sin «.json», ordenados
   // Escritura atómica con bloqueo y temporal.
+  std::string WriteAtomically(const std::filesystem::path &file, std::string_view bytes);
   std::string SaveDrawing(const std::filesystem::path &file, const DrawingDocument &document);
   std::optional<DrawingDocument> LoadDrawing(const std::filesystem::path &file, std::string &problem);
+
+  // Importa y exporta PNG RGBA con bytes estables.
+  inline constexpr int MAX_IMPORT_SIDE = 8192; // tope de una página de catálogo
+  std::optional<Bitmap> ReadPng(const std::filesystem::path &file, std::string &problem);
+  std::string WritePng(const std::filesystem::path &file, const Bitmap &image); // atómico, vacío si salió bien
+  std::string FileStem(const std::filesystem::path &file, std::size_t limit); // nombre válido en ASCII con - y _
 } // namespace AeCharacterLab

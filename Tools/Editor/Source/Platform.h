@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -33,6 +34,8 @@ namespace AeEditor::Platform {
   std::vector<FolderEntry> ListFolder(const std::filesystem::path &folder);
   // Abre el archivo en el editor configurado o el del sistema.
   bool OpenInEditor(const std::string &command, const std::filesystem::path &file, int line);
+  // Ejecuta work en un hilo STA y atiende mensajes mientras.
+  void RunInStaThread(const std::function<void()> &work);
   // Diálogo modal para elegir un archivo, vacío si se cancela.
   std::optional<std::filesystem::path> PickFile(void *owner, const std::string &title);
   // Diálogo modal para elegir una carpeta, vacío si se cancela.
