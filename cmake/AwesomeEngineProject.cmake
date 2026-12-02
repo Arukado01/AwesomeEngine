@@ -87,6 +87,9 @@ function(_ae_copy_content engine root run)
   foreach(item IN LISTS base shaders)
     configure_file("${engine}/Content/${item}" "${run}/Content/${item}" COPYONLY)
   endforeach()
+  # El cursor del motor es su logo, aparte del icono de la ventana: un proyecto trae su Icon.png sin cambiar el cursor, o su
+  # Cursor.png para cambiarlo.
+  configure_file("${engine}/Content/Textures/Icon.png" "${run}/Content/Textures/Cursor.png" COPYONLY)
 
   # Los archivos del usuario (Save.json, capturas y slots) viven solo en el directorio de ejecución.
   file(GLOB_RECURSE own LIST_DIRECTORIES false RELATIVE "${root}/Content" CONFIGURE_DEPENDS "${root}/Content/*")

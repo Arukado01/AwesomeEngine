@@ -1,3 +1,4 @@
+#include "Managers/CursorManager.h"
 #include "Managers/ResourceManager.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
@@ -165,6 +166,26 @@ int main() {
     EXPECT_TRUE(loaded.textures == std::vector<std::string>({"Isla/mar.png", "zeta.png"}));
     EXPECT_TRUE(loaded.sounds == std::vector<std::string>({"click.wav"}));
     EXPECT_TRUE(loaded.fonts == std::vector<std::string>({"ui.otf"}));
+  }
+
+  // 6. El cursor del motor usa su propia textura si la carpeta la tiene y, si no, el icono: un proyecto con su icono de
+  //    ventana no cambia el cursor. Una carpeta con ese nombre no cuenta.
+  {
+    TestSupport::TempWorkspace workspace("ae_resource_tests");
+    const fs::path textures = workspace.Content() / "Textures";
+    fs::create_directories(textures);
+    EXPECT_TRUE(CursorTextureName() == "Icon.png"); // sin ninguna de las dos
+    WriteValidPng(textures / "Icon.png", {4, 4});
+    EXPECT_TRUE(CursorTextureName() == "Icon.png");
+    WriteValidPng(textures / "Cursor.png", {8, 2});
+    EXPECT_TRUE(CursorTextureName() == "Cursor.png" && CursorTextureName(textures) == "Cursor.png");
+    ResourceManager resources;
+    const sf::Texture *cursor = resources.FetchTexture(CursorTextureName());
+    EXPECT_TRUE(cursor != nullptr && cursor->getSize() == sf::Vector2u(8, 2)); // la del cursor, no la del icono
+    EXPECT_TRUE(CursorTextureName(workspace.Content()) == "Icon.png"); // en otra carpeta no la hay
+    fs::remove(textures / "Cursor.png");
+    fs::create_directories(textures / "Cursor.png");
+    EXPECT_TRUE(CursorTextureName() == "Icon.png");
   }
 
   return TestSupport::Result();

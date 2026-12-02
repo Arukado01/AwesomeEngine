@@ -3,10 +3,20 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/View.hpp>
 
+#include <filesystem>
 #include <functional>
+#include <string>
+#include <system_error>
 
 class ResourceManager;
 class RenderManager;
+
+// La textura del cursor del motor: la suya, Cursor.png, si la carpeta de texturas la tiene y, si no, el icono, Icon.png. En la
+// carpeta de ejecución de un proyecto Cursor.png es el logo del motor: el icono de ventana que traiga el proyecto no cambia el cursor.
+inline std::string CursorTextureName(const std::filesystem::path &textures = "Content/Textures") {
+  std::error_code ignored;
+  return std::filesystem::is_regular_file(textures / "Cursor.png", ignored) ? "Cursor.png" : "Icon.png";
+}
 
 class CursorManager {
 private:
@@ -28,6 +38,7 @@ public:
 
   void SetVisible(bool visible);
   bool IsVisible() const;
+  const sf::RectangleShape &Shape() const { return shape_; } // su dibujo, con el punto de clic en el origen: la escena que oculta el del motor pinta con él su propio puntero
 
   void SetPosition(sf::Vector2f position);
   sf::Vector2f GetPosition() const;
