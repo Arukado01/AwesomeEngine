@@ -1,0 +1,30 @@
+{"objects": [
+	{"components": [{"primary": true, "size": [8e2, 800.0], "type": "camera"}],
+	 "transform": {"scale": [1.0, 1], "rotation": 0.0, "position": [4e2, 400]},
+	 "order": 0, "layer": "mundo", "parent": null, "name": "Camara", "id": 1},
+	{"id": 2, "layer": "mundo", "name": "Jugador",
+	 "transform": {"position": [120.0, 6.4e2]},
+	 "components": [
+		{"visible": true, "color": [255, 255, 255, 255], "origin": [24.00, 64], "rect": [0, 0, 48, 64], "texture": "IslaNiveles/Jugador.png", "type": "sprite"},
+		{"autoplay": true, "frameSize": [48, 64], "columns": 4, "fps": 8.0, "frames": 4, "type": "animation"},
+		{"box": [-16.0, -6e1, 32, 60], "type": "collider"},
+		{"params": {"wrap": true, "speed": 220.0, "name": "Héroe", "jump": 1.50}, "id": "PlayerController", "type": "behavior"}
+	 ]},
+	{"components": [{"type": "sprite", "color": [255, 220, 160, 255], "origin": [4.0, 4.0], "texture": "IslaNiveles/Linterna.png"}],
+	 "transform": {"scale": [0.50, 5e-1], "position": [12.50, -4.0e1]}, "order": 1, "parent": 2, "layer": "mundo", "name": "Linterna", "id": 4},
+	{"name": "Meta", "id": 5, "layer": "mundo", "transform": {"rotation": -0.0, "position": [700, 640]},
+	 "components": [
+		{"kind": "goal", "type": "marker"},
+		{"trigger": true, "box": [-24, -64, 48, 64], "type": "collider"},
+		{"volume": 80.0, "sound": "IslaNiveles/Meta.wav", "type": "audio"}
+	 ]},
+	{"name": "Musica", "layer": "fondo", "id": 6,
+	 "components": [{"autoplay": true, "loop": true, "volume": 6e1, "channel": "music", "sound": "IslaNiveles/Tema.ogg", "type": "audio"}]},
+	{"order": -1, "name": "Cielo", "layer": "fondo", "id": 7, "transform": {"scale": [2.0, 2], "position": [400, 100.0]},
+	 "components": [
+		{"color": [255, 255, 255, 200], "origin": [200, 50], "texture": "IslaNiveles/Cielo.png", "type": "sprite"},
+		{"box": [-200, -50, 400, 100], "kind": "spawn.zone", "type": "marker"}
+	 ]}
+ ],
+ "layers": [{"order": 0, "id": "fondo"}, {"locked": false, "visible": true, "order": 10, "id": "mundo"}],
+ "grid": [16, 16], "nextId": 8, "name": "Main", "schemaVersion": 1}

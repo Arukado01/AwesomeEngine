@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "name": "Viejo",
+  "nextId": 3,
+  "grid": [16, 16],
+  "layers": [
+    {
+      "id": "mundo",
+      "order": 0,
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "objects": [
+    {
+      "id": 1,
+      "name": "Jugador",
+      "parent": null,
+      "layer": "mundo",
+      "order": 0,
+      "transform": {
+        "position": [120, 640],
+        "rotation": 0,
+        "scale": [1, 1]
+      },
+      "components": [
+        {
+          "type": "sprite",
+          "texture": "IslaNiveles/Jugador.png",
+          "origin": [0, 0],
+          "color": [255, 255, 255, 255],
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Meta",
+      "parent": null,
+      "layer": "mundo",
+      "order": 0,
+      "transform": {
+        "position": [700, 640],
+        "rotation": 0,
+        "scale": [1, 1]
+      },
+      "components": []
+    }
+  ]
+}
