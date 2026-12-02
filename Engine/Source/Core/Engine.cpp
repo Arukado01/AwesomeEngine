@@ -284,6 +284,9 @@ void Engine::EndEvents() {
   if (const auto choice = displayPrompt_.FetchChoice()) { // Botón pulsado en la confirmación de pantalla
     choice == DisplayPromptChoice::Keep ? EventDisplayConfirm() : EventDisplayCancel();
   }
+  if (const auto answer = context_.window.TakeAnswer()) { // La escena respondió a su propia pregunta de pantalla
+    *answer ? EventDisplayConfirm() : EventDisplayCancel();
+  }
   if (const auto request = context_.window.TakeRequest()) { // Una escena pidió otro modo o tamaño de ventana
     EventDisplayRequest(*request);
   }
@@ -626,7 +629,7 @@ void Engine::EventFullscreenToggle() {
   requested.maximized = !requested.fullscreen && windowedMaximized_; // Y vuelve maximizada si lo estaba
   ApplyDisplayMode(requested);
   displayConfirmation_.Request(previous, display_, context_.time.GetRealTime());
-  SetDisplayPromptVisible(true);
+  SyncDisplayPrompt();
 }
 
 /** Evento: una escena pidió otro modo o tamaño por el servicio de ventana */
@@ -639,7 +642,7 @@ void Engine::EventDisplayRequest(const WindowRequest &request) {
   persistDisplaySizes_ = true; // Desde ahora los tamaños se guardan con el modo
   if (request.confirm) { // A prueba, con la pregunta y la cuenta atrás de Alt + Enter
     displayConfirmation_.Request(previous, display_, context_.time.GetRealTime());
-    SetDisplayPromptVisible(true);
+    SyncDisplayPrompt();
   } else {
     SaveDisplayMode(); // La escena ya lo dio por bueno
   }
@@ -654,7 +657,7 @@ void Engine::EventDisplayConfirm() {
 
   SaveDisplayMode();
   LOG_INFO("Display mode confirmed: {}", mode->fullscreen ? "fullscreen" : "windowed");
-  SetDisplayPromptVisible(false);
+  SyncDisplayPrompt();
 }
 
 /** Evento: el jugador revierte el cambio (Esc o botón Revertir) */
@@ -662,7 +665,7 @@ void Engine::EventDisplayCancel() {
   if (const auto previous = displayConfirmation_.Cancel()) {
     LOG_INFO("Display change reverted");
     ApplyDisplayMode(*previous);
-    SetDisplayPromptVisible(false);
+    SyncDisplayPrompt();
   }
 }
 
@@ -672,10 +675,17 @@ void Engine::UpdateDisplayConfirmation() {
   if (const auto previous = displayConfirmation_.Expire(now)) {
     LOG_INFO("Display change not confirmed in time: reverting");
     ApplyDisplayMode(*previous);
-    SetDisplayPromptVisible(false);
   } else if (displayConfirmation_.IsPending()) {
     displayPrompt_.SetRemaining(displayConfirmation_.Remaining(now).asSeconds());
   }
+  SyncDisplayPrompt(); // Cada frame: la escena lee lo que queda y, si cambia quién pregunta, la pregunta del motor aparece o se quita
+}
+
+// Un cambio de pantalla a prueba lo pregunta el motor o, si lo pide, la escena, que lo ve en el servicio de ventana.
+void Engine::SyncDisplayPrompt() {
+  const bool pending = displayConfirmation_.IsPending();
+  SetDisplayPromptVisible(EngineAsksDisplay(context_.scenes.GetPolicy(), pending));
+  context_.window.SyncTrial(pending ? std::optional<float>(displayConfirmation_.Remaining(context_.time.GetRealTime()).asSeconds()) : std::nullopt);
 }
 
 /** Muestra u oculta la pregunta de pantalla; mientras está abierta la escena queda en pausa */

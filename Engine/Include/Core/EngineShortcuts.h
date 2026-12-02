@@ -15,8 +15,11 @@ enum class EngineShortcut {
   DisplayConfirm // Enter: mantiene un cambio de pantalla sin confirmar
 };
 
+// true: la pregunta de un cambio de pantalla sin confirmar la enseña el motor. false: no hay ninguno o la hace la escena.
+bool EngineAsksDisplay(const ScenePolicy &policy, bool displayPending);
+
 // Atajo de una tecla. displayPending: hay un cambio de pantalla sin confirmar; Esc lo revierte y Enter lo mantiene también
-// en una escena que atiende su propia pausa.
+// en una escena que atiende su propia pausa. Si la pregunta la hace la escena, Enter y Esc son suyas.
 EngineShortcut KeyShortcut(const sf::Event::KeyPressed &key, const ScenePolicy &policy, bool displayPending);
 
 // Atajo de un botón lógico del mando, con la misma regla.
