@@ -18,7 +18,7 @@
     "FileLock", "FrameProfiler", "GameEntry", "GamepadButton", "Generated", "GeneratedProjects", "GuiManager",
     "HexGrid", "Input", "InputDevice", "InputManager", "Menu", "Overlay", "OverlaySelection", "Particle",
     "ParticleEmitterConfig", "ParticleManager", "ProjectRegistry", "RandomManager", "RenderManager", "RenderPolicy",
-    "ResourceManager", "RoundedRectangleShape", "SaveManager", "SaveResult", "SaveStatus", "Scene", "SceneFactory",
+    "ResourceManager", "RoundedRectangleShape", "SaveManager", "SaveResult", "SaveStatus", "Scene", "SceneDocument", "SceneFactory",
     "SceneManager", "ScreenshotManager", "Sha256", "SlotDocument", "SpriteAnimationClip", "SpriteAnimator",
     "SpritePlaybackMode", "TimeDomain", "TimeManager", "WeightedSearch"
   ]

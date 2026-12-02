@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "name": "Main",
+  "nextId": 8,
+  "grid": [16, 16],
+  "layers": [
+    {
+      "id": "fondo",
+      "order": 0,
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "mundo",
+      "order": 10,
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "objects": [
+    {
+      "id": 1,
+      "name": "Camara",
+      "parent": null,
+      "layer": "mundo",
+      "order": 0,
+      "transform": {
+        "position": [400, 400],
+        "rotation": 0,
+        "scale": [1, 1]
+      },
+      "components": [
+        {
+          "type": "camera",
+          "size": [800, 800],
+          "primary": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Jugador",
+      "parent": null,
+      "layer": "mundo",
+      "order": 0,
+      "transform": {
+        "position": [120, 640],
+        "rotation": 0,
+        "scale": [1, 1]
+      },
+      "components": [
+        {
+          "type": "sprite",
+          "texture": "IslaNiveles/Jugador.png",
+          "rect": [0, 0, 48, 64],
+          "origin": [24, 64],
+          "color": [255, 255, 255, 255],
+          "visible": true
+        },
+        {
+          "type": "animation",
+          "first": 0,
+          "frames": 4,
+          "fps": 8,
+          "columns": 4,
+          "frameSize": [48, 64],
+          "mode": "loop",
+          "autoplay": true
+        },
+        {
+          "type": "collider",
+          "box": [-16, -60, 32, 60],
+          "trigger": false
+        },
+        {
+          "type": "behavior",
+          "id": "PlayerController",
+          "params": {
+            "jump": 1.5,
+            "name": "Héroe",
+            "speed": 220,
+            "wrap": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Linterna",
+      "parent": 2,
+      "layer": "mundo",
+      "order": 1,
+      "transform": {
+        "position": [12.5, -40],
+        "rotation": 0,
+        "scale": [0.5, 0.5]
+      },
+      "components": [
+        {
+          "type": "sprite",
+          "texture": "IslaNiveles/Linterna.png",
+          "origin": [4, 4],
+          "color": [255, 220, 160, 255],
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Meta",
+      "parent": null,
+      "layer": "mundo",
+      "order": 0,
+      "transform": {
+        "position": [700, 640],
+        "rotation": 0,
+        "scale": [1, 1]
+      },
+      "components": [
+        {
+          "type": "marker",
+          "kind": "goal"
+        },
+        {
+          "type": "collider",
+          "box": [-24, -64, 48, 64],
+          "trigger": true
+        },
+        {
+          "type": "audio",
+          "sound": "IslaNiveles/Meta.wav",
+          "channel": "effect",
+          "volume": 80,
+          "loop": false,
+          "autoplay": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Musica",
+      "parent": null,
+      "layer": "fondo",
+      "order": 0,
+      "transform": {
+        "position": [0, 0],
+        "rotation": 0,
+        "scale": [1, 1]
+      },
+      "components": [
+        {
+          "type": "audio",
+          "sound": "IslaNiveles/Tema.ogg",
+          "channel": "music",
+          "volume": 60,
+          "loop": true,
+          "autoplay": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Cielo",
+      "parent": null,
+      "layer": "fondo",
+      "order": -1,
+      "transform": {
+        "position": [400, 100],
+        "rotation": 0,
+        "scale": [2, 2]
+      },
+      "components": [
+        {
+          "type": "sprite",
+          "texture": "IslaNiveles/Cielo.png",
+          "origin": [200, 50],
+          "color": [255, 255, 255, 200],
+          "visible": true
+        },
+        {
+          "type": "marker",
+          "kind": "spawn.zone",
+          "box": [-200, -50, 400, 100]
+        }
+      ]
+    }
+  ]
+}

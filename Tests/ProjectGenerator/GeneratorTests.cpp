@@ -142,6 +142,8 @@ namespace {
     const Binding *binding = characters ? FindBinding(characters->binding) : nullptr;
     EXPECT_TRUE(binding && binding->available && binding->header == "Graphics/Characters/CharacterSprite2D.h");
     EXPECT_FALSE(catalog.ReservedReason("CharacterSprite2D").empty() || catalog.ReservedReason("Sha256").empty());
+    // Ningún proyecto puede llamarse SceneDocument.
+    EXPECT_FALSE(catalog.ReservedReason("SceneDocument").empty());
     const Module *lan = catalog.FindModule("lan");
     EXPECT_TRUE(lan && !lan->available && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
     EXPECT_TRUE(catalog.fingerprint.size() == 64);
