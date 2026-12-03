@@ -1,0 +1,22 @@
+#pragma once
+
+#include "Config/@ID@Config.h"
+
+#include <optional>
+
+namespace @ID@ {
+  // Acciones lógicas de la escena; Start las enlaza a teclado y mando.
+  enum Action {
+    MoveLeft,
+    MoveRight,
+    MoveUp,
+    MoveDown,
+    ToggleObstacle
+  };
+
+  // El actor que mueve el jugador.
+  struct Actor {
+    sf::Vector2f position; // dónde pisa, en el mundo
+    float height = 0.f; // la altura del suelo que pisa
+  };
+} // namespace @ID@

@@ -110,8 +110,29 @@ int main() {
   EXPECT_TRUE(Contains(log, "conflict:") && Snapshot(root) == before);
   EXPECT_TRUE(Run(log, "create --root " + Quote(root) + " --id Menu --profile minimal@1") == EXIT_INVALID);
   EXPECT_TRUE(Contains(log, "'Menu' collides with the engine name"));
-  EXPECT_TRUE(Run(log, "create --root " + Quote(workspace.Root() / "sigilo") + " --id Sigilo --profile tactical-stealth@1") == EXIT_INVALID);
-  EXPECT_TRUE(Contains(log, "planned for phase 7") && !fs::exists(workspace.Root() / "sigilo"));
+  // Lo planificado no se puede pedir: la LAN, que se publica en la fase 7. Los perfiles ya están todos publicados.
+  EXPECT_TRUE(Run(log, "create --root " + Quote(workspace.Root() / "red") + " --id EnRed --profile minimal@1 --enable lan") == EXIT_INVALID);
+  EXPECT_TRUE(Contains(log, "planned for phase 7") && !fs::exists(workspace.Root() / "red"));
+  // 7A.1: tactical-stealth@1 ya se puede elegir; crea su muestra stealth-demo@1 y valida con la vista con altura.
+  const fs::path stealth = workspace.Root() / "sigilo";
+  EXPECT_TRUE(Run(log, "describe --profile tactical-stealth@1") == EXIT_OK && Contains(log, "stealth-demo@1"));
+  EXPECT_TRUE(Run(log, "create --root " + Quote(stealth) + " --id IslaSigilo --profile tactical-stealth@1 --enable character-2d") == EXIT_OK);
+  EXPECT_TRUE(fs::exists(stealth / "Games/Source/IslaSigilo.cpp") && fs::exists(stealth / "Games/Projects/IslaSigilo.json"));
+  EXPECT_TRUE(Run(log, "validate --all --root " + Quote(stealth)) == EXIT_OK && Contains(log, "1 project(s) valid"));
+  EXPECT_TRUE(Run(log, "registry --root " + Quote(stealth) + " --out " + Quote(workspace.Root() / "build/Stealth") + " --option AE_ENABLE_LAN=OFF") == EXIT_OK);
+  {
+    const std::string capabilities = AeProject::Files::Read(workspace.Root() / "build/Stealth/IslaSigiloCapabilities.h").value_or("");
+    EXPECT_TRUE(capabilities.find("HAS_AXONO_VIEW = true") != std::string::npos && capabilities.find("HAS_CHARACTER_2D = true") != std::string::npos);
+    EXPECT_TRUE(capabilities.find("HAS_LAN = false") != std::string::npos && capabilities.find("HAS_HEX_GRID = false") != std::string::npos);
+  }
+  // La raíz de tools.project_stealth_sample usa el descriptor que escribe create para StealthSample: si el formato cambia, se ve aquí.
+  {
+    const fs::path sample = workspace.Root() / "muestra-sigilo";
+    const fs::path fixture = CATALOG.parent_path().parent_path() / "Tests" / "ProjectGenerator" / "StealthSample" / "StealthSample.json";
+    EXPECT_TRUE(Run(log, "create --root " + Quote(sample) + " --id StealthSample --profile tactical-stealth@1") == EXIT_OK);
+    const std::string created = AeProject::Text::NormalizeNewlines(AeProject::Files::Read(sample / "Games/Projects/StealthSample.json").value_or(""));
+    EXPECT_TRUE(!created.empty() && created == AeProject::Text::NormalizeNewlines(AeProject::Files::Read(fixture).value_or("")));
+  }
   // 6A: tactical-hex@1 ya se puede elegir; crea su muestra hex-demo@1 y valida con sus tres capacidades de tablero.
   const fs::path hex = workspace.Root() / "hex";
   EXPECT_TRUE(Run(log, "describe --profile tactical-hex@1") == EXIT_OK && Contains(log, "hex-demo@1"));

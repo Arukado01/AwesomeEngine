@@ -118,7 +118,7 @@ namespace {
     EXPECT_FALSE(Text::RelativePathProblem("").empty());
   }
 
-  // El catálogo publicado: minimal@1 desde la fase 4, tactical-hex@1 desde 6A y tactical-stealth@1 aún planificado.
+  // El catálogo publicado: minimal@1 desde la fase 4, tactical-hex@1 desde 6A y tactical-stealth@1 desde 7A.1.
   void TestPublishedCatalog() {
     const Catalog catalog = LoadCatalog(CATALOG);
     const Profile *minimal = catalog.FindProfile("minimal@1");
@@ -126,7 +126,7 @@ namespace {
     if (minimal) {
       EXPECT_TRUE(minimal->required == std::vector<std::string>({"scene", "input", "render-2d"}));
     }
-    // 6A publica tactical-hex@1 con su muestra hex-demo@1; tactical-stealth@1 sigue planificado para la fase 7.
+    // 6A publica tactical-hex@1 con su muestra hex-demo@1, y 7A.1, tactical-stealth@1 con stealth-demo@1.
     const Profile *hex = catalog.FindProfile("tactical-hex@1");
     EXPECT_TRUE(hex && hex->available && hex->phase.empty() && hex->templateId == "hex-demo@1");
     if (hex) {
@@ -134,7 +134,27 @@ namespace {
       EXPECT_TRUE(hex->acceptanceTest.starts_with("tools.project_hex_sample"));
     }
     const Profile *stealth = catalog.FindProfile("tactical-stealth@1");
-    EXPECT_TRUE(stealth && !stealth->available && stealth->phase == "7");
+    EXPECT_TRUE(stealth && stealth->available && stealth->phase.empty() && stealth->templateId == "stealth-demo@1");
+    if (stealth) {
+      EXPECT_TRUE(stealth->required == std::vector<std::string>({"scene", "input", "render-2d", "axono-view"}));
+      EXPECT_TRUE(stealth->optional == std::vector<std::string>({"character-2d", "lan"}));
+      EXPECT_TRUE(stealth->acceptanceTest.starts_with("tools.project_stealth_sample"));
+    }
+    // La muestra de sigilo tampoco trae contenido propio y se rellena sin dejar marcadores.
+    {
+      const Template stealthTemplate = LoadTemplate(catalog.root, "stealth-demo@1");
+      EXPECT_TRUE(stealthTemplate.content.empty() && stealthTemplate.defaultControls.find("Obstacle") != std::string::npos);
+      Descriptor sample;
+      sample.id = "IslaSigilo";
+      sample.profile = "tactical-stealth@1";
+      const std::vector<PlannedFile> files = RenderProject(stealthTemplate, sample, "Archipielago");
+      EXPECT_TRUE(files.size() == 6 && files.back().path == "Games/Source/IslaSigilo.cpp" && files.back().role == FileRole::Source);
+      for (const PlannedFile &file : files) {
+        EXPECT_TRUE(file.bytes.find("@ID@") == std::string::npos && file.bytes.find("@TEMPLATE@") == std::string::npos);
+      }
+      EXPECT_TRUE(files.size() == 6 && files.back().bytes.find("using namespace IslaSigilo;") != std::string::npos);
+      EXPECT_TRUE(files.size() == 6 && files[4].bytes.find("la plantilla stealth-demo@1") != std::string::npos);
+    }
     // La muestra hexagonal no trae contenido propio y se rellena sin dejar marcadores: sus cuatro fuentes llevan el ID del juego.
     {
       const Template hexTemplate = LoadTemplate(catalog.root, "hex-demo@1");
@@ -180,7 +200,8 @@ namespace {
     EXPECT_TRUE(documentTemplate.content.size() == 1 && documentTemplate.content[0].first == "Scenes/@ID@/Main.json");
     EXPECT_TRUE(LoadTemplate(catalog.root, "scene-basic@1").content.empty()); // las demás plantillas no cambian
     const Module *lan = catalog.FindModule("lan");
-    EXPECT_TRUE(lan && !lan->available && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
+    // La LAN sigue planificada para la fase 7: el perfil de sigilo la ofrece como opcional y no la activa.
+    EXPECT_TRUE(lan && !lan->available && lan->phase == "7" && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
     EXPECT_TRUE(catalog.fingerprint.size() == 64);
     EXPECT_TRUE(LoadCatalog(CATALOG).fingerprint == catalog.fingerprint); // misma fuente, misma huella
     // F4B: las demos viven en su propio proyecto; el motor ya no registra escenas heredadas que proteger.

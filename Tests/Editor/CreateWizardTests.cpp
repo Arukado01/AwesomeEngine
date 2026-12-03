@@ -206,18 +206,40 @@ int main() {
   }
   // Perfil planificado: no se puede elegir y el plan lo dice con su campo.
   {
+    // Los perfiles del catálogo ya están todos publicados: se prueba con una copia en la que el de sigilo vuelve a esperar su fase.
+    const fs::path later = workspace.Root() / "catalogo-futuro";
+    fs::create_directories(later);
+    fs::copy(CATALOG / "Catalog", later / "Catalog", fs::copy_options::recursive);
+    fs::copy(CATALOG / "Templates", later / "Templates", fs::copy_options::recursive);
+    const fs::path profile = later / "Catalog" / "Profiles" / "tactical-stealth@1.json";
+    std::string json = ReadBytes(profile);
+    const auto swap = [&json](const std::string &from, const std::string &to) {
+      const std::size_t at = json.find(from);
+      EXPECT_TRUE(at != std::string::npos);
+      if (at != std::string::npos) {
+        json.replace(at, from.size(), to);
+      }
+    };
+    swap("\"status\": \"available\"", "\"status\": \"planned\"");
+    swap("\"phase\": \"\"", "\"phase\": \"9\"");
+    std::ofstream(profile, std::ios::binary) << json;
+    const AeProject::Catalog future = AeProject::LoadCatalog(later);
+    AeEditor::CreateWizard waiting(future, options);
     const fs::path root = workspace.Root() / "planificado" / "Nueva";
     AeEditor::WizardInput planned;
     planned.root = root;
     planned.request.id = "Tactico";
-    planned.request.profile = "tactical-stealth@1"; // el hexagonal se publicó en 6A; el de sigilo sigue planificado
-    wizard.Reset(planned);
-    EXPECT_TRUE(Mentions(wizard.StepProblems(AeEditor::WizardStep::Profile), "", "profile"));
-    EXPECT_FALSE(wizard.CanCreate());
-    Print("perfil planificado", wizard.Problems());
-    EXPECT_TRUE(Mentions(wizard.Problems(), "", "profile"));
-    EXPECT_FALSE(wizard.Create());
+    planned.request.profile = "tactical-stealth@1";
+    waiting.Reset(planned);
+    EXPECT_TRUE(Mentions(waiting.StepProblems(AeEditor::WizardStep::Profile), "", "profile"));
+    EXPECT_FALSE(waiting.CanCreate());
+    Print("perfil planificado", waiting.Problems());
+    EXPECT_TRUE(Mentions(waiting.Problems(), "", "profile"));
+    EXPECT_FALSE(waiting.Create());
     EXPECT_FALSE(fs::exists(root));
+    // Con el catálogo publicado, el mismo perfil ya se puede elegir.
+    wizard.Reset(planned);
+    EXPECT_FALSE(Mentions(wizard.StepProblems(AeEditor::WizardStep::Profile), "", "profile"));
   }
   // Ruta ocupada: en la carpeta ya hay una fuente ajena con el nombre que tendría la del juego.
   {
