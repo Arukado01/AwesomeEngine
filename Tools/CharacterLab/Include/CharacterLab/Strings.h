@@ -182,6 +182,8 @@
   X(PIVOT_APPLY, "Aplicar a las elegidas")                                                                        \
   X(PIVOT_RESET, "Volver al de la hoja")                                                                          \
   X(PIVOT_HINT, "Pivote en la celda, desde su esquina. Alt+clic en la hoja lo pone en ese píxel en las elegidas.") \
+  X(PIVOT_ASTRAY_ONE, "El pivote de la celda %d cae fuera de ella: el arte se dibujará lejos de los pies. Corrígelo en Pivote y recorte.") \
+  X(PIVOT_ASTRAY, "El pivote de %d celdas cae fuera de ellas: el arte se dibujará lejos de los pies. Corrígelo en Pivote y recorte.") \
   X(TRIM, "Recortar la transparencia (el pivote no se mueve de su píxel)")                                        \
   X(PART_SECTION, "Pieza")                                                                                        \
   X(PART_ID, "ID de la pieza")                                                                                    \
@@ -210,7 +212,8 @@
   X(LABEL_NUMBER, "Numerar desde")                                                                                \
   X(LABEL_CLEAR, "Borrar etiquetas")                                                                              \
   X(LABEL_SET, "Poner")                                                                                           \
-  X(LABEL_HINT, "Se ponen en las celdas elegidas; los cuadros se numeran en orden de lectura.")                  \
+  X(LABEL_HINT, "Se ponen en las elegidas. Sin cuadro, al validar se numeran solas en orden de lectura.")        \
+  X(LABEL_PICK, "Elige celdas en la hoja: clic, Ctrl+clic, Mayús+clic o arrastrar.")                              \
   X(CELL_INFO, "Celda %d: %d, %d, %d × %d; %s")                                                                   \
   X(CELL_UNLABELED, "sin etiquetar")                                                                              \
   X(CELL_OUT, "descartada")                                                                                       \
@@ -252,7 +255,21 @@
   X(PREVIEW_SOCKETS, "Sockets")                                                                                   \
   X(PREVIEW_VARIANT, "Variante")                                                                                  \
   X(PREVIEW_STALE, "Muestra una revisión anterior de la hoja: vuelve a validarla.")                              \
-  X(PREVIEW_FAILED, "La última validación falló: la vista previa es la de la anterior que valió.")
+  X(PREVIEW_FAILED, "La última validación falló: la vista previa es la de la anterior que valió.")             \
+  /* Publicar (5B.4) */                                                                                           \
+  X(PUBLISH, "Publicar...")                                                                                       \
+  X(PUBLISH_CONFIRM, "Publicar")                                                                                  \
+  X(PUBLISH_PLAN, "La pieza %s irá a %s@%s, una versión nueva del catálogo (ahora %s): un atlas de %d × %d con %d regiones y %d dibujos distintos.") \
+  X(PUBLISH_FILES, "%d archivos nuevos y %d copiados de la versión actual, que no cambia.")                      \
+  X(PUBLISH_DESCRIPTOR, "Al terminar, el descriptor de %s apuntará a la versión nueva.")                         \
+  X(PUBLISH_SKIPPED, "Se salta la versión %s: ya está en Content/ con otro contenido y no se toca.")              \
+  X(PUBLISH_RESUMED, "La versión %s ya está en Content/ con estos mismos bytes, de un intento anterior: se aprovecha.") \
+  X(PUBLISHED, "Publicada en %s@%s; %s ya la usa.")                                                               \
+  X(PUBLISH_FAILED, "No se publicó:")                                                                             \
+  X(PUBLISH_RETRY, "Otro escritor cambió el descriptor o el catálogo: vuelve a validar y a publicar.")           \
+  X(PUBLISH_INSTALLED, "La versión nueva quedó en Content/ sin usarse; repetir la publicación la aprovecha.")     \
+  X(PUBLISH_NO_GENERATOR, "Este editor no tiene el catálogo de ae-project: no puede editar el descriptor.")        \
+  X(PART_FROM_CANVAS, "Crear pieza desde el lienzo")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

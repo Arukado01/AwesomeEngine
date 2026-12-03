@@ -4,6 +4,7 @@
 #include "CharacterLab/DrawingDocument.h"
 #include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/Palette.h"
+#include "CharacterLab/Publish.h"
 
 #include "Graphics/Characters/CharacterCatalog2D.h"
 #include "ProjectGenerator/Descriptor.h"
@@ -75,6 +76,8 @@ namespace AeCharacterLab {
     bool PersistSheet(); // lo mismo con la hoja de la mesa; la causa queda en sheetProblem_
     void DropSheet(); // olvida la hoja abierta y su comprobación, sin guardar
     PartSpec ProposedPart(const std::string &name) const; // pieza de partida con el primer rig del catálogo y su definición
+    // Abre una hoja nueva con estos bytes de PNG y su imagen, con un nombre libre a partir de base; source es solo para mostrar.
+    bool AddSheet(const std::string &base, std::string source, const std::string &bytes, Bitmap image, std::string &problem);
 
   public:
     explicit Workbench(Report report = nullptr);
@@ -139,5 +142,12 @@ namespace AeCharacterLab {
     const CandidateCheck &Check() const { return check_; }
     bool Checked() const { return sheet_ && checkSerial_ == sheetSerial_; } // hay una comprobación de la hoja abierta
     bool CheckCurrent() const { return Checked() && checkRevision_ == sheet_->Revision(); } // y es de su revisión actual
+
+    // Pieza desde el lienzo (04 §9.1, 5B.4): el dibujo abierto, con sus capas visibles compuestas, como una hoja nueva de la mesa.
+    bool SheetFromDrawing(std::string &problem);
+    // Publicar (04 §6.3, 5B.4): pide una validación vigente de la hoja; el plan dice qué versión nace y qué archivos lleva.
+    std::optional<PublishPlan> PlanSheetPublish(std::vector<std::string> &problems) const;
+    // generator es el catálogo de ae-project, con el que se valida el descriptor editado. Escribe en Content/ y en el descriptor.
+    PublishResult PublishSheet(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
   };
 } // namespace AeCharacterLab

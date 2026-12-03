@@ -1406,6 +1406,15 @@ if(AE_BUILD_EDITOR)
         LABELS headless persistence characters
     )
 
+    # Publicar piezas (5B.4): versión nueva e inmutable del catálogo, validada por el Character System, y el descriptor cambiado con
+    # el protocolo de escritores (05 §6), con sus conflictos; también la pieza que nace del lienzo. Raíces creadas con ae-project.
+    ae_characterlab_test(publish PublishTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_publish_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_publish_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
     # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp

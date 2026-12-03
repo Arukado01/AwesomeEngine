@@ -358,6 +358,16 @@ namespace AeProject {
     return Pretty(json);
   }
 
+  std::string SetCharacterCatalogInDescriptor(std::string_view bytes, const CharacterCatalogRef &reference) {
+    Ordered json = Ordered::parse(bytes.begin(), bytes.end());
+    Ordered entry = Ordered::object(); // mismo orden de campos que publica create
+    entry["catalogId"] = reference.catalogId;
+    entry["catalogVersion"] = reference.catalogVersion;
+    entry["manifest"] = reference.manifest;
+    json["characterCatalog"] = entry; // una clave que ya existe conserva su sitio; si no, va la última, como en create
+    return Pretty(json);
+  }
+
   std::string AddPartToDescriptor(std::string_view bytes, std::string_view part) {
     Ordered json = Ordered::parse(bytes.begin(), bytes.end());
     if (json.contains("parts")) {

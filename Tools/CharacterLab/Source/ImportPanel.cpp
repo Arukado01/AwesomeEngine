@@ -183,7 +183,7 @@ namespace AeCharacterLab {
     ImportSheet *sheet = bench.Sheet(); // después de Sheets: puede haber abierto o cerrado otra hoja
     if (sheet != nullptr) {
       Refresh(bench, *sheet);
-      // Una pestaña por etapa: caben en una columna estrecha y la validación queda siempre a la vista, debajo.
+      // Una pestaña por etapa: caben en una columna estrecha y la validación queda debajo; si no cabe, la columna se desplaza.
       if (ImGui::BeginTabBar("##import-steps")) {
         const auto tab = [&](const char *label, const char *probe, auto &&body) {
           const bool open = ImGui::BeginTabItem(label);
@@ -201,6 +201,7 @@ namespace AeCharacterLab {
         ImGui::EndTabBar();
       }
       Validate(context, bench);
+      Publishing(context, bench);
     }
     ImGui::EndChild();
     ImGui::SameLine();
@@ -604,21 +605,23 @@ namespace AeCharacterLab {
       ImGui::EndCombo();
     }
     context.probe.MarkLastItem("characterlab.label.view");
-    ImGui::SetNextItemWidth(120.f * context.scale);
-    ImGui::InputInt(Strings::LABEL_NUMBER, &numberFrom_);
-    numberFrom_ = std::clamp(numberFrom_, 0, 255);
-    context.probe.MarkLastItem("characterlab.label.number_from");
-    ImGui::SameLine();
-    if (ImGui::Button((std::string(Strings::LABEL_SET) + "##number").c_str())) {
+    // El botón dice lo que hace y el primer cuadro va a su lado: «[Numerar desde] [0]».
+    if (ImGui::Button(Strings::LABEL_NUMBER)) {
       (void)sheet.Number(selection, numberFrom_);
     }
     context.probe.MarkLastItem("characterlab.label.number");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(120.f * context.scale);
+    ImGui::InputInt("##number-from", &numberFrom_);
+    numberFrom_ = std::clamp(numberFrom_, 0, 255);
+    context.probe.MarkLastItem("characterlab.label.number_from");
     if (ImGui::Button(Strings::LABEL_CLEAR)) {
       (void)sheet.ClearLabels(selection);
     }
     context.probe.MarkLastItem("characterlab.label.clear");
     ImGui::EndDisabled();
-    AeEditor::Widgets::Hint(Strings::LABEL_HINT);
+    // Sin celdas elegidas, los controles están apagados: la pista dice cómo elegirlas.
+    AeEditor::Widgets::Hint(selection.empty() ? Strings::LABEL_PICK : Strings::LABEL_HINT);
     if (selection.size() == 1) {
       const ImportCell &cell = sheet.Cells()[selection.front()];
       std::string what = !cell.kept                ? std::string(Strings::CELL_OUT)
@@ -713,10 +716,64 @@ namespace AeCharacterLab {
 
   void ImportPanel::Validate(AeEditor::PanelContext &context, Workbench &bench) {
     ImGui::Separator();
+    const ImportSheet *sheet = bench.Sheet();
+    // Un plan solo vale para la hoja, la revisión y la validación con las que se preparó; lo dicho de otra hoja ya no sirve.
+    if (plan_ && (sheet == nullptr || planSerial_ != bench.SheetSerial() || planRevision_ != sheet->Revision() || !bench.CheckCurrent())) {
+      plan_.reset();
+    }
+    if (publishSerial_ != bench.SheetSerial()) {
+      publishSerial_ = bench.SheetSerial();
+      publishProblems_.clear();
+      publishMessage_.clear();
+      publishResult_ = {};
+    }
     if (ImGui::Button(Strings::VALIDATE)) {
-      (void)bench.CheckSheet();
+      // Las celdas con acción y vista pero sin cuadro se numeran solas por pose, en orden de lectura: elegirlas y validar basta (5B.4).
+      if (ImportSheet *editable = bench.Sheet()) {
+        (void)editable->NumberUnframed();
+      }
+      if (bench.CheckSheet()) {
+        lab_->App().ShowPanel(PREVIEW_PANEL); // «y previsualizar»: la Vista previa pasa delante, aunque comparta zona con otro panel
+      }
     }
     context.probe.MarkLastItem("characterlab.validate");
+    // Publicar va al lado de Validar: los dos quedan a la vista aunque la columna no quepa entera.
+    if (sheet != nullptr && bench.CheckCurrent() && bench.Check().catalog && !plan_) {
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::PUBLISH)) {
+        publishProblems_.clear();
+        publishMessage_.clear();
+        publishResult_ = {};
+        plan_ = bench.PlanSheetPublish(publishProblems_);
+        planSerial_ = bench.SheetSerial();
+        planRevision_ = sheet->Revision();
+        scrollToPublish_ = true;
+      }
+      context.probe.MarkLastItem("characterlab.publish");
+    }
+    // Un pivote fuera de su celda casi siempre es un error: el motor dibujaría el arte lejos de los pies. Se avisa sin impedir validar.
+    if (sheet != nullptr) {
+      std::size_t astray = 0;
+      std::size_t first = 0;
+      for (std::size_t i = 0; i < sheet->Cells().size(); ++i) {
+        const ImportCell &cell = sheet->Cells()[i];
+        const Point pivot = sheet->PivotOf(i);
+        if (cell.kept && (pivot.x < 0 || pivot.y < 0 || pivot.x >= cell.rect.width || pivot.y >= cell.rect.height)) {
+          first = astray == 0 ? i : first;
+          ++astray;
+        }
+      }
+      if (astray > 0) {
+        char line[256];
+        if (astray == 1) {
+          std::snprintf(line, sizeof(line), Strings::PIVOT_ASTRAY_ONE, static_cast<int>(first));
+        } else {
+          std::snprintf(line, sizeof(line), Strings::PIVOT_ASTRAY, static_cast<int>(astray));
+        }
+        AeEditor::Widgets::Warning(line);
+        context.probe.MarkLastItem("characterlab.pivot_astray");
+      }
+    }
     if (!bench.Checked()) {
       return;
     }
@@ -735,6 +792,75 @@ namespace AeCharacterLab {
     context.probe.MarkLastItem("characterlab.validation");
     if (!bench.CheckCurrent()) {
       AeEditor::Widgets::Hint(Strings::STALE);
+    }
+  }
+
+  void ImportPanel::Publishing(AeEditor::PanelContext &context, Workbench &bench) {
+    if (plan_) {
+      // Antes de escribir nada: qué versión nace, con qué atlas y qué archivos; la versión actual no cambia.
+      ImGui::Separator();
+      const ProjectEntry *project = bench.Selected();
+      ImGui::TextWrapped(Strings::PUBLISH_PLAN, plan_->part.c_str(), plan_->to.catalogId.c_str(), plan_->to.catalogVersion.c_str(),
+                         plan_->from.catalogVersion.c_str(), plan_->width, plan_->height, static_cast<int>(plan_->regions), static_cast<int>(plan_->blocks));
+      context.probe.MarkLastItem("characterlab.publish.plan");
+      ImGui::TextWrapped(Strings::PUBLISH_FILES, static_cast<int>(plan_->created.size()), static_cast<int>(plan_->copied.size()));
+      for (const std::string &version : plan_->skipped) {
+        char line[256];
+        std::snprintf(line, sizeof(line), Strings::PUBLISH_SKIPPED, version.c_str());
+        AeEditor::Widgets::Hint(line);
+      }
+      if (plan_->resumed) {
+        ImGui::TextWrapped(Strings::PUBLISH_RESUMED, plan_->to.catalogVersion.c_str());
+      }
+      ImGui::TextWrapped(Strings::PUBLISH_DESCRIPTOR, plan_->project.c_str());
+      if (ImGui::Button(Strings::PUBLISH_CONFIRM)) {
+        const AeProject::Catalog *generator = lab_->App().View().Catalog();
+        if (generator == nullptr) {
+          publishResult_ = {};
+          publishMessage_ = Strings::PUBLISH_NO_GENERATOR;
+        } else {
+          publishResult_ = bench.PublishSheet(*generator, *plan_);
+          if (publishResult_.ok) {
+            char line[256];
+            std::snprintf(line, sizeof(line), Strings::PUBLISHED, plan_->to.catalogId.c_str(), plan_->to.catalogVersion.c_str(),
+                          project != nullptr ? project->id.c_str() : "");
+            publishMessage_ = line;
+          } else {
+            publishMessage_ = publishResult_.message;
+          }
+          lab_->App().View().Refresh(); // el descriptor cambió: la sesión abre la versión nueva del catálogo
+        }
+        plan_.reset();
+        scrollToPublish_ = true;
+      }
+      context.probe.MarkLastItem("characterlab.publish.confirm");
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::CANCEL)) {
+        plan_.reset();
+      }
+      context.probe.MarkLastItem("characterlab.publish.cancel");
+    }
+    for (const std::string &problem : publishProblems_) {
+      AeEditor::Widgets::Error(problem);
+    }
+    if (!publishMessage_.empty()) {
+      if (publishResult_.ok) {
+        ImGui::TextWrapped("%s", publishMessage_.c_str());
+      } else {
+        AeEditor::Widgets::Error(Strings::PUBLISH_FAILED);
+        ImGui::TextWrapped("%s", publishMessage_.c_str());
+        if (publishResult_.retry) {
+          AeEditor::Widgets::Hint(Strings::PUBLISH_RETRY);
+        }
+        if (publishResult_.installed) {
+          AeEditor::Widgets::Hint(Strings::PUBLISH_INSTALLED);
+        }
+      }
+      context.probe.MarkLastItem("characterlab.publish.result");
+    }
+    if (scrollToPublish_) {
+      ImGui::SetScrollHereY(1.f); // el resumen o el resultado que acaba de aparecer, a la vista: la columna puede no caber entera
+      scrollToPublish_ = false;
     }
   }
 

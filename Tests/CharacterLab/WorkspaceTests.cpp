@@ -257,7 +257,8 @@ int main() {
     EXPECT_TRUE(session.Click("characterlab.fragment.0.socket") && session.Click("characterlab.fragment.0.socket.base"));
     EXPECT_TRUE(bench->Sheet()->Part().fragments.size() == 1 && bench->Sheet()->Part().fragments[0].layer == "tile" &&
                 bench->Sheet()->Part().fragments[0].socket == "base");
-    // Un clic en la hoja elige su única celda; acción, vista y cuadro desde las listas.
+    // Un clic en la hoja elige su única celda; acción y vista desde las listas. Como en el recorrido del mantenedor de 5B.4, sin pulsar
+    // «Numerar desde»: validar numera la celda sin cuadro y la pieza valida.
     const std::optional<AeEditor::UiRect> sheetImage = app.Probe().Find("characterlab.sheet.image");
     EXPECT_TRUE(sheetImage.has_value());
     if (sheetImage) {
@@ -266,12 +267,22 @@ int main() {
     EXPECT_TRUE(session.Click("characterlab.tab.labels"));
     EXPECT_TRUE(session.Click("characterlab.label.action") && session.Click("characterlab.label.action.still"));
     EXPECT_TRUE(session.Click("characterlab.label.view") && session.Click("characterlab.label.view.S"));
-    EXPECT_TRUE(session.Click("characterlab.label.number"));
-    const AeCharacterLab::CellLabel &label = bench->Sheet()->Cells()[0].label;
-    EXPECT_TRUE(label.action == "still" && label.view == CharacterView::S && label.frame == 0);
+    EXPECT_TRUE(bench->Sheet()->Cells()[0].label.frame == -1);
+    // Un pivote fuera de la celda se avisa junto a Validar, sin impedir validar; dentro, el aviso se va (recorrido de 5B.4).
+    EXPECT_TRUE(bench->Sheet()->SetDefaultPivot(AeCharacterLab::Point{20, 15}));
+    session.Frames(2);
+    EXPECT_TRUE(app.Probe().Find("characterlab.pivot_astray").has_value());
+    EXPECT_TRUE(bench->Sheet()->SetDefaultPivot(AeCharacterLab::Point{8, 15}));
+    session.Frames(2);
+    EXPECT_FALSE(app.Probe().Find("characterlab.pivot_astray").has_value());
     EXPECT_TRUE(session.Click("characterlab.validate") && bench->Checked() && bench->Check().catalog != nullptr && bench->Check().regions == 1);
-    // La Vista previa: el bloque recortado con su pivote en los pies (8, 15) del lienzo del rig, sobre el fondo del panel.
-    session.Run([&] { app.ShowPanel(AeCharacterLab::PREVIEW_PANEL); }, 4);
+    const AeCharacterLab::CellLabel &label = bench->Sheet()->Cells()[0].label;
+    EXPECT_TRUE(label.action == "still" && label.view == CharacterView::S && label.frame == 0 && bench->CheckCurrent());
+    // La Vista previa: validar la trae delante de Capas, que comparte su zona, sin pedirla (recorrido de 5B.4). Con «Ajustar», el lienzo
+    // de 16 px del rig se ve con un zoom entero que llena el panel. Dibuja el bloque recortado con su pivote en los pies (8, 15).
+    session.Frames(2);
+    const std::optional<AeEditor::UiRect> shown = app.Probe().Find("characterlab.preview.grid");
+    EXPECT_TRUE(shown.has_value() && shown->max.x - shown->min.x >= 16.f * 8.f);
     const auto previewPixel = [&](const std::string &name, int x, int y) {
       session.Capture(name);
       sf::Image shot;
@@ -290,7 +301,31 @@ int main() {
     };
     EXPECT_TRUE(Is(previewPixel("vista-previa-arte", 7, 9), ORANGE.r, ORANGE.g, ORANGE.b));
     EXPECT_TRUE(Is(previewPixel("vista-previa-fondo", 1, 1), 56, 56, 60));
+
+    // Publicar (5B.4) con clics: el resumen dice qué versión nace antes de escribir nada; confirmar la instala, el descriptor pasa a
+    // ella y la sesión abre la versión nueva, contra la que la hoja ya no está validada.
+    session.Run([&] { app.ShowPanel(AeCharacterLab::IMPORT_PANEL); }, 4);
+    EXPECT_TRUE(session.Click("characterlab.publish") && app.Probe().Find("characterlab.publish.plan").has_value());
+    EXPECT_FALSE(fs::exists(root / "Content" / "Characters" / "FixtureA" / "1.1.0"));
+    EXPECT_TRUE(session.Click("characterlab.publish.confirm"));
+    session.Frames(4);
+    EXPECT_TRUE(fs::exists(root / "Content" / "Characters" / "FixtureA" / "1.1.0" / "parts" / "ficha.json") &&
+                fs::exists(root / "Content" / "Textures" / "FixtureA" / "1.1.0" / "ficha.png"));
+    EXPECT_TRUE(RootFixture::Read(descriptor).find("Characters/FixtureA/1.1.0/catalog.json") != std::string::npos);
+    EXPECT_TRUE(bench->Catalog().catalog != nullptr && bench->Catalog().catalog->Identity() == "fixture-a@1.1.0" && !bench->Checked());
+    EXPECT_TRUE(app.Probe().Find("characterlab.publish.result").has_value());
+    EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the part 'ficha' in fixture-a@1.1.0"}).empty());
   }
+
+  // Crear pieza desde el lienzo (5B.4): el dibujo abierto pasa a la mesa como una hoja nueva, con su nombre y su imagen compuesta.
+  session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.part_from_canvas"));
+  session.Frames(2);
+  EXPECT_TRUE(bench->Sheet() != nullptr && bench->SheetName() == "Cabeza" && bench->Document() != nullptr && app.IsPanelOpen(AeCharacterLab::IMPORT_PANEL));
+  if (bench->Sheet() != nullptr && bench->Document() != nullptr) {
+    EXPECT_TRUE(bench->Sheet()->Image() == bench->Document()->Composite() && bench->Sheet()->Part().id == "cabeza");
+  }
+  EXPECT_TRUE(fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Cabeza.png") && fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Cabeza.json"));
 
   // 9. Diez idas y vueltas entre General y Personajes: los paneles se cierran y se abren y el dibujo sigue abierto; Lienzo y Capas
   // vuelven delante de Importación y Vista previa.
