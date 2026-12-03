@@ -457,6 +457,27 @@ namespace {
     // Rehecha sobre lo actual entra y quita assets vacío.
     EXPECT_TRUE(CommitDescriptorEdit(PrepareDescriptorEdit(catalog, root, "IslaDemo", setAssets({}))).outcome == Outcome::Created);
     EXPECT_TRUE(!readDescriptor().contains("assets"));
+
+    // El campo characterCatalog entra el último o conserva su sitio.
+    const std::string plain = ReadText(file);
+    const std::string first = SetCharacterCatalogInDescriptor(plain, {"tiles", "1.0.0", "Characters/Tiles/1.0.0/catalog.json"});
+    nlohmann::ordered_json withCatalog = nlohmann::ordered_json::parse(first);
+    std::vector<std::string> order;
+    for (auto it = withCatalog.begin(); it != withCatalog.end(); ++it) {
+      order.push_back(it.key());
+    }
+    EXPECT_TRUE(!order.empty() && order.back() == "characterCatalog");
+    EXPECT_TRUE(withCatalog["characterCatalog"].dump() == R"({"catalogId":"tiles","catalogVersion":"1.0.0","manifest":"Characters/Tiles/1.0.0/catalog.json"})");
+    withCatalog.erase("characterCatalog");
+    EXPECT_TRUE(withCatalog.dump() == nlohmann::ordered_json::parse(plain).dump());
+    const std::string second = SetCharacterCatalogInDescriptor(first, {"tiles", "1.1.0", "Characters/Tiles/1.1.0/catalog.json"});
+    nlohmann::ordered_json moved = nlohmann::ordered_json::parse(second);
+    std::vector<std::string> movedOrder;
+    for (auto it = moved.begin(); it != moved.end(); ++it) {
+      movedOrder.push_back(it.key());
+    }
+    EXPECT_TRUE(movedOrder == order && moved["characterCatalog"]["catalogVersion"] == "1.1.0" && moved["characterCatalog"]["manifest"] == "Characters/Tiles/1.1.0/catalog.json");
+    EXPECT_TRUE(SetCharacterCatalogInDescriptor(second, {"tiles", "1.1.0", "Characters/Tiles/1.1.0/catalog.json"}) == second);
   }
 
   // Corta add-part en cada momento.

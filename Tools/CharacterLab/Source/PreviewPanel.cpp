@@ -16,7 +16,8 @@
 
 namespace AeCharacterLab {
   namespace {
-    constexpr int MAX_ZOOM = 4;
+    constexpr int MAX_ZOOM = 4; // el mayor de los zooms fijos
+    constexpr int MAX_FIT_ZOOM = 16; // tope de «Ajustar»
     constexpr std::size_t MAX_ACTORS = 512; // acciones por vistas que se previsualizan a la vez
   } // namespace
 
@@ -157,12 +158,13 @@ namespace AeCharacterLab {
       }
     }
     context.probe.MarkLastItem("characterlab.preview.restart");
+    // «Ajustar» llena el panel con zoom entero.
+    ImGui::RadioButton(Strings::ZOOM_FIT, &zoom_, 0);
+    context.probe.MarkLastItem("characterlab.preview.zoom_fit");
     for (int zoom = 1; zoom <= MAX_ZOOM; ++zoom) {
       char label[32];
       std::snprintf(label, sizeof(label), Strings::ZOOM, zoom);
-      if (zoom > 1) {
-        ImGui::SameLine();
-      }
+      ImGui::SameLine();
       ImGui::RadioButton(label, &zoom_, zoom);
     }
     context.probe.MarkLastItem("characterlab.preview.zoom");
@@ -243,13 +245,21 @@ namespace AeCharacterLab {
 
     // Rejilla con vistas encima y acciones a la izquierda.
     ImGui::BeginChild("##preview-grid", ImVec2(0.f, 0.f), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-    const float zoom = static_cast<float>(zoom_);
     float labels = 0.f;
     for (const std::string &action : actions_) {
       labels = std::max(labels, ImGui::CalcTextSize(action.c_str()).x);
     }
     labels += 8.f * context.scale;
     const float line = ImGui::GetTextLineHeightWithSpacing();
+    // Mayor zoom entero que cabe en el panel.
+    int fitted = zoom_;
+    if (fitted == 0) {
+      const ImVec2 room = ImGui::GetContentRegionAvail();
+      const float across = (room.x - labels) / static_cast<float>(size.x);
+      const float down = (room.y - line) / static_cast<float>(size.y);
+      fitted = std::clamp(static_cast<int>(std::floor(std::min(across, down))), 1, MAX_FIT_ZOOM);
+    }
+    const float zoom = static_cast<float>(fitted);
     const ImVec2 start = ImGui::GetCursorScreenPos();
     const ImVec2 imageMin(start.x + labels, start.y + line);
     ImDrawList &draw = *ImGui::GetWindowDrawList();

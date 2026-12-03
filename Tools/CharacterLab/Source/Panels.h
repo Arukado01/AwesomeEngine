@@ -165,6 +165,14 @@ namespace AeCharacterLab {
     std::uint64_t partRevision_ = ~std::uint64_t{0};
     std::string problem_; // por qué falló la última acción
     std::string note_; // lo que pasó con la última acción, si conviene decirlo
+    std::optional<PublishPlan> plan_; // la publicación preparada, a la espera de confirmarla
+    std::uint64_t planSerial_ = 0; // hoja y revisión del plan
+    std::uint64_t planRevision_ = 0;
+    std::vector<std::string> publishProblems_; // por qué no se pudo preparar
+    std::string publishMessage_; // cómo terminó la última publicación
+    PublishResult publishResult_;
+    std::uint64_t publishSerial_ = 0; // hoja de esos mensajes
+    bool scrollToPublish_ = false; // lleva a la vista lo publicado
 
     std::vector<std::size_t> Selection() const;
     void Refresh(Workbench &bench, ImportSheet &sheet); // pone al día copias, selección y celdas
@@ -175,6 +183,7 @@ namespace AeCharacterLab {
     void Labels(AeEditor::PanelContext &context, Workbench &bench, ImportSheet &sheet);
     void Layout(AeEditor::PanelContext &context, ImportSheet &sheet);
     void Validate(AeEditor::PanelContext &context, Workbench &bench);
+    void Publishing(AeEditor::PanelContext &context, Workbench &bench); // resumen de lo que se publicará, confirmarlo y su resultado
     void View(AeEditor::PanelContext &context, ImportSheet &sheet);
 
   public:
@@ -210,7 +219,7 @@ namespace AeCharacterLab {
     bool playing_ = true;
     bool allViews_ = false;
     bool sockets_ = true;
-    int zoom_ = 2;
+    int zoom_ = 0; // 0 ajusta al panel, 1 a 4 fijo
     std::string problem_;
 
     void Build(Workbench &bench); // actores nuevos con el último candidato válido

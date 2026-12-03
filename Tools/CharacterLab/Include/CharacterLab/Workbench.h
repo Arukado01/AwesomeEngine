@@ -4,6 +4,7 @@
 #include "CharacterLab/DrawingDocument.h"
 #include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/Palette.h"
+#include "CharacterLab/Publish.h"
 
 #include "Graphics/Characters/CharacterCatalog2D.h"
 #include "ProjectGenerator/Descriptor.h"
@@ -75,6 +76,8 @@ namespace AeCharacterLab {
     bool PersistSheet(); // igual con la hoja de la mesa
     void DropSheet(); // olvida la hoja abierta y su comprobación, sin guardar
     PartSpec ProposedPart(const std::string &name) const; // pieza inicial con el primer rig
+    // Abre una hoja nueva con esos bytes de PNG.
+    bool AddSheet(const std::string &base, std::string source, const std::string &bytes, Bitmap image, std::string &problem);
 
   public:
     explicit Workbench(Report report = nullptr);
@@ -139,5 +142,12 @@ namespace AeCharacterLab {
     const CandidateCheck &Check() const { return check_; }
     bool Checked() const { return sheet_ && checkSerial_ == sheetSerial_; } // hay una comprobación de la hoja abierta
     bool CheckCurrent() const { return Checked() && checkRevision_ == sheet_->Revision(); } // y es de su revisión actual
+
+    // Convierte el dibujo abierto en una hoja nueva.
+    bool SheetFromDrawing(std::string &problem);
+    // Publicar pide una validación vigente.
+    std::optional<PublishPlan> PlanSheetPublish(std::vector<std::string> &problems) const;
+    // Publica la hoja validando el descriptor editado.
+    PublishResult PublishSheet(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
   };
 } // namespace AeCharacterLab

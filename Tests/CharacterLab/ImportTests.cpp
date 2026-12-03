@@ -190,6 +190,9 @@ namespace {
     EXPECT_TRUE(sheet && sheet->Cells().size() == 1 && sheet->Cells()[0].rect == (CellRect{0, 0, 100, 70}) && sheet->DefaultPivot() == (Point{50, 69}));
     EXPECT_TRUE(sheet->CutGrid(GridSpec{2, 3, 32, 32, 1, 1, 4, 3}, problem) && sheet->Cells().size() == 6 && sheet->Mode() == CutMode::Grid);
     EXPECT_TRUE(sheet->Cells()[4].rect == (CellRect{35, 36, 32, 32}) && sheet->Cells()[4].column == 1 && sheet->Cells()[4].row == 1);
+    // El pivote por defecto cae dentro de la celda.
+    EXPECT_TRUE(sheet->DefaultPivot() == (Point{16, 31}));
+    EXPECT_TRUE(sheet->SetDefaultPivot(Point{4, 30}) && sheet->CutGrid(GridSpec{2, 3, 32, 32, 1, 1, 3, 2}, problem) && sheet->DefaultPivot() == (Point{4, 30}));
     EXPECT_FALSE(sheet->CutGrid(GridSpec{0, 0, 0, 8, 0, 0, 1, 1}, problem));
     EXPECT_TRUE(Contains(problem, "at least 1x1"));
     EXPECT_FALSE(sheet->CutGrid(GridSpec{0, 0, 200, 8, 0, 0, 1, 1}, problem));
@@ -257,7 +260,7 @@ namespace {
       Fill(image, i * 16 + 2, 4, i * 16 + 12, 30, INK);
     }
     std::optional<ImportSheet> sheet = ImportSheet::Create(image, "tira.png", HASH, problem);
-    EXPECT_TRUE(sheet->CutGrid(GridSpec{0, 0, 16, 32, 0, 0, 6, 1}, problem) && sheet->SetDefaultPivot(Point{8, 31}));
+    EXPECT_TRUE(sheet->CutGrid(GridSpec{0, 0, 16, 32, 0, 0, 6, 1}, problem) && sheet->DefaultPivot() == (Point{8, 31})); // abajo en el centro de la celda
     std::vector<std::string> problems;
     EXPECT_FALSE(sheet->BuildPart("hoja", problems));
     EXPECT_TRUE(Any(problems, "the part has no fragment") && Any(problems, "cells 0, 1, 2, 3, 4 and 5 have no action, view or frame"));
@@ -268,10 +271,23 @@ namespace {
     part.rig = "unit.v1";
     part.fragments.push_back({"body", "body", "base", ""});
     EXPECT_TRUE(sheet->SetPart(part) && !sheet->SetPart(part));
+    // Avisa solo del cuadro que falta.
+    EXPECT_TRUE(sheet->SetAction({0, 1, 2, 3}, "idle") && sheet->SetView({3, 2, 1, 0}, CharacterView::SE));
+    problems.clear();
+    EXPECT_FALSE(sheet->BuildPart("hoja", problems));
+    EXPECT_TRUE(Any(problems, "cells 0, 1, 2 and 3 have no frame: number them, or discard them") && Any(problems, "cells 4 and 5 have no action, view or frame"));
     // Numera en orden de lectura.
-    EXPECT_TRUE(sheet->SetAction({0, 1, 2, 3}, "idle") && sheet->SetView({3, 2, 1, 0}, CharacterView::SE) && sheet->Number({3, 1, 2, 0}, 0));
+    EXPECT_TRUE(sheet->Number({3, 1, 2, 0}, 0));
     EXPECT_TRUE(sheet->Cells()[3].label.frame == 3);
-    EXPECT_TRUE(sheet->SetAction({4, 5}, "walk") && sheet->SetView({4, 5}, CharacterView::SE) && sheet->Number({4, 5}, 0));
+    // La mesa numera los cuadros al validar.
+    EXPECT_TRUE(sheet->SetAction({4, 5}, "walk") && sheet->SetView({4, 5}, CharacterView::SE));
+    EXPECT_TRUE(sheet->NumberUnframed() == 2 && sheet->Cells()[4].label.frame == 0 && sheet->Cells()[5].label.frame == 1 && sheet->Cells()[3].label.frame == 3);
+    EXPECT_TRUE(sheet->NumberUnframed() == 0);
+    // No numera si la pose ya tiene algún cuadro.
+    ImportSheet mixed = *sheet;
+    EXPECT_TRUE(mixed.ClearLabels({5}) && mixed.SetAction({5}, "walk") && mixed.SetView({5}, CharacterView::SE) && mixed.NumberUnframed() == 0);
+    problems.clear();
+    EXPECT_TRUE(!mixed.BuildPart("hoja", problems) && Any(problems, "cell 5 has no frame: number it, or discard it"));
     problems.clear();
     std::optional<PreparedPart> prepared = sheet->BuildPart("hoja", problems);
     EXPECT_TRUE(prepared && problems.empty() && prepared->regions == 6 && prepared->variants == (std::vector<std::string>{"standard"}));

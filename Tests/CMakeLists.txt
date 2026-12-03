@@ -1376,6 +1376,14 @@ if(AE_BUILD_EDITOR)
         LABELS headless persistence characters
     )
 
+    # Publicar piezas.
+    ae_characterlab_test(publish PublishTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_publish_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_publish_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
     # Espacio «Personajes» con clics, solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp

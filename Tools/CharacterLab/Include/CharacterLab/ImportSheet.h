@@ -133,11 +133,19 @@ namespace AeCharacterLab {
     Point pivot;
   };
 
+  // Región del registro y su origen en la hoja.
+  struct PreparedRegion {
+    std::string id;
+    CellRect rect; // en la hoja, ya recortado
+    bool blank = false; // vacía a propósito, siempre transparente
+  };
+
   // Registro de la pieza en formato de catálogo.
   struct PreparedPart {
     std::string bytes; // JSON canónico
     std::size_t regions = 0;
     std::vector<std::string> variants; // las que declara
+    std::vector<PreparedRegion> rects; // una por región, en el orden del registro
   };
 
   class ImportSheet {
@@ -206,6 +214,8 @@ namespace AeCharacterLab {
     bool SetAction(std::vector<std::size_t> indices, const std::string &action);
     bool SetView(std::vector<std::size_t> indices, std::optional<CharacterView> view);
     bool Number(std::vector<std::size_t> indices, int first); // cuadros first, first + 1... en orden de lectura
+    // Numera las celdas sin cuadro de cada pose.
+    std::size_t NumberUnframed();
     bool ClearLabels(std::vector<std::size_t> indices);
 
     bool SetPart(PartSpec part);

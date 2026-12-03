@@ -34,5 +34,6 @@ namespace AeCharacterLab {
   std::optional<Bitmap> ReadPng(const std::filesystem::path &file, std::string &problem);
   std::optional<Bitmap> ReadPngBytes(std::string_view bytes, std::string &problem); // igual con los bytes ya leídos
   std::string WritePng(const std::filesystem::path &file, const Bitmap &image); // atómico, vacío si salió bien
+  std::optional<std::string> PngBytes(const Bitmap &image); // el PNG en memoria, con los mismos bytes que WritePng
   std::string FileStem(const std::filesystem::path &file, std::size_t limit); // nombre válido en ASCII con - y _
 } // namespace AeCharacterLab

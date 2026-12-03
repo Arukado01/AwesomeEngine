@@ -1,0 +1,69 @@
+#pragma once
+
+#include "CharacterLab/ImportSheet.h"
+
+#include "ProjectGenerator/Descriptor.h"
+
+#include <cstddef>
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace AeProject {
+  struct Catalog;
+}
+
+// Publica la pieza como versión nueva del catálogo.
+namespace AeCharacterLab {
+  inline constexpr int MAX_ATLAS_SIDE = 8192; // como una página del Character System
+  inline constexpr int MAX_SKIPPED_VERSIONS = 64; // versiones ocupadas que se saltan antes de rendirse
+
+  // Publicación preparada que se muestra y Publish escribe tal cual.
+  struct PublishPlan {
+    std::string project; // ID del juego cuyo descriptor cambia
+    std::string descriptorSha256; // huella al preparar para detectar conflictos
+    AeProject::CharacterCatalogRef from; // la versión de partida, a la que apunta el descriptor
+    AeProject::CharacterCatalogRef to; // versión nueva, MINOR o PATCH mayor
+    std::string owner; // carpeta del catálogo en Characters/ y en Textures/
+    std::string part; // partId
+    std::string page; // pageId del atlas de la pieza
+    std::string texture; // clave de la página, relativa a Content/Textures/
+    int width = 0; // tamaño del atlas
+    int height = 0;
+    std::string pageSha256;
+    std::size_t regions = 0; // regiones de la pieza
+    std::size_t blocks = 0; // dibujos distintos en el atlas
+    std::vector<std::string> skipped; // versiones ajenas que no se tocan
+    bool resumed = false; // ya instalada con estos bytes, se aprovecha
+    std::string pageBytes; // PNG del atlas
+    std::string partBytes; // registro de la pieza con los rectángulos del atlas
+    std::string manifestBytes; // manifiesto de la versión nueva
+    std::string migrationBytes; // migración identidad para las apariencias
+    std::vector<std::string> copied; // archivos que pasan a la versión nueva
+    std::vector<std::string> created; // los nuevos, relativos a Content/
+  };
+
+  std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"
+  std::filesystem::path PublishFolder(const std::filesystem::path &root, std::string_view project); // .ae-characterlab/<ID>/publish
+
+  // Prepara la publicación sin escribir nada.
+  std::optional<PublishPlan> PlanPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                         const ImportSheet &sheet, std::vector<std::string> &problems);
+
+  struct PublishResult {
+    bool ok = false;
+    bool installed = false; // versión instalada aunque el descriptor no cambie
+    bool retry = false; // conflicto, preparar de nuevo y repetir
+    std::string message; // causa del fallo, vacía si salió bien
+  };
+
+  // Pasos de Publish para simular cortes.
+  enum class PublishStep { Staged, Installed, Prepared };
+  using PublishHook = std::function<void(PublishStep)>;
+
+  // Escribe, valida e instala la versión y actualiza el descriptor.
+  PublishResult Publish(const std::filesystem::path &root, const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
+} // namespace AeCharacterLab
