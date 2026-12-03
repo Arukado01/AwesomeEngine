@@ -1370,6 +1370,12 @@ if(AE_BUILD_EDITOR)
         LABELS headless persistence
     )
 
+    # Mesa de importación.
+    ae_characterlab_test(import ImportTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+
     # Espacio «Personajes» con clics, solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp

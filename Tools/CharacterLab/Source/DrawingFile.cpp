@@ -324,19 +324,28 @@ namespace AeCharacterLab {
       problem = AeProject::Text::PathToUtf8(file) + ": does not exist";
       return std::nullopt;
     }
-    if (bytes->size() < PNG_SIGNATURE.size() || !std::equal(PNG_SIGNATURE.begin(), PNG_SIGNATURE.end(), reinterpret_cast<const std::uint8_t *>(bytes->data()))) {
-      problem = AeProject::Text::PathToUtf8(file) + ": not a PNG image";
+    std::string reason;
+    std::optional<Bitmap> pixels = ReadPngBytes(*bytes, reason);
+    if (!pixels) {
+      problem = AeProject::Text::PathToUtf8(file) + ": " + reason;
+    }
+    return pixels;
+  }
+
+  std::optional<Bitmap> ReadPngBytes(std::string_view bytes, std::string &problem) {
+    if (bytes.size() < PNG_SIGNATURE.size() || !std::equal(PNG_SIGNATURE.begin(), PNG_SIGNATURE.end(), reinterpret_cast<const std::uint8_t *>(bytes.data()))) {
+      problem = "not a PNG image";
       return std::nullopt;
     }
     sf::Image image;
-    if (!image.loadFromMemory(bytes->data(), bytes->size())) {
-      problem = AeProject::Text::PathToUtf8(file) + ": damaged PNG image";
+    if (!image.loadFromMemory(bytes.data(), bytes.size())) {
+      problem = "damaged PNG image";
       return std::nullopt;
     }
     const sf::Vector2u size = image.getSize();
     if (size.x == 0 || size.y == 0 || size.x > MAX_IMPORT_SIDE || size.y > MAX_IMPORT_SIDE) {
-      problem = AeProject::Text::PathToUtf8(file) + ": " + std::to_string(size.x) + "x" + std::to_string(size.y) + " is outside 1x1 to " +
-                std::to_string(MAX_IMPORT_SIDE) + "x" + std::to_string(MAX_IMPORT_SIDE);
+      problem = std::to_string(size.x) + "x" + std::to_string(size.y) + " is outside 1x1 to " + std::to_string(MAX_IMPORT_SIDE) + "x" +
+                std::to_string(MAX_IMPORT_SIDE);
       return std::nullopt;
     }
     Bitmap pixels(static_cast<int>(size.x), static_cast<int>(size.y));

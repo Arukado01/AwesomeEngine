@@ -32,6 +32,7 @@ namespace AeCharacterLab {
   // Importa y exporta PNG RGBA con bytes estables.
   inline constexpr int MAX_IMPORT_SIDE = 8192; // tope de una página de catálogo
   std::optional<Bitmap> ReadPng(const std::filesystem::path &file, std::string &problem);
+  std::optional<Bitmap> ReadPngBytes(std::string_view bytes, std::string &problem); // igual con los bytes ya leídos
   std::string WritePng(const std::filesystem::path &file, const Bitmap &image); // atómico, vacío si salió bien
   std::string FileStem(const std::filesystem::path &file, std::size_t limit); // nombre válido en ASCII con - y _
 } // namespace AeCharacterLab

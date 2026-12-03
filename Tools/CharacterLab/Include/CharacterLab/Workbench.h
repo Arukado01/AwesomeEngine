@@ -1,6 +1,8 @@
 #pragma once
 
+#include "CharacterLab/Candidate.h"
 #include "CharacterLab/DrawingDocument.h"
+#include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/Palette.h"
 
 #include "Graphics/Characters/CharacterCatalog2D.h"
@@ -52,6 +54,17 @@ namespace AeCharacterLab {
     double changedAt_ = 0.0; // cuándo vio Tick esa revisión
     std::string saveProblem_; // último fallo al guardar
     std::vector<Palette> palettes_; // paletas del proyecto, o la básica
+    std::vector<std::string> imports_; // hojas de la mesa del proyecto elegido
+    std::optional<ImportSheet> sheet_; // la hoja abierta en la mesa
+    std::string sheetName_;
+    std::uint64_t sheetSerial_ = 0; // sube al abrir, crear o cerrar una hoja
+    std::uint64_t sheetSaved_ = 0; // revisión de la hoja que está en el disco
+    std::uint64_t sheetSeen_ = 0; // última revisión observada por Tick
+    double sheetChangedAt_ = 0.0;
+    std::string sheetProblem_; // último fallo al guardar la hoja
+    CandidateCheck check_; // la última comprobación del candidato
+    std::uint64_t checkSerial_ = 0; // hoja y revisión comprobadas, 0 ninguna
+    std::uint64_t checkRevision_ = 0;
 
     void Say(bool error, const std::string &text) const;
     bool Place(std::string name, DrawingDocument document, std::string &problem); // guarda un dibujo nuevo y lo abre
@@ -59,6 +72,9 @@ namespace AeCharacterLab {
     void LoadCatalog(const ProjectEntry &entry); // lo abre con el Character System y anota el resultado
     bool Persist(); // guarda si hay cambios, false si falló
     void Drop(); // olvida el dibujo abierto, sin guardar
+    bool PersistSheet(); // igual con la hoja de la mesa
+    void DropSheet(); // olvida la hoja abierta y su comprobación, sin guardar
+    PartSpec ProposedPart(const std::string &name) const; // pieza inicial con el primer rig
 
   public:
     explicit Workbench(Report report = nullptr);
@@ -104,5 +120,24 @@ namespace AeCharacterLab {
     bool CreateFromImage(const std::filesystem::path &file, std::string &problem); // dibujo nuevo con el tamaño de la imagen
     bool ImportLayer(const std::filesystem::path &file, std::string &problem); // capa nueva en el dibujo abierto, recortada al lienzo
     std::optional<std::filesystem::path> ExportImage(bool activeLayer, std::string &problem); // compuesto o capa activa, en exports/
+
+    // Hojas de importación del proyecto con su PNG.
+    const std::vector<std::string> &Imports() const { return imports_; }
+    void RefreshImports();
+    bool CreateImport(const std::filesystem::path &file, std::string &problem); // copia el PNG, propone la pieza y abre la hoja
+    bool OpenImport(std::string_view name, std::string &problem);
+    bool CloseImport(std::string &problem); // guarda antes, si falla sigue abierta
+    ImportSheet *Sheet() { return sheet_ ? &*sheet_ : nullptr; }
+    const ImportSheet *Sheet() const { return sheet_ ? &*sheet_ : nullptr; }
+    const std::string &SheetName() const { return sheetName_; }
+    std::uint64_t SheetSerial() const { return sheetSerial_; }
+    bool SheetDirty() const { return sheet_ && sheet_->Revision() != sheetSaved_; }
+    bool SaveSheet(std::string &problem);
+    const std::string &SheetProblem() const { return sheetProblem_; }
+    // Valida la hoja como pieza candidata.
+    bool CheckSheet();
+    const CandidateCheck &Check() const { return check_; }
+    bool Checked() const { return sheet_ && checkSerial_ == sheetSerial_; } // hay una comprobación de la hoja abierta
+    bool CheckCurrent() const { return Checked() && checkRevision_ == sheet_->Revision(); } // y es de su revisión actual
   };
 } // namespace AeCharacterLab
