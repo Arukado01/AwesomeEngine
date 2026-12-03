@@ -1,5 +1,6 @@
 // El espacio de trabajo «Personajes» en el editor (5B.1, R34), con una raíz real de ae-project y su catálogo de prueba.
 #include "CharacterLab/DrawingFile.h"
+#include "CharacterLab/ImportFile.h"
 #include "CharacterLab/Palette.h"
 #include "CharacterLab/Raster.h"
 #include "CharacterLab/Strings.h"
@@ -73,6 +74,22 @@ int main() {
   for (const char *part : {"A", "Common"}) {
     fs::copy(FIXTURES / part, root / "Content", fs::copy_options::recursive | fs::copy_options::overwrite_existing);
   }
+  // En la copia de fixture-a de la raíz, un rig de una vista y un clip de un cuadro: con ellos la mesa (5B.3) prepara una pieza de una celda.
+  const fs::path fixtureA = root / "Content" / "Characters" / "FixtureA" / "1.0.0";
+  RootFixture::Write(fixtureA / "rigs" / "tile.v1.json",
+                     R"({"rigId": "tile.v1", "revision": 1, "projection": "topdown", "scale": 1, "canvas": [16, 16], "root": [8, 15], "directions": 4,
+  "hysteresis": 0, "sockets": [{"socketId": "base"}], "layers": ["tile"], "order": {"S": ["tile"]}, "actions": {"still": "still"},
+  "poses": {"still": {"S": [{"base": [8, 15]}]}},
+  "fallbacks": [{"view": "N", "from": "S", "operation": "use"}, {"view": "E", "from": "S", "operation": "use"}, {"view": "W", "from": "S", "operation": "use"}]}
+)");
+  RootFixture::Write(fixtureA / "clips" / "still.json",
+                     R"({"clipId": "still", "frames": 1, "fps": 1, "mode": "loop", "mirror": false, "entryMarks": [], "marks": []}
+)");
+  nlohmann::ordered_json manifest = nlohmann::ordered_json::parse(RootFixture::Read(fixtureA / "catalog.json"), nullptr, false);
+  EXPECT_TRUE(manifest.is_object());
+  manifest["rigs2d"].push_back("rigs/tile.v1.json");
+  manifest["clips2d"].push_back("clips/still.json");
+  RootFixture::Write(fixtureA / "catalog.json", manifest.dump(2) + "\n");
   const fs::path descriptor = root / "Games" / "Projects" / "Isla.json";
   nlohmann::ordered_json json = nlohmann::ordered_json::parse(RootFixture::Read(descriptor), nullptr, false);
   EXPECT_TRUE(json.is_object());
@@ -87,10 +104,19 @@ int main() {
     patchPixels.Set(point.x, point.y, AeCharacterLab::Rgba{0, 200, 0, 255});
   }
   EXPECT_TRUE(AeCharacterLab::WritePng(patch, patchPixels).empty());
+  // La hoja de la mesa: un bloque naranja de 8 x 10 apoyado en el borde de abajo de una imagen de 16 x 16.
+  const fs::path tile = workspace.Root() / "fuera" / "Ficha.png";
+  constexpr AeCharacterLab::Rgba ORANGE{200, 120, 0, 255};
+  AeCharacterLab::Bitmap tilePixels(16, 16);
+  for (const AeCharacterLab::Point point : AeCharacterLab::RectanglePoints({4, 6}, {11, 15}, true)) {
+    tilePixels.Set(point.x, point.y, ORANGE);
+  }
+  EXPECT_TRUE(AeCharacterLab::WritePng(tile, tilePixels).empty());
+  fs::path picked = patch; // lo que devuelve el selector de archivos de la prueba en cada momento
 
   std::shared_ptr<AeCharacterLab::Workbench> bench;
   SessionOptions options;
-  options.pickFile = [&patch](const std::string &) -> std::optional<fs::path> { return patch; };
+  options.pickFile = [&picked](const std::string &) -> std::optional<fs::path> { return picked; };
   options.home = workspace.Root() / "editor-home";
   options.captures = workspace.Root() / "capturas";
   fs::create_directories(options.captures);
@@ -108,10 +134,11 @@ int main() {
     return TestSupport::Result();
   }
 
-  // 1. Ventana > Espacio de trabajo > Personajes abre sus tres paneles y la Consola, sin los del juego de la raíz.
+  // 1. Ventana > Espacio de trabajo > Personajes abre sus paneles y la Consola, sin los del juego de la raíz.
   EXPECT_TRUE(ToWorkspace(session, "characters") && app.CurrentWorkspace() == Workspace::Characters);
   EXPECT_TRUE(app.IsPanelOpen(AeCharacterLab::CHARACTERS_PANEL) && app.IsPanelOpen(AeCharacterLab::CANVAS_PANEL) &&
-              app.IsPanelOpen(AeCharacterLab::LAYERS_PANEL) && app.IsPanelOpen("console"));
+              app.IsPanelOpen(AeCharacterLab::LAYERS_PANEL) && app.IsPanelOpen(AeCharacterLab::COLORS_PANEL) &&
+              app.IsPanelOpen(AeCharacterLab::IMPORT_PANEL) && app.IsPanelOpen(AeCharacterLab::PREVIEW_PANEL) && app.IsPanelOpen("console"));
   EXPECT_FALSE(app.IsPanelOpen("explorer") || app.IsPanelOpen("content") || app.IsPanelOpen("details") || app.IsPanelOpen("build"));
 
   // 2. El proyecto, con su catálogo abierto por el Character System.
@@ -218,7 +245,55 @@ int main() {
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.export.drawing") && fs::exists(AeCharacterLab::ExportsFolder(root, "Isla") / "Cabeza.png"));
 
-  // 8. Diez idas y vueltas entre General y Personajes: los paneles se cierran y se abren y el dibujo sigue abierto.
+  // 8. La mesa de importación (5B.3) con clics: una hoja por el selector, la pieza con el rig de una vista, la celda etiquetada,
+  // la validación del Character System y la Vista previa con el compositor del motor, con los pies del actor en el pivote.
+  session.Run([&] { app.ShowPanel(AeCharacterLab::IMPORT_PANEL); }, 4);
+  picked = tile;
+  EXPECT_TRUE(session.Click("characterlab.sheet.import") && bench->Sheet() != nullptr && bench->SheetName() == "Ficha");
+  if (bench->Sheet() != nullptr) {
+    EXPECT_TRUE(session.Click("characterlab.tab.part"));
+    EXPECT_TRUE(session.Click("characterlab.part.rig") && session.Click("characterlab.part.rig.tile.v1") && bench->Sheet()->Part().rig == "tile.v1");
+    EXPECT_TRUE(session.Click("characterlab.fragment.0.layer") && session.Click("characterlab.fragment.0.layer.tile"));
+    EXPECT_TRUE(session.Click("characterlab.fragment.0.socket") && session.Click("characterlab.fragment.0.socket.base"));
+    EXPECT_TRUE(bench->Sheet()->Part().fragments.size() == 1 && bench->Sheet()->Part().fragments[0].layer == "tile" &&
+                bench->Sheet()->Part().fragments[0].socket == "base");
+    // Un clic en la hoja elige su única celda; acción, vista y cuadro desde las listas.
+    const std::optional<AeEditor::UiRect> sheetImage = app.Probe().Find("characterlab.sheet.image");
+    EXPECT_TRUE(sheetImage.has_value());
+    if (sheetImage) {
+      session.Click(sheetImage->Center());
+    }
+    EXPECT_TRUE(session.Click("characterlab.tab.labels"));
+    EXPECT_TRUE(session.Click("characterlab.label.action") && session.Click("characterlab.label.action.still"));
+    EXPECT_TRUE(session.Click("characterlab.label.view") && session.Click("characterlab.label.view.S"));
+    EXPECT_TRUE(session.Click("characterlab.label.number"));
+    const AeCharacterLab::CellLabel &label = bench->Sheet()->Cells()[0].label;
+    EXPECT_TRUE(label.action == "still" && label.view == CharacterView::S && label.frame == 0);
+    EXPECT_TRUE(session.Click("characterlab.validate") && bench->Checked() && bench->Check().catalog != nullptr && bench->Check().regions == 1);
+    // La Vista previa: el bloque recortado con su pivote en los pies (8, 15) del lienzo del rig, sobre el fondo del panel.
+    session.Run([&] { app.ShowPanel(AeCharacterLab::PREVIEW_PANEL); }, 4);
+    const auto previewPixel = [&](const std::string &name, int x, int y) {
+      session.Capture(name);
+      sf::Image shot;
+      const std::optional<AeEditor::UiRect> grid = app.Probe().Find("characterlab.preview.grid");
+      if (!grid || !shot.loadFromFile(options.captures / (name + ".png"))) {
+        return sf::Color::Transparent;
+      }
+      const float zoom = (grid->max.x - grid->min.x) / 16.f;
+      const ImVec2 origin = session.Origin();
+      const float px = grid->min.x - origin.x + (static_cast<float>(x) + 0.5f) * zoom;
+      const float py = grid->min.y - origin.y + (static_cast<float>(y) + 0.5f) * zoom;
+      if (px < 0.f || py < 0.f || px >= static_cast<float>(shot.getSize().x) || py >= static_cast<float>(shot.getSize().y)) {
+        return sf::Color::Transparent;
+      }
+      return shot.getPixel(sf::Vector2u(static_cast<unsigned>(px), static_cast<unsigned>(py)));
+    };
+    EXPECT_TRUE(Is(previewPixel("vista-previa-arte", 7, 9), ORANGE.r, ORANGE.g, ORANGE.b));
+    EXPECT_TRUE(Is(previewPixel("vista-previa-fondo", 1, 1), 56, 56, 60));
+  }
+
+  // 9. Diez idas y vueltas entre General y Personajes: los paneles se cierran y se abren y el dibujo sigue abierto; Lienzo y Capas
+  // vuelven delante de Importación y Vista previa.
   for (int cycle = 0; cycle < 10; ++cycle) {
     EXPECT_TRUE(ToWorkspace(session, "general") && app.IsPanelOpen("explorer") && !app.IsPanelOpen(AeCharacterLab::CANVAS_PANEL));
     EXPECT_TRUE(ToWorkspace(session, "characters") && app.IsPanelOpen(AeCharacterLab::CANVAS_PANEL) && !app.IsPanelOpen("explorer"));
@@ -226,7 +301,7 @@ int main() {
   }
   EXPECT_TRUE(Is(Shown(session, options.captures, "tras-ciclos", width, 1, 0), 0, 0, 255));
 
-  // 9. Cerrar la raíz guarda y cierra el dibujo; los paneles dicen que falta una raíz.
+  // 10. Cerrar la raíz guarda y cierra el dibujo y la hoja; los paneles dicen que falta una raíz.
   // Lo que flota sin asentar (el parche verde movido diez columnas) entra en el dibujo antes de guardarlo.
   EXPECT_TRUE(session.Click("characterlab.tool.select"));
   stroke({2, 2}, {3, 3});
@@ -235,7 +310,8 @@ int main() {
   bench->Document()->Paint(2, 0, RED);
   app.CloseRoot();
   session.Frames(4);
-  EXPECT_TRUE(bench->Document() == nullptr && bench->Projects().empty());
+  EXPECT_TRUE(bench->Document() == nullptr && bench->Sheet() == nullptr && bench->Projects().empty());
+  EXPECT_TRUE(fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Ficha.json") && fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Ficha.png"));
   saved = AeCharacterLab::LoadDrawing(drawing, problem);
   EXPECT_TRUE(saved && saved->Composite().At(2, 0) == RED);
   EXPECT_TRUE(saved && saved->Composite().At(12, 2) == (AeCharacterLab::Rgba{0, 200, 0, 255}) && saved->Composite().At(2, 2) != (AeCharacterLab::Rgba{0, 200, 0, 255}));

@@ -1,8 +1,10 @@
 #include "CharacterLab/Workbench.h"
 #include "CharacterLab/DrawingFile.h"
+#include "CharacterLab/ImportFile.h"
 
 #include "ProjectGenerator/Files.h"
 #include "ProjectGenerator/Text.h"
+#include "Utils/Sha256.h"
 
 #include <algorithm>
 #include <cctype>
@@ -36,6 +38,9 @@ namespace AeCharacterLab {
     report_ = nullptr; // al cerrar el editor la Consola puede haberse ido antes que los paneles
     if (!Persist()) {
       std::fprintf(stderr, "CharacterLab could not save the drawing on exit: %s\n", saveProblem_.c_str());
+    }
+    if (!PersistSheet()) {
+      std::fprintf(stderr, "CharacterLab could not save the import sheet on exit: %s\n", sheetProblem_.c_str());
     }
   }
 
@@ -81,12 +86,17 @@ namespace AeCharacterLab {
         (void)Persist(); // el borrador se queda en la raíz anterior; un fallo ya está en la Consola
         Drop();
       }
+      if (sheet_) {
+        (void)PersistSheet();
+        DropSheet();
+      }
       root_ = root;
       selected_.clear();
       catalog_ = {};
       loadedRef_ = {};
       drawings_.clear();
       palettes_.clear();
+      imports_.clear();
       projects_.clear();
       viewRevision_ = -1;
     }
@@ -106,16 +116,21 @@ namespace AeCharacterLab {
     }
     const ProjectEntry *still = Selected();
     if (still == nullptr) {
-      // El proyecto dejó la raíz o su catálogo: su dibujo se guarda y se cierra.
+      // El proyecto dejó la raíz o su catálogo: su dibujo y su hoja se guardan y se cierran.
       if (document_) {
         (void)Persist();
         Drop();
+      }
+      if (sheet_) {
+        (void)PersistSheet();
+        DropSheet();
       }
       selected_.clear();
       catalog_ = {};
       loadedRef_ = {};
       drawings_.clear();
       palettes_.clear();
+      imports_.clear();
       return;
     }
     if (!SameReference(still->catalog, loadedRef_)) {
@@ -173,6 +188,7 @@ namespace AeCharacterLab {
       }
       RefreshDrawings();
       RefreshPalettes();
+      RefreshImports();
       return true;
     }
     if (document_) {
@@ -181,10 +197,17 @@ namespace AeCharacterLab {
       }
       Drop();
     }
+    if (sheet_) {
+      if (!PersistSheet()) {
+        return false; // la hoja sigue abierta, igual que un dibujo
+      }
+      DropSheet();
+    }
     selected_ = found->id;
     LoadCatalog(*found);
     RefreshDrawings();
     RefreshPalettes();
+    RefreshImports();
     return true;
   }
 
@@ -480,6 +503,16 @@ namespace AeCharacterLab {
   }
 
   void Workbench::Tick(double now) {
+    // La hoja de la mesa se guarda sola igual que un dibujo: con cambios y unos segundos sin tocarla.
+    if (sheet_) {
+      const std::uint64_t revision = sheet_->Revision();
+      if (revision != sheetSeen_) {
+        sheetSeen_ = revision;
+        sheetChangedAt_ = now;
+      } else if (SheetDirty() && now - sheetChangedAt_ >= AUTOSAVE_DELAY && !PersistSheet()) {
+        sheetChangedAt_ = now;
+      }
+    }
     if (!document_) {
       return;
     }
@@ -494,5 +527,197 @@ namespace AeCharacterLab {
         changedAt_ = now; // se reintenta tras otra espera, no en cada frame
       }
     }
+  }
+
+  bool Workbench::PersistSheet() {
+    if (!SheetDirty()) {
+      return true;
+    }
+    const std::string problem = SaveImport(ImportsFolder(root_, selected_), sheetName_, *sheet_);
+    if (!problem.empty()) {
+      if (problem != sheetProblem_) {
+        Say(true, "CharacterLab could not save the import sheet: " + problem); // una vez por causa
+      }
+      sheetProblem_ = problem;
+      return false;
+    }
+    sheetProblem_.clear();
+    sheetSaved_ = sheet_->Revision();
+    return true;
+  }
+
+  void Workbench::DropSheet() {
+    sheet_.reset();
+    ++sheetSerial_;
+    sheetName_.clear();
+    sheetSaved_ = 0;
+    sheetSeen_ = 0;
+    sheetChangedAt_ = 0.0;
+    sheetProblem_.clear();
+    check_ = {};
+    checkSerial_ = 0;
+    checkRevision_ = 0;
+  }
+
+  PartSpec Workbench::ProposedPart(const std::string &name) const {
+    PartSpec part;
+    // El ID de la pieza sale del nombre de la hoja; el Character System dirá si no vale.
+    part.id = name;
+    std::ranges::transform(part.id, part.id.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (!catalog_.catalog || catalog_.catalog->Rigs().empty()) {
+      return part;
+    }
+    // El primer rig del catálogo; su familia y su slot, de la primera definición que lo usa.
+    const CharacterRig2D &rig = catalog_.catalog->Rigs().front();
+    part.rig = rig.id;
+    for (const CharacterDefinition &definition : catalog_.catalog->Model().Definitions()) {
+      const auto representation = definition.representations.find("2d");
+      if (representation != definition.representations.end() && representation->second == rig.id) {
+        part.family = definition.family;
+        part.slot = definition.slots.empty() ? std::string() : definition.slots.front().id;
+        break;
+      }
+    }
+    FragmentSpec fragment;
+    fragment.layer = rig.layers.empty() ? std::string() : rig.layers.front();
+    fragment.id = fragment.layer.empty() ? std::string("art") : fragment.layer;
+    fragment.socket = rig.sockets.empty() ? std::string() : rig.sockets.front().id;
+    part.fragments.push_back(std::move(fragment));
+    return part;
+  }
+
+  void Workbench::RefreshImports() { imports_ = selected_.empty() ? std::vector<std::string>{} : ListImports(ImportsFolder(root_, selected_)); }
+
+  bool Workbench::CreateImport(const std::filesystem::path &file, std::string &problem) {
+    if (selected_.empty()) {
+      problem = "choose a project first";
+      return false;
+    }
+    std::optional<std::string> bytes;
+    try {
+      bytes = AeProject::Files::Read(file);
+    } catch (const std::exception &cause) {
+      problem = AeProject::Text::PathToUtf8(file) + ": " + cause.what();
+      return false;
+    }
+    if (!bytes) {
+      problem = AeProject::Text::PathToUtf8(file) + ": does not exist";
+      return false;
+    }
+    std::string reason;
+    std::optional<Bitmap> image = ReadPngBytes(*bytes, reason);
+    if (!image) {
+      problem = AeProject::Text::PathToUtf8(file) + ": " + reason;
+      return false;
+    }
+    std::optional<ImportSheet> sheet = ImportSheet::Create(std::move(*image), AeProject::Text::PathToUtf8(file.filename()), Sha256Hex(*bytes), problem);
+    if (!sheet) {
+      return false;
+    }
+    if (sheet_) {
+      if (!PersistSheet()) {
+        problem = sheetProblem_;
+        return false;
+      }
+      DropSheet();
+    }
+    // Un nombre libre entre todo lo que hay en la carpeta: un .png o un .json sueltos tampoco se pisan.
+    const std::filesystem::path folder = ImportsFolder(root_, selected_);
+    std::vector<std::string> taken;
+    std::error_code error;
+    for (const std::filesystem::directory_entry &entry : std::filesystem::directory_iterator(folder, error)) {
+      taken.push_back(AeProject::Text::PathToUtf8(entry.path().stem()));
+    }
+    const std::string name = FreeName(taken, FileStem(file, MAX_DRAWING_NAME - 4));
+    (void)sheet->SetPart(ProposedPart(name));
+    // Primero el PNG tal cual y después el borrador: una hoja sin su PNG no aparece en la lista.
+    if (std::string failure = WriteAtomically(folder / AeProject::Text::PathFromUtf8(name + ".png"), *bytes); !failure.empty()) {
+      problem = failure;
+      return false;
+    }
+    if (std::string failure = SaveImport(folder, name, *sheet); !failure.empty()) {
+      problem = failure;
+      return false;
+    }
+    sheet_ = std::move(sheet);
+    ++sheetSerial_;
+    sheetName_ = name;
+    sheetSaved_ = sheet_->Revision();
+    sheetSeen_ = sheetSaved_;
+    RefreshImports();
+    Say(false, "CharacterLab imported " + AeProject::Text::PathToUtf8(file) + " into the import table as " + name + " (" + std::to_string(sheet_->Image().Width()) +
+                   "x" + std::to_string(sheet_->Image().Height()) + ")");
+    return true;
+  }
+
+  bool Workbench::OpenImport(std::string_view name, std::string &problem) {
+    if (selected_.empty()) {
+      problem = "choose a project first";
+      return false;
+    }
+    if (!ValidDrawingName(name, problem)) {
+      return false;
+    }
+    if (sheet_ && sheetName_ == name) {
+      return true;
+    }
+    std::optional<ImportSheet> loaded = LoadImport(ImportsFolder(root_, selected_), name, problem);
+    if (!loaded) {
+      Say(true, "CharacterLab could not open the import sheet: " + problem);
+      return false;
+    }
+    if (sheet_) {
+      if (!PersistSheet()) {
+        problem = sheetProblem_;
+        return false;
+      }
+      DropSheet();
+    }
+    sheet_ = std::move(loaded);
+    ++sheetSerial_;
+    sheetName_ = std::string(name);
+    sheetSaved_ = sheet_->Revision();
+    sheetSeen_ = sheetSaved_;
+    Say(false, "CharacterLab opened the import sheet " + sheetName_);
+    return true;
+  }
+
+  bool Workbench::CloseImport(std::string &problem) {
+    if (!sheet_) {
+      return true;
+    }
+    if (!PersistSheet()) {
+      problem = sheetProblem_;
+      return false;
+    }
+    DropSheet();
+    return true;
+  }
+
+  bool Workbench::SaveSheet(std::string &problem) {
+    if (!PersistSheet()) {
+      problem = sheetProblem_;
+      return false;
+    }
+    return true;
+  }
+
+  bool Workbench::CheckSheet() {
+    const ProjectEntry *entry = Selected();
+    if (!sheet_ || entry == nullptr) {
+      return false;
+    }
+    (void)PersistSheet(); // el candidato sale de la hoja en memoria; guardarla es aparte y un fallo ya está en la Consola
+    const std::filesystem::path png = ImportsFolder(root_, selected_) / AeProject::Text::PathFromUtf8(sheetName_ + ".png");
+    check_ = CheckCandidate(root_, entry->catalog, *sheet_, sheetName_, png, PreviewFolder(root_, selected_));
+    checkSerial_ = sheetSerial_;
+    checkRevision_ = sheet_->Revision();
+    if (check_.catalog) {
+      Say(false, "CharacterLab validated the sheet " + sheetName_ + " as the part '" + sheet_->Part().id + "' with " + std::to_string(check_.regions) +
+                     " regions in a candidate of " + entry->catalog.catalogId + "@" + entry->catalog.catalogVersion);
+    } else {
+      Say(true, "CharacterLab could not validate the sheet " + sheetName_ + (check_.problems.empty() ? std::string() : ": " + check_.problems.front()));
+    }
+    return check_.catalog != nullptr;
   }
 } // namespace AeCharacterLab

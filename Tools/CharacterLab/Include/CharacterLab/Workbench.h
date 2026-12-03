@@ -1,6 +1,8 @@
 #pragma once
 
+#include "CharacterLab/Candidate.h"
 #include "CharacterLab/DrawingDocument.h"
+#include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/Palette.h"
 
 #include "Graphics/Characters/CharacterCatalog2D.h"
@@ -52,6 +54,17 @@ namespace AeCharacterLab {
     double changedAt_ = 0.0; // cuándo vio Tick esa revisión, en el reloj de quien llama
     std::string saveProblem_; // último fallo al guardar; vacío si el último guardado salió bien
     std::vector<Palette> palettes_; // las del proyecto elegido; sin ninguna guardada, la básica
+    std::vector<std::string> imports_; // hojas de la mesa del proyecto elegido
+    std::optional<ImportSheet> sheet_; // la hoja abierta en la mesa
+    std::string sheetName_;
+    std::uint64_t sheetSerial_ = 0; // sube cada vez que se abre, se crea o se cierra una hoja
+    std::uint64_t sheetSaved_ = 0; // revisión de la hoja que está en el disco
+    std::uint64_t sheetSeen_ = 0; // última revisión observada por Tick
+    double sheetChangedAt_ = 0.0;
+    std::string sheetProblem_; // último fallo al guardar la hoja
+    CandidateCheck check_; // la última comprobación del candidato
+    std::uint64_t checkSerial_ = 0; // hoja (SheetSerial) y revisión que comprobó; 0: ninguna
+    std::uint64_t checkRevision_ = 0;
 
     void Say(bool error, const std::string &text) const;
     bool Place(std::string name, DrawingDocument document, std::string &problem); // guarda un dibujo nuevo y lo abre
@@ -59,6 +72,9 @@ namespace AeCharacterLab {
     void LoadCatalog(const ProjectEntry &entry); // lo abre con el Character System y anota el resultado
     bool Persist(); // guarda si hay cambios; false si falló, con la causa en saveProblem_
     void Drop(); // olvida el dibujo abierto, sin guardar
+    bool PersistSheet(); // lo mismo con la hoja de la mesa; la causa queda en sheetProblem_
+    void DropSheet(); // olvida la hoja abierta y su comprobación, sin guardar
+    PartSpec ProposedPart(const std::string &name) const; // pieza de partida con el primer rig del catálogo y su definición
 
   public:
     explicit Workbench(Report report = nullptr);
@@ -104,5 +120,24 @@ namespace AeCharacterLab {
     bool CreateFromImage(const std::filesystem::path &file, std::string &problem); // dibujo nuevo con el tamaño y el nombre de la imagen
     bool ImportLayer(const std::filesystem::path &file, std::string &problem); // capa nueva en el dibujo abierto, recortada al lienzo
     std::optional<std::filesystem::path> ExportImage(bool activeLayer, std::string &problem); // compuesto o capa activa, en exports/
+
+    // Mesa de importación (04 §6.1, 5B.3): hojas del proyecto en .ae-characterlab/<ID>/imports/, cada una con su PNG intacto al lado.
+    const std::vector<std::string> &Imports() const { return imports_; }
+    void RefreshImports();
+    bool CreateImport(const std::filesystem::path &file, std::string &problem); // copia el PNG, propone la pieza y abre la hoja entera
+    bool OpenImport(std::string_view name, std::string &problem);
+    bool CloseImport(std::string &problem); // guarda antes; si no puede, la hoja sigue abierta
+    ImportSheet *Sheet() { return sheet_ ? &*sheet_ : nullptr; }
+    const ImportSheet *Sheet() const { return sheet_ ? &*sheet_ : nullptr; }
+    const std::string &SheetName() const { return sheetName_; }
+    std::uint64_t SheetSerial() const { return sheetSerial_; }
+    bool SheetDirty() const { return sheet_ && sheet_->Revision() != sheetSaved_; }
+    bool SaveSheet(std::string &problem);
+    const std::string &SheetProblem() const { return sheetProblem_; }
+    // Valida la hoja como pieza de un catálogo candidato, fuera de Content/, con el Character System; false si no valida.
+    bool CheckSheet();
+    const CandidateCheck &Check() const { return check_; }
+    bool Checked() const { return sheet_ && checkSerial_ == sheetSerial_; } // hay una comprobación de la hoja abierta
+    bool CheckCurrent() const { return Checked() && checkRevision_ == sheet_->Revision(); } // y es de su revisión actual
   };
 } // namespace AeCharacterLab

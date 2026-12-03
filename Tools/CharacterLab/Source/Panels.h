@@ -4,7 +4,10 @@
 #include "CharacterLab/Workbench.h"
 
 #include "Editor/EditorPanel.h"
+#include "Graphics/Characters/CharacterSprite2D.h"
+#include "Managers/AnimationManager.h"
 
+#include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Texture.hpp>
 
 #include <cstdint>
@@ -29,6 +32,7 @@ namespace AeCharacterLab {
     int frame_ = -1; // último frame de Dear ImGui en que se sincronizó
     std::uint64_t documentSerial_ = 0; // dibujo que conoce el pintor: con otro, olvida selección y flotante
     bool inWorkspace_ = false; // Personajes era el espacio de trabajo en el último frame
+    int front_ = 0; // frames en que aún se traen delante Personajes, Lienzo y Capas al entrar en el espacio
 
   public:
     Lab(AeEditor::EditorApp &app, std::shared_ptr<Workbench> bench) : app_(app), bench_(std::move(bench)) {}
@@ -117,6 +121,104 @@ namespace AeCharacterLab {
 
   public:
     explicit ColorsPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
+
+    const AeEditor::PanelInfo &Info() const override;
+    void Draw(AeEditor::PanelContext &context) override;
+  };
+
+  // La mesa de importación (04 §6.1, 5B.3): hojas del proyecto, corte, pivotes, la pieza, sus etiquetas, la distribución y la validación.
+  class ImportPanel final : public AeEditor::EditorPanel {
+  private:
+    // Estado de una celda para dibujarla, recalculado con cada revisión de la hoja.
+    struct CellLook {
+      bool visible = false; // tiene algún píxel con alfa
+      bool labeled = false;
+      std::optional<CellRegion> region; // ya recortada
+    };
+
+    std::shared_ptr<Lab> lab_;
+    sf::Texture texture_; // la hoja; solo cambia al abrir otra
+    std::optional<std::uint64_t> shownSerial_; // hoja de la textura (Workbench::SheetSerial)
+    std::uint64_t lookRevision_ = 0;
+    std::vector<CellLook> looks_;
+    std::vector<std::uint8_t> selected_; // una marca por celda
+    std::optional<std::size_t> anchor_; // la última celda elegida con un clic, para elegir un rango con Mayús
+    float zoom_ = 0.f; // 0: ajustar al panel en el próximo frame
+    float panX_ = 0.f; // desplazamiento desde el centro, en píxeles de pantalla
+    float panY_ = 0.f;
+    std::optional<Point> dragFrom_; // píxel de la hoja donde empezó un arrastre
+    int dragButton_ = -1; // 0: rectángulo de selección; 1: celda nueva a mano
+    std::optional<Point> hover_;
+    int cutTab_ = 0; // 0 imagen entera, 1 cuadrícula, 2 a mano, 3 por transparencia
+    GridSpec grid_; // la rejilla que se está ajustando antes de cortar
+    Point pivotEdit_;
+    bool splitVertical_ = true;
+    int splitAt_ = 1;
+    int numberFrom_ = 0;
+    std::string variantEdit_;
+    PartSpec partEdit_; // copia que se edita; se aplica al soltar cada campo
+    std::string variantsText_;
+    std::string channelsText_;
+    SheetLayout layoutEdit_;
+    std::vector<std::string> valuesText_; // nombres de cada campo de la distribución mientras se escriben: columnas y luego filas
+    std::uint64_t editSerial_ = 0; // hoja de la que salen las copias de edición
+    std::uint64_t partRevision_ = ~std::uint64_t{0};
+    std::string problem_; // por qué falló la última acción
+    std::string note_; // lo que pasó con la última acción, si conviene decirlo
+
+    std::vector<std::size_t> Selection() const;
+    void Refresh(Workbench &bench, ImportSheet &sheet); // copias de edición, selección y estado de las celdas al día
+    void Sheets(AeEditor::PanelContext &context, Workbench &bench);
+    void Cut(AeEditor::PanelContext &context, ImportSheet &sheet);
+    void Pivot(AeEditor::PanelContext &context, ImportSheet &sheet);
+    void Part(AeEditor::PanelContext &context, Workbench &bench, ImportSheet &sheet);
+    void Labels(AeEditor::PanelContext &context, Workbench &bench, ImportSheet &sheet);
+    void Layout(AeEditor::PanelContext &context, ImportSheet &sheet);
+    void Validate(AeEditor::PanelContext &context, Workbench &bench);
+    void View(AeEditor::PanelContext &context, ImportSheet &sheet);
+
+  public:
+    explicit ImportPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
+
+    const AeEditor::PanelInfo &Info() const override;
+    void Draw(AeEditor::PanelContext &context) override;
+  };
+
+  // La pieza preparada con el compositor del motor: una acción por fila y una vista por columna, cada una con su reloj.
+  class PreviewPanel final : public AeEditor::EditorPanel {
+  private:
+    struct Actor {
+      std::unique_ptr<CharacterSprite2D> sprite;
+      std::string action;
+      CharacterView view = CharacterView::S;
+      AnimationGroup group = 0; // un grupo por actor: el paso avanza un cuadro de su propio clip
+      float fps = 1.f;
+    };
+
+    std::shared_ptr<Lab> lab_;
+    AnimationManager animations_;
+    std::vector<Actor> actors_;
+    std::shared_ptr<const CharacterCatalog2D> catalog_; // el candidato de los actores; sigue aunque la siguiente validación falle
+    std::size_t page_ = 0;
+    std::uint64_t sheetSerial_ = 0; // hoja de la textura y de los actores
+    sf::Texture sheet_;
+    sf::RenderTexture target_;
+    std::vector<std::string> variants_;
+    std::string variant_;
+    std::vector<std::string> actions_;
+    std::vector<CharacterView> views_;
+    bool playing_ = true;
+    bool allViews_ = false;
+    bool sockets_ = true;
+    int zoom_ = 2;
+    std::string problem_;
+
+    void Build(Workbench &bench); // actores nuevos: con el candidato de la última validación si valió, o con el que ya se veía
+    void Apply(); // variante elegida en todos los actores
+
+  public:
+    explicit PreviewPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
+    ~PreviewPanel() override; // retira los actores antes que su reloj
 
     const AeEditor::PanelInfo &Info() const override;
     void Draw(AeEditor::PanelContext &context) override;

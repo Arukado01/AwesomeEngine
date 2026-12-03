@@ -21,10 +21,19 @@ namespace AeCharacterLab {
   Workbench &Lab::Update() {
     const int frame = ImGui::GetFrameCount();
     if (frame != frame_) {
-      // Al entrar en Personajes, o al volver de otro espacio, su panel queda delante del de Colores, con el que comparte zona.
+      // Al entrar en Personajes, o al volver de otro espacio, quedan delante Personajes, Lienzo y Capas, no Colores, Importación y
+      // Vista previa, que comparten zona con ellos. También en el frame siguiente: el panel que aparece se lleva el foco y su pestaña.
       const bool inWorkspace = app_.CurrentWorkspace() == AeEditor::Workspace::Characters;
       if (inWorkspace && (!inWorkspace_ || frame_ < 0 || frame - frame_ > 1)) {
+        front_ = 2;
+      }
+      if (!inWorkspace) {
+        front_ = 0;
+      } else if (front_ > 0) {
+        --front_;
         app_.ShowPanel(CHARACTERS_PANEL);
+        app_.ShowPanel(CANVAS_PANEL);
+        app_.ShowPanel(LAYERS_PANEL);
       }
       inWorkspace_ = inWorkspace;
       frame_ = frame;
@@ -116,6 +125,8 @@ namespace AeCharacterLab {
     app.AddPanel(std::make_unique<CanvasPanel>(lab));
     app.AddPanel(std::make_unique<LayersPanel>(lab));
     app.AddPanel(std::make_unique<ColorsPanel>(lab));
+    app.AddPanel(std::make_unique<ImportPanel>(lab));
+    app.AddPanel(std::make_unique<PreviewPanel>(lab));
     return bench;
   }
 } // namespace AeCharacterLab
