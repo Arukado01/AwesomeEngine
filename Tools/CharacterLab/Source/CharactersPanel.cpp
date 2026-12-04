@@ -189,6 +189,18 @@ namespace AeCharacterLab {
         }
       }
       context.probe.MarkLastItem("characterlab.part_from_canvas");
+      // Por capas (FAB-03): cada capa visible es un fragmento, en el orden del dibujo. En su línea: el panel suele ser estrecho.
+      if (ImGui::Button(Strings::PART_FROM_LAYERS)) {
+        problem_.clear();
+        lab_->Settle();
+        if (bench.SheetFromLayers(problem_)) {
+          lab_->App().ShowPanel(IMPORT_PANEL);
+        }
+      }
+      context.probe.MarkLastItem("characterlab.part_from_layers");
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", Strings::PART_FROM_LAYERS_HINT);
+      }
     }
   }
 } // namespace AeCharacterLab

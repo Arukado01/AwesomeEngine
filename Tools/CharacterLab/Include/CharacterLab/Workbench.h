@@ -145,6 +145,9 @@ namespace AeCharacterLab {
 
     // Pieza desde el lienzo (04 §9.1, 5B.4): el dibujo abierto, con sus capas visibles compuestas, como una hoja nueva de la mesa.
     bool SheetFromDrawing(std::string &problem);
+    // Pieza por capas (04 §9.1 y FAB-03, 5B.5): cada capa visible con arte es una celda y un fragmento, en el orden del dibujo y con
+    // su opacidad aplicada. Una capa que se llama como una capa del rig va a esa capa; las demás, a la que propone la pieza.
+    bool SheetFromLayers(std::string &problem);
     // Publicar (04 §6.3, 5B.4): pide una validación vigente de la hoja; el plan dice qué versión nace y qué archivos lleva.
     std::optional<PublishPlan> PlanSheetPublish(std::vector<std::string> &problems) const;
     // generator es el catálogo de ae-project, con el que se valida el descriptor editado. Escribe en Content/ y en el descriptor.

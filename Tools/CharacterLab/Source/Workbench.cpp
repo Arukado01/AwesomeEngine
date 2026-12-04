@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cstdio>
 #include <exception>
+#include <span>
 #include <utility>
 
 namespace AeCharacterLab {
@@ -574,18 +575,37 @@ namespace AeCharacterLab {
     // El primer rig del catálogo; su familia y su slot, de la primera definición que lo usa.
     const CharacterRig2D &rig = catalog_.catalog->Rigs().front();
     part.rig = rig.id;
+    const CharacterDefinition *used = nullptr;
     for (const CharacterDefinition &definition : catalog_.catalog->Model().Definitions()) {
       const auto representation = definition.representations.find("2d");
       if (representation != definition.representations.end() && representation->second == rig.id) {
         part.family = definition.family;
         part.slot = definition.slots.empty() ? std::string() : definition.slots.front().id;
+        used = &definition;
         break;
       }
     }
     FragmentSpec fragment;
     fragment.layer = rig.layers.empty() ? std::string() : rig.layers.front();
-    fragment.id = fragment.layer.empty() ? std::string("art") : fragment.layer;
     fragment.socket = rig.sockets.empty() ? std::string() : rig.sockets.front().id;
+    // Una hoja que se llama como un slot de esa definición («Cabeza» y «cabeza») va a ese slot: su fragmento, a la capa del rig con el mismo
+    // nombre y al socket del fragmento de la pieza de reserva del slot, que ya se une al rig (04 §9.1: sockets propuestos por el rig).
+    for (const CharacterSlot &slot : used != nullptr ? std::span<const CharacterSlot>(used->slots) : std::span<const CharacterSlot>()) {
+      if (!SameName(slot.id, name)) {
+        continue;
+      }
+      part.slot = slot.id;
+      for (const std::string &layer : rig.layers) {
+        if (SameName(layer, slot.id)) {
+          fragment.layer = layer;
+        }
+      }
+      const CharacterPart2D *reserve = slot.fallback.empty() ? nullptr : catalog_.catalog->FindArt(slot.fallback);
+      if (reserve != nullptr && !reserve->fragments.empty()) {
+        fragment.socket = reserve->fragments.front().socket;
+      }
+    }
+    fragment.id = fragment.layer.empty() ? std::string("art") : fragment.layer;
     part.fragments.push_back(std::move(fragment));
     return part;
   }
@@ -685,6 +705,115 @@ namespace AeCharacterLab {
     return AddSheet(drawingName_.substr(0, MAX_DRAWING_NAME - 4), drawingName_ + ".png", *bytes, std::move(composite), problem);
   }
 
+  bool Workbench::SheetFromLayers(std::string &problem) {
+    if (!document_) {
+      problem = "open a drawing first";
+      return false;
+    }
+    if (!Persist()) {
+      problem = saveProblem_; // primero el dibujo en el disco: la hoja sale de lo que está guardado
+      return false;
+    }
+    // Cada capa visible con arte, de abajo arriba, sola sobre transparente con su opacidad: lo que aporta a la composición.
+    const LayerStack &stack = document_->Layers();
+    const int width = stack.Width();
+    const int height = stack.Height();
+    std::vector<const Layer *> kept;
+    std::vector<Bitmap> cells;
+    for (const Layer &layer : stack.Layers()) {
+      if (!layer.visible || !layer.pixels || layer.opacity <= 0) {
+        continue;
+      }
+      Bitmap cell(width, height);
+      for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+          cell.Set(x, y, Over(TRANSPARENT_PIXEL, layer.pixels->At(x, y), layer.opacity));
+        }
+      }
+      if (!cell.Empty()) {
+        kept.push_back(&layer);
+        cells.push_back(std::move(cell));
+      }
+    }
+    if (kept.empty()) {
+      problem = "the drawing " + drawingName_ + " has no visible pixel";
+      return false;
+    }
+    // Las celdas en filas, en orden de lectura, sin pasar del lado de una imagen importable.
+    const int count = static_cast<int>(kept.size());
+    const int columns = std::max(1, std::min(count, MAX_IMPORT_SIDE / std::max(1, width)));
+    const int rows = (count + columns - 1) / columns;
+    Bitmap image(width * columns, height * rows);
+    for (int i = 0; i < count; ++i) {
+      for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+          image.Set((i % columns) * width + x, (i / columns) * height + y, cells[static_cast<std::size_t>(i)].At(x, y));
+        }
+      }
+    }
+    const std::optional<std::string> bytes = PngBytes(image);
+    if (!bytes) {
+      problem = "the drawing " + drawingName_ + " could not be encoded as PNG";
+      return false;
+    }
+    if (!AddSheet(drawingName_.substr(0, MAX_DRAWING_NAME - 4), drawingName_ + ".png", *bytes, std::move(image), problem)) {
+      return false;
+    }
+    ImportSheet &sheet = *sheet_;
+    std::string cut;
+    if (!sheet.CutGrid(GridSpec{0, 0, width, height, 0, 0, columns, rows}, cut) && !cut.empty()) {
+      problem = cut;
+      return false;
+    }
+    std::vector<std::size_t> extra; // las celdas vacías que sobran al final de la última fila
+    for (std::size_t i = kept.size(); i < sheet.Cells().size(); ++i) {
+      extra.push_back(i);
+    }
+    (void)sheet.RemoveCells(std::move(extra));
+    // Un fragmento por capa, en el orden del dibujo: dentro de una misma capa del rig, el compositor los dibuja en ese orden.
+    PartSpec part = sheet.Part();
+    const FragmentSpec proposed = part.fragments.empty() ? FragmentSpec{} : part.fragments.front();
+    const CharacterRig2D *rig = catalog_.catalog ? catalog_.catalog->FindRig(part.rig) : nullptr;
+    part.fragments.clear();
+    std::vector<std::string> ids;
+    for (const Layer *layer : kept) {
+      // El ID sale del nombre de la capa: ASCII en minúsculas, empezando por letra y sin repetir.
+      std::string name = layer->name;
+      std::ranges::replace_if(name, [](char c) { return c == '/' || c == '\\' || c == ':' || c == '.'; }, '_');
+      std::string base = FileStem(AeProject::Text::PathFromUtf8(name + ".png"), MAX_LABEL_BYTES - 4);
+      std::ranges::transform(base, base.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+      if (base.empty() || !std::isalpha(static_cast<unsigned char>(base.front()))) {
+        base = base.empty() ? std::string("capa") : ("capa-" + base).substr(0, MAX_LABEL_BYTES - 4); // con «-NN» detrás, aún cabe en 64
+      }
+      std::string id = base;
+      for (int n = 2; std::ranges::find(ids, id) != ids.end(); ++n) {
+        id = base + "-" + std::to_string(n);
+      }
+      FragmentSpec fragment = proposed;
+      fragment.id = id;
+      if (rig != nullptr) {
+        for (const std::string &rigLayer : rig->layers) {
+          if (SameName(rigLayer, id)) {
+            fragment.layer = rigLayer; // la capa del rig con el mismo nombre
+          }
+        }
+      }
+      part.fragments.push_back(std::move(fragment));
+      ids.push_back(std::move(id));
+    }
+    (void)sheet.SetPart(std::move(part));
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+      (void)sheet.SetFragment({i}, ids[i]);
+    }
+    if (!PersistSheet()) {
+      problem = sheetProblem_;
+      return false;
+    }
+    Say(false, "CharacterLab split the drawing " + drawingName_ + " into " + std::to_string(ids.size()) + " fragments, one per visible layer, in the sheet " +
+                   sheetName_);
+    return true;
+  }
+
   std::optional<PublishPlan> Workbench::PlanSheetPublish(std::vector<std::string> &problems) const {
     if (!sheet_ || Selected() == nullptr) {
       problems.push_back("open a sheet first");
@@ -779,12 +908,24 @@ namespace AeCharacterLab {
     }
     (void)PersistSheet(); // el candidato sale de la hoja en memoria; guardarla es aparte y un fallo ya está en la Consola
     const std::filesystem::path png = ImportsFolder(root_, selected_) / AeProject::Text::PathFromUtf8(sheetName_ + ".png");
-    check_ = CheckCandidate(root_, entry->catalog, *sheet_, sheetName_, png, PreviewFolder(root_, selected_));
+    // Con las piezas del catálogo en los otros slots de la definición activa, para verla ensamblada (FAB-02).
+    const std::vector<CandidateSlot> slots = catalog_.catalog ? AssemblySlots(*catalog_.catalog, sheet_->Part()) : std::vector<CandidateSlot>{};
+    check_ = CheckCandidate(root_, entry->catalog, *sheet_, sheetName_, png, PreviewFolder(root_, selected_), slots);
     checkSerial_ = sheetSerial_;
     checkRevision_ = sheet_->Revision();
     if (check_.catalog) {
       Say(false, "CharacterLab validated the sheet " + sheetName_ + " as the part '" + sheet_->Part().id + "' with " + std::to_string(check_.regions) +
                      " regions in a candidate of " + entry->catalog.catalogId + "@" + entry->catalog.catalogVersion);
+      if (check_.assembled) {
+        std::string together;
+        for (const CandidateSlot &slot : check_.slots) {
+          together += slot.part == sheet_->Part().id ? std::string() : (together.empty() ? "" : ", ") + slot.slot + "=" + slot.part;
+        }
+        Say(false, "CharacterLab previews the part '" + sheet_->Part().id + "' assembled with " + together);
+      } else if (!check_.assemblyProblem.empty()) {
+        Say(false, "CharacterLab previews the part '" + sheet_->Part().id + "' alone; assembled with the other parts it does not validate: " +
+                       check_.assemblyProblem);
+      }
     } else {
       Say(true, "CharacterLab could not validate the sheet " + sheetName_ + (check_.problems.empty() ? std::string() : ": " + check_.problems.front()));
     }

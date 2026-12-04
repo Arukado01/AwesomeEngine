@@ -44,14 +44,166 @@ namespace AeCharacterLab {
     }
 
     void Fail(CandidateCheck &check, std::string problem) { check.problems.push_back(std::move(problem)); }
+
+    // Dónde va cada cosa del candidato: el manifiesto vive en Characters/<dueño>/<versión>/ y sus páginas en Textures/<dueño>/<versión>/.
+    struct Layout {
+      std::string owner;
+      std::string version;
+      std::string pageId;
+      std::string texture;
+    };
+
+    // Un slot de la definición de vista previa: obligatorio, con su pieza como única admitida y como reserva.
+    OrderedJson SlotJson(const std::string &slot, const std::string &part) {
+      OrderedJson json;
+      json["slot"] = slot;
+      json["required"] = true;
+      json["fallback"] = part;
+      json["accepts"] = OrderedJson::array({part});
+      return json;
+    }
+
+    // Escribe en content los catálogos de la raíz con la pieza, su página y la definición de vista previa con esos slots.
+    // Vacío si se escribió; si no, la causa.
+    std::string WriteCandidate(const fs::path &root, const fs::path &content, const AeProject::CharacterCatalogRef &reference, const Layout &layout,
+                               const ImportSheet &sheet, const PreparedPart &part, const fs::path &png, OrderedJson slots) {
+      const fs::path versionFolder = content / "Characters" / AeProject::Text::PathFromUtf8(layout.owner) / AeProject::Text::PathFromUtf8(layout.version);
+      const fs::path characters = root / "Content" / "Characters";
+      if (!fs::is_directory(characters)) {
+        return AeProject::Text::PathToUtf8(characters) + ": does not exist";
+      }
+      CopyTree(characters, content / "Characters");
+      for (const fs::directory_entry &entry : fs::directory_iterator(characters)) {
+        const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
+        if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
+          CopyTree(textures, content / "Textures" / entry.path().filename());
+        }
+      }
+
+      // Manifiesto del candidato: el del proyecto con la pieza, su página y la definición de vista previa al final de sus listas.
+      const fs::path manifestFile = content / AeProject::Text::PathFromUtf8(reference.manifest);
+      const std::optional<std::string> manifestBytes = AeProject::Files::Read(manifestFile);
+      if (!manifestBytes) {
+        return reference.manifest + ": does not exist in the root's Content/";
+      }
+      OrderedJson manifest = OrderedJson::parse(*manifestBytes, nullptr, false);
+      if (manifest.is_discarded() || !manifest.is_object()) {
+        return reference.manifest + ": is not a JSON object";
+      }
+      for (const char *list : {"parts", "pages", "definitions"}) {
+        if (!manifest.contains(list) || !manifest[list].is_array()) {
+          return reference.manifest + ": needs a list of " + list + " to add the prepared part";
+        }
+      }
+      const fs::path partFile = versionFolder / AeProject::Text::PathFromUtf8(std::string(PART_FILE));
+      const fs::path definitionFile = versionFolder / AeProject::Text::PathFromUtf8(std::string(DEFINITION_FILE));
+      const fs::path pageFile = content / "Textures" / AeProject::Text::PathFromUtf8(layout.texture);
+      for (const fs::path &file : {partFile, definitionFile, pageFile}) {
+        if (fs::exists(file)) {
+          return AeProject::Text::PathToUtf8(file.lexically_relative(content)) + ": the catalog already has this file; CharacterLab reserves its name";
+        }
+      }
+      manifest["parts"].push_back(std::string(PART_FILE));
+      manifest["definitions"].push_back(std::string(DEFINITION_FILE));
+      manifest["pages"].push_back(OrderedJson{{"pageId", layout.pageId},
+                                              {"texture", layout.texture},
+                                              {"width", sheet.Image().Width()},
+                                              {"height", sheet.Image().Height()},
+                                              {"sha256", sheet.Sha256()}});
+
+      // Definición de vista previa: los slots pedidos y el rig elegido.
+      const PartSpec &spec = sheet.Part();
+      OrderedJson definition;
+      definition["definitionId"] = std::string(PREVIEW_DEFINITION);
+      definition["familyId"] = spec.family;
+      definition["slots"] = std::move(slots);
+      definition["representations"] = OrderedJson{{"2d", spec.rig}};
+
+      AeProject::Files::Write(partFile, part.bytes);
+      AeProject::Files::Write(definitionFile, definition.dump(2) + "\n");
+      fs::create_directories(pageFile.parent_path());
+      fs::copy_file(png, pageFile); // los bytes del PNG importado: su huella es la de la hoja
+      AeProject::Files::Write(manifestFile, manifest.dump(2) + "\n");
+      return {};
+    }
+
+    // El mismo servicio que el juego: si el Character System no lo valida entero, no hay catálogo. Deja en page la página de la hoja.
+    std::shared_ptr<const CharacterCatalog2D> LoadCandidate(const fs::path &content, const AeProject::CharacterCatalogRef &reference,
+                                                            const std::string &pageId, std::size_t &page, std::vector<std::string> &problems) {
+      CharacterProblems found;
+      CharacterCatalogReference catalogReference{reference.catalogId, reference.catalogVersion, reference.manifest};
+      std::shared_ptr<const CharacterCatalog2D> catalog;
+      try {
+        catalog = CharacterCatalog2D::Load(content, catalogReference, found);
+      } catch (const std::exception &cause) {
+        catalog.reset();
+        problems.push_back(std::string("the Character System could not read the candidate: ") + cause.what());
+      }
+      for (const CharacterProblem &problem : found) {
+        problems.push_back(DescribeCharacterProblem(problem));
+      }
+      if (catalog) {
+        const std::string identity = catalog->Identity();
+        const auto &pages = catalog->Pages();
+        const auto at = std::ranges::find_if(pages, [&](const CharacterPage2D &candidate) { return candidate.id == pageId && candidate.catalog == identity; });
+        page = static_cast<std::size_t>(at - pages.begin());
+      }
+      return catalog;
+    }
   } // namespace
 
   fs::path PreviewFolder(const fs::path &root, std::string_view project) {
     return root / "Games" / "Projects" / ".ae-characterlab" / AeProject::Text::PathFromUtf8(project) / "preview";
   }
 
+  std::vector<CandidateSlot> AssemblySlots(const CharacterCatalog2D &catalog, const PartSpec &part) {
+    // La definición activa: la primera que usa el rig de la pieza en 2D y tiene su slot.
+    const CharacterDefinition *active = nullptr;
+    for (const CharacterDefinition &definition : catalog.Model().Definitions()) {
+      const auto representation = definition.representations.find("2d");
+      if (representation != definition.representations.end() && representation->second == part.rig && definition.FindSlot(part.slot) != nullptr) {
+        active = &definition;
+        break;
+      }
+    }
+    const CharacterRig2D *rig = catalog.FindRig(part.rig);
+    if (active == nullptr || rig == nullptr) {
+      return {};
+    }
+    // Una pieza dibujada para este rig: cada fragmento va a una de sus capas y a uno de sus sockets.
+    const auto drawnFor = [&](const CharacterPart2D &art) {
+      return std::ranges::all_of(art.fragments, [&](const CharacterFragment2D &fragment) {
+        return std::ranges::find(rig->layers, fragment.layer) != rig->layers.end() &&
+               std::ranges::any_of(rig->sockets, [&](const CharacterSocket2D &socket) { return socket.id == fragment.socket; });
+      });
+    };
+    std::vector<CandidateSlot> slots;
+    bool others = false;
+    for (const CharacterSlot &slot : active->slots) {
+      if (slot.id == part.slot) {
+        slots.push_back({slot.id, part.id});
+        continue;
+      }
+      // La última del catálogo que ocupa el slot: la publicada más tarde, como la cabeza de la sesión anterior.
+      std::string chosen;
+      for (const CharacterPart &candidate : catalog.Model().Parts()) {
+        const CharacterPart2D *art = catalog.FindArt(candidate.id);
+        const bool fits = candidate.slot == slot.id && candidate.id != part.id && std::ranges::find(candidate.families, active->family) != candidate.families.end() &&
+                          art != nullptr && !art->fragments.empty() && drawnFor(*art);
+        if (fits) {
+          chosen = candidate.id;
+        }
+      }
+      if (!chosen.empty()) {
+        slots.push_back({slot.id, std::move(chosen)});
+        others = true;
+      }
+    }
+    return others ? slots : std::vector<CandidateSlot>{};
+  }
+
   CandidateCheck CheckCandidate(const fs::path &root, const AeProject::CharacterCatalogRef &reference, const ImportSheet &sheet, std::string_view name,
-                                const fs::path &png, const fs::path &folder) {
+                                const fs::path &png, const fs::path &folder, const std::vector<CandidateSlot> &slots) {
     CandidateCheck check;
     check.content = folder / "Content";
     // El manifiesto vive en Characters/<dueño>/<versión>/ y sus páginas en Textures/<dueño>/<versión>/ (03 y 05 §4).
@@ -60,112 +212,64 @@ namespace AeCharacterLab {
       Fail(check, "the catalog manifest '" + reference.manifest + "' is not Characters/<owner>/<version>/<file>.json");
       return check;
     }
-    const std::string owner = steps[1];
-    const std::string version = steps[2];
-    const fs::path versionFolder = check.content / "Characters" / AeProject::Text::PathFromUtf8(owner) / AeProject::Text::PathFromUtf8(version);
-    const std::string pageId = "characterlab." + Lower(name);
-    const std::string texture = owner + "/" + version + "/characterlab-" + Lower(name) + ".png";
+    Layout layout;
+    layout.owner = steps[1];
+    layout.version = steps[2];
+    layout.pageId = "characterlab." + Lower(name);
+    layout.texture = layout.owner + "/" + layout.version + "/characterlab-" + Lower(name) + ".png";
 
     // La pieza primero: si la hoja no se puede escribir, no hace falta copiar nada.
-    std::optional<PreparedPart> part = sheet.BuildPart(pageId, check.problems);
+    std::optional<PreparedPart> part = sheet.BuildPart(layout.pageId, check.problems);
     if (!part) {
       return check;
     }
     check.regions = part->regions;
 
+    // Definición de vista previa: un solo slot, obligatorio, con la pieza como reserva y el rig elegido.
+    const PartSpec &spec = sheet.Part();
     try {
       if (!AeProject::Files::RemoveTree(folder)) {
         Fail(check, AeProject::Text::PathToUtf8(folder) + ": the previous preview could not be removed");
         return check;
       }
-      const fs::path characters = root / "Content" / "Characters";
-      if (!fs::is_directory(characters)) {
-        Fail(check, AeProject::Text::PathToUtf8(characters) + ": does not exist");
+      if (std::string failure = WriteCandidate(root, check.content, reference, layout, sheet, *part, png, OrderedJson::array({SlotJson(spec.slot, spec.id)}));
+          !failure.empty()) {
+        Fail(check, std::move(failure));
         return check;
       }
-      CopyTree(characters, check.content / "Characters");
-      for (const fs::directory_entry &entry : fs::directory_iterator(characters)) {
-        const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
-        if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
-          CopyTree(textures, check.content / "Textures" / entry.path().filename());
-        }
-      }
-
-      // Manifiesto del candidato: el del proyecto con la pieza, su página y la definición de vista previa al final de sus listas.
-      const fs::path manifestFile = check.content / AeProject::Text::PathFromUtf8(reference.manifest);
-      const std::optional<std::string> manifestBytes = AeProject::Files::Read(manifestFile);
-      if (!manifestBytes) {
-        Fail(check, reference.manifest + ": does not exist in the root's Content/");
-        return check;
-      }
-      OrderedJson manifest = OrderedJson::parse(*manifestBytes, nullptr, false);
-      if (manifest.is_discarded() || !manifest.is_object()) {
-        Fail(check, reference.manifest + ": is not a JSON object");
-        return check;
-      }
-      for (const char *list : {"parts", "pages", "definitions"}) {
-        if (!manifest.contains(list) || !manifest[list].is_array()) {
-          Fail(check, reference.manifest + ": needs a list of " + list + " to add the prepared part");
-          return check;
-        }
-      }
-      const fs::path partFile = versionFolder / AeProject::Text::PathFromUtf8(std::string(PART_FILE));
-      const fs::path definitionFile = versionFolder / AeProject::Text::PathFromUtf8(std::string(DEFINITION_FILE));
-      const fs::path pageFile = check.content / "Textures" / AeProject::Text::PathFromUtf8(texture);
-      for (const fs::path &file : {partFile, definitionFile, pageFile}) {
-        if (fs::exists(file)) {
-          Fail(check, AeProject::Text::PathToUtf8(file.lexically_relative(check.content)) + ": the catalog already has this file; CharacterLab reserves its name");
-          return check;
-        }
-      }
-      manifest["parts"].push_back(std::string(PART_FILE));
-      manifest["definitions"].push_back(std::string(DEFINITION_FILE));
-      manifest["pages"].push_back(OrderedJson{{"pageId", pageId},
-                                              {"texture", texture},
-                                              {"width", sheet.Image().Width()},
-                                              {"height", sheet.Image().Height()},
-                                              {"sha256", sheet.Sha256()}});
-
-      // Definición de vista previa: un solo slot, obligatorio, con la pieza como reserva y el rig elegido.
-      const PartSpec &spec = sheet.Part();
-      OrderedJson slot;
-      slot["slot"] = spec.slot;
-      slot["required"] = true;
-      slot["fallback"] = spec.id;
-      slot["accepts"] = OrderedJson::array({spec.id});
-      OrderedJson definition;
-      definition["definitionId"] = std::string(PREVIEW_DEFINITION);
-      definition["familyId"] = spec.family;
-      definition["slots"] = OrderedJson::array({std::move(slot)});
-      definition["representations"] = OrderedJson{{"2d", spec.rig}};
-
-      AeProject::Files::Write(partFile, part->bytes);
-      AeProject::Files::Write(definitionFile, definition.dump(2) + "\n");
-      fs::create_directories(pageFile.parent_path());
-      fs::copy_file(png, pageFile); // los bytes del PNG importado: su huella es la de la hoja
-      AeProject::Files::Write(manifestFile, manifest.dump(2) + "\n");
     } catch (const std::exception &cause) {
       Fail(check, AeProject::Text::PathToUtf8(folder) + ": the candidate could not be written: " + cause.what());
       return check;
     }
+    check.catalog = LoadCandidate(check.content, reference, layout.pageId, check.page, check.problems);
+    if (!check.catalog || slots.empty()) {
+      return check;
+    }
 
-    // El mismo servicio que el juego: si el Character System no lo valida entero, no hay vista previa.
-    CharacterProblems problems;
-    CharacterCatalogReference catalogReference{reference.catalogId, reference.catalogVersion, reference.manifest};
+    // Vista ensamblada (FAB-02): la misma pieza con las otras en los slots de la definición activa, en su orden.
+    const fs::path assembly = folder / "assembly" / "Content";
+    OrderedJson assembled = OrderedJson::array();
+    for (const CandidateSlot &slot : slots) {
+      assembled.push_back(SlotJson(slot.slot, slot.part));
+    }
     try {
-      check.catalog = CharacterCatalog2D::Load(check.content, catalogReference, problems);
+      if (std::string failure = WriteCandidate(root, assembly, reference, layout, sheet, *part, png, std::move(assembled)); !failure.empty()) {
+        check.assemblyProblem = std::move(failure);
+        return check;
+      }
     } catch (const std::exception &cause) {
-      check.catalog.reset();
-      Fail(check, std::string("the Character System could not read the candidate: ") + cause.what());
+      check.assemblyProblem = AeProject::Text::PathToUtf8(assembly) + ": the assembled preview could not be written: " + cause.what();
+      return check;
     }
-    for (const CharacterProblem &problem : problems) {
-      check.problems.push_back(DescribeCharacterProblem(problem));
-    }
-    if (check.catalog) {
-      const std::string identity = check.catalog->Identity();
-      const auto &pages = check.catalog->Pages();
-      const auto found = std::ranges::find_if(pages, [&](const CharacterPage2D &page) { return page.id == pageId && page.catalog == identity; });
-      check.page = static_cast<std::size_t>(found - pages.begin());
+    std::vector<std::string> problems;
+    std::size_t page = 0;
+    if (std::shared_ptr<const CharacterCatalog2D> catalog = LoadCandidate(assembly, reference, layout.pageId, page, problems)) {
+      check.assembled = std::move(catalog);
+      check.slots = slots;
+      check.assembledPage = page;
+      check.assembledContent = assembly;
+    } else {
+      check.assemblyProblem = problems.empty() ? std::string("the Character System did not accept the assembled preview") : problems.front();
     }
     return check;
   }
