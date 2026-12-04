@@ -40,10 +40,11 @@ add_library(ae_sha256 STATIC Engine/Source/Utils/Sha256.cpp)
 target_include_directories(ae_sha256 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
 target_compile_features(ae_sha256 PUBLIC cxx_std_20)
 
-# Biblioteca del motor: todo Engine/Source salvo el main, la fábrica de escenas (los enlaza cada ejecutable), el bloqueo y el SHA-256.
+# Biblioteca del motor: todo Engine/Source salvo el main y su arranque, la fábrica de escenas (los enlaza cada ejecutable), el bloqueo y el SHA-256.
 file(GLOB_RECURSE AE_ENGINE_SOURCES CONFIGURE_DEPENDS Engine/Source/*.cpp)
 list(REMOVE_ITEM AE_ENGINE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Main.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Core/RunnerStart.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Scene/ProjectSceneFactory.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/Sha256.cpp"
@@ -62,8 +63,8 @@ if(AE_ENABLE_LAN)
   target_link_libraries(awesome_engine PUBLIC SFML::Network)
 endif()
 
-# Runner reutilizable: el main con el bucle del motor, compilado una sola vez para cualquier ejecutable.
-add_library(awesome_engine_runner OBJECT Engine/Source/Main.cpp)
+# Runner reutilizable: el main con el bucle del motor y su arranque, que sitúa al juego en la carpeta de su ejecutable si lleva su Content/ al lado; compilado una sola vez.
+add_library(awesome_engine_runner OBJECT Engine/Source/Main.cpp Engine/Source/Core/RunnerStart.cpp)
 add_library(AwesomeEngine::Runner ALIAS awesome_engine_runner)
 target_link_libraries(awesome_engine_runner PUBLIC awesome_engine)
 
