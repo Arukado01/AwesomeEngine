@@ -64,6 +64,8 @@ namespace AeCharacterLab {
 
     // Valida la edición y, si vale, pasa a aplicada.
     bool Apply(CharacterProblems &problems);
+    // Abre una apariencia si es de la definición y valida.
+    bool Load(const CharacterAppearance &appearance, CharacterProblems &problems);
     void Cancel(); // la que se edita vuelve a la última aplicada
 
     // Cambia de versión de catálogo conservando lo que valide.

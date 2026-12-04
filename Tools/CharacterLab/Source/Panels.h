@@ -289,6 +289,20 @@ namespace AeCharacterLab {
     std::string publishMessage_; // cómo terminó la última publicación
     PublishResult publishResult_;
     bool scrollToPublish_ = false; // lleva a la vista lo nuevo
+    // Estado de guardar y abrir apariencias.
+    std::string saveName_;
+    bool confirmReplace_ = false; // nombre ya guardado, pide sustituir
+    std::string saveMessage_;
+    std::string saveProblem_;
+    std::vector<std::string> saved_; // los nombres guardados del proyecto
+    bool savedStale_ = true; // se releen al cambiar algo
+    std::optional<SavedAppearance> opened_;
+    std::optional<CharacterAppearance> openedValid_; // la abierta, validada si es de esta versión
+    std::vector<std::string> openedProblems_; // por qué no valida con el catálogo actual
+    std::optional<MigrationProposal> proposal_;
+    std::vector<std::string> migrationProblems_;
+    std::string migrationMessage_;
+    bool scrollToMigration_ = false; // lleva a la vista la migración
 
     // Adopta otra versión conservando lo que valide.
     void Adopt(const std::filesystem::path &root, const std::shared_ptr<const CharacterCatalog2D> &catalog);
@@ -297,10 +311,13 @@ namespace AeCharacterLab {
     void Equip(Actor &actor); // aplica la apariencia sin tocar el reloj
     void ResetAccepts(); // lo marcado vuelve a lo que admite la definición
     const sf::Texture *Page(std::size_t index); // la lee de Content/Textures/ la primera vez
+    void Choose(const std::string &definition); // otra definición con actores nuevos
+    void Open(Workbench &bench, const std::string &name); // lee y valida una guardada
     void Definitions(AeEditor::PanelContext &context);
     void Slots(AeEditor::PanelContext &context, Actor &actor);
     void Coverages(AeEditor::PanelContext &context, Actor &actor);
     void Accept(AeEditor::PanelContext &context, Workbench &bench);
+    void Saved(AeEditor::PanelContext &context, Workbench &bench, Actor &actor);
     void Stage(AeEditor::PanelContext &context);
 
   public:
