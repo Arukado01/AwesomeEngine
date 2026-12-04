@@ -1456,6 +1456,31 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_equipment_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_equipment_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
+    # Los once pasos de 04 §6.2 (5C.5, LAB-02 y FAB-12): dos juegos minimal@1 con A, B y Common, una versión publicada mientras corre
+    # add-part, el registro regenerado y la escena de cada juego en su propio proceso, que solo enlaza el motor (sin CharacterLab).
+    add_executable(ae_characters_journey_consumer
+        Characters/JourneyConsumer.cpp
+        Core/ProjectRegistryStub.cpp
+    )
+    target_include_directories(ae_characters_journey_consumer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ae_characters_journey_consumer PRIVATE cxx_std_20)
+    target_link_libraries(ae_characters_journey_consumer PRIVATE awesome_engine)
+    if(MSVC)
+        target_compile_options(ae_characters_journey_consumer PRIVATE /W4 /utf-8)
+    else()
+        target_compile_options(ae_characters_journey_consumer PRIVATE -Wall -Wextra)
+    endif()
+    ae_characterlab_test(journey JourneyTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS integration persistence characters
+    )
+    add_dependencies(ae_characterlab_journey_tests ae_characters_journey_consumer)
+    target_include_directories(ae_characterlab_journey_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_journey_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
+    )
+
     # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp
