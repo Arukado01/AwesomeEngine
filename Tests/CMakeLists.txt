@@ -1424,6 +1424,14 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_assembly_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_assembly_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
+    # Ensamblaje de personajes (5C.1, FAB-05): apariencia y rechazos, dos actores, cobertura y piezas aceptadas en una definición (MINOR).
+    ae_characterlab_test(appearance AppearanceTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_appearance_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_appearance_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
     # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp

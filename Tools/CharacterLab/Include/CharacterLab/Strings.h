@@ -280,7 +280,50 @@
   X(PUBLISH_NO_GENERATOR, "Este editor no tiene el catálogo de ae-project: no puede editar el descriptor.")        \
   X(PART_FROM_CANVAS, "Crear pieza desde el lienzo")                                                              \
   X(PART_FROM_LAYERS, "Crear pieza por capas")                                                                    \
-  X(PART_FROM_LAYERS_HINT, "Cada capa visible pasa a ser un fragmento, en el orden del dibujo. Una capa que se llama como una capa del rig va a esa capa.")
+  X(PART_FROM_LAYERS_HINT, "Cada capa visible pasa a ser un fragmento, en el orden del dibujo. Una capa que se llama como una capa del rig va a esa capa.") \
+  /* Personaje (5C.1) */                                                                                          \
+  X(PANEL_APPEARANCE, "Personaje")                                                                                \
+  X(APPEARANCE_NO_CATALOG, "El catálogo del proyecto no valida: el panel Personajes dice por qué.")               \
+  X(APPEARANCE_NO_DEFINITION, "El catálogo no tiene ninguna definición con rig 2D.")                              \
+  X(APPEARANCE_FAMILY, "Familia")                                                                                 \
+  X(APPEARANCE_DEFINITION, "Definición")                                                                          \
+  X(APPEARANCE_ACTOR, "Actor %d")                                                                                 \
+  X(APPEARANCE_ACTORS_HINT, "Dos actores sobre el mismo catálogo, cada uno con su apariencia: aplicar a uno no cambia el otro.") \
+  X(APPEARANCE_TAB_LOOK, "Apariencia")                                                                            \
+  X(APPEARANCE_TAB_COVERAGE, "Cobertura")                                                                         \
+  X(APPEARANCE_TAB_ACCEPT, "Piezas admitidas")                                                                    \
+  X(APPEARANCE_REQUIRED, "%s (obligatorio)")                                                                      \
+  X(APPEARANCE_OPTIONAL, "%s (opcional)")                                                                         \
+  X(APPEARANCE_PART, "Pieza")                                                                                     \
+  X(APPEARANCE_NO_PART, "(ninguna)")                                                                              \
+  X(APPEARANCE_VISIBLE, "Visible")                                                                                \
+  X(APPEARANCE_LOCKED, "Esta pieza no se puede ocultar: «Aplicar» lo rechaza.")                                  \
+  X(APPEARANCE_APPLY, "Aplicar")                                                                                  \
+  X(APPEARANCE_PENDING, "Hay cambios sin aplicar: los actores muestran lo último aplicado.")                     \
+  X(APPEARANCE_REJECTED, "No se aplicó: el Character System la rechaza.")                                         \
+  X(APPEARANCE_REJECT_SLOT, "Slot %s, regla %s: %s")                                                              \
+  X(APPEARANCE_REJECT, "Regla %s: %s")                                                                            \
+  X(APPEARANCE_REBASED, "El catálogo pasó a %s y los actores conservan su apariencia.")                          \
+  X(APPEARANCE_RESET, "El catálogo pasó a %s y la apariencia del actor %d no valida en él: vuelve a la inicial.") \
+  X(APPEARANCE_ACTION, "Acción")                                                                                  \
+  X(APPEARANCE_VIEW, "Vista")                                                                                     \
+  X(APPEARANCE_FRAME, "Cuadro %d de %d")                                                                          \
+  X(SOURCE_OWN, "propia")                                                                                         \
+  X(SOURCE_MIRROR, "espejo de %s")                                                                                \
+  X(SOURCE_FROM, "sustituta (%s)")                                                                                \
+  X(SOURCE_NONE, "sin arte")                                                                                      \
+  X(APPEARANCE_COVERAGE, "Validar la cobertura")                                                                  \
+  X(APPEARANCE_COVERAGE_HINT, "Cada acción y cada vista del selector con lo aplicado al actor: dibujo propio, espejo o sustituta autorizada.") \
+  X(APPEARANCE_COVERAGE_OK, "Actor %d: %d acciones por %d vistas, todas resueltas (%d propias, %d con espejo, %d sustitutas).") \
+  X(APPEARANCE_COVERAGE_FAILED, "Actor %d: faltan vistas.")                                                       \
+  X(APPEARANCE_COVERAGE_ROW, "%s (clip %s, %d cuadros)")                                                          \
+  X(APPEARANCE_ACCEPT_HINT, "Marca las piezas publicadas que puede llevar cada slot. Lo que ya admite no se quita: la versión nueva es MINOR y solo amplía.") \
+  X(APPEARANCE_FALLBACK, "Reserva")                                                                               \
+  X(APPEARANCE_NO_COMPATIBLE, "Ninguna otra pieza del catálogo encaja en este slot (slot, familia y rig).")       \
+  X(APPEARANCE_PUBLISH, "Publicar la definición...")                                                              \
+  X(APPEARANCE_PUBLISH_PLAN, "La definición %s irá a %s@%s, una versión nueva del catálogo (ahora %s). El Character System ya la validó entera, con su cobertura.") \
+  X(APPEARANCE_PUBLISH_SLOT, "%s admitirá %s; nuevas: %s.")                                                       \
+  X(APPEARANCE_PUBLISH_FALLBACK, "%s tendrá de reserva %s.")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;
