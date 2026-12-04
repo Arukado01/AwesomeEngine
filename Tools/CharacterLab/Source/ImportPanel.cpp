@@ -770,6 +770,13 @@ namespace AeCharacterLab {
       }
       context.probe.MarkLastItem("characterlab.publish");
     }
+    // Avisa si la hoja edita una pieza publicada.
+    if (sheet != nullptr && bench.Catalog().catalog && bench.Catalog().catalog->Model().FindPart(sheet->Part().id) != nullptr) {
+      char line[256];
+      std::snprintf(line, sizeof(line), Strings::PUBLISH_EDITS, sheet->Part().id.c_str());
+      AeEditor::Widgets::Hint(line);
+      context.probe.MarkLastItem("characterlab.publish.edits");
+    }
     // Avisa de un pivote fuera de su celda.
     if (sheet != nullptr) {
       std::size_t astray = 0;
@@ -819,8 +826,14 @@ namespace AeCharacterLab {
       // Muestra qué versión nace antes de escribir.
       ImGui::Separator();
       const ProjectEntry *project = bench.Selected();
-      ImGui::TextWrapped(Strings::PUBLISH_PLAN, plan_->part.c_str(), plan_->to.catalogId.c_str(), plan_->to.catalogVersion.c_str(),
-                         plan_->from.catalogVersion.c_str(), plan_->width, plan_->height, static_cast<int>(plan_->regions), static_cast<int>(plan_->blocks));
+      if (plan_->edit) {
+        // Edita la pieza publicada como PATCH o MINOR.
+        ImGui::TextWrapped(Strings::PUBLISH_PLAN_EDIT, plan_->part.c_str(), plan_->to.catalogId.c_str(), plan_->to.catalogVersion.c_str(), plan_->patch ? "PATCH" : "MINOR",
+                           plan_->from.catalogVersion.c_str(), plan_->width, plan_->height, static_cast<int>(plan_->regions), static_cast<int>(plan_->blocks));
+      } else {
+        ImGui::TextWrapped(Strings::PUBLISH_PLAN, plan_->part.c_str(), plan_->to.catalogId.c_str(), plan_->to.catalogVersion.c_str(),
+                           plan_->from.catalogVersion.c_str(), plan_->width, plan_->height, static_cast<int>(plan_->regions), static_cast<int>(plan_->blocks));
+      }
       context.probe.MarkLastItem("characterlab.publish.plan");
       ImGui::TextWrapped(Strings::PUBLISH_FILES, static_cast<int>(plan_->created.size()), static_cast<int>(plan_->copied.size()));
       for (const std::string &version : plan_->skipped) {

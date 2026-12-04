@@ -13,6 +13,7 @@ add_library(awesome_engine_characterlab_core STATIC
     Source/LayerStack.cpp
     Source/Painter.cpp
     Source/Palette.cpp
+    Source/PartCard.cpp
     Source/Publish.cpp
     Source/Raster.cpp
     Source/SavedAppearance.cpp
@@ -33,6 +34,7 @@ add_library(awesome_engine_characterlab STATIC
     Source/ColorsPanel.cpp
     Source/ImportPanel.cpp
     Source/LayersPanel.cpp
+    Source/PartPanel.cpp
     Source/PreviewPanel.cpp
     Source/Workspace.cpp
 )

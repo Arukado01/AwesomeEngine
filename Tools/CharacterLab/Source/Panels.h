@@ -2,6 +2,7 @@
 
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/Painter.h"
+#include "CharacterLab/PartCard.h"
 #include "CharacterLab/Workbench.h"
 
 #include "Editor/EditorPanel.h"
@@ -323,6 +324,36 @@ namespace AeCharacterLab {
   public:
     explicit AppearancePanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
     ~AppearancePanel() override; // retira los actores antes que su reloj
+
+    const AeEditor::PanelInfo &Info() const override;
+    void Draw(AeEditor::PanelContext &context) override;
+  };
+
+  // Ficha de una pieza publicada y su edición.
+  class PartPanel final : public AeEditor::EditorPanel {
+  private:
+    std::shared_ptr<Lab> lab_;
+    std::shared_ptr<const CharacterCatalog2D> catalog_; // catálogo de la ficha
+    std::string part_; // la pieza elegida
+    std::optional<PartCard> card_;
+    std::string rig_; // rig y variante de la cobertura
+    std::string variant_;
+    std::vector<CoverageRow> coverage_;
+    PartChange change_; // lo pendiente de publicar
+    std::string newVariant_;
+    std::string newChannel_;
+    std::optional<PublishPlan> plan_;
+    std::vector<std::string> problems_; // por qué no se pudo preparar o añadir
+    std::string message_; // cómo terminó la última publicación
+    PublishResult result_;
+    std::string sheetProblem_; // por qué su arte no pudo ir a la mesa
+    bool scrollToPlan_ = false; // lleva a la vista lo nuevo
+
+    void Choose(Workbench &bench, const std::string &part); // lee ficha y cobertura
+    void Refresh(); // la cobertura con el rig y la variante elegidos
+
+  public:
+    explicit PartPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
 
     const AeEditor::PanelInfo &Info() const override;
     void Draw(AeEditor::PanelContext &context) override;

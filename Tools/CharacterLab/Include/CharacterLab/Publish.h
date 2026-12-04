@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -55,11 +56,24 @@ namespace AeCharacterLab {
     std::string definitionFile; // registro como lo cita el manifiesto
     std::string definitionBytes; // registro nuevo con los slots cambiados
     std::vector<SlotChange> slots; // los slots que cambian, para el resumen
+    bool edit = false; // sustituye la pieza con el mismo partId
+    bool patch = false; // PATCH si conserva el contrato, si no MINOR
+    std::string partFile; // registro de la pieza editada
+    std::vector<std::string> added; // variantes y canales que la edición añade, para el resumen
     std::vector<std::string> copied; // archivos que pasan a la versión nueva
     std::vector<std::string> created; // los nuevos, relativos a Content/
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"
+  std::string NextPatch(std::string_view version, int step = 1); // "1.2.0" da "1.2.1"
+
+  // Cambios a una pieza publicada, solo añadidos.
+  struct PartChange {
+    std::vector<std::string> variants; // nuevas, detrás de las publicadas
+    std::vector<std::string> channels; // nuevos
+    std::optional<bool> visibilityEditable; // vacío deja como está
+    std::map<std::string, std::string> fragmentChannels; // canal de tinte de cada fragmento
+  };
   std::filesystem::path PublishFolder(const std::filesystem::path &root, std::string_view project); // .ae-characterlab/<ID>/publish
 
   // Prepara la publicación sin escribir nada.
@@ -68,6 +82,9 @@ namespace AeCharacterLab {
   // Igual para una definición con otros slots.
   std::optional<PublishPlan> PlanDefinitionPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                                    std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems);
+  // Edita una pieza publicada como PATCH o MINOR.
+  std::optional<PublishPlan> PlanPartEdit(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                          std::string_view part, const PartChange &change, std::vector<std::string> &problems);
 
   struct PublishResult {
     bool ok = false;

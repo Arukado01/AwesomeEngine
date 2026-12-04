@@ -1408,6 +1408,14 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_saved_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_saved_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
+    # Ficha de pieza y su edición.
+    ae_characterlab_test(parts PartTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_parts_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_parts_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
     # Espacio «Personajes» con clics, solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp

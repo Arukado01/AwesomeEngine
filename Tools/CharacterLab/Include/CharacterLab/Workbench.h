@@ -156,6 +156,11 @@ namespace AeCharacterLab {
     std::optional<PublishPlan> PlanDefinitionPublish(std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) const;
     PublishResult PublishDefinition(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
 
+    // Edita una pieza publicada como hoja nueva.
+    bool SheetFromPart(std::string_view part, std::string &problem);
+    std::optional<PublishPlan> PlanPartEdit(std::string_view part, const PartChange &change, std::vector<std::string> &problems) const;
+    PublishResult PublishPartEdit(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
+
     // Apariencias guardadas del proyecto elegido.
     std::vector<std::string> SavedAppearances() const;
     std::string SaveAppearance(std::string_view name, const CharacterAppearance &validated, bool replace); // vacío si se guardó

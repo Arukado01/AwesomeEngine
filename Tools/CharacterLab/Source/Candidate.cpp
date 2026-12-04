@@ -103,6 +103,17 @@ namespace AeCharacterLab {
           return AeProject::Text::PathToUtf8(file.lexically_relative(content)) + ": the catalog already has this file; CharacterLab reserves its name";
         }
       }
+      // Una pieza editada sustituye a la publicada.
+      const PartSpec &spec = sheet.Part();
+      OrderedJson parts = OrderedJson::array();
+      for (const OrderedJson &entry : manifest["parts"]) {
+        const std::optional<std::string> bytes = entry.is_string() ? AeProject::Files::Read(versionFolder / AeProject::Text::PathFromUtf8(entry.get<std::string>())) : std::nullopt;
+        const OrderedJson record = bytes ? OrderedJson::parse(*bytes, nullptr, false) : OrderedJson();
+        if (!(record.is_object() && record.contains("partId") && record["partId"] == spec.id)) {
+          parts.push_back(entry);
+        }
+      }
+      manifest["parts"] = std::move(parts);
       manifest["parts"].push_back(std::string(PART_FILE));
       manifest["definitions"].push_back(std::string(DEFINITION_FILE));
       manifest["pages"].push_back(OrderedJson{{"pageId", layout.pageId},
@@ -112,7 +123,6 @@ namespace AeCharacterLab {
                                               {"sha256", sheet.Sha256()}});
 
       // Definición de vista previa con los slots pedidos.
-      const PartSpec &spec = sheet.Part();
       OrderedJson definition;
       definition["definitionId"] = std::string(PREVIEW_DEFINITION);
       definition["familyId"] = spec.family;

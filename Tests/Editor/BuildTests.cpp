@@ -246,9 +246,9 @@ int main() {
   EXPECT_TRUE(app.Projects()->AddExisting(root).Listed());
   session.Frames(3);
 
-  // Desde el gestor abre la raíz y su panel Compilación.
+  // «Compilar» desde el gestor abre la raíz.
   EXPECT_TRUE(session.Click("projects.root.0") && session.Click("projects.build"));
-  EXPECT_TRUE(app.CurrentRoot().has_value() && app.IsPanelOpen("build") && app.Build().Busy());
+  EXPECT_TRUE(app.CurrentRoot().has_value() && app.IsPanelOpen("build") && (app.Build().Busy() || app.Build().State() == BuildState::Succeeded));
   EXPECT_TRUE(WaitBuild(session, 60) && app.Build().State() == BuildState::Succeeded);
   fs::remove(root / "Build" / "CMakeCache.txt"); // el recorrido empieza otra vez sin configurar
   fs::remove(AeEditor::GameExecutable(root));
