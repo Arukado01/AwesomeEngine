@@ -8,6 +8,7 @@
 #include "Utils/Sha256.h"
 
 #include <SFML/Graphics/Image.hpp>
+#include <SFML/Graphics/RenderTexture.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -96,7 +97,8 @@ namespace {
         source = "characterlab";
       }
       if (!document.result) {
-        Problem(document.result.message);
+        // Si falta el documento, dice qué slot faltaba.
+        Problem(document.result.status == SaveStatus::Missing ? "there is no saved appearance in the slot '" + options_.slot + "'" : document.result.message);
         return false;
       }
       std::optional<CharacterAppearance> loaded = CharacterAppearance::FromJson(document.data, source, problems);
@@ -111,6 +113,45 @@ namespace {
       const bool applied = first_->ApplyAppearance(*loaded, problems) && second_->ApplyAppearance(*loaded, problems);
       Problems(problems);
       return applied;
+    }
+
+    // Imagen con lo que dibuja el juego.
+    bool Picture(const fs::path &file) {
+      const CharacterRig2D *rig = catalog_->RigOf(options_.definition);
+      if (rig == nullptr) {
+        return false;
+      }
+      constexpr float SCALE = 4.f;
+      const std::vector<CharacterView> outputs = rig->Outputs();
+      std::vector<CharacterView> views;
+      for (const CharacterView view : {CharacterView::S, CharacterView::E, CharacterView::N, CharacterView::W}) {
+        if (std::ranges::find(outputs, view) != outputs.end()) {
+          views.push_back(view);
+        }
+      }
+      const sf::Vector2u cell(static_cast<unsigned>(static_cast<float>(rig->canvas.x) * SCALE), static_cast<unsigned>(static_cast<float>(rig->canvas.y) * SCALE));
+      sf::RenderTexture target;
+      if (views.empty() || !target.resize(sf::Vector2u(cell.x * static_cast<unsigned>(views.size()), cell.y * 2))) {
+        return false;
+      }
+      target.clear(sf::Color(56, 56, 60));
+      const std::string action = rig->actions.contains("idle") ? "idle" : options_.action; // en su primer cuadro
+      const std::array<CharacterSprite2D *, 2> actors{first_.get(), second_.get()};
+      for (std::size_t row = 0; row < actors.size(); ++row) {
+        if (!actors[row]->SetAction(action) || !actors[row]->Restart()) {
+          return false;
+        }
+        for (std::size_t column = 0; column < views.size(); ++column) {
+          actors[row]->SetScale(SCALE);
+          actors[row]->SetView(views[column]);
+          actors[row]->SetFeet(sf::Vector2f(static_cast<float>(column * cell.x) + static_cast<float>(rig->root.x) * SCALE,
+                                            static_cast<float>(row * cell.y) + static_cast<float>(rig->root.y) * SCALE));
+          target.draw(*actors[row]);
+        }
+        actors[row]->SetScale(1.f);
+      }
+      target.display();
+      return target.getTexture().copyToImage().saveToFile(file);
     }
 
     // Pose de referencia igual que la vista previa.
@@ -246,6 +287,9 @@ int main(int argc, char **argv) {
     if (scene.Start(source)) {
       report["source"] = source;
       report["appearance"] = scene.First().Appearance().ToJson();
+      if (!args["--png"].empty()) {
+        report["picture"] = scene.Picture(args["--png"]); // para el recorrido manual
+      }
       report["pose"] = scene.Pose();
       report["hits"] = scene.Hits();
       report["stable"] = scene.Stable();

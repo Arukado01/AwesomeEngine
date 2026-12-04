@@ -2,7 +2,10 @@
 
 #include "CharacterLab/DrawingDocument.h"
 
+#include <cstddef>
 #include <filesystem>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,8 +17,37 @@ namespace AeCharacterLab {
   inline constexpr int DRAWING_SCHEMA = 1;
   inline constexpr std::size_t MAX_DRAWING_NAME = 48;
 
+  // Lo que se guarda de un dibujo, sin historial.
+  struct DrawingSnapshot {
+    int width = 0;
+    int height = 0;
+    Symmetry symmetry;
+    LayerId active = 0;
+    std::vector<Layer> layers; // de abajo arriba, copia al pintar si se comparte
+  };
+  DrawingSnapshot Snapshot(const DrawingDocument &document);
+
+  // Caché del PNG de cada capa por puntero.
+  class LayerPngCache {
+  private:
+    struct Entry {
+      std::shared_ptr<const Bitmap> pixels;
+      std::string png;
+    };
+    std::map<LayerId, Entry> entries_;
+    std::size_t encoded_ = 0;
+
+  public:
+    std::optional<std::string> Encode(const Layer &layer); // reutiliza si es la misma imagen
+    void Keep(const std::vector<Layer> &layers); // olvida las capas que ya no están
+    std::size_t Encoded() const { return encoded_; } // cuántas imágenes ha codificado desde que existe
+    std::size_t Size() const { return entries_.size(); } // capas que recuerda
+  };
+
   // Bytes canónicos, el mismo dibujo da lo mismo.
   std::optional<std::string> WriteDrawing(const DrawingDocument &document, std::string &problem);
+  // Igual desde una instantánea, recodificando solo lo cambiado.
+  std::optional<std::string> WriteDrawing(const DrawingSnapshot &drawing, std::string &problem, LayerPngCache *cache = nullptr);
   // Lectura estricta del dibujo.
   std::optional<DrawingDocument> ReadDrawing(std::string_view bytes, std::string &problem);
 
@@ -27,6 +59,7 @@ namespace AeCharacterLab {
   // Escritura atómica con bloqueo y temporal.
   std::string WriteAtomically(const std::filesystem::path &file, std::string_view bytes);
   std::string SaveDrawing(const std::filesystem::path &file, const DrawingDocument &document);
+  std::string SaveDrawing(const std::filesystem::path &file, const DrawingSnapshot &drawing, LayerPngCache *cache = nullptr); // vale en otro hilo
   std::optional<DrawingDocument> LoadDrawing(const std::filesystem::path &file, std::string &problem);
 
   // Importa y exporta PNG RGBA con bytes estables.

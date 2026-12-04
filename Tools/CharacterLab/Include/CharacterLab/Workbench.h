@@ -2,6 +2,7 @@
 
 #include "CharacterLab/Candidate.h"
 #include "CharacterLab/DrawingDocument.h"
+#include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/Palette.h"
 #include "CharacterLab/Publish.h"
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -55,6 +57,15 @@ namespace AeCharacterLab {
     std::uint64_t seenRevision_ = 0; // última revisión observada por Tick
     double changedAt_ = 0.0; // cuándo vio Tick esa revisión
     std::string saveProblem_; // último fallo al guardar
+    // Autoguardado escrito fuera del frame y su resultado.
+    struct Written {
+      std::uint64_t serial = 0;
+      std::uint64_t revision = 0;
+      std::string problem;
+      std::unique_ptr<LayerPngCache> pngs; // vuelve con lo que codificó
+    };
+    std::unique_ptr<LayerPngCache> pngs_ = std::make_unique<LayerPngCache>(); // PNG de las capas, vacío mientras escribe
+    std::future<Written> writing_; // el autoguardado en marcha, si lo hay
     std::vector<Palette> palettes_; // paletas del proyecto, o la básica
     std::vector<std::string> imports_; // hojas de la mesa del proyecto elegido
     std::optional<ImportSheet> sheet_; // la hoja abierta en la mesa
@@ -73,6 +84,7 @@ namespace AeCharacterLab {
     std::string FreeName(const std::vector<std::string> &taken, std::string base) const; // «base», «base-2», «base-3»...
     void LoadCatalog(const ProjectEntry &entry); // lo abre con el Character System y anota el resultado
     bool Persist(); // guarda si hay cambios, false si falló
+    bool Collect(Written written); // anota un autoguardado, false si falló
     void Drop(); // olvida el dibujo abierto, sin guardar
     bool PersistSheet(); // igual con la hoja de la mesa
     void DropSheet(); // olvida la hoja abierta y su comprobación, sin guardar
@@ -109,7 +121,10 @@ namespace AeCharacterLab {
     std::filesystem::path DrawingPath() const; // vacía sin dibujo abierto
     bool Dirty() const { return document_ && document_->Revision() != savedRevision_; }
     bool Save(std::string &problem); // ahora mismo, si hay cambios
-    void Tick(double now); // autoguarda tras AUTOSAVE_DELAY segundos sin tocar los cambios
+    // Autoguarda en otro hilo tras un rato sin cambios.
+    void Tick(double now);
+    void Settle(); // espera y anota el autoguardado en marcha
+    bool Saving() const { return writing_.valid(); } // hay un autoguardado en marcha
     const std::string &SaveProblem() const { return saveProblem_; }
 
     // Paletas del proyecto elegido.

@@ -4,6 +4,7 @@
 #include "TempWorkspace.h"
 #include "TestSupport.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +13,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -106,16 +108,30 @@ int main() {
     EXPECT_TRUE(document->AddLayer("Ojos") && document->Paint(3, 4, RED) && bench.Dirty());
     bench.Tick(10.0); // el reloj empieza con el cambio
     bench.Tick(11.5);
-    EXPECT_TRUE(bench.Dirty());
+    EXPECT_TRUE(bench.Dirty() && !bench.Saving());
+    // Guarda en otro hilo y se sigue pintando.
+    const std::optional<std::string> started = WriteDrawing(*document, problem);
     bench.Tick(12.0);
+    EXPECT_TRUE(bench.Saving());
+    EXPECT_TRUE(document->Paint(6, 6, RED));
+    // El guardado termina en su hilo sin esperas.
+    for (int i = 1; i <= 500 && bench.Saving(); ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      bench.Tick(12.0 + 0.001 * i);
+    }
+    EXPECT_TRUE(!bench.Saving() && bench.Dirty() && started && Read(folder / "Cabeza.json") == *started);
+    bench.Tick(13.0);
+    bench.Tick(15.0);
+    bench.Settle();
     EXPECT_TRUE(!bench.Dirty() && Read(folder / "Cabeza.json") == *WriteDrawing(*document, problem));
     document->Begin("arrastre");
     document->Paint(5, 5, RED);
     bench.Tick(20.0);
     bench.Tick(30.0);
-    EXPECT_TRUE(bench.Dirty()); // la transacción sigue abierta
+    EXPECT_TRUE(bench.Dirty() && !bench.Saving()); // con la transacción abierta no se escribe
     document->End();
     bench.Tick(31.0);
+    bench.Settle();
     EXPECT_TRUE(!bench.Dirty());
 
     // Cerrar guarda y abrir lo devuelve tal cual.

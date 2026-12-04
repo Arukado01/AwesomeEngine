@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <exception>
 #include <span>
@@ -53,26 +54,43 @@ namespace AeCharacterLab {
   }
 
   bool Workbench::Persist() {
+    Settle(); // espera al autoguardado en marcha
     if (document_) {
       document_->End(); // una transacción a medias se guarda
     }
     if (!Dirty()) {
       return true;
     }
-    const std::string problem = SaveDrawing(DrawingPath(), *document_);
-    if (!problem.empty()) {
-      if (problem != saveProblem_) {
-        Say(true, "CharacterLab could not save the drawing: " + problem); // una vez por causa, no en cada intento
+    std::string problem = SaveDrawing(DrawingPath(), Snapshot(*document_), pngs_.get());
+    return Collect({serial_, document_->Revision(), std::move(problem), std::move(pngs_)});
+  }
+
+  bool Workbench::Collect(Written written) {
+    pngs_ = written.pngs ? std::move(written.pngs) : std::make_unique<LayerPngCache>();
+    if (written.serial != serial_ || !document_) {
+      return true; // era de un dibujo que ya no está abierto
+    }
+    if (!written.problem.empty()) {
+      if (written.problem != saveProblem_) {
+        Say(true, "CharacterLab could not save the drawing: " + written.problem); // una vez por causa, no en cada intento
       }
-      saveProblem_ = problem;
+      saveProblem_ = written.problem;
       return false;
     }
     saveProblem_.clear();
-    savedRevision_ = document_->Revision();
+    savedRevision_ = written.revision; // si cambió mientras se escribía, sigue con cambios
     return true;
   }
 
+  void Workbench::Settle() {
+    if (writing_.valid()) {
+      (void)Collect(writing_.get());
+    }
+  }
+
   void Workbench::Drop() {
+    Settle();
+    pngs_ = std::make_unique<LayerPngCache>(); // otro dibujo, otras capas
     document_.reset();
     ++serial_;
     drawingName_.clear();
@@ -519,6 +537,10 @@ namespace AeCharacterLab {
         sheetChangedAt_ = now;
       }
     }
+    // Anota el autoguardado y reintenta si falló.
+    if (writing_.valid() && writing_.wait_for(std::chrono::seconds(0)) == std::future_status::ready && !Collect(writing_.get())) {
+      changedAt_ = now;
+    }
     if (!document_) {
       return;
     }
@@ -528,10 +550,18 @@ namespace AeCharacterLab {
       changedAt_ = now;
       return;
     }
-    if (Dirty() && !document_->InTransaction() && now - changedAt_ >= AUTOSAVE_DELAY) {
-      if (!Persist()) {
-        changedAt_ = now; // se reintenta tras otra espera, no en cada frame
-      }
+    if (Dirty() && !document_->InTransaction() && now - changedAt_ >= AUTOSAVE_DELAY && !writing_.valid()) {
+      // Escribe una instantánea fuera del frame.
+      writing_ = std::async(std::launch::async,
+                            [file = DrawingPath(), drawing = Snapshot(*document_), serial = serial_, revision, pngs = std::move(pngs_)]() mutable {
+                              Written written{serial, revision, {}, std::move(pngs)};
+                              try {
+                                written.problem = SaveDrawing(file, drawing, written.pngs.get());
+                              } catch (const std::exception &failure) {
+                                written.problem = AeProject::Text::PathToUtf8(file) + ": " + failure.what();
+                              }
+                              return written;
+                            });
     }
   }
 
