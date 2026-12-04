@@ -21,7 +21,16 @@ namespace AeCharacterLab {
   inline constexpr int MAX_ATLAS_SIDE = 8192; // como una página del Character System
   inline constexpr int MAX_SKIPPED_VERSIONS = 64; // versiones ocupadas que se saltan antes de rendirse
 
-  // Publicación preparada que se muestra y Publish escribe tal cual.
+  // Slot publicado con sus piezas y reserva.
+  struct SlotChange {
+    std::string slot;
+    std::vector<std::string> accepts; // en el orden en que se ofrecen
+    std::string fallback; // reserva de un slot obligatorio
+
+    bool operator==(const SlotChange &) const = default;
+  };
+
+  // Lo que se va a publicar, visible antes de escribir.
   struct PublishPlan {
     std::string project; // ID del juego cuyo descriptor cambia
     std::string descriptorSha256; // huella al preparar para detectar conflictos
@@ -42,6 +51,10 @@ namespace AeCharacterLab {
     std::string partBytes; // registro de la pieza con los rectángulos del atlas
     std::string manifestBytes; // manifiesto de la versión nueva
     std::string migrationBytes; // migración identidad para las apariencias
+    std::string definition; // definitionId que cambia
+    std::string definitionFile; // registro como lo cita el manifiesto
+    std::string definitionBytes; // registro nuevo con los slots cambiados
+    std::vector<SlotChange> slots; // los slots que cambian, para el resumen
     std::vector<std::string> copied; // archivos que pasan a la versión nueva
     std::vector<std::string> created; // los nuevos, relativos a Content/
   };
@@ -52,6 +65,9 @@ namespace AeCharacterLab {
   // Prepara la publicación sin escribir nada.
   std::optional<PublishPlan> PlanPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                          const ImportSheet &sheet, std::vector<std::string> &problems);
+  // Igual para una definición con otros slots.
+  std::optional<PublishPlan> PlanDefinitionPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                   std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems);
 
   struct PublishResult {
     bool ok = false;

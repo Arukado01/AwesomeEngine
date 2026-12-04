@@ -1,4 +1,5 @@
 #include "CharacterLab/Candidate.h"
+#include "CharacterLab/Appearance.h"
 
 #include "ProjectGenerator/Files.h"
 #include "ProjectGenerator/Text.h"
@@ -169,13 +170,6 @@ namespace AeCharacterLab {
     if (active == nullptr || rig == nullptr) {
       return {};
     }
-    // La pieza usa capas y sockets de ese rig.
-    const auto drawnFor = [&](const CharacterPart2D &art) {
-      return std::ranges::all_of(art.fragments, [&](const CharacterFragment2D &fragment) {
-        return std::ranges::find(rig->layers, fragment.layer) != rig->layers.end() &&
-               std::ranges::any_of(rig->sockets, [&](const CharacterSocket2D &socket) { return socket.id == fragment.socket; });
-      });
-    };
     std::vector<CandidateSlot> slots;
     bool others = false;
     for (const CharacterSlot &slot : active->slots) {
@@ -188,7 +182,7 @@ namespace AeCharacterLab {
       for (const CharacterPart &candidate : catalog.Model().Parts()) {
         const CharacterPart2D *art = catalog.FindArt(candidate.id);
         const bool fits = candidate.slot == slot.id && candidate.id != part.id && std::ranges::find(candidate.families, active->family) != candidate.families.end() &&
-                          art != nullptr && !art->fragments.empty() && drawnFor(*art);
+                          art != nullptr && DrawnForRig(*rig, *art); // cada fragmento en una capa y un socket del rig
         if (fits) {
           chosen = candidate.id;
         }

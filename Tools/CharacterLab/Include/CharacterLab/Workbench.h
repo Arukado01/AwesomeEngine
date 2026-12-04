@@ -151,5 +151,8 @@ namespace AeCharacterLab {
     std::optional<PublishPlan> PlanSheetPublish(std::vector<std::string> &problems) const;
     // Publica la hoja validando el descriptor editado.
     PublishResult PublishSheet(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
+    // Prepara y publica las piezas que acepta una definición.
+    std::optional<PublishPlan> PlanDefinitionPublish(std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) const;
+    PublishResult PublishDefinition(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
   };
 } // namespace AeCharacterLab

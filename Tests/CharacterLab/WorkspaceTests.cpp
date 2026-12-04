@@ -518,7 +518,120 @@ int main() {
     session.Frames(2);
     EXPECT_TRUE(Is(previewPixel("sola-sin-torso", 7, 18), 56, 56, 60) && Is(previewPixel("sola-cabeza", 7, 10), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b));
     EXPECT_TRUE(session.Click("characterlab.preview.assemble"));
+    // Publica la cabeza blanca para ensamblarla después.
+    session.Run([&] { app.ShowPanel(AeCharacterLab::IMPORT_PANEL); }, 4);
+    scrollControls(true);
+    EXPECT_TRUE(session.Click("characterlab.publish") && session.Click("characterlab.publish.confirm"));
+    session.Frames(4);
+    EXPECT_TRUE(bench->Catalog().catalog != nullptr && bench->Catalog().catalog->Identity() == "people@1.1.0");
+    scrollControls(false);
   }
+
+  // Dos actores con su propia apariencia en Gente.
+
+  // Color de un píxel en la rejilla del panel.
+  const auto lookPixel = [&](const std::string &name, int actor, const std::string &view, int x, int y) {
+    // Pone el ratón sobre la rejilla para evitar tooltips.
+    if (const std::optional<AeEditor::UiRect> grid = app.Probe().Find("characterlab.appearance.grid")) {
+      session.Move(ImVec2(grid->min.x + 1.f, grid->min.y + 1.f), 2);
+    }
+    session.Capture(name);
+    sf::Image shot;
+    const std::optional<AeEditor::UiRect> cell = app.Probe().Find("characterlab.appearance.cell." + std::to_string(actor) + "." + view);
+    if (!cell || !shot.loadFromFile(options.captures / (name + ".png"))) {
+      std::fprintf(stderr, "sin celda o sin captura: %s\n", name.c_str());
+      return sf::Color::Transparent;
+    }
+    const float zoom = (cell->max.x - cell->min.x) / 16.f;
+    const ImVec2 origin = session.Origin();
+    const float px = cell->min.x - origin.x + (static_cast<float>(x) + 0.5f) * zoom;
+    const float py = cell->min.y - origin.y + (static_cast<float>(y) + 0.5f) * zoom;
+    if (px < 0.f || py < 0.f || px >= static_cast<float>(shot.getSize().x) || py >= static_cast<float>(shot.getSize().y)) {
+      return sf::Color::Transparent;
+    }
+    return shot.getPixel(sf::Vector2u(static_cast<unsigned>(px), static_cast<unsigned>(py)));
+  };
+  // Lleva los controles del panel arriba o abajo.
+  const auto scrollLook = [&](bool bottom) {
+    session.Run(
+        [bottom] {
+          for (ImGuiWindow *window : GImGui->Windows) {
+            if (std::string_view(window->Name).find("##appearance-controls") != std::string_view::npos) {
+              ImGui::SetScrollY(window, bottom ? 100000.f : 0.f);
+            }
+          }
+        },
+        4);
+  };
+  constexpr sf::Color ORANGE_HEAD(200, 120, 0);
+  const auto isColor = [](const sf::Color &color, const sf::Color &expected) { return Is(color, expected.r, expected.g, expected.b); };
+  session.Run([&] { app.ShowPanel(AeCharacterLab::APPEARANCE_PANEL); }, 4);
+  EXPECT_TRUE(app.IsPanelOpen(AeCharacterLab::APPEARANCE_PANEL) && app.Probe().Find("characterlab.appearance.grid").has_value());
+  // Ambos parten con torso gris y cabeza naranja.
+  EXPECT_TRUE(Is(lookPixel("personaje-inicio-torso", 0, "S", 7, 18), 90, 90, 90) && isColor(lookPixel("personaje-inicio-cabeza", 0, "S", 7, 10), ORANGE_HEAD));
+  EXPECT_TRUE(isColor(lookPixel("personaje-inicio-otro", 1, "S", 7, 10), ORANGE_HEAD));
+  // Aceptar la cabeza publica people@1.2.0.
+  EXPECT_TRUE(session.Click("characterlab.appearance.tab.accept"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.accept.head.blanca"));
+  scrollLook(true);
+  EXPECT_TRUE(session.Click("characterlab.appearance.publish") && app.Probe().Find("characterlab.appearance.publish.plan").has_value());
+  EXPECT_FALSE(fs::exists(root / "Content" / "Characters" / "People" / "1.2.0"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.publish.confirm"));
+  session.Frames(4);
+  EXPECT_TRUE(bench->Catalog().catalog != nullptr && bench->Catalog().catalog->Identity() == "people@1.2.0");
+  EXPECT_TRUE(RootFixture::Read(gente).find("Characters/People/1.2.0/catalog.json") != std::string::npos);
+  const nlohmann::json person = nlohmann::json::parse(RootFixture::Read(root / "Content" / "Characters" / "People" / "1.2.0" / "definitions" / "person.json"), nullptr, false);
+  EXPECT_TRUE(person.is_object() && person["slots"][1]["accepts"] == (nlohmann::json{"head0", "blanca"}) && person["slots"][1]["fallback"] == "head0");
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.publish.result").has_value());
+  EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the definition 'person' in people@1.2.0"}).empty());
+  scrollLook(false);
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.note").has_value()); // los actores pasan a la versión nueva con lo suyo
+  // Solo el segundo actor lleva la cabeza blanca teñida.
+  EXPECT_TRUE(session.Click("characterlab.appearance.actor.1") && session.Click("characterlab.appearance.tab.look"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.slot.head.part") && session.Click("characterlab.appearance.slot.head.part.blanca"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.slot.head.channel.piel.primary"));
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.pending").has_value());
+  EXPECT_TRUE(isColor(lookPixel("personaje-sin-aplicar", 1, "S", 7, 10), ORANGE_HEAD)); // aún no se aplicó
+  EXPECT_TRUE(session.Click("characterlab.appearance.apply"));
+  session.Frames(2);
+  EXPECT_FALSE(app.Probe().Find("characterlab.appearance.pending").has_value());
+  EXPECT_TRUE(Is(lookPixel("personaje-segundo", 1, "S", 7, 10), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b));
+  EXPECT_TRUE(isColor(lookPixel("personaje-primero", 0, "S", 7, 10), ORANGE_HEAD) && Is(lookPixel("personaje-torso", 1, "S", 7, 18), 90, 90, 90));
+  // Ocultar la cabeza naranja se rechaza sin cambios.
+  EXPECT_TRUE(session.Click("characterlab.appearance.actor.0") && session.Click("characterlab.appearance.slot.head.visible"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.apply"));
+  session.Frames(2);
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.problems").has_value());
+  EXPECT_TRUE(isColor(lookPixel("personaje-rechazo", 0, "S", 7, 10), ORANGE_HEAD));
+  EXPECT_TRUE(session.Click("characterlab.appearance.cancel"));
+  session.Frames(2);
+  EXPECT_TRUE(!app.Probe().Find("characterlab.appearance.problems").has_value() && !app.Probe().Find("characterlab.appearance.pending").has_value());
+  // En pausa, «Paso» avanza solo el segundo actor.
+  EXPECT_TRUE(session.Click("characterlab.appearance.action") && session.Click("characterlab.appearance.action.wave"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.play") && session.Click("characterlab.appearance.restart"));
+  session.Frames(2);
+  EXPECT_TRUE(Is(lookPixel("personaje-cuadro-0", 1, "S", 7, 11), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b));
+  EXPECT_TRUE(session.Click("characterlab.appearance.step"));
+  session.Frames(2);
+  EXPECT_TRUE(Is(lookPixel("personaje-cuadro-1", 1, "S", 7, 4), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b) &&
+              Is(lookPixel("personaje-cuadro-1-abajo", 1, "S", 7, 11), 56, 56, 60));
+  EXPECT_TRUE(isColor(lookPixel("personaje-cuadro-1-otro", 0, "S", 7, 10), ORANGE_HEAD));
+  // Equipar en pausa no toca el reloj.
+  EXPECT_TRUE(session.Click("characterlab.appearance.actor.1"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.slot.head.part") && session.Click("characterlab.appearance.slot.head.part.head0") &&
+              session.Click("characterlab.appearance.apply"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.slot.head.part") && session.Click("characterlab.appearance.slot.head.part.blanca") &&
+              session.Click("characterlab.appearance.apply"));
+  session.Frames(2);
+  EXPECT_TRUE(Is(lookPixel("personaje-equipar-en-pausa", 1, "S", 7, 4), 255, 255, 255) && Is(lookPixel("personaje-equipar-abajo", 1, "S", 7, 11), 56, 56, 60));
+  // Todas las vistas salen de S en este rig.
+  EXPECT_TRUE(session.Click("characterlab.appearance.all_views"));
+  session.Frames(2);
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.cell.1.N").has_value() && app.Probe().Find("characterlab.appearance.cell.0.W").has_value());
+  EXPECT_TRUE(session.Click("characterlab.appearance.tab.coverage") && session.Click("characterlab.appearance.coverage"));
+  session.Frames(2);
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.coverage.result").has_value());
+  EXPECT_TRUE(session.Click("characterlab.appearance.all_views") && session.Click("characterlab.appearance.play"));
   // Vuelve a Isla y a su dibujo.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Isla"));
