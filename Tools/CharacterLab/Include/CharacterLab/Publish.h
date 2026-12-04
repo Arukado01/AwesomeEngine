@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -36,7 +37,7 @@ namespace AeCharacterLab {
     std::string project; // ID del juego cuyo descriptor cambia
     std::string descriptorSha256; // huella de todos sus bytes al preparar: si cambian antes de terminar, es un conflicto
     AeProject::CharacterCatalogRef from; // la versión de partida, a la que apunta el descriptor
-    AeProject::CharacterCatalogRef to; // la nueva: la misma MAJOR, una MINOR mayor y PATCH 0
+    AeProject::CharacterCatalogRef to; // la nueva: la misma MAJOR y una MINOR mayor, o un PATCH mayor si patch
     std::string owner; // carpeta del catálogo en Characters/ y en Textures/
     std::string part; // partId
     std::string page; // pageId del atlas de la pieza
@@ -56,11 +57,24 @@ namespace AeCharacterLab {
     std::string definitionFile; // su registro, relativo a la carpeta de la versión, como lo cita el manifiesto
     std::string definitionBytes; // el registro nuevo: los slots cambiados y lo demás tal cual
     std::vector<SlotChange> slots; // los slots que cambian, para el resumen
+    bool edit = false; // sustituye una pieza publicada con el mismo partId (5C.3) en lugar de añadir una
+    bool patch = false; // la versión nueva es PATCH: la edición conserva el contrato de la pieza; si no, MINOR
+    std::string partFile; // registro de la pieza editada, relativo a la carpeta de la versión; vacío: parts/<partId>.json
+    std::vector<std::string> added; // variantes y canales que la edición añade, para el resumen
     std::vector<std::string> copied; // archivos de la versión de partida que pasan a la nueva, relativos a Content/, ya en la nueva
     std::vector<std::string> created; // los nuevos, relativos a Content/
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"; vacía si no es una versión exacta
+  std::string NextPatch(std::string_view version, int step = 1); // "1.2.0" da "1.2.1"; vacía si no es una versión exacta
+
+  // Lo que cambia la ficha de una pieza publicada (5C.3): solo se añade; quitar lo publicado es MAJOR, fuera de F5C.
+  struct PartChange {
+    std::vector<std::string> variants; // nuevas, detrás de las publicadas
+    std::vector<std::string> channels; // nuevos
+    std::optional<bool> visibilityEditable; // vacío: como está
+    std::map<std::string, std::string> fragmentChannels; // fragmentId y su canal; vacío: sin tinte
+  };
   std::filesystem::path PublishFolder(const std::filesystem::path &root, std::string_view project); // .ae-characterlab/<ID>/publish
 
   // Prepara la publicación sin escribir nada: toma la huella del descriptor, que tiene que apuntar a from, y elige la primera versión
@@ -70,6 +84,9 @@ namespace AeCharacterLab {
   // Lo mismo para una definición con otros slots (5C.1): su registro cambia solo en las piezas admitidas y la reserva de esos slots.
   std::optional<PublishPlan> PlanDefinitionPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                                    std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems);
+  // Y para los metadatos de una pieza publicada (5C.3): PATCH si conserva su contrato y MINOR si añade, validada entera antes de confirmar.
+  std::optional<PublishPlan> PlanPartEdit(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                          std::string_view part, const PartChange &change, std::vector<std::string> &problems);
 
   struct PublishResult {
     bool ok = false;

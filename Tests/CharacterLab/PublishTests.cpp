@@ -271,10 +271,10 @@ int main() {
   problems.clear();
   EXPECT_FALSE(bench.PlanSheetPublish(problems));
   EXPECT_TRUE(!problems.empty() && Contains(problems.front(), "validate the sheet first"));
-  EXPECT_FALSE(bench.CheckSheet()); // la pieza «ficha» ya está en el catálogo
+  EXPECT_TRUE(bench.CheckSheet()); // desde 5C.3 la hoja edita la «ficha» publicada: el candidato la sustituye
   problems.clear();
   EXPECT_FALSE(PlanPublish(root, "Plaza", bench.Selected()->catalog, *bench.Sheet(), problems));
-  EXPECT_TRUE(!problems.empty() && Contains(problems.front(), "already has the part 'ficha'"));
+  EXPECT_TRUE(!problems.empty() && Contains(problems.back(), "nothing changes in the part 'ficha'")); // sin cambios no hay versión nueva
 
   // 4. Otro escritor cambia el menú mientras se publica. Recién instalada la versión, la edición coteja la huella del plan y no sigue;
   // entre la preparación y la sustitución, CommitDescriptorEdit lo ve bajo el bloqueo. Nada se pisa y la versión queda instalada sin

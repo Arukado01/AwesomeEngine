@@ -358,7 +358,46 @@
   X(KIND_SLOT, "slot")                                                                                            \
   X(KIND_PART, "pieza")                                                                                           \
   X(KIND_VARIANT, "variante")                                                                                     \
-  X(KIND_VERSION, "versión")
+  X(KIND_VERSION, "versión")                                                                                      \
+  /* Ficha de pieza (5C.3) */                                                                                     \
+  X(PANEL_PART, "Pieza")                                                                                          \
+  X(PART_CHOOSE, "Pieza")                                                                                         \
+  X(PART_NONE, "Elige una pieza")                                                                                 \
+  X(PART_IMPORTED_TAG, "(importada)")                                                                             \
+  X(PART_PICK, "Elige una pieza del catálogo para ver su ficha.")                                                 \
+  X(PART_IDENTITY, "Identidad")                                                                                   \
+  X(PART_IDENTITY_LINE, "%s: slot %s, familias %s.")                                                              \
+  X(PART_RIGS, "Dibujada para: %s. Espejo: %s. Tapa: %s.")                                                        \
+  X(ANSWER_YES, "sí")                                                                                             \
+  X(ANSWER_NO, "no")                                                                                              \
+  X(PART_EXCLUDES, "No se lleva con: %s.")                                                                        \
+  X(PART_IMPORTED, "Viene de un catálogo importado: se edita en el suyo.")                                        \
+  X(CARD_CHANNELS, "Canales y visibilidad")                                                                       \
+  X(PART_NEW_VARIANT, "nueva variante")                                                                           \
+  X(PART_NEW_CHANNEL, "nuevo canal")                                                                              \
+  X(PART_ADD, "Añadir")                                                                                           \
+  X(PART_BAD_ID, "'%s' no es un ID válido: minúsculas, dígitos, '.', '_' y '-', empezando por letra.")            \
+  X(PART_TAKEN, "La pieza ya tiene '%s'.")                                                                        \
+  X(PART_HIDEABLE, "Se puede ocultar")                                                                            \
+  X(PART_FRAGMENTS, "Fragmentos")                                                                                 \
+  X(PART_FRAGMENT_LINE, "%s: capa %s, socket %s, variantes %s")                                                   \
+  X(PART_ALL_VARIANTS, "todas")                                                                                   \
+  X(PART_POSE, "%s %s: %d cuadros, pivote %d, %d")                                                                \
+  X(PART_POSE_VARIES, "%s %s: %d cuadros, pivote %d, %d en el primero (cambia)")                                  \
+  X(PART_COVERAGE, "Cobertura")                                                                                   \
+  X(PART_NO_RIG, "Ningún rig del catálogo encaja con la pieza.")                                                  \
+  X(PART_DEPENDENTS, "Dependencias")                                                                              \
+  X(PART_ACCEPTED_BY, "La admiten: %s.")                                                                          \
+  X(PART_WORN_BY, "La llevan las apariencias guardadas: %s.")                                                     \
+  X(PART_EDIT_ART, "Editar el arte en la mesa")                                                                   \
+  X(PART_EDIT_ART_HINT, "Abre su página en Importación con cada cuadro, su pivote y su etiqueta; al publicar sustituye a la pieza del mismo ID.") \
+  X(PART_PUBLISH, "Publicar cambios...")                                                                          \
+  X(PART_DISCARD, "Descartar cambios")                                                                            \
+  X(PART_PLAN, "La pieza %s irá a %s@%s, una versión %s nueva del catálogo (ahora %s). El Character System ya la validó entera.") \
+  X(PART_IMPACT, "Impacto: slots de definiciones que la admiten, %d; apariencias guardadas que la llevan, %d. Siguen abriéndose y migran por el paso nuevo.") \
+  X(PART_ADDED, "Añade: %s.")                                                                                     \
+  X(PUBLISH_PLAN_EDIT, "La pieza %s sustituirá a la publicada en %s@%s, una versión %s nueva del catálogo (ahora %s): un atlas de %d × %d con %d regiones y %d dibujos distintos.") \
+  X(PUBLISH_EDITS, "Esta hoja edita la pieza publicada %s: publicarla crea una versión nueva y la anterior no cambia.")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;
