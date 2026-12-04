@@ -11,6 +11,7 @@ add_library(awesome_engine_characterlab_core STATIC
     Source/DrawingFile.cpp
     Source/ImportFile.cpp
     Source/ImportSheet.cpp
+    Source/Inspection.cpp
     Source/LayerStack.cpp
     Source/Painter.cpp
     Source/Palette.cpp

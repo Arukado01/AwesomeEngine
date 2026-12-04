@@ -397,7 +397,20 @@
   X(PART_IMPACT, "Impacto: slots de definiciones que la admiten, %d; apariencias guardadas que la llevan, %d. Siguen abriéndose y migran por el paso nuevo.") \
   X(PART_ADDED, "Añade: %s.")                                                                                     \
   X(PUBLISH_PLAN_EDIT, "La pieza %s sustituirá a la publicada en %s@%s, una versión %s nueva del catálogo (ahora %s): un atlas de %d × %d con %d regiones y %d dibujos distintos.") \
-  X(PUBLISH_EDITS, "Esta hoja edita la pieza publicada %s: publicarla crea una versión nueva y la anterior no cambia.")
+  X(PUBLISH_EDITS, "Esta hoja edita la pieza publicada %s: publicarla crea una versión nueva y la anterior no cambia.") \
+  /* Inspeccionar el equipo (5C.4) */                                                                             \
+  X(INSPECT, "Inspeccionar")                                                                                      \
+  X(INSPECT_FEET, "Pies en el mundo")                                                                             \
+  X(INSPECT_VIEW, "Actor %d, vista %s (%s), cuadro %d:")                                                          \
+  X(INSPECT_SOCKETS, "Sockets")                                                                                   \
+  X(INSPECT_POINT, "(%g, %g)")                                                                                    \
+  X(INSPECT_FRAGMENTS, "Fragmentos, de atrás adelante")                                                           \
+  X(INSPECT_FRAGMENT, "Pieza / fragmento")                                                                        \
+  X(INSPECT_LAYER, "Capa")                                                                                        \
+  X(INSPECT_REGION, "Región")                                                                                     \
+  X(INSPECT_CORNER, "Esquina")                                                                                    \
+  X(INSPECT_RECT, "%d, %d, %d × %d")                                                                              \
+  X(INSPECT_FLIPPED, ", reflejado")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;
