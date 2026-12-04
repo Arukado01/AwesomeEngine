@@ -108,23 +108,51 @@ namespace AeCharacterLab {
     }
   } // namespace
 
-  std::optional<std::string> WriteDrawing(const DrawingDocument &document, std::string &problem) {
+  DrawingSnapshot Snapshot(const DrawingDocument &document) {
+    return DrawingSnapshot{document.Width(), document.Height(), document.Mirror(), document.Active(), document.Layers().Layers()};
+  }
+
+  std::optional<std::string> LayerPngCache::Encode(const Layer &layer) {
+    if (!layer.pixels) {
+      return std::nullopt;
+    }
+    if (const auto found = entries_.find(layer.id); found != entries_.end() && found->second.pixels == layer.pixels) {
+      return found->second.png;
+    }
+    std::optional<std::string> png = EncodePng(*layer.pixels);
+    if (png) {
+      entries_[layer.id] = Entry{layer.pixels, *png};
+      ++encoded_;
+    }
+    return png;
+  }
+
+  void LayerPngCache::Keep(const std::vector<Layer> &layers) {
+    std::erase_if(entries_, [&](const auto &entry) { return std::ranges::none_of(layers, [&](const Layer &layer) { return layer.id == entry.first; }); });
+  }
+
+  std::optional<std::string> WriteDrawing(const DrawingDocument &document, std::string &problem) { return WriteDrawing(Snapshot(document), problem); }
+
+  std::optional<std::string> WriteDrawing(const DrawingSnapshot &drawing, std::string &problem, LayerPngCache *cache) {
     OrderedJson json;
     json["format"] = std::string(DRAWING_FORMAT);
     json["schemaVersion"] = DRAWING_SCHEMA;
-    json["width"] = document.Width();
-    json["height"] = document.Height();
-    const Symmetry &mirror = document.Mirror();
+    json["width"] = drawing.width;
+    json["height"] = drawing.height;
+    const Symmetry &mirror = drawing.symmetry;
     OrderedJson symmetry;
     symmetry["horizontal"] = mirror.horizontal;
     symmetry["vertical"] = mirror.vertical;
     symmetry["axisX2"] = mirror.axisX2;
     symmetry["axisY2"] = mirror.axisY2;
     json["symmetry"] = std::move(symmetry);
-    json["active"] = document.Active();
+    json["active"] = drawing.active;
     OrderedJson layers = OrderedJson::array();
-    for (const Layer &layer : document.Layers().Layers()) {
-      const std::optional<std::string> png = layer.pixels ? EncodePng(*layer.pixels) : std::nullopt;
+    if (cache != nullptr) {
+      cache->Keep(drawing.layers);
+    }
+    for (const Layer &layer : drawing.layers) {
+      const std::optional<std::string> png = cache != nullptr ? cache->Encode(layer) : (layer.pixels ? EncodePng(*layer.pixels) : std::nullopt);
       if (!png) {
         problem = "layer " + std::to_string(layer.id) + ": its image could not be encoded as PNG";
         return std::nullopt;
@@ -281,9 +309,11 @@ namespace AeCharacterLab {
     return names;
   }
 
-  std::string SaveDrawing(const std::filesystem::path &file, const DrawingDocument &document) {
+  std::string SaveDrawing(const std::filesystem::path &file, const DrawingDocument &document) { return SaveDrawing(file, Snapshot(document)); }
+
+  std::string SaveDrawing(const std::filesystem::path &file, const DrawingSnapshot &drawing, LayerPngCache *cache) {
     std::string problem;
-    const std::optional<std::string> bytes = WriteDrawing(document, problem);
+    const std::optional<std::string> bytes = WriteDrawing(drawing, problem, cache);
     if (!bytes) {
       return AeProject::Text::PathToUtf8(file) + ": " + problem;
     }

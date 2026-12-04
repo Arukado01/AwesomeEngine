@@ -15,6 +15,8 @@
 #include "TempWorkspace.h"
 #include "TestSupport.h"
 
+#include <SFML/Graphics/Image.hpp>
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -86,9 +88,13 @@ namespace {
   };
 
   // La escena del juego en su propio proceso, lanzado desde la raíz como el juego, con la fila de su tabla; devuelve su informe.
-  nlohmann::json Play(const fs::path &root, const std::string &project, const Row &row, const std::string &slot, const std::string &save, const Played &scene) {
-    const std::string command = "\"" + CONSUMER.string() + "\" --project " + project + " --catalog " + row[0] + " --version " + row[1] + " --manifest " + row[2] +
-                                " --slot " + slot + " --save " + save + " --definition " + scene.definition + " --action " + scene.action + " --mark " + scene.mark;
+  nlohmann::json Play(const fs::path &root, const std::string &project, const Row &row, const std::string &slot, const std::string &save, const Played &scene,
+                      const fs::path &picture = {}) {
+    std::string command = "\"" + CONSUMER.string() + "\" --project " + project + " --catalog " + row[0] + " --version " + row[1] + " --manifest " + row[2] +
+                          " --slot " + slot + " --save " + save + " --definition " + scene.definition + " --action " + scene.action + " --mark " + scene.mark;
+    if (!picture.empty()) {
+      command += " --png \"" + picture.string() + "\"";
+    }
     const fs::path previous = fs::current_path();
     fs::current_path(root);
     std::string output;
@@ -285,8 +291,19 @@ int main() {
   // Paso 11, en cada juego y sin CharacterLab: su fila, su catálogo, la apariencia guardada, dos actores, el golpe con una sola marca
   // cada vez, dos dibujos que no avanzan nada, y el equipo y el color que vuelven igual tras guardar e ir al menú.
   const Played attack{"settler", "attack", "hit"};
-  const nlohmann::json albaReport = Play(root, "Alba", rows["Alba"], "character-alba-heroe", "alba-progreso", attack);
+  const fs::path picture = workspace.Root() / "alba-heroe.png";
+  const nlohmann::json albaReport = Play(root, "Alba", rows["Alba"], "character-alba-heroe", "alba-progreso", attack, picture);
   EXPECT_TRUE(Clean(albaReport) && albaReport.value("source", "") == "characterlab");
+  // Lo que dibuja el juego, para mirarlo a mano: los dos actores en S, E, N y W a escala 4, sobre el fondo y con algo dibujado.
+  sf::Image image;
+  const bool drawn = albaReport.value("picture", false) && image.loadFromFile(picture) && image.getSize() == sf::Vector2u(4 * 48 * 4, 2 * 64 * 4);
+  int painted = 0; // píxeles que no son fondo en la celda del primer actor en E
+  for (unsigned y = 0; drawn && y < 64 * 4; ++y) {
+    for (unsigned x = 48 * 4; x < 2 * 48 * 4; ++x) {
+      painted += image.getPixel({x, y}) != sf::Color(56, 56, 60) ? 1 : 0;
+    }
+  }
+  EXPECT_TRUE(drawn && image.getPixel({0, 0}) == sf::Color(56, 56, 60) && painted > 0);
   const std::optional<SavedAppearance> albaSaved = bench.Select("Alba") ? std::optional<SavedAppearance>(bench.OpenAppearance("heroe")) : std::nullopt;
   EXPECT_TRUE(albaSaved && albaSaved->appearance && albaReport.value("appearance", nlohmann::json()) == albaSaved->appearance->ToJson());
   EXPECT_TRUE(albaReport.value("hits", 0) == 2 && albaReport.value("stable", false) && albaReport.value("independent", false));

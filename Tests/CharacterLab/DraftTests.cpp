@@ -189,6 +189,28 @@ namespace {
     const std::string failure = SaveDrawing(folder / "Cabeza.json", document);
     EXPECT_TRUE(!failure.empty() && Read(folder / "Cabeza.json") == Write(small));
   }
+
+  // H-56: con la caché de PNG por capa, los mismos bytes; solo se vuelve a codificar la capa que cambió y se olvida la que ya no está.
+  void TestPngCache() {
+    DrawingDocument document = Sample();
+    (void)document.SetLayerLocked(document.Active(), false);
+    (void)document.AddLayer("Pelo");
+    LayerPngCache cache;
+    std::string problem;
+    const auto cached = [&] { return WriteDrawing(Snapshot(document), problem, &cache).value_or(std::string()); };
+    EXPECT_TRUE(cached() == Write(document) && cache.Encoded() == 3 && cache.Size() == 3);
+    EXPECT_TRUE(cached() == Write(document) && cache.Encoded() == 3); // nada cambió: no codifica nada
+    EXPECT_TRUE(document.Paint(2, 2, RED));
+    EXPECT_TRUE(cached() == Write(document) && cache.Encoded() == 4); // solo la capa pintada
+    // Deshacer devuelve la imagen de antes: los bytes de antes, con lo ya codificado o codificándola otra vez.
+    EXPECT_TRUE(document.Undo() && cached() == Write(document) && cache.Encoded() <= 5);
+    EXPECT_TRUE(document.RemoveLayer(document.Active()) && cached() == Write(document) && cache.Size() == 2);
+    // Una instantánea retiene sus imágenes: pintar después no cambia lo que escribe.
+    const DrawingSnapshot before = Snapshot(document);
+    const std::string expected = Write(document);
+    EXPECT_TRUE(document.Paint(0, 1, RED));
+    EXPECT_TRUE(WriteDrawing(before, problem, &cache).value_or(std::string()) == expected && Write(document) != expected);
+  }
 } // namespace
 
 int main() {
@@ -199,5 +221,6 @@ int main() {
   TestStrictReading();
   TestNames();
   TestFiles();
+  TestPngCache();
   return TestSupport::Result();
 }
