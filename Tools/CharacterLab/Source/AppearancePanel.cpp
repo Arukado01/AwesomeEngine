@@ -66,6 +66,38 @@ namespace AeCharacterLab {
       ImGui::PopTextWrapPos();
     }
 
+    // Una selección en una línea, para comparar una guardada con el actor: pieza, variante, colores y si está oculta.
+    std::string SelectionText(const CharacterSelection *selection) {
+      if (selection == nullptr) {
+        return Strings::SAVED_EMPTY;
+      }
+      std::string text = selection->part + " (" + selection->variant + ")";
+      for (const auto &[channel, color] : selection->colors) {
+        text += ", " + channel + " " + color.ToString();
+      }
+      if (!selection->visible) {
+        text += std::string(", ") + Strings::SAVED_HIDDEN;
+      }
+      return text;
+    }
+
+    // Qué cambia un paso de migración, como se enseña: definición, slot, pieza, variante o versión.
+    const char *KindText(const std::string &kind) {
+      if (kind == "definition") {
+        return Strings::KIND_DEFINITION;
+      }
+      if (kind == "slot") {
+        return Strings::KIND_SLOT;
+      }
+      if (kind == "part") {
+        return Strings::KIND_PART;
+      }
+      if (kind == "variant") {
+        return Strings::KIND_VARIANT;
+      }
+      return kind == "version" ? Strings::KIND_VERSION : kind.c_str();
+    }
+
     // Los primeros problemas en viñetas y cuántos más hay.
     void ProblemList(const std::vector<std::string> &problems) {
       for (std::size_t i = 0; i < std::min(problems.size(), SHOWN_PROBLEMS); ++i) {
@@ -101,6 +133,19 @@ namespace AeCharacterLab {
     coverageProblems_.clear();
     coverageActor_ = -1;
     note_.clear();
+    // La guardada abierta se validó con otro catálogo: se vuelve a abrir; la lista se relee.
+    savedStale_ = true;
+    opened_.reset();
+    openedValid_.reset();
+    openedProblems_.clear();
+    proposal_.reset();
+    migrationProblems_.clear();
+    if (!sameCatalog) {
+      saveMessage_.clear();
+      saveProblem_.clear();
+      migrationMessage_.clear();
+      confirmReplace_ = false;
+    }
     if (!catalog_) {
       for (Actor &actor : actors_) {
         actor.sprites.clear();
@@ -311,6 +356,7 @@ namespace AeCharacterLab {
       tab(Strings::APPEARANCE_TAB_LOOK, "characterlab.appearance.tab.look", [&] { Slots(context, actor); });
       tab(Strings::APPEARANCE_TAB_COVERAGE, "characterlab.appearance.tab.coverage", [&] { Coverages(context, actor); });
       tab(Strings::APPEARANCE_TAB_ACCEPT, "characterlab.appearance.tab.accept", [&] { Accept(context, bench); });
+      tab(Strings::APPEARANCE_TAB_SAVED, "characterlab.appearance.tab.saved", [&] { Saved(context, bench, actor); });
       ImGui::EndTabBar();
     }
     ImGui::EndChild();
@@ -318,6 +364,17 @@ namespace AeCharacterLab {
     ImGui::BeginChild("##appearance-stage", ImVec2(0.f, 0.f), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     Stage(context);
     ImGui::EndChild();
+  }
+
+  void AppearancePanel::Choose(const std::string &definition) {
+    const CharacterDefinition *found = catalog_ ? catalog_->Model().FindDefinition(definition) : nullptr;
+    if (found == nullptr || catalog_->RigOf(definition) == nullptr) {
+      return;
+    }
+    definition_ = found->id;
+    family_ = found->family;
+    Start();
+    ResetAccepts();
   }
 
   void AppearancePanel::Definitions(AeEditor::PanelContext &context) {
@@ -328,12 +385,6 @@ namespace AeCharacterLab {
         families.push_back(definition.family);
       }
     }
-    const auto choose = [&](const std::string &definition, const std::string &family) {
-      definition_ = definition;
-      family_ = family;
-      Start();
-      ResetAccepts();
-    };
     if (families.size() > 1) {
       ImGui::SetNextItemWidth(200.f * context.scale);
       if (ImGui::BeginCombo(Strings::APPEARANCE_FAMILY, family_.c_str())) {
@@ -342,7 +393,7 @@ namespace AeCharacterLab {
             // La primera definición de esa familia.
             for (const CharacterDefinition &definition : catalog_->Model().Definitions()) {
               if (definition.family == family && catalog_->RigOf(definition.id) != nullptr) {
-                choose(definition.id, family);
+                Choose(definition.id);
                 break;
               }
             }
@@ -360,7 +411,7 @@ namespace AeCharacterLab {
           continue;
         }
         if (ImGui::Selectable(definition.id.c_str(), definition.id == definition_) && definition.id != definition_) {
-          choose(definition.id, definition.family);
+          Choose(definition.id);
         }
         context.probe.MarkLastItem("characterlab.appearance.definition." + definition.id);
       }
@@ -701,6 +752,270 @@ namespace AeCharacterLab {
     if (scrollToPublish_) {
       ImGui::SetScrollHereY(1.f); // la columna puede no caber entera
       scrollToPublish_ = false;
+    }
+  }
+
+  void AppearancePanel::Open(Workbench &bench, const std::string &name) {
+    opened_ = bench.OpenAppearance(name);
+    openedValid_.reset();
+    openedProblems_.clear();
+    proposal_.reset();
+    migrationProblems_.clear();
+    migrationMessage_.clear();
+    if (!opened_->appearance || !catalog_) {
+      return;
+    }
+    // Solo se compara y se aplica lo que valida con la versión actual; con otra versión, primero se migra (04 §6.3).
+    const CharacterAppearance &saved = *opened_->appearance;
+    if (saved.catalogId == catalog_->Model().CatalogId() && saved.catalogVersion == catalog_->Model().CatalogVersion()) {
+      CharacterProblems problems;
+      openedValid_ = catalog_->Model().Validate(saved, problems);
+      for (const CharacterProblem &problem : problems) {
+        openedProblems_.push_back(Rejection(catalog_->Model().FindDefinition(saved.definition), problem));
+      }
+    }
+  }
+
+  void AppearancePanel::Saved(AeEditor::PanelContext &context, Workbench &bench, Actor &actor) {
+    const ProjectEntry *project = bench.Selected();
+    if (!actor.draft || project == nullptr) {
+      return;
+    }
+    if (savedStale_) {
+      saved_ = bench.SavedAppearances();
+      savedStale_ = false;
+    }
+    char line[512];
+    // Guardar lo aplicado al actor (04 §6.2, paso 10): solo IDs lógicos, en un slot de SaveManager que el juego lee sin CharacterLab.
+    AeEditor::Widgets::Hint(Strings::SAVE_HINT);
+    ImGui::SetNextItemWidth(180.f * context.scale);
+    if (AeEditor::Widgets::InputString(Strings::SAVE_NAME, saveName_)) {
+      confirmReplace_ = false;
+      saveMessage_.clear();
+      saveProblem_.clear();
+    }
+    context.probe.MarkLastItem("characterlab.appearance.save.name");
+    const auto save = [&](bool replace) {
+      saveMessage_.clear();
+      saveProblem_ = bench.SaveAppearance(saveName_, actor.draft->Applied(), replace);
+      confirmReplace_ = false;
+      savedStale_ = true;
+      if (saveProblem_.empty()) {
+        std::string ignored;
+        std::snprintf(line, sizeof(line), Strings::SAVED_AS, AppearanceSlot(project->id, saveName_, ignored).c_str());
+        saveMessage_ = line;
+      }
+    };
+    ImGui::SameLine();
+    ImGui::BeginDisabled(saveName_.empty() || confirmReplace_);
+    if (ImGui::Button(Strings::SAVE)) {
+      std::string problem;
+      saveMessage_.clear();
+      saveProblem_.clear();
+      if (AppearanceSlot(project->id, saveName_, problem).empty()) {
+        saveProblem_ = problem;
+      } else if (std::ranges::find(saved_, saveName_) != saved_.end()) {
+        confirmReplace_ = true; // sustituir una guardada se confirma
+      } else {
+        save(false);
+      }
+    }
+    ImGui::EndDisabled();
+    context.probe.MarkLastItem("characterlab.appearance.save");
+    if (actor.draft->Dirty()) {
+      AeEditor::Widgets::Hint(Strings::SAVE_PENDING);
+    }
+    if (confirmReplace_) {
+      AeEditor::Widgets::Warning(Strings::SAVE_EXISTS);
+      if (ImGui::Button(Strings::SAVE_REPLACE)) {
+        save(true);
+      }
+      context.probe.MarkLastItem("characterlab.appearance.save.replace");
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::CANCEL)) {
+        confirmReplace_ = false;
+      }
+      context.probe.MarkLastItem("characterlab.appearance.save.cancel");
+    }
+    if (!saveProblem_.empty()) {
+      AeEditor::Widgets::Error(saveProblem_);
+      context.probe.MarkLastItem("characterlab.appearance.save.problem");
+    }
+    if (!saveMessage_.empty()) {
+      ImGui::TextWrapped("%s", saveMessage_.c_str());
+      context.probe.MarkLastItem("characterlab.appearance.save.result");
+    }
+
+    // Las guardadas del proyecto: abrir una, compararla con el actor y aplicarla, o migrarla si es de otra versión del catálogo.
+    ImGui::SeparatorText(Strings::SAVED_LIST);
+    if (saved_.empty()) {
+      AeEditor::Widgets::Hint(Strings::SAVED_NONE);
+    }
+    for (const std::string &name : saved_) {
+      if (ImGui::Selectable(name.c_str(), opened_ && opened_->name == name)) {
+        Open(bench, name);
+      }
+      context.probe.MarkLastItem("characterlab.appearance.saved." + name);
+    }
+    if (!opened_) {
+      return;
+    }
+    ImGui::Separator();
+    if (!opened_->appearance) {
+      AeEditor::Widgets::Error(Strings::SAVED_UNREADABLE);
+      context.probe.MarkLastItem("characterlab.appearance.opened.problems");
+      ProblemList(opened_->problems);
+      return;
+    }
+    const CharacterAppearance &saved = *opened_->appearance;
+    std::snprintf(line, sizeof(line), Strings::SAVED_OPENED, opened_->name.c_str(), saved.catalogId.c_str(), saved.catalogVersion.c_str(), saved.definition.c_str());
+    ImGui::TextWrapped("%s", line);
+    context.probe.MarkLastItem("characterlab.appearance.opened");
+    if (!migrationMessage_.empty()) {
+      ImGui::TextWrapped("%s", migrationMessage_.c_str());
+      context.probe.MarkLastItem("characterlab.appearance.migration.result");
+    }
+    const CharacterModel &model = catalog_->Model();
+    if (saved.catalogId != model.CatalogId()) {
+      // Una apariencia de otro catálogo se rechaza aunque sus IDs existan en este (04 §6.2).
+      std::snprintf(line, sizeof(line), Strings::SAVED_FOREIGN, saved.catalogId.c_str(), saved.catalogVersion.c_str(), catalog_->Identity().c_str());
+      AeEditor::Widgets::Error(line);
+      context.probe.MarkLastItem("characterlab.appearance.opened.foreign");
+      return;
+    }
+    if (saved.catalogVersion == model.CatalogVersion()) {
+      if (!openedValid_) {
+        AeEditor::Widgets::Error(Strings::SAVED_INVALID);
+        context.probe.MarkLastItem("characterlab.appearance.opened.problems");
+        ProblemList(openedProblems_);
+        return;
+      }
+      // Compararla con lo aplicado al actor, slot a slot en el orden de su definición.
+      const CharacterAppearance &mine = actor.draft->Applied();
+      std::vector<std::string> differences;
+      if (openedValid_->definition != mine.definition) {
+        std::snprintf(line, sizeof(line), Strings::SAVED_OTHER_DEFINITION, openedValid_->definition.c_str(), mine.definition.c_str());
+        differences.emplace_back(line);
+      } else if (const CharacterDefinition *definition = model.FindDefinition(mine.definition)) {
+        for (const CharacterSlot &slot : definition->slots) {
+          const auto theirs = openedValid_->slots.find(slot.id);
+          const auto ours = mine.slots.find(slot.id);
+          const CharacterSelection *a = theirs != openedValid_->slots.end() ? &theirs->second : nullptr;
+          const CharacterSelection *b = ours != mine.slots.end() ? &ours->second : nullptr;
+          if ((a == nullptr) != (b == nullptr) || (a != nullptr && *a != *b)) {
+            std::snprintf(line, sizeof(line), Strings::SAVED_SLOT_DIFF, slot.id.c_str(), SelectionText(a).c_str(), SelectionText(b).c_str());
+            differences.emplace_back(line);
+          }
+        }
+      }
+      if (differences.empty()) {
+        std::snprintf(line, sizeof(line), Strings::SAVED_SAME, actor_ + 1);
+        ImGui::TextWrapped("%s", line);
+        context.probe.MarkLastItem("characterlab.appearance.opened.same");
+      } else {
+        std::snprintf(line, sizeof(line), Strings::SAVED_DIFFERS, actor_ + 1);
+        ImGui::TextUnformatted(line);
+        context.probe.MarkLastItem("characterlab.appearance.opened.diff");
+        for (const std::string &difference : differences) {
+          WrappedBullet(difference);
+        }
+      }
+      std::snprintf(line, sizeof(line), Strings::SAVED_APPLY, actor_ + 1);
+      if (ImGui::Button(line)) {
+        // Otra definición: los actores pasan a ella con sus reservas, y el que se edita recibe la guardada.
+        const CharacterAppearance chosen = *openedValid_;
+        if (chosen.definition != definition_) {
+          Choose(chosen.definition);
+        }
+        Actor &target = actors_[static_cast<std::size_t>(actor_)];
+        CharacterProblems problems;
+        if (target.draft && target.draft->Load(chosen, problems)) {
+          Equip(target);
+          problems_.clear();
+          coverage_.clear();
+          coverageActor_ = -1;
+        } else {
+          for (const CharacterProblem &problem : problems) {
+            openedProblems_.push_back(Rejection(model.FindDefinition(chosen.definition), problem));
+          }
+        }
+      }
+      context.probe.MarkLastItem("characterlab.appearance.opened.apply");
+      if (!openedProblems_.empty()) {
+        ProblemList(openedProblems_);
+      }
+      return;
+    }
+
+    // Otra versión del mismo catálogo: migración explícita sobre una copia, con los valores de antes y los propuestos (04 §6.3).
+    std::snprintf(line, sizeof(line), Strings::SAVED_OLD_VERSION, saved.catalogId.c_str(), saved.catalogVersion.c_str(), model.CatalogId().c_str(),
+                  model.CatalogVersion().c_str());
+    AeEditor::Widgets::Warning(line);
+    context.probe.MarkLastItem("characterlab.appearance.opened.old");
+    bool shown = false; // la propuesta o sus problemas se dibujan en este frame
+    if (!proposal_) {
+      if (ImGui::Button(Strings::MIGRATE)) {
+        migrationProblems_.clear();
+        migrationMessage_.clear();
+        CharacterProblems problems;
+        proposal_ = bench.ProposeMigration(saved, problems);
+        for (const CharacterProblem &problem : problems) {
+          migrationProblems_.push_back(DescribeCharacterProblem(problem));
+        }
+        scrollToMigration_ = true;
+      }
+      context.probe.MarkLastItem("characterlab.appearance.migrate");
+    } else {
+      shown = true;
+      std::snprintf(line, sizeof(line), Strings::MIGRATION_STEPS, Join(proposal_->report.steps).c_str());
+      ImGui::TextWrapped("%s", line);
+      context.probe.MarkLastItem("characterlab.appearance.migration");
+      const bool onlyVersion = std::ranges::all_of(proposal_->report.changes, [](const CharacterMigrationChange &change) { return change.kind == "version"; });
+      if (onlyVersion) {
+        AeEditor::Widgets::Hint(Strings::MIGRATION_NONE);
+      }
+      for (const CharacterMigrationChange &change : proposal_->report.changes) {
+        std::string text = std::string(KindText(change.kind)) + (change.slot.empty() ? "" : " " + change.slot) + ": " + change.before + " -> " + change.after;
+        if (!change.reason.empty()) {
+          text += " (" + change.reason + ")";
+        }
+        WrappedBullet(text);
+      }
+      AeEditor::Widgets::Hint(Strings::MIGRATION_HINT);
+      if (ImGui::Button(Strings::MIGRATION_ACCEPT)) {
+        const MigrationProposal accepted = *proposal_;
+        const std::string problem = bench.AcceptMigration(*opened_, accepted.after);
+        proposal_.reset();
+        if (problem.empty()) {
+          // Reabrir la copia migrada ya no pide el paso: es de la versión actual.
+          const std::string name = opened_->name;
+          savedStale_ = true;
+          Open(bench, name);
+          std::snprintf(line, sizeof(line), Strings::MIGRATED, accepted.after.catalogId.c_str(), accepted.after.catalogVersion.c_str(),
+                        AeProject::Text::PathToUtf8(AppearanceOriginals(root_, project->id).lexically_relative(root_)).c_str());
+          migrationMessage_ = line;
+        } else {
+          migrationProblems_ = {problem};
+        }
+        return; // opened_ cambió: lo de abajo se dibuja en el siguiente frame
+      }
+      context.probe.MarkLastItem("characterlab.appearance.migration.accept");
+      ImGui::SameLine();
+      if (ImGui::Button(Strings::CANCEL)) {
+        proposal_.reset();
+      }
+      context.probe.MarkLastItem("characterlab.appearance.migration.cancel");
+    }
+    if (!migrationProblems_.empty()) {
+      shown = true;
+      AeEditor::Widgets::Error(Strings::MIGRATION_FAILED);
+      context.probe.MarkLastItem("characterlab.appearance.migration.problems");
+      ProblemList(migrationProblems_);
+    }
+    // La propuesta se dibuja en el frame siguiente al clic: se lleva a la vista cuando ya está, la columna puede no caber entera.
+    if (scrollToMigration_ && shown) {
+      ImGui::SetScrollHereY(1.f);
+      scrollToMigration_ = false;
     }
   }
 

@@ -5,6 +5,7 @@
 #include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/Palette.h"
 #include "CharacterLab/Publish.h"
+#include "CharacterLab/SavedAppearance.h"
 
 #include "Graphics/Characters/CharacterCatalog2D.h"
 #include "ProjectGenerator/Descriptor.h"
@@ -155,5 +156,12 @@ namespace AeCharacterLab {
     // Aceptar piezas en una definición (5C.1): prepara y publica su versión nueva con el mismo protocolo que una hoja.
     std::optional<PublishPlan> PlanDefinitionPublish(std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) const;
     PublishResult PublishDefinition(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
+
+    // Apariencias guardadas del proyecto elegido (5C.2, R38), en slots de SaveManager de Content/Slots/; lo hecho se dice en la Consola.
+    std::vector<std::string> SavedAppearances() const;
+    std::string SaveAppearance(std::string_view name, const CharacterAppearance &validated, bool replace); // vacío si se guardó
+    SavedAppearance OpenAppearance(std::string_view name) const;
+    std::optional<MigrationProposal> ProposeMigration(const CharacterAppearance &saved, CharacterProblems &problems) const; // al catálogo abierto
+    std::string AcceptMigration(const SavedAppearance &source, const CharacterAppearance &migrated); // vacío si se guardó la copia
   };
 } // namespace AeCharacterLab

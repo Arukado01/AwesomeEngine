@@ -180,6 +180,21 @@ namespace AeCharacterLab {
     return true;
   }
 
+  bool AppearanceDraft::Load(const CharacterAppearance &appearance, CharacterProblems &problems) {
+    if (appearance.definition != applied_.definition) {
+      problems.push_back({"definition-change", catalog_->Identity(), "", "definitionId", appearance.definition,
+                          "the actor uses the definition '" + applied_.definition + "'; choose that definition first"});
+      return false;
+    }
+    const std::optional<CharacterAppearance> validated = catalog_->Model().Validate(appearance, problems);
+    if (!validated) {
+      return false;
+    }
+    applied_ = *validated;
+    editing_ = *validated;
+    return true;
+  }
+
   void AppearanceDraft::Cancel() { editing_ = applied_; }
 
   bool AppearanceDraft::Rebase(std::shared_ptr<const CharacterCatalog2D> catalog, CharacterProblems &problems) {

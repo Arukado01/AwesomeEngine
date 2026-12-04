@@ -878,6 +878,65 @@ namespace AeCharacterLab {
     return result;
   }
 
+  std::vector<std::string> Workbench::SavedAppearances() const {
+    return Selected() != nullptr ? AeCharacterLab::SavedAppearances(root_, selected_) : std::vector<std::string>{};
+  }
+
+  std::string Workbench::SaveAppearance(std::string_view name, const CharacterAppearance &validated, bool replace) {
+    if (Selected() == nullptr) {
+      return "choose a project first";
+    }
+    std::string problem = AeCharacterLab::SaveAppearance(root_, selected_, name, validated, replace);
+    std::string ignored;
+    const std::string slot = AppearanceSlot(selected_, name, ignored);
+    if (problem.empty()) {
+      Say(false, "CharacterLab saved the appearance '" + std::string(name) + "' of " + selected_ + " in the slot " + slot + " (" + validated.catalogId + "@" +
+                     validated.catalogVersion + ")");
+    } else {
+      Say(true, "CharacterLab could not save the appearance '" + std::string(name) + "': " + problem);
+    }
+    return problem;
+  }
+
+  SavedAppearance Workbench::OpenAppearance(std::string_view name) const {
+    if (Selected() == nullptr) {
+      SavedAppearance none;
+      none.name = name;
+      none.problems.push_back("choose a project first");
+      return none;
+    }
+    SavedAppearance saved = AeCharacterLab::OpenAppearance(root_, selected_, name);
+    if (saved.appearance) {
+      Say(false, "CharacterLab opened the appearance '" + saved.name + "' of " + selected_ + " (" + saved.appearance->catalogId + "@" +
+                     saved.appearance->catalogVersion + ")");
+    } else if (!saved.problems.empty()) {
+      Say(true, "CharacterLab could not open the appearance '" + saved.name + "': " + saved.problems.front());
+    }
+    return saved;
+  }
+
+  std::optional<MigrationProposal> Workbench::ProposeMigration(const CharacterAppearance &saved, CharacterProblems &problems) const {
+    if (!catalog_.catalog) {
+      problems.push_back({"missing-catalog", "", "", "", "", "the project has no valid catalog"});
+      return std::nullopt;
+    }
+    return AeCharacterLab::ProposeMigration(root_ / "Content", *catalog_.catalog, saved, problems);
+  }
+
+  std::string Workbench::AcceptMigration(const SavedAppearance &source, const CharacterAppearance &migrated) {
+    if (Selected() == nullptr) {
+      return "choose a project first";
+    }
+    std::string problem = AeCharacterLab::AcceptMigration(root_, selected_, source, migrated);
+    if (problem.empty()) {
+      Say(false, "CharacterLab migrated the appearance '" + source.name + "' of " + selected_ + " to " + migrated.catalogId + "@" + migrated.catalogVersion +
+                     " and kept the original in " + AeProject::Text::PathToUtf8(AppearanceOriginals(root_, selected_).lexically_relative(root_)));
+    } else {
+      Say(true, "CharacterLab could not migrate the appearance '" + source.name + "': " + problem);
+    }
+    return problem;
+  }
+
   bool Workbench::OpenImport(std::string_view name, std::string &problem) {
     if (selected_.empty()) {
       problem = "choose a project first";
