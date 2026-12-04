@@ -714,10 +714,43 @@ int main() {
   scrollControls(true);
   EXPECT_TRUE(app.Probe().Find("characterlab.publish.edits").has_value());
   scrollControls(false);
-  // Vuelve a Isla y a su dibujo.
+  // De vuelta a Isla, para lo que sigue.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Isla"));
   session.Frames(2);
+
+  // Equipo del settler en Isla con el inspector.
+  const auto scrollStage = [&](bool bottom) {
+    session.Run(
+        [bottom] {
+          for (ImGuiWindow *window : GImGui->Windows) {
+            if (std::string_view(window->Name).find("##appearance-stage") != std::string_view::npos) {
+              ImGui::SetScrollY(window, bottom ? 100000.f : 0.f);
+            }
+          }
+        },
+        4);
+  };
+  session.Run([&] { app.ShowPanel(AeCharacterLab::APPEARANCE_PANEL); }, 4);
+  scrollLook(false);
+  EXPECT_TRUE(session.Click("characterlab.appearance.actor.0") && session.Click("characterlab.appearance.tab.look"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.slot.hair.part") && session.Click("characterlab.appearance.slot.hair.part.short02"));
+  scrollLook(true);
+  EXPECT_TRUE(session.Click("characterlab.appearance.slot.tool.right.part") && session.Click("characterlab.appearance.slot.tool.right.part.lantern01"));
+  scrollLook(true);
+  EXPECT_TRUE(session.Click("characterlab.appearance.apply"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.action") && session.Click("characterlab.appearance.action.walk"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.view") && session.Click("characterlab.appearance.view.E"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.play") && session.Click("characterlab.appearance.restart"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.step") && session.Click("characterlab.appearance.step"));
+  EXPECT_TRUE(session.Click("characterlab.appearance.inspect"));
+  scrollStage(true);
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.inspect.socket.hand.right").has_value());
+  EXPECT_TRUE(app.Probe().Find("characterlab.appearance.inspect.fragment.lantern01.lantern").has_value());
+  scrollStage(false);
+  EXPECT_TRUE(session.Click("characterlab.appearance.inspect") && session.Click("characterlab.appearance.play"));
+  // Y el dibujo de Isla, para lo que sigue.
+  session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.drawing.Cabeza") && bench->Document() != nullptr && bench->DrawingName() == "Cabeza");
 
   // Diez cambios de espacio de trabajo conservan el dibujo.

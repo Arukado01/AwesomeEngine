@@ -277,6 +277,7 @@ namespace AeCharacterLab {
     bool allViews_ = false;
     bool sockets_ = false;
     int zoom_ = 0; // 0 ajusta al panel, 1 a 4 fijo
+    int inspectFeet_[2] = {200, 150}; // pies en el inspector
     std::vector<std::string> problems_; // del último «Aplicar» fallido
     std::string note_; // qué pasó con los actores
     std::vector<CoverageRow> coverage_; // la última «Validar la cobertura», del actor coverageActor_
