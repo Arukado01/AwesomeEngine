@@ -140,6 +140,8 @@ namespace AeCharacterLab {
       problem_.clear();
       note_.clear();
       lookRevision_ = ~std::uint64_t{0};
+      // La columna empieza arriba al abrir otra hoja.
+      ImGui::SetScrollY(0.f);
     }
     if (selected_.size() != sheet.Cells().size()) {
       selected_.assign(sheet.Cells().size(), 0); // otro corte, otras celdas
@@ -452,20 +454,27 @@ namespace AeCharacterLab {
     changed |= ImGui::Checkbox(Strings::PART_MIRROR, &part.mirror);
     context.probe.MarkLastItem("characterlab.part.mirror");
 
-    // Fragmento con capa, socket y canal de tinte.
+    // Fragmentos en dos líneas para que quepa el canal.
     ImGui::SeparatorText(Strings::FRAGMENTS);
     const CharacterRig2D *rig = catalog != nullptr ? catalog->FindRig(part.rig) : nullptr;
-    const float field = std::max(60.f, (ImGui::GetContentRegionAvail().x - 60.f * context.scale) / 4.f);
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float half = std::max(60.f * context.scale, (ImGui::GetContentRegionAvail().x - spacing) / 2.f);
     std::optional<std::size_t> removed;
+    // Cada desplegable dice qué campo es.
+    const auto shown = [](const char *field, const std::string &value) { return std::string(field) + ": " + (value.empty() ? Strings::NO_VALUE : value); };
     for (std::size_t i = 0; i < part.fragments.size(); ++i) {
       FragmentSpec &fragment = part.fragments[i];
       ImGui::PushID(static_cast<int>(i));
-      ImGui::SetNextItemWidth(field);
+      // Cada fragmento lleva título para no confundir líneas.
+      char title[48];
+      std::snprintf(title, sizeof(title), Strings::FRAGMENT_TITLE, i + 1);
+      ImGui::SeparatorText(title);
+      ImGui::SetNextItemWidth(half);
       changed |= AeEditor::Widgets::InputString("##id", fragment.id, 0, Strings::FRAGMENT_ID);
       context.probe.MarkLastItem("characterlab.fragment." + std::to_string(i) + ".id");
       ImGui::SameLine();
-      ImGui::SetNextItemWidth(field);
-      if (ImGui::BeginCombo("##layer", fragment.layer.empty() ? Strings::FRAGMENT_LAYER : fragment.layer.c_str())) {
+      ImGui::SetNextItemWidth(half);
+      if (ImGui::BeginCombo("##layer", shown(Strings::FRAGMENT_LAYER, fragment.layer).c_str())) {
         for (const std::string &layer : rig != nullptr ? rig->layers : std::vector<std::string>{}) {
           if (ImGui::Selectable(layer.c_str(), layer == fragment.layer)) {
             fragment.layer = layer;
@@ -476,9 +485,13 @@ namespace AeCharacterLab {
         ImGui::EndCombo();
       }
       context.probe.MarkLastItem("characterlab.fragment." + std::to_string(i) + ".layer");
-      ImGui::SameLine();
-      ImGui::SetNextItemWidth(field);
-      if (ImGui::BeginCombo("##socket", fragment.socket.empty() ? Strings::FRAGMENT_SOCKET : fragment.socket.c_str())) {
+      // Segunda línea con socket, canal y Quitar.
+      const float indent = ImGui::GetStyle().IndentSpacing * 0.5f;
+      ImGui::Indent(indent);
+      const float removeWidth = ImGui::CalcTextSize(Strings::FRAGMENT_REMOVE).x + ImGui::GetStyle().FramePadding.x * 2.f;
+      const float third = std::max(50.f * context.scale, (ImGui::GetContentRegionAvail().x - removeWidth - spacing * 2.f) / 2.f);
+      ImGui::SetNextItemWidth(third);
+      if (ImGui::BeginCombo("##socket", shown(Strings::FRAGMENT_SOCKET, fragment.socket).c_str())) {
         for (const CharacterSocket2D &socket : rig != nullptr ? rig->sockets : std::vector<CharacterSocket2D>{}) {
           if (ImGui::Selectable(socket.id.c_str(), socket.id == fragment.socket)) {
             fragment.socket = socket.id;
@@ -490,25 +503,31 @@ namespace AeCharacterLab {
       }
       context.probe.MarkLastItem("characterlab.fragment." + std::to_string(i) + ".socket");
       ImGui::SameLine();
-      ImGui::SetNextItemWidth(field);
-      if (ImGui::BeginCombo("##channel", fragment.channel.empty() ? Strings::NO_VALUE : fragment.channel.c_str())) {
-        if (ImGui::Selectable(Strings::NO_VALUE, fragment.channel.empty())) {
+      ImGui::SetNextItemWidth(third);
+      if (ImGui::BeginCombo("##channel", shown(Strings::FRAGMENT_CHANNEL, fragment.channel).c_str())) {
+        if (ImGui::Selectable(Strings::FRAGMENT_NO_CHANNEL, fragment.channel.empty())) {
           fragment.channel.clear();
           changed = true;
         }
+        context.probe.MarkLastItem("characterlab.fragment." + std::to_string(i) + ".channel.none");
         for (const std::string &channel : part.channels) {
           if (ImGui::Selectable(channel.c_str(), channel == fragment.channel)) {
             fragment.channel = channel;
             changed = true;
           }
+          context.probe.MarkLastItem("characterlab.fragment." + std::to_string(i) + ".channel." + channel);
         }
         ImGui::EndCombo();
+      }
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", Strings::FRAGMENT_CHANNEL_HINT);
       }
       context.probe.MarkLastItem("characterlab.fragment." + std::to_string(i) + ".channel");
       ImGui::SameLine();
       if (ImGui::SmallButton(Strings::FRAGMENT_REMOVE)) {
         removed = i;
       }
+      ImGui::Unindent(indent);
       ImGui::PopID();
     }
     if (removed) {

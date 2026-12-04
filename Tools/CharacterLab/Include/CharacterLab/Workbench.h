@@ -145,6 +145,8 @@ namespace AeCharacterLab {
 
     // Convierte el dibujo abierto en una hoja nueva.
     bool SheetFromDrawing(std::string &problem);
+    // Cada capa visible pasa a ser un fragmento.
+    bool SheetFromLayers(std::string &problem);
     // Publicar pide una validación vigente.
     std::optional<PublishPlan> PlanSheetPublish(std::vector<std::string> &problems) const;
     // Publica la hoja validando el descriptor editado.

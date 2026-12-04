@@ -12,9 +12,11 @@
 #include "RootFixture.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
+#include "Utils/Sha256.h"
 
 #include <SFML/Graphics/Image.hpp>
 
+#include <imgui_internal.h>
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
@@ -23,6 +25,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace {
   using namespace EditorTest;
@@ -57,6 +60,59 @@ namespace {
       return sf::Color::Transparent;
     }
     return shot.getPixel(sf::Vector2u(static_cast<unsigned>(px), static_cast<unsigned>(py)));
+  }
+
+  // Catálogo people@1.0.0 con torso y cabeza.
+  void WritePeople(const fs::path &content) {
+    const fs::path folder = content / "Characters" / "People" / "1.0.0";
+    AeCharacterLab::Bitmap base(16, 16);
+    for (const AeCharacterLab::Point point : AeCharacterLab::RectanglePoints({0, 0}, {7, 9}, true)) {
+      base.Set(point.x, point.y, AeCharacterLab::Rgba{90, 90, 90, 255});
+    }
+    for (const AeCharacterLab::Point point : AeCharacterLab::RectanglePoints({8, 0}, {13, 5}, true)) {
+      base.Set(point.x, point.y, AeCharacterLab::Rgba{200, 120, 0, 255});
+    }
+    const std::string page = AeCharacterLab::PngBytes(base).value_or("");
+    RootFixture::Write(content / "Textures" / "People" / "1.0.0" / "base.png", page);
+    RootFixture::Write(folder / "rigs" / "person.v1.json",
+                       R"({"rigId": "person.v1", "revision": 1, "projection": "topdown", "scale": 1, "canvas": [16, 24], "root": [8, 23], "directions": 4,
+  "hysteresis": 0, "sockets": [{"socketId": "hips"}, {"socketId": "neck"}], "layers": ["torso", "head"], "order": {"S": ["torso", "head"]},
+  "actions": {"still": "still", "wave": "wave"},
+  "poses": {"still": {"S": [{"hips": [8, 23], "neck": [8, 12]}]}, "wave": {"S": [{"hips": [8, 23], "neck": [8, 12]}, {"hips": [8, 23], "neck": [8, 12]}]}},
+  "fallbacks": [{"view": "N", "from": "S", "operation": "use"}, {"view": "E", "from": "S", "operation": "use"}, {"view": "W", "from": "S", "operation": "use"}]}
+)");
+    // «wave» comprueba que el reloj de la Vista previa avanza.
+    RootFixture::Write(folder / "clips" / "still.json", R"({"clipId": "still", "frames": 1, "fps": 1, "mode": "loop", "mirror": false, "entryMarks": [], "marks": []}
+)");
+    RootFixture::Write(folder / "clips" / "wave.json", R"({"clipId": "wave", "frames": 2, "fps": 1, "mode": "loop", "mirror": false, "entryMarks": [], "marks": []}
+)");
+    RootFixture::Write(folder / "parts" / "body0.json", R"({"partId": "body0", "slot": "torso", "families": ["people"], "variants": ["standard"], "channels": [],
+  "visibilityEditable": false, "representations": {"2d": {"mirror": false, "hides": [],
+  "regions": {"body0.s": {"page": "base", "rect": [0, 0, 8, 10], "pivot": [4, 9]}},
+  "fragments": [{"fragmentId": "body", "layer": "torso", "socket": "hips", "poses": {"still": {"S": ["body0.s"]}, "wave": {"S": ["body0.s", "body0.s"]}}}]}}}
+)");
+    RootFixture::Write(folder / "parts" / "head0.json", R"({"partId": "head0", "slot": "head", "families": ["people"], "variants": ["standard"], "channels": [],
+  "visibilityEditable": false, "representations": {"2d": {"mirror": false, "hides": [],
+  "regions": {"head0.s": {"page": "base", "rect": [8, 0, 6, 6], "pivot": [3, 5]}},
+  "fragments": [{"fragmentId": "head", "layer": "head", "socket": "neck", "poses": {"still": {"S": ["head0.s"]}, "wave": {"S": ["head0.s", "head0.s"]}}}]}}}
+)");
+    RootFixture::Write(folder / "definitions" / "person.json", R"({"definitionId": "person", "familyId": "people", "slots": [
+  {"slot": "torso", "required": true, "fallback": "body0", "accepts": ["body0"]},
+  {"slot": "head", "required": true, "fallback": "head0", "accepts": ["head0"]}], "representations": {"2d": "person.v1"}}
+)");
+    nlohmann::ordered_json manifest{{"schemaVersion", 1},
+                                    {"catalogId", "people"},
+                                    {"catalogVersion", "1.0.0"},
+                                    {"shared", false},
+                                    {"imports", nlohmann::ordered_json::array()},
+                                    {"definitions", {"definitions/person.json"}},
+                                    {"parts", {"parts/body0.json", "parts/head0.json"}},
+                                    {"rigs2d", {"rigs/person.v1.json"}},
+                                    {"clips2d", {"clips/still.json", "clips/wave.json"}},
+                                    {"pages", nlohmann::ordered_json::array({nlohmann::ordered_json{
+                                                  {"pageId", "base"}, {"texture", "People/1.0.0/base.png"}, {"width", 16}, {"height", 16}, {"sha256", Sha256Hex(page)}}})},
+                                    {"migrations", nlohmann::ordered_json::array()}};
+    RootFixture::Write(folder / "catalog.json", manifest.dump(2) + "\n");
   }
 } // namespace
 
@@ -96,6 +152,14 @@ int main() {
   json["characterCatalog"] = {{"catalogId", "fixture-a"}, {"catalogVersion", "1.0.0"}, {"manifest", "Characters/FixtureA/1.0.0/catalog.json"}};
   RootFixture::Write(descriptor, json.dump(2) + "\n");
   const fs::path drawing = AeCharacterLab::DrawingsFolder(root, "Isla") / "Cabeza.json";
+  // Otro juego con people@1.0.0 para la vista ensamblada.
+  EXPECT_TRUE(RootFixture::Cli({"create", "--root", AeProject::Text::PathToUtf8(root), "--id", "Gente", "--profile", "minimal@1", "--enable", "character-2d"}) == 0);
+  WritePeople(root / "Content");
+  const fs::path gente = root / "Games" / "Projects" / "Gente.json";
+  nlohmann::ordered_json people = nlohmann::ordered_json::parse(RootFixture::Read(gente), nullptr, false);
+  EXPECT_TRUE(people.is_object());
+  people["characterCatalog"] = {{"catalogId", "people"}, {"catalogVersion", "1.0.0"}, {"manifest", "Characters/People/1.0.0/catalog.json"}};
+  RootFixture::Write(gente, people.dump(2) + "\n");
 
   // Imagen del selector de prueba, nunca el del sistema.
   const fs::path patch = workspace.Root() / "fuera" / "Parche.png";
@@ -112,6 +176,16 @@ int main() {
     tilePixels.Set(point.x, point.y, ORANGE);
   }
   EXPECT_TRUE(AeCharacterLab::WritePng(tile, tilePixels).empty());
+  // Cabeza blanca tintable en dos celdas.
+  const fs::path whiteHead = workspace.Root() / "fuera" / "Blanca.png";
+  AeCharacterLab::Bitmap whitePixels(32, 16);
+  for (const AeCharacterLab::Point point : AeCharacterLab::RectanglePoints({5, 10}, {10, 15}, true)) {
+    whitePixels.Set(point.x, point.y, AeCharacterLab::Rgba{255, 255, 255, 255});
+  }
+  for (const AeCharacterLab::Point point : AeCharacterLab::RectanglePoints({21, 6}, {26, 11}, true)) {
+    whitePixels.Set(point.x, point.y, AeCharacterLab::Rgba{255, 255, 255, 255});
+  }
+  EXPECT_TRUE(AeCharacterLab::WritePng(whiteHead, whitePixels).empty());
   fs::path picked = patch; // respuesta actual del selector de prueba
 
   std::shared_ptr<AeCharacterLab::Workbench> bench;
@@ -246,12 +320,41 @@ int main() {
   EXPECT_TRUE(session.Click("characterlab.export.drawing") && fs::exists(AeCharacterLab::ExportsFolder(root, "Isla") / "Cabeza.png"));
 
   // Mesa de importación con clics hasta la Vista previa.
+  const auto previewPixel = [&](const std::string &name, int x, int y) {
+    session.Capture(name);
+    sf::Image shot;
+    const std::optional<AeEditor::UiRect> grid = app.Probe().Find("characterlab.preview.grid");
+    if (!grid || !shot.loadFromFile(options.captures / (name + ".png"))) {
+      return sf::Color::Transparent;
+    }
+    const float zoom = (grid->max.x - grid->min.x) / 16.f;
+    const ImVec2 origin = session.Origin();
+    const float px = grid->min.x - origin.x + (static_cast<float>(x) + 0.5f) * zoom;
+    const float py = grid->min.y - origin.y + (static_cast<float>(y) + 0.5f) * zoom;
+    if (px < 0.f || py < 0.f || px >= static_cast<float>(shot.getSize().x) || py >= static_cast<float>(shot.getSize().y)) {
+      return sf::Color::Transparent;
+    }
+    return shot.getPixel(sf::Vector2u(static_cast<unsigned>(px), static_cast<unsigned>(py)));
+  };
+  // Lleva los controles de la mesa arriba o abajo.
+  const auto scrollControls = [&](bool bottom) {
+    session.Run(
+        [bottom] {
+          for (ImGuiWindow *window : GImGui->Windows) {
+            if (std::string_view(window->Name).find("##import-controls") != std::string_view::npos) {
+              ImGui::SetScrollY(window, bottom ? 100000.f : 0.f);
+            }
+          }
+        },
+        4);
+  };
   session.Run([&] { app.ShowPanel(AeCharacterLab::IMPORT_PANEL); }, 4);
   picked = tile;
   EXPECT_TRUE(session.Click("characterlab.sheet.import") && bench->Sheet() != nullptr && bench->SheetName() == "Ficha");
   if (bench->Sheet() != nullptr) {
     EXPECT_TRUE(session.Click("characterlab.tab.part"));
     EXPECT_TRUE(session.Click("characterlab.part.rig") && session.Click("characterlab.part.rig.tile.v1") && bench->Sheet()->Part().rig == "tile.v1");
+    scrollControls(true);
     EXPECT_TRUE(session.Click("characterlab.fragment.0.layer") && session.Click("characterlab.fragment.0.layer.tile"));
     EXPECT_TRUE(session.Click("characterlab.fragment.0.socket") && session.Click("characterlab.fragment.0.socket.base"));
     EXPECT_TRUE(bench->Sheet()->Part().fragments.size() == 1 && bench->Sheet()->Part().fragments[0].layer == "tile" &&
@@ -262,6 +365,7 @@ int main() {
     if (sheetImage) {
       session.Click(sheetImage->Center());
     }
+    scrollControls(false);
     EXPECT_TRUE(session.Click("characterlab.tab.labels"));
     EXPECT_TRUE(session.Click("characterlab.label.action") && session.Click("characterlab.label.action.still"));
     EXPECT_TRUE(session.Click("characterlab.label.view") && session.Click("characterlab.label.view.S"));
@@ -280,22 +384,6 @@ int main() {
     session.Frames(2);
     const std::optional<AeEditor::UiRect> shown = app.Probe().Find("characterlab.preview.grid");
     EXPECT_TRUE(shown.has_value() && shown->max.x - shown->min.x >= 16.f * 8.f);
-    const auto previewPixel = [&](const std::string &name, int x, int y) {
-      session.Capture(name);
-      sf::Image shot;
-      const std::optional<AeEditor::UiRect> grid = app.Probe().Find("characterlab.preview.grid");
-      if (!grid || !shot.loadFromFile(options.captures / (name + ".png"))) {
-        return sf::Color::Transparent;
-      }
-      const float zoom = (grid->max.x - grid->min.x) / 16.f;
-      const ImVec2 origin = session.Origin();
-      const float px = grid->min.x - origin.x + (static_cast<float>(x) + 0.5f) * zoom;
-      const float py = grid->min.y - origin.y + (static_cast<float>(y) + 0.5f) * zoom;
-      if (px < 0.f || py < 0.f || px >= static_cast<float>(shot.getSize().x) || py >= static_cast<float>(shot.getSize().y)) {
-        return sf::Color::Transparent;
-      }
-      return shot.getPixel(sf::Vector2u(static_cast<unsigned>(px), static_cast<unsigned>(py)));
-    };
     EXPECT_TRUE(Is(previewPixel("vista-previa-arte", 7, 9), ORANGE.r, ORANGE.g, ORANGE.b));
     EXPECT_TRUE(Is(previewPixel("vista-previa-fondo", 1, 1), 56, 56, 60));
 
@@ -322,6 +410,120 @@ int main() {
     EXPECT_TRUE(bench->Sheet()->Image() == bench->Document()->Composite() && bench->Sheet()->Part().id == "cabeza");
   }
   EXPECT_TRUE(fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Cabeza.png") && fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Cabeza.json"));
+
+  // Cada capa visible da una celda y un fragmento.
+  std::size_t painted = 0;
+  if (bench->Document() != nullptr) {
+    for (const AeCharacterLab::Layer &layer : bench->Document()->Layers().Layers()) {
+      painted += layer.visible && layer.opacity > 0 && layer.pixels && !layer.pixels->Empty() ? 1 : 0;
+    }
+  }
+  session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.part_from_layers"));
+  session.Frames(2);
+  EXPECT_TRUE(bench->Sheet() != nullptr && bench->SheetName() == "Cabeza-2" && app.IsPanelOpen(AeCharacterLab::IMPORT_PANEL));
+  if (bench->Sheet() != nullptr) {
+    EXPECT_TRUE(painted >= 2 && bench->Sheet()->Cells().size() == painted && bench->Sheet()->Part().fragments.size() == painted);
+  }
+  EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab split the drawing Cabeza into"}).empty());
+  // Cada fragmento tiene su propio canal.
+  if (bench->Sheet() != nullptr && bench->Sheet()->Part().fragments.size() >= 2) {
+    AeCharacterLab::PartSpec layered = bench->Sheet()->Part();
+    layered.channels = {"tinte"};
+    EXPECT_TRUE(bench->Sheet()->SetPart(layered));
+    session.Frames(2);
+    const auto channels = [&] {
+      std::string all;
+      for (std::size_t i = 0; i < bench->Sheet()->Part().fragments.size(); ++i) {
+        all += (i == 0 ? "" : ",") + bench->Sheet()->Part().fragments[i].channel;
+      }
+      return all;
+    };
+    EXPECT_TRUE(session.Click("characterlab.tab.part"));
+    scrollControls(true); // con tres hojas los fragmentos quedan fuera de vista
+    EXPECT_TRUE(session.Click("characterlab.fragment.1.channel") && session.Click("characterlab.fragment.1.channel.tinte"));
+    session.Frames(2);
+    const std::string afterSecond = channels();
+    EXPECT_TRUE(afterSecond.starts_with(",tinte"));
+    EXPECT_TRUE(session.Click("characterlab.fragment.0.channel") && session.Click("characterlab.fragment.0.channel.tinte"));
+    session.Frames(2);
+    EXPECT_TRUE(session.Click("characterlab.fragment.0.channel") && session.Click("characterlab.fragment.0.channel.none"));
+    session.Frames(2);
+    const std::string afterNone = channels();
+    EXPECT_TRUE(afterNone.starts_with(",tinte"));
+    std::fprintf(stderr, "canales tras elegir el segundo: [%s]; tras quitar el primero: [%s]\n", afterSecond.c_str(), afterNone.c_str());
+    scrollControls(false);
+    EXPECT_TRUE(session.Click("characterlab.tab.labels"));
+  }
+
+  // La cabeza tintable se ve sobre el torso gris.
+  session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Gente"));
+  session.Frames(2);
+  EXPECT_TRUE(bench->Catalog().catalog != nullptr && bench->Catalog().catalog->Identity() == "people@1.0.0");
+  session.Run([&] { app.ShowPanel(AeCharacterLab::IMPORT_PANEL); }, 4);
+  picked = whiteHead;
+  EXPECT_TRUE(session.Click("characterlab.sheet.import") && bench->Sheet() != nullptr && bench->SheetName() == "Blanca");
+  if (bench->Sheet() != nullptr) {
+    AeCharacterLab::ImportSheet &white = *bench->Sheet();
+    AeCharacterLab::PartSpec head = white.Part();
+    head.id = "blanca";
+    head.slot = "head";
+    head.channels = {"piel"};
+    head.fragments = {{"cara", "head", "neck", ""}};
+    std::string cut;
+    EXPECT_TRUE(head.rig == "person.v1" && head.family == "people" && white.SetPart(head));
+    // Celdas para «still» y los dos cuadros de «wave».
+    EXPECT_TRUE(white.CutGrid(AeCharacterLab::GridSpec{0, 0, 16, 16, 0, 0, 2, 1}, cut) && white.AddCell({0, 0, 16, 16}, cut));
+    EXPECT_TRUE(white.SetAction({0}, "still") && white.SetAction({1, 2}, "wave") && white.SetView({0, 1, 2}, CharacterView::S) && white.Number({2}, 0) &&
+                white.Number({1}, 1));
+    // El desplegable de canal cabe en la pestaña Pieza.
+    session.Frames(2);
+    EXPECT_TRUE(session.Click("characterlab.tab.part"));
+    scrollControls(true);
+    EXPECT_TRUE(session.Click("characterlab.fragment.0.channel") && session.Click("characterlab.fragment.0.channel.piel"));
+    EXPECT_TRUE(white.Part().fragments.size() == 1 && white.Part().fragments[0].channel == "piel");
+    // Con Etiquetas, Validar queda a la vista.
+    scrollControls(false);
+    EXPECT_TRUE(session.Click("characterlab.tab.labels"));
+    session.Frames(2); // Validar baja al alargarse la lista
+    EXPECT_TRUE(session.Click("characterlab.validate"));
+    EXPECT_TRUE(bench->Checked() && bench->Check().catalog != nullptr);
+    EXPECT_TRUE(bench->Check().assembled != nullptr);
+    for (const std::string &line : bench->Check().problems) {
+      std::fprintf(stderr, "check blanca: %s\n", line.c_str());
+    }
+    if (!bench->Check().assemblyProblem.empty()) {
+      std::fprintf(stderr, "assembly blanca: %s\n", bench->Check().assemblyProblem.c_str());
+    }
+    session.Frames(2);
+    EXPECT_TRUE(app.Probe().Find("characterlab.preview.together").has_value());
+    EXPECT_TRUE(Is(previewPixel("ensamblada-torso", 7, 18), 90, 90, 90));
+    EXPECT_TRUE(Is(previewPixel("ensamblada-cabeza", 7, 10), 255, 255, 255));
+    EXPECT_TRUE(session.Click("characterlab.preview.channel.piel.primary"));
+    session.Frames(2);
+    EXPECT_TRUE(Is(previewPixel("ensamblada-tinte", 7, 10), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b));
+    EXPECT_TRUE(Is(previewPixel("ensamblada-torso-igual", 7, 18), 90, 90, 90));
+    // El reloj de cada actor sigue entre frames.
+    EXPECT_TRUE(session.Click("characterlab.preview.play") && session.Click("characterlab.preview.restart"));
+    session.Frames(2);
+    EXPECT_TRUE(Is(previewPixel("paso-0-abajo", 7, 24 + 11), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b));
+    EXPECT_TRUE(Is(previewPixel("paso-0-arriba", 7, 24 + 4), 56, 56, 60));
+    EXPECT_TRUE(session.Click("characterlab.preview.step"));
+    session.Frames(4);
+    EXPECT_TRUE(Is(previewPixel("paso-1-arriba", 7, 24 + 4), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b));
+    EXPECT_TRUE(Is(previewPixel("paso-1-abajo", 7, 24 + 11), 56, 56, 60));
+    // Sin «Con las otras piezas», la cabeza sale sola.
+    EXPECT_TRUE(session.Click("characterlab.preview.assemble"));
+    session.Frames(2);
+    EXPECT_TRUE(Is(previewPixel("sola-sin-torso", 7, 18), 56, 56, 60) && Is(previewPixel("sola-cabeza", 7, 10), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b));
+    EXPECT_TRUE(session.Click("characterlab.preview.assemble"));
+  }
+  // Vuelve a Isla y a su dibujo.
+  session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Isla"));
+  session.Frames(2);
+  EXPECT_TRUE(session.Click("characterlab.drawing.Cabeza") && bench->Document() != nullptr && bench->DrawingName() == "Cabeza");
 
   // Diez cambios de espacio de trabajo conservan el dibujo.
   for (int cycle = 0; cycle < 10; ++cycle) {

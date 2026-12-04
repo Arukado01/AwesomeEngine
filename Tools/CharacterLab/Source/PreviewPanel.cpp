@@ -4,6 +4,7 @@
 
 #include "Editor/UiProbe.h"
 #include "Editor/Widgets.h"
+#include "ProjectGenerator/Text.h"
 
 #include <SFML/Graphics/Sprite.hpp>
 
@@ -34,10 +35,45 @@ namespace AeCharacterLab {
     animations_.Clear();
     problem_.clear();
     // Actores del último candidato válido.
-    if (const CandidateCheck &check = bench.Check(); check.catalog) {
-      catalog_ = check.catalog;
-      page_ = check.page;
+    if (const CandidateCheck &check = bench.Check(); check.catalog && check.catalog != checked_) {
+      checked_ = check.catalog;
+      alone_ = check.catalog;
+      alonePage_ = check.page;
+      assembled_ = check.assembled;
+      assembledPage_ = check.assembledPage;
+      pages_.clear();
+      together_.clear();
+      if (check.assembled) {
+        // Páginas de las otras piezas, una vez por validación.
+        const std::string own = bench.Sheet() != nullptr ? bench.Sheet()->Part().id : std::string();
+        for (const CandidateSlot &slot : check.slots) {
+          if (slot.part == own) {
+            continue;
+          }
+          together_ += (together_.empty() ? "" : ", ") + slot.slot + " = " + slot.part;
+          const CharacterPart2D *art = assembled_->FindArt(slot.part);
+          if (art == nullptr) {
+            continue;
+          }
+          for (const CharacterRegion2D &region : art->regions) {
+            if (region.page == assembledPage_ || pages_.contains(region.page) || region.page >= assembled_->Pages().size()) {
+              continue;
+            }
+            const std::filesystem::path file = check.assembledContent / "Textures" / AeProject::Text::PathFromUtf8(assembled_->Pages()[region.page].texture);
+            if (sf::Texture texture; texture.loadFromFile(file)) {
+              pages_.emplace(region.page, std::move(texture));
+            }
+          }
+        }
+        together_ = std::string(Strings::PREVIEW_TOGETHER) + " " + together_;
+      } else if (!check.assemblyProblem.empty()) {
+        together_ = std::string(Strings::PREVIEW_ALONE) + " " + check.assemblyProblem;
+      }
     }
+    // Ensamblada si vale y se pide, si no sola.
+    const bool assembled = assemble_ && assembled_ != nullptr;
+    catalog_ = assembled ? assembled_ : alone_;
+    page_ = assembled ? assembledPage_ : alonePage_;
     const CharacterRig2D *rig = catalog_ ? catalog_->RigOf(PREVIEW_DEFINITION) : nullptr;
     if (rig == nullptr) {
       problem_ = "the candidate has no preview definition with a 2D rig";
@@ -61,14 +97,19 @@ namespace AeCharacterLab {
       views_ = rig->Outputs();
     }
     variants_.clear();
+    channels_.clear();
+    slot_ = bench.Sheet() != nullptr ? bench.Sheet()->Part().slot : std::string();
     if (bench.Sheet() != nullptr) {
       if (const CharacterPart *part = catalog_->Model().FindPart(bench.Sheet()->Part().id)) {
         variants_ = part->variants;
+        channels_ = part->channels;
       }
     }
     if (std::ranges::find(variants_, variant_) == variants_.end()) {
       variant_ = variants_.empty() ? std::string() : variants_.front();
     }
+    // Los colores elegidos siguen mientras la pieza tenga ese canal.
+    std::erase_if(colors_, [&](const auto &entry) { return std::ranges::find(channels_, entry.first) == channels_.end(); });
     // Un actor y grupo de reloj por acción y vista.
     AnimationGroup group = 1;
     for (const std::string &action : actions_) {
@@ -97,8 +138,10 @@ namespace AeCharacterLab {
   void PreviewPanel::Apply() {
     for (Actor &actor : actors_) {
       CharacterAppearance appearance = actor.sprite->Appearance();
-      for (auto &[slot, selection] : appearance.slots) {
-        selection.variant = variant_;
+      // Solo la pieza de la hoja recibe variante y tinte.
+      if (const auto own = appearance.slots.find(slot_); own != appearance.slots.end()) {
+        own->second.variant = variant_;
+        own->second.colors = colors_; // el compositor tiñe por canal
       }
       CharacterProblems problems;
       if (!actor.sprite->ApplyAppearance(appearance, problems) && !problems.empty()) {
@@ -115,6 +158,11 @@ namespace AeCharacterLab {
       actors_.clear();
       animations_.Clear();
       catalog_.reset();
+      checked_.reset();
+      alone_.reset();
+      assembled_.reset();
+      pages_.clear();
+      together_.clear();
       sheetSerial_ = bench.SheetSerial();
       if (sheet != nullptr) {
         const sf::Vector2u size(static_cast<unsigned>(sheet->Image().Width()), static_cast<unsigned>(sheet->Image().Height()));
@@ -124,7 +172,7 @@ namespace AeCharacterLab {
       }
     }
     // Una validación buena rehace los actores una vez.
-    if (sheet != nullptr && bench.Checked() && bench.Check().catalog && bench.Check().catalog != catalog_) {
+    if (sheet != nullptr && bench.Checked() && bench.Check().catalog && bench.Check().catalog != checked_) {
       Build(bench);
     }
     if (sheet == nullptr || !catalog_) {
@@ -179,6 +227,17 @@ namespace AeCharacterLab {
     ImGui::SameLine();
     ImGui::Checkbox(Strings::PREVIEW_SOCKETS, &sockets_);
     context.probe.MarkLastItem("characterlab.preview.sockets");
+    // Con las otras piezas o sola.
+    if (assembled_ != nullptr) {
+      if (ImGui::Checkbox(Strings::PREVIEW_ASSEMBLE, &assemble_)) {
+        Build(bench);
+        rig = catalog_ ? catalog_->RigOf(PREVIEW_DEFINITION) : nullptr;
+        if (rig == nullptr) {
+          return;
+        }
+      }
+      context.probe.MarkLastItem("characterlab.preview.assemble");
+    }
     if (variants_.size() > 1) {
       ImGui::SetNextItemWidth(160.f * context.scale);
       if (ImGui::BeginCombo(Strings::PREVIEW_VARIANT, variant_.c_str())) {
@@ -191,6 +250,32 @@ namespace AeCharacterLab {
         ImGui::EndCombo();
       }
       context.probe.MarkLastItem("characterlab.preview.variant");
+    }
+    // Un color por canal, como en el juego.
+    for (const std::string &channel : channels_) {
+      const CharacterColor now = colors_.contains(channel) ? colors_.at(channel) : CharacterColor{};
+      float rgb[3] = {static_cast<float>(now.r) / 255.f, static_cast<float>(now.g) / 255.f, static_cast<float>(now.b) / 255.f};
+      if (ImGui::ColorEdit3((std::string(Strings::PREVIEW_CHANNEL) + " " + channel + "##channel-" + channel).c_str(), rgb, ImGuiColorEditFlags_NoInputs)) {
+        const auto byte = [](float value) { return static_cast<std::uint8_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255.f)); };
+        colors_[channel] = CharacterColor{byte(rgb[0]), byte(rgb[1]), byte(rgb[2]), 255};
+        Apply();
+      }
+      context.probe.MarkLastItem("characterlab.preview.channel." + channel);
+      // Color principal desde la paleta de Colores.
+      ImGui::SameLine();
+      if (ImGui::SmallButton((std::string(Strings::PREVIEW_FROM_PRIMARY) + "##primary-" + channel).c_str())) {
+        const Rgba primary = lab_->Tools().Primary();
+        colors_[channel] = CharacterColor{primary.r, primary.g, primary.b, 255};
+        Apply();
+      }
+      context.probe.MarkLastItem("characterlab.preview.channel." + channel + ".primary");
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", Strings::PREVIEW_FROM_PRIMARY_HINT);
+      }
+    }
+    if (!together_.empty()) {
+      AeEditor::Widgets::Hint(together_);
+      context.probe.MarkLastItem("characterlab.preview.together");
     }
     if (bench.Checked() && !bench.Check().catalog) {
       AeEditor::Widgets::Warning(Strings::PREVIEW_FAILED);
@@ -229,10 +314,13 @@ namespace AeCharacterLab {
       const int row = static_cast<int>(i / views_.size());
       actor.sprite->SetFeet(sf::Vector2f(static_cast<float>(column * cellWidth + rig->root.x), static_cast<float>(row * cellHeight + rig->root.y)));
       for (const CharacterDrawFragment &fragment : actor.sprite->Fragments()) {
-        if (fragment.page != page_) {
-          continue; // la vista previa solo lleva la pieza de la hoja
+        // La pieza desde memoria y las otras desde sus páginas.
+        const auto other = pages_.find(fragment.page);
+        if (fragment.page != page_ && other == pages_.end()) {
+          continue;
         }
-        sf::Sprite sprite(sheet_, sf::IntRect({fragment.rect.left, fragment.rect.top}, {fragment.rect.width, fragment.rect.height}));
+        const sf::Texture &texture = fragment.page == page_ ? sheet_ : other->second;
+        sf::Sprite sprite(texture, sf::IntRect({fragment.rect.left, fragment.rect.top}, {fragment.rect.width, fragment.rect.height}));
         const float scale = fragment.scale;
         sprite.setScale(sf::Vector2f(fragment.flipped ? -scale : scale, scale));
         sprite.setPosition(fragment.flipped ? sf::Vector2f(fragment.position.x + static_cast<float>(fragment.rect.width) * scale, fragment.position.y)

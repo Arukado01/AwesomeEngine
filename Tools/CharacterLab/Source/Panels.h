@@ -11,6 +11,7 @@
 #include <SFML/Graphics/Texture.hpp>
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -209,11 +210,22 @@ namespace AeCharacterLab {
     std::vector<Actor> actors_;
     std::shared_ptr<const CharacterCatalog2D> catalog_; // candidato de los actores, aunque falle la siguiente
     std::size_t page_ = 0;
+    std::shared_ptr<const CharacterCatalog2D> checked_; // validación de la que salen los actores
+    std::shared_ptr<const CharacterCatalog2D> alone_; // la pieza sola, con su página
+    std::size_t alonePage_ = 0;
+    std::shared_ptr<const CharacterCatalog2D> assembled_; // ensamblada con las demás, o vacía
+    std::size_t assembledPage_ = 0;
+    bool assemble_ = true; // «Con las otras piezas», sin ella se ve sola
     std::uint64_t sheetSerial_ = 0; // hoja de la textura y de los actores
     sf::Texture sheet_;
+    std::map<std::size_t, sf::Texture> pages_; // páginas de las otras piezas
+    std::string slot_; // slot de la pieza de la hoja
+    std::string together_; // con qué se ensambla, o por qué no
     sf::RenderTexture target_;
     std::vector<std::string> variants_;
     std::string variant_;
+    std::vector<std::string> channels_; // canales tintables de la pieza
+    std::map<std::string, CharacterColor> colors_; // color por canal, blanco deja el arte igual
     std::vector<std::string> actions_;
     std::vector<CharacterView> views_;
     bool playing_ = true;
@@ -223,7 +235,7 @@ namespace AeCharacterLab {
     std::string problem_;
 
     void Build(Workbench &bench); // actores nuevos con el último candidato válido
-    void Apply(); // variante elegida en todos los actores
+    void Apply(); // variante y colores de canal elegidos, en todos los actores
 
   public:
     explicit PreviewPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
