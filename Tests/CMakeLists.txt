@@ -1424,6 +1424,30 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_equipment_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_equipment_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
+    # Los once pasos con dos juegos en procesos propios.
+    add_executable(ae_characters_journey_consumer
+        Characters/JourneyConsumer.cpp
+        Core/ProjectRegistryStub.cpp
+    )
+    target_include_directories(ae_characters_journey_consumer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ae_characters_journey_consumer PRIVATE cxx_std_20)
+    target_link_libraries(ae_characters_journey_consumer PRIVATE awesome_engine)
+    if(MSVC)
+        target_compile_options(ae_characters_journey_consumer PRIVATE /W4 /utf-8)
+    else()
+        target_compile_options(ae_characters_journey_consumer PRIVATE -Wall -Wextra)
+    endif()
+    ae_characterlab_test(journey JourneyTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS integration persistence characters
+    )
+    add_dependencies(ae_characterlab_journey_tests ae_characters_journey_consumer)
+    target_include_directories(ae_characterlab_journey_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_journey_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
+    )
+
     # Espacio «Personajes» con clics, solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp
