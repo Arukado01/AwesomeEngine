@@ -360,6 +360,61 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
+  // El panel Rig (5D.2, 04 §12): el esqueleto, las capas, las acciones con sus vistas y poses y los rangos de cada articulación (R46) de un rig,
+  // con deshacer, su borrador en la raíz, la validación del Character System y la publicación como rigs2d.
+  class RigPanel final : public AeEditor::EditorPanel {
+  private:
+    std::shared_ptr<Lab> lab_;
+    std::shared_ptr<const CharacterCatalog2D> catalog_; // el del proyecto: sus clips y sus rigs publicados
+    std::uint64_t shownSerial_ = ~std::uint64_t{0}; // rig (Workbench::RigSerial) de las elecciones de abajo; otro las vuelve a empezar
+    // El formulario «Nuevo rig».
+    bool creating_ = false;
+    std::string newId_;
+    int newCanvas_[2] = {64, 64};
+    int newFeet_[2] = {32, 63};
+    int newDirections_ = 4;
+    int newProjection_ = 2; // índice en las proyecciones: topdown, isometric y side-scroller
+    // Lo elegido en el rig abierto.
+    std::string socket_; // el socket elegido en el árbol o en el escenario
+    std::string action_;
+    CharacterView view_ = CharacterView::E;
+    int frame_ = 0;
+    bool children_ = true; // arrastrar un socket lleva con él a los que cuelgan de él
+    bool onion_ = true; // el cuadro anterior, en tenue
+    bool playing_ = false;
+    double playedAt_ = 0.0; // cuándo avanzó el último cuadro al reproducir
+    int zoom_ = 0; // 0: ajustar al panel
+    std::optional<std::string> dragging_; // el socket que se arrastra; el arrastre entero es un paso
+    std::string stageProblem_; // por qué el último arrastre se paró
+    std::string newSocket_;
+    std::string rename_;
+    std::string newLayer_;
+    std::string newAction_;
+    std::string newClip_;
+    std::string jointChild_;
+    std::string problem_; // por qué falló la última acción de los controles
+    std::optional<PublishPlan> plan_;
+    std::vector<std::string> publishProblems_;
+    std::string publishMessage_;
+    PublishResult publishResult_;
+    bool scrollToPlan_ = false;
+
+    void Reset(const RigDocument *document); // otro rig: las elecciones empiezan en su primera acción y su primera vista dibujada
+    void Header(AeEditor::PanelContext &context, Workbench &bench);
+    void Skeleton(AeEditor::PanelContext &context, RigDocument &document);
+    void Layers(AeEditor::PanelContext &context, RigDocument &document);
+    void Actions(AeEditor::PanelContext &context, RigDocument &document);
+    void Joints(AeEditor::PanelContext &context, RigDocument &document);
+    void Publishing(AeEditor::PanelContext &context, Workbench &bench);
+    void Stage(AeEditor::PanelContext &context, RigDocument &document);
+
+  public:
+    explicit RigPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
+
+    const AeEditor::PanelInfo &Info() const override;
+    void Draw(AeEditor::PanelContext &context) override;
+  };
+
   // Atajos de teclado con el foco en el Lienzo o en Capas: deshacer, rehacer, herramientas y selección.
   void HistoryShortcuts(DrawingDocument &document, Painter &painter);
   void EditShortcuts(DrawingDocument &document, Painter &painter);

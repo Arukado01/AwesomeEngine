@@ -19,6 +19,7 @@
 #include <imgui_internal.h>
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -760,6 +761,93 @@ int main() {
   EXPECT_TRUE(app.Probe().Find("characterlab.appearance.inspect.fragment.lantern01.lantern").has_value());
   scrollStage(false);
   EXPECT_TRUE(session.Click("characterlab.appearance.inspect") && session.Click("characterlab.appearance.play"));
+
+  // 8g. Rig (5D.2, FAB-06): un rig nuevo de Isla hecho en el panel, con su esqueleto, el reposo dibujado de lado y una rodilla con su rango.
+  // Arrastrar el pie respeta el rango; cada arrastre es un paso que se deshace; validar y publicar da una MINOR con el rig.
+  const auto scrollRig = [&](bool bottom) {
+    session.Run(
+        [bottom] {
+          for (ImGuiWindow *window : GImGui->Windows) {
+            if (std::string_view(window->Name).find("##rig-controls") != std::string_view::npos) {
+              ImGui::SetScrollY(window, bottom ? 100000.f : 0.f);
+            }
+          }
+        },
+        4);
+  };
+  session.Run([&] { app.ShowPanel(AeCharacterLab::RIG_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.rig.new") && session.Click("characterlab.rig.new.id"));
+  session.Type(L"pierna.v1");
+  EXPECT_TRUE(session.Click("characterlab.rig.new.create"));
+  session.Frames(2);
+  EXPECT_TRUE(bench->Rig() != nullptr && fs::exists(AeCharacterLab::RigsFolder(root, "Isla") / "pierna.v1.json"));
+  if (bench->Rig() != nullptr) {
+    const AeCharacterLab::RigDraft &rig = bench->Rig()->Rig();
+    EXPECT_TRUE(rig.id == "pierna.v1" && rig.canvas == (CharacterPoint{64, 64}) && rig.root == (CharacterPoint{32, 63}) && rig.projection == "side-scroller");
+    // El esqueleto: la rodilla, hija de la raíz, y el pie, hijo de la rodilla.
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.skeleton") && session.Click("characterlab.rig.tree.root") && session.Click("characterlab.rig.socket.name"));
+    session.Type(L"rodilla");
+    EXPECT_TRUE(session.Click("characterlab.rig.socket.add") && session.Click("characterlab.rig.socket.name"));
+    session.Type(L"pie");
+    EXPECT_TRUE(session.Click("characterlab.rig.socket.add"));
+    EXPECT_TRUE(rig.sockets.size() == 3 && rig.sockets[1].id == "rodilla" && rig.sockets[1].parent == "root" && rig.sockets[2].id == "pie" &&
+                rig.sockets[2].parent == "rodilla");
+    // El reposo, con el clip idle del catálogo, dibujado de lado: nace con el esqueleto en pie, ocho píxeles entre cada socket.
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.actions") && session.Click("characterlab.rig.action.clip") && session.Click("characterlab.rig.action.clip.idle"));
+    EXPECT_TRUE(session.Click("characterlab.rig.action.add") && rig.actions.contains("idle"));
+    EXPECT_TRUE(session.Click("characterlab.rig.view.E") && session.Click("characterlab.rig.view.author"));
+    const auto foot = [&]() {
+      const AeCharacterLab::RigFrames *frames = rig.Pose("idle", CharacterView::E);
+      const std::optional<std::size_t> index = rig.SocketIndex("pie");
+      return frames != nullptr && index ? (*frames)[0][*index] : CharacterPoint{-1, -1};
+    };
+    EXPECT_TRUE(rig.Pose("idle", CharacterView::E) != nullptr && rig.Pose("idle", CharacterView::E)->size() == 2 && foot() == (CharacterPoint{32, 47}));
+    // La rodilla, con su rango de lado de 0 a 150 grados escrito en sus dos campos (R46).
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.skeleton") && session.Click("characterlab.rig.tree.rodilla"));
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.joints") && session.Click("characterlab.rig.joint.add") && rig.joints.size() == 1);
+    EXPECT_TRUE(session.Click("characterlab.rig.joint.0.range.E.min"));
+    session.Type(L"0");
+    EXPECT_TRUE(session.Click("characterlab.rig.joint.0.range.E.max"));
+    session.Type(L"150");
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.joints")); // soltar el campo cierra el paso
+    EXPECT_TRUE((!rig.joints.empty() && rig.joints[0].from == "root" && rig.joints[0].to == "pie" &&
+                 rig.joints[0].limits[static_cast<std::size_t>(CharacterView::E)] == std::optional<std::array<double, 2>>(std::array<double, 2>{0.0, 150.0})));
+    // Saltar de un campo al otro no parte lo escrito en un paso por tecla: deshacer quita el máximo entero y deja el mínimo.
+    const auto kneeRange = [&]() {
+      return rig.joints.empty() ? std::optional<std::array<double, 2>>() : rig.joints[0].limits[static_cast<std::size_t>(CharacterView::E)];
+    };
+    EXPECT_TRUE((session.Click("characterlab.rig.undo") && kneeRange() == std::optional<std::array<double, 2>>(std::array<double, 2>{0.0, 180.0})));
+    EXPECT_TRUE((session.Click("characterlab.rig.redo") && kneeRange() == std::optional<std::array<double, 2>>(std::array<double, 2>{0.0, 150.0})));
+    // A la izquierda, la rodilla se doblaría -27 grados, fuera de su rango: el arrastre no la deja salir y el escenario lo dice.
+    const std::optional<AeEditor::UiRect> stage = app.Probe().Find("characterlab.rig.stage");
+    const std::optional<AeEditor::UiRect> pie = app.Probe().Find("characterlab.rig.stage.socket.pie");
+    EXPECT_TRUE(stage.has_value() && pie.has_value());
+    if (stage && pie) {
+      const float zoom = (stage->max.x - stage->min.x) / 64.f;
+      const ImVec2 from = pie->Center();
+      session.Drag(from, [&] { return ImVec2(from.x - 4.f * zoom, from.y); });
+      EXPECT_TRUE(foot() == (CharacterPoint{32, 47}) && app.Probe().Find("characterlab.rig.stage.problem").has_value());
+      // A la derecha, 27 grados: dentro. El arrastre entero es un paso, que se deshace y se rehace.
+      session.Drag(from, [&] { return ImVec2(from.x + 4.f * zoom, from.y); });
+      EXPECT_TRUE(foot() == (CharacterPoint{36, 47}) && !app.Probe().Find("characterlab.rig.stage.problem").has_value());
+      EXPECT_TRUE(session.Click("characterlab.rig.undo") && foot() == (CharacterPoint{32, 47}));
+      EXPECT_TRUE(session.Click("characterlab.rig.redo") && foot() == (CharacterPoint{36, 47}));
+    }
+    // El borrador se guarda solo en la raíz; validar lo pone en un catálogo candidato y publicar crea la versión con el rig.
+    session.Frames(150);
+    EXPECT_TRUE(!bench->RigDirty() && AeCharacterLab::LoadRigDraft(AeCharacterLab::RigsFolder(root, "Isla"), "pierna.v1", problem).has_value());
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.publish") && session.Click("characterlab.rig.validate"));
+    EXPECT_TRUE(app.Probe().Find("characterlab.rig.valid").has_value());
+    EXPECT_TRUE(session.Click("characterlab.rig.publish") && app.Probe().Find("characterlab.rig.plan").has_value());
+    scrollRig(true);
+    EXPECT_TRUE(session.Click("characterlab.rig.confirm"));
+    session.Frames(4);
+    const std::shared_ptr<const CharacterCatalog2D> published = bench->Catalog().catalog;
+    EXPECT_TRUE(published != nullptr && published->Identity() == "fixture-a@1.2.0" && published->FindRig("pierna.v1") != nullptr &&
+                published->FindRig("pierna.v1")->joints.size() == 1);
+    EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the rig 'pierna.v1' in fixture-a@1.2.0 and Isla now uses it"}).empty());
+    scrollRig(false);
+  }
   // Y el dibujo de Isla, para lo que sigue.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.drawing.Cabeza") && bench->Document() != nullptr && bench->DrawingName() == "Cabeza");
@@ -782,7 +870,7 @@ int main() {
   bench->Document()->Paint(2, 0, RED);
   app.CloseRoot();
   session.Frames(4);
-  EXPECT_TRUE(bench->Document() == nullptr && bench->Sheet() == nullptr && bench->Projects().empty());
+  EXPECT_TRUE(bench->Document() == nullptr && bench->Sheet() == nullptr && bench->Rig() == nullptr && bench->Projects().empty());
   EXPECT_TRUE(fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Ficha.json") && fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Ficha.png"));
   saved = AeCharacterLab::LoadDrawing(drawing, problem);
   EXPECT_TRUE(saved && saved->Composite().At(2, 0) == RED);

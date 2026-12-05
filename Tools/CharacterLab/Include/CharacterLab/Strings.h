@@ -410,7 +410,121 @@
   X(INSPECT_REGION, "Región")                                                                                     \
   X(INSPECT_CORNER, "Esquina")                                                                                    \
   X(INSPECT_RECT, "%d, %d, %d × %d")                                                                              \
-  X(INSPECT_FLIPPED, ", reflejado")
+  X(INSPECT_FLIPPED, ", reflejado")                                                                               \
+  /* Pasos del historial de un rig (5D.2) */                                                                      \
+  X(STEP_ADD_SOCKET, "Nuevo socket")                                                                              \
+  X(STEP_RENAME_SOCKET, "Renombrar socket")                                                                       \
+  X(STEP_SOCKET_PARENT, "Cambiar el padre")                                                                       \
+  X(STEP_REMOVE_SOCKET, "Quitar socket")                                                                          \
+  X(STEP_ADD_RIG_LAYER, "Nueva capa del rig")                                                                     \
+  X(STEP_REMOVE_RIG_LAYER, "Quitar capa del rig")                                                                 \
+  X(STEP_LAYER_ORDER, "Orden de capas")                                                                           \
+  X(STEP_ADD_ACTION, "Nueva acción")                                                                              \
+  X(STEP_REMOVE_ACTION, "Quitar acción")                                                                          \
+  X(STEP_AUTHOR_VIEW, "Nueva vista")                                                                              \
+  X(STEP_REMOVE_VIEW, "Quitar vista")                                                                             \
+  X(STEP_FALLBACK, "Alternativa de vista")                                                                        \
+  X(STEP_REMOVE_FALLBACK, "Quitar alternativa")                                                                   \
+  X(STEP_MOVE_SOCKET, "Mover socket")                                                                             \
+  X(STEP_COPY_FRAME, "Copiar cuadro")                                                                             \
+  X(STEP_ADD_JOINT, "Nueva articulación")                                                                         \
+  X(STEP_REMOVE_JOINT, "Quitar articulación")                                                                     \
+  X(STEP_JOINT_LIMITS, "Rango de articulación")                                                                  \
+  /* Panel Rig (5D.2) */                                                                                          \
+  X(PANEL_RIG, "Rig")                                                                                             \
+  X(RIG_CHOOSE, "Rig")                                                                                            \
+  X(RIG_NONE, "Ninguno")                                                                                          \
+  X(RIG_TAG_PUBLISHED, "(publicado)")                                                                             \
+  X(RIG_TAG_DRAFT, "(borrador)")                                                                                  \
+  X(RIG_TAG_EDITED, "(publicado, con borrador)")                                                                  \
+  X(RIG_NEW, "Nuevo rig...")                                                                                      \
+  X(RIG_CLOSE, "Cerrar rig")                                                                                      \
+  X(RIG_NEW_TITLE, "Rig nuevo")                                                                                   \
+  X(RIG_ID, "ID")                                                                                                 \
+  X(RIG_ID_RULE, "Minúsculas sin tilde, números, punto, guion y guion bajo; empieza por letra. Lo normal, con su versión: leg.v1.") \
+  X(RIG_CANVAS, "Lienzo (ancho, alto)")                                                                           \
+  X(RIG_FEET, "Pies (x, y)")                                                                                      \
+  X(RIG_DIRECTIONS, "Direcciones:")                                                                               \
+  X(RIG_PROJECTION, "Proyección")                                                                                 \
+  X(RIG_PICK, "Elige un rig del catálogo para editarlo, o crea uno nuevo.")                                       \
+  X(RIG_OPEN_LINE, "Abierto: %s · lienzo de %d × %d · pies en %d, %d · %d direcciones · %s")                      \
+  X(RIG_TAB_SKELETON, "Esqueleto")                                                                                \
+  X(RIG_TAB_LAYERS, "Capas")                                                                                      \
+  X(RIG_TAB_ACTIONS, "Acciones")                                                                                  \
+  X(RIG_TAB_JOINTS, "Articulaciones")                                                                             \
+  X(RIG_TAB_PUBLISH, "Validar y publicar")                                                                        \
+  X(RIG_NEW_SOCKET, "Socket nuevo, hijo del elegido")                                                             \
+  X(RIG_SOCKET_NAME, "nombre")                                                                                    \
+  X(RIG_ADD_CHILD, "Añadir hijo")                                                                                 \
+  X(RIG_POSITION, "Posición en %s %s, cuadro %d")                                                                 \
+  X(RIG_NO_FRAME, "Dibuja una vista de la acción en Acciones para colocar sus sockets.")                          \
+  X(RIG_RENAME, "Renombrar")                                                                                      \
+  X(RIG_PARENT, "Padre")                                                                                          \
+  X(RIG_NO_PARENT, "(raíz)")                                                                                      \
+  X(RIG_REMOVE_SOCKET, "Quitar socket")                                                                           \
+  X(RIG_REMOVE, "Quitar")                                                                                         \
+  X(RIG_LAYER_NAME, "capa nueva")                                                                                 \
+  X(RIG_ADD_LAYER, "Añadir capa")                                                                                 \
+  X(RIG_ORDER, "Orden en la vista %s, de atrás adelante")                                                         \
+  X(RIG_NO_ORDER, "Esta vista no tiene orden de capas propio.")                                                   \
+  X(RIG_GIVE_ORDER, "Darle orden con todas las capas")                                                            \
+  X(RIG_CLEAR_ORDER, "Quitar el orden de esta vista")                                                             \
+  X(RIG_ACTION_LINE, "%s: clip %s, %d cuadros")                                                                   \
+  X(RIG_NEW_ACTION, "Acción nueva")                                                                               \
+  X(RIG_ACTION_NAME, "acción")                                                                                    \
+  X(RIG_CLIP, "clip")                                                                                             \
+  X(RIG_CLIP_LINE, "%s (%d cuadros)")                                                                             \
+  X(RIG_ADD_ACTION, "Añadir acción")                                                                              \
+  X(RIG_REMOVE_ACTION, "Quitar acción")                                                                           \
+  X(RIG_VIEWS, "Vistas de %s")                                                                                    \
+  X(RIG_VIEW_OWN, "dibujada, %d cuadros")                                                                         \
+  X(RIG_VIEW_MIRROR, "espejo de %s")                                                                              \
+  X(RIG_VIEW_FROM, "usa %s")                                                                                      \
+  X(RIG_VIEW_NONE, "sin pose")                                                                                    \
+  X(RIG_AUTHOR_VIEW, "Dibujar esta vista")                                                                        \
+  X(RIG_NO_CLIP, "El clip %s no está en el catálogo.")                                                            \
+  X(RIG_REMOVE_VIEW, "Quitar esta vista")                                                                         \
+  X(RIG_MIRROR_OF, "Espejo de %s")                                                                                \
+  X(RIG_USE_VIEW, "Usar la vista")                                                                                \
+  X(RIG_REMOVE_FALLBACK, "Quitar alternativa")                                                                    \
+  X(RIG_JOINTS_HINT, "Una articulación mide el ángulo entre el hueso que llega de su padre y el que sale hacia un hijo: 0 es recto. El escenario no deja arrastrar fuera del rango y la validación comprueba cada cuadro.") \
+  X(RIG_JOINT_LINE, "%s, de %s hacia %s")                                                                         \
+  X(RIG_BEND, "Ahora: %.1f grados")                                                                               \
+  X(RIG_DEGENERATE, "En este cuadro un hueso no tiene largo.")                                                    \
+  X(RIG_RANGE, "Rango en %s")                                                                                     \
+  X(RIG_FREE, "Sin rango")                                                                                        \
+  X(RIG_UNLIMITED, "sin rango")                                                                                   \
+  X(RIG_REMOVE_JOINT, "Quitar articulación")                                                                      \
+  X(RIG_NEW_JOINT, "Articulación nueva")                                                                          \
+  X(RIG_JOINT_NEEDS, "Elige en Esqueleto un socket con padre y con hijos.")                                       \
+  X(RIG_JOINT_AT, "En %s, entre el hueso que llega de %s y el que sale hacia:")                                   \
+  X(RIG_JOINT_TOWARD, "Hijo")                                                                                     \
+  X(RIG_ADD_JOINT, "Añadir articulación")                                                                         \
+  X(RIG_OUTSIDE_TITLE, "Cuadros fuera de rango")                                                                  \
+  X(RIG_ALL_INSIDE, "Todas las articulaciones están dentro de su rango.")                                         \
+  X(RIG_OUTSIDE, "%s %s, cuadro %d: %s se dobla %.1f grados")                                                     \
+  X(RIG_OUTSIDE_DEGENERATE, "%s %s, cuadro %d: %s tiene un hueso sin largo")                                      \
+  X(RIG_VALIDATE, "Validar con el Character System")                                                              \
+  X(RIG_VALID, "El Character System valida el rig en un catálogo candidato, con las definiciones que lo usan.")   \
+  X(RIG_INVALID, "El rig no valida:")                                                                             \
+  X(RIG_STALE, "Hay cambios desde la última validación.")                                                         \
+  X(RIG_PUBLISH, "Publicar el rig...")                                                                            \
+  X(RIG_PLAN, "El rig %s irá a %s@%s, una versión %s nueva del catálogo (ahora %s). El Character System ya la validó entera.") \
+  X(RIG_PLAN_EDIT, "Sustituye al rig publicado con el mismo ID; la versión anterior no cambia.")                  \
+  X(RIG_ADDED, "Añade: %s.")                                                                                      \
+  X(RIG_USERS, "Lo usan las definiciones: %s.")                                                                   \
+  X(RIG_NO_ACTION, "Añade una acción en Acciones para dibujar sus poses.")                                        \
+  X(RIG_STAGE_ACTION, "Acción")                                                                                   \
+  X(RIG_STAGE_VIEW, "Vista")                                                                                      \
+  X(RIG_FRAME, "Cuadro %d de %d")                                                                                 \
+  X(RIG_COPY_PREVIOUS, "Copiar el cuadro anterior")                                                               \
+  X(RIG_WITH_CHILDREN, "Mover con sus hijos")                                                                     \
+  X(RIG_ONION, "Cuadro anterior en tenue")                                                                        \
+  X(RIG_NO_POSE, "La vista %s de %s no tiene pose: dibújala o dale una alternativa en Acciones.")                 \
+  X(RIG_SHOWS_FALLBACK, "La vista %s de %s no tiene pose propia (%s): se ve y no se edita.")                      \
+  X(RIG_DRAG_HINT, "Arrastra un socket para moverlo; el botón derecho o Esc cancelan el arrastre.")               \
+  X(RIG_HOVER, "Píxel %d, %d")                                                                                    \
+  X(RIG_AT, "%s en %d, %d")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

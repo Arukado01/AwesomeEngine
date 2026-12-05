@@ -1,5 +1,6 @@
 #include "CharacterLab/Publish.h"
 #include "CharacterLab/DrawingFile.h"
+#include "CharacterLab/RigFile.h"
 
 #include "Graphics/Characters/CharacterCatalog2D.h"
 #include "ProjectGenerator/Diagnostics.h"
@@ -95,6 +96,9 @@ namespace AeCharacterLab {
       }
       if (!plan.definition.empty()) {
         add(folder + plan.definitionFile, plan.definitionBytes);
+      }
+      if (!plan.rig.empty()) {
+        add(folder + plan.rigFile, plan.rigBytes);
       }
       add(folder + MigrationFile(plan.from.catalogVersion, plan.to.catalogVersion), plan.migrationBytes);
       if (!plan.page.empty()) {
@@ -350,6 +354,13 @@ namespace AeCharacterLab {
           manifest["parts"] = OrderedJson::array();
         }
         manifest["parts"].push_back(PartFile(plan.part));
+      }
+      // Un rig nuevo se cita al final de rigs2d; uno editado sigue en su sitio, con su archivo sustituido.
+      if (!plan.rig.empty() && !plan.rigEdit) {
+        if (!manifest.contains("rigs2d")) {
+          manifest["rigs2d"] = OrderedJson::array();
+        }
+        manifest["rigs2d"].push_back(plan.rigFile);
       }
       manifest["migrations"] = OrderedJson::array({MigrationFile(plan.from.catalogVersion, version)});
       plan.manifestBytes = manifest.dump(2) + "\n";
@@ -903,6 +914,127 @@ namespace AeCharacterLab {
       plan.partBytes = edited.dump(2) + "\n";
       return Checked(root, project, Finish(content, std::move(plan), *base, {file}, {}, problems), "with the edited part", problems);
     }
+
+    // El contrato de un rig publicado que se edita (04 §12.2 y §6.3): la cabecera y el árbol no cambian y nada se quita; añadir es MINOR, si no, PATCH.
+    bool RigContract(const RigDraft &before, const RigDraft &after, PublishPlan &plan, std::vector<std::string> &problems) {
+      const std::size_t start = problems.size();
+      const auto major = [&](const std::string &what) {
+        problems.push_back("the rig '" + before.id + "' is published: " + what + " is a MAJOR change (04 §12.2), outside F5D; give the rig a new ID instead");
+      };
+      if (after.revision != before.revision || after.scale != before.scale || after.projection != before.projection || after.directions != before.directions ||
+          after.canvas != before.canvas || after.root != before.root || after.templateId != before.templateId) {
+        major("changing its revision, scale, projection, directions, canvas, feet or template");
+      }
+      plan.added.clear();
+      for (const RigSocket &socket : before.sockets) {
+        const std::optional<std::size_t> now = after.SocketIndex(socket.id);
+        if (!now) {
+          major("removing the socket '" + socket.id + "'");
+        } else if (after.sockets[*now].parent != socket.parent) {
+          major("moving the socket '" + socket.id + "' to another parent");
+        }
+      }
+      for (const RigSocket &socket : after.sockets) {
+        if (!before.SocketIndex(socket.id)) {
+          plan.added.push_back("socket " + socket.id);
+        }
+      }
+      for (const std::string &layer : before.layers) {
+        if (std::ranges::find(after.layers, layer) == after.layers.end()) {
+          major("removing the layer '" + layer + "'");
+        }
+      }
+      for (const std::string &layer : after.layers) {
+        if (std::ranges::find(before.layers, layer) == before.layers.end()) {
+          plan.added.push_back("layer " + layer);
+        }
+      }
+      for (const auto &[action, clip] : before.actions) {
+        const auto now = after.actions.find(action);
+        if (now == after.actions.end()) {
+          major("removing the action '" + action + "'");
+        } else if (now->second != clip) {
+          major("playing another clip in the action '" + action + "'");
+        }
+      }
+      for (const auto &[action, clip] : after.actions) {
+        if (!before.actions.contains(action)) {
+          plan.added.push_back("action " + action);
+        }
+      }
+      for (const auto &[action, views] : after.poses) {
+        for (std::size_t v = 0; v < CHARACTER_VIEW_COUNT; ++v) {
+          const CharacterView view = static_cast<CharacterView>(v);
+          if (!views[v].empty() && before.Pose(action, view) == nullptr) {
+            plan.added.push_back("view " + action + " " + std::string(CharacterViewName(view)));
+          }
+        }
+      }
+      for (const auto &[action, views] : before.poses) {
+        for (std::size_t v = 0; v < CHARACTER_VIEW_COUNT; ++v) {
+          const CharacterView view = static_cast<CharacterView>(v);
+          if (!views[v].empty() && after.Pose(action, view) == nullptr) {
+            major("removing the view " + std::string(CharacterViewName(view)) + " of '" + action + "'");
+          }
+        }
+      }
+      plan.patch = plan.added.empty();
+      return problems.size() == start;
+    }
+
+    std::optional<PublishPlan> PlanRig(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
+                                       std::vector<std::string> &problems) {
+      PublishPlan plan;
+      plan.rig = rig.id;
+      std::string fileProblem;
+      if (!ValidRigFileName(rig.id, fileProblem)) {
+        problems.push_back(fileProblem);
+        return std::nullopt;
+      }
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      const fs::path content = root / "Content";
+      std::vector<std::string> replaced;
+      if (base->current->FindRig(rig.id) != nullptr) {
+        // El rig ya está publicado: se sustituye su archivo y se compara con lo publicado.
+        std::string file;
+        std::string problem;
+        const std::optional<OrderedJson> published = PublishedRig(content, from, rig.id, file, problem);
+        if (!published) {
+          problems.push_back(problem);
+          return std::nullopt;
+        }
+        const std::optional<RigDraft> before = ReadRig(*published, problem);
+        if (!before) {
+          problems.push_back("the published rig '" + rig.id + "' cannot be compared: " + problem);
+          return std::nullopt;
+        }
+        if (*before == rig) {
+          problems.push_back("nothing changes in the rig '" + rig.id + "'");
+          return std::nullopt;
+        }
+        if (!RigContract(*before, rig, plan, problems)) {
+          return std::nullopt;
+        }
+        plan.rigEdit = true;
+        plan.rigFile = file;
+        replaced.push_back(file);
+      } else {
+        plan.rigFile = "rigs/" + rig.id + ".json";
+        plan.patch = false;
+      }
+      plan.rigBytes = RigBytes(rig);
+      // El impacto: las definiciones que lo usan se validan enteras con él antes de confirmar.
+      for (const CharacterDefinition &definition : base->current->Model().Definitions()) {
+        const auto used = definition.representations.find("2d");
+        if (used != definition.representations.end() && used->second == rig.id) {
+          plan.users.push_back(definition.id);
+        }
+      }
+      return Checked(root, project, Finish(content, std::move(plan), *base, replaced, {}, problems), "with the rig", problems);
+    }
   } // namespace
 
   std::string NextVersion(std::string_view version, int step) {
@@ -961,6 +1093,18 @@ namespace AeCharacterLab {
                                           const PartChange &change, std::vector<std::string> &problems) {
     try {
       return PlanPart(root, project, from, part, change, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanRigPublish(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
+                                            std::vector<std::string> &problems) {
+    try {
+      return PlanRig(root, project, from, rig, problems);
     } catch (const AeProject::Failure &failure) {
       problems.push_back(Describe(failure));
     } catch (const std::exception &cause) {
