@@ -663,6 +663,9 @@ namespace {
     EXPECT_TRUE(rejects([&] { manifest({{"schemaVersion", 2}}); }, {"characterCatalog.manifest", "schemaVersion 1"}));
     EXPECT_TRUE(rejects([&] { WriteText(manifestPath, "{ not json"); }, {"characterCatalog.manifest", "not a readable JSON object"}));
     EXPECT_TRUE(rejects([&] { manifest({{"parts", {"parts/missing.json"}}}); }, {"characterCatalog.manifest", "Characters/Atlas/1.0.0/parts/missing.json"}));
+    // Las plantillas de rig (5D.1) se citan igual que los rigs: una que falta se diagnostica antes de compilar.
+    EXPECT_TRUE(rejects([&] { manifest({{"rigTemplates", {"rigs/missing.template.json"}}}); },
+                        {"characterCatalog.manifest", "Characters/Atlas/1.0.0/rigs/missing.template.json"}));
     EXPECT_TRUE(rejects([&] { manifest({{"pages", {{{"texture", "Atlas/1.0.0/missing.png"}}}}}); }, {"characterCatalog.manifest", "Textures/Atlas/1.0.0/missing.png"}));
     EXPECT_TRUE(rejects([&] { manifest({{"imports", {{{"manifest", "Characters/Common/1.0.0/catalog.json"}}}}}); },
                         {"characterCatalog.manifest", "Characters/Common/1.0.0/catalog.json"}));

@@ -3,8 +3,12 @@
 #include "Utils/Sha256.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <functional>
+#include <numbers>
 #include <set>
 #include <system_error>
 #include <utility>
@@ -25,7 +29,23 @@ namespace {
   constexpr int MAX_FRAMES = 256; // cuadros de un clip
   constexpr double MAX_FPS = 240;
   constexpr int MAX_IMPORT_DEPTH = 8; // importaciones encadenadas
+  constexpr std::size_t MAX_SOURCE_PATH = 1024; // ruta anotada de un archivo de origen de una plantilla
+  constexpr double LIMIT_EPSILON = 1e-6; // grados de holgura al comparar con un límite: el mismo cuadro da lo mismo en Debug y en Release
   constexpr std::array<std::string_view, CHARACTER_VIEW_COUNT> VIEW_NAMES = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+
+  // Huella SHA-256 escrita como la publica el catálogo: 64 dígitos hexadecimales en minúsculas.
+  bool IsSha256Hex(std::string_view text) {
+    return text.size() == 64 && std::ranges::all_of(text, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+  }
+
+  // Un ángulo legible en los diagnósticos, con un decimal.
+  std::string Degrees(double value) {
+    char text[32];
+    std::snprintf(text, sizeof text, "%.1f", value);
+    return text;
+  }
+
+  std::string PointText(CharacterPoint point) { return "[" + std::to_string(point.x) + ", " + std::to_string(point.y) + "]"; }
 
   // Ruta relativa con '/', sin "..", sin raíz ni unidad: queda dentro de su carpeta (04 §3.2).
   std::string RelativePathProblem(std::string_view path) {
@@ -146,10 +166,11 @@ namespace {
     return CharacterPoint{*x, *y};
   }
 
-  std::optional<std::vector<std::string>> ReadPaths(const Json &object, std::string_view key, const std::string &file, CharacterProblems &problems) {
-    const Json *value = Field(object, key, true, file, "", problems);
+  std::optional<std::vector<std::string>> ReadPaths(const Json &object, std::string_view key, const std::string &file, CharacterProblems &problems,
+                                                    bool required = true) {
+    const Json *value = Field(object, key, required, file, "", problems);
     if (!value) {
-      return std::nullopt;
+      return required ? std::nullopt : std::optional(std::vector<std::string>{});
     }
     if (!value->is_array() || value->size() > MAX_ENTRIES) {
       Report(problems, "invalid-type", "", file, std::string(key), "", "must be a list of at most 1024 relative paths");
@@ -250,9 +271,33 @@ const std::vector<std::string> *CharacterRig2D::Order(CharacterView requested, C
   return source ? &*source : nullptr;
 }
 
+const std::array<double, 2> *CharacterJoint2D::Range(CharacterView view) const {
+  const auto &range = limits[static_cast<std::size_t>(view)];
+  return range ? &*range : nullptr;
+}
+
+std::optional<double> CharacterJointBend(CharacterPoint from, CharacterPoint joint, CharacterPoint to) {
+  // El hueso que llega y el que sale; con la y hacia abajo, un producto cruzado positivo gira como las agujas del reloj.
+  const long long ax = static_cast<long long>(joint.x) - from.x;
+  const long long ay = static_cast<long long>(joint.y) - from.y;
+  const long long bx = static_cast<long long>(to.x) - joint.x;
+  const long long by = static_cast<long long>(to.y) - joint.y;
+  if ((ax == 0 && ay == 0) || (bx == 0 && by == 0)) {
+    return std::nullopt;
+  }
+  const double cross = static_cast<double>(ax * by - ay * bx);
+  const double dot = static_cast<double>(ax * bx + ay * by);
+  return std::atan2(cross, dot) * 180.0 / std::numbers::pi;
+}
+
 const CharacterRig2D *CharacterCatalog2D::FindRig(std::string_view id) const {
   const auto found = std::ranges::find(rigs_, id, &CharacterRig2D::id);
   return found == rigs_.end() ? nullptr : &*found;
+}
+
+const CharacterRigTemplate2D *CharacterCatalog2D::FindRigTemplate(std::string_view id) const {
+  const auto found = std::ranges::find_if(rigTemplates_, [id](const CharacterRigTemplate2D &item) { return item.rig.id == id; });
+  return found == rigTemplates_.end() ? nullptr : &*found;
 }
 
 const CharacterRig2D *CharacterCatalog2D::RigOf(std::string_view definition) const {
@@ -355,8 +400,13 @@ private:
   bool ReadPages(const Json &manifest, const std::string &file, const Context &context, CharacterCatalog2D &catalog);
   std::optional<CharacterPart2D> ReadArt(const Json &json, const CharacterPart &part, const std::string &file, const Context &context,
                                          const CharacterCatalog2D &catalog);
-  std::optional<CharacterRig2D> ReadRig(const Json &json, const std::string &file, const Context &context, const CharacterCatalog2D &catalog);
+  std::optional<CharacterRig2D> ReadRig(const Json &json, const std::string &file, const Context &context, const CharacterCatalog2D &catalog,
+                                        bool asTemplate = false);
+  std::optional<CharacterRigTemplate2D> ReadRigTemplate(const Json &json, const std::string &file, const Context &context, const CharacterCatalog2D &catalog);
   void ReadTracks(const Json &json, const std::string &file, CharacterRig2D &rig); // pistas y uniones (04 §17)
+  void ReadJoints(const Json &json, const std::string &file, CharacterRig2D &rig); // articulaciones con su rango, comprobadas en cada cuadro (R46)
+  void CheckTemplate(const CharacterRig2D &rig, const std::string &file, const Context &context, const CharacterCatalog2D &catalog);
+  void CheckUnions(const CharacterRig2D &rig, const std::string &part, const CharacterPart2D &art, const std::string &partField, const Context &context);
   std::optional<CharacterClip2D> ReadClip(const Json &json, const std::string &file);
   bool Import(const Json &manifest, const std::string &file, const Context &context, std::vector<std::string> &chain, CharacterCatalog2D &catalog,
               std::vector<CharacterPart> &parts);
@@ -408,7 +458,7 @@ bool CharacterCatalogLoader::ReadPages(const Json &manifest, const std::string &
       if (!page.id.empty() && std::ranges::any_of(catalog.pages_, [&](const CharacterPage2D &other) { return other.catalog == page.catalog && other.id == page.id; })) {
         Report(problems_, "duplicate-id", "", file, Join(prefix, "pageId"), page.id, "two pages use the same ID");
       }
-      if (page.sha256.size() != 64 || !std::ranges::all_of(page.sha256, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); })) {
+      if (!IsSha256Hex(page.sha256)) {
         Report(problems_, "invalid-hash", "", file, Join(prefix, "sha256"), page.id, "must be the SHA-256 of the file in 64 lowercase hexadecimal digits");
       }
       // La clave pertenece al catálogo: su carpeta lleva la versión, así dos revisiones nunca comparten textura (04 §3.2).
@@ -474,7 +524,7 @@ std::optional<CharacterPart2D> CharacterCatalogLoader::ReadArt(const Json &json,
           Report(problems_, "invalid-id", "", file, field, item.key(), "must map a region ID to an object with page, rect and pivot");
           continue;
         }
-        RejectUnknown(value, {"page", "rect", "pivot"}, file, field, problems_);
+        RejectUnknown(value, {"page", "rect", "pivot", "ends"}, file, field, problems_);
         const std::string page = ReadId(value, "page", true, false, file, field, problems_).value_or("");
         const auto found = std::ranges::find_if(catalog.pages_, [&](const CharacterPage2D &candidate) { return candidate.catalog == context.identity && candidate.id == page; });
         if (!page.empty() && found == catalog.pages_.end()) {
@@ -482,7 +532,7 @@ std::optional<CharacterPart2D> CharacterCatalogLoader::ReadArt(const Json &json,
         }
         const Json *rect = Field(value, "rect", true, file, field, problems_);
         const Json *pivot = Field(value, "pivot", true, file, field, problems_);
-        CharacterRegion2D region{item.key(), static_cast<std::size_t>(found - catalog.pages_.begin()), {}, {}};
+        CharacterRegion2D region{item.key(), static_cast<std::size_t>(found - catalog.pages_.begin()), {}, {}, {}};
         if (rect && (!rect->is_array() || rect->size() != 4)) {
           Report(problems_, "invalid-type", "", file, Join(field, "rect"), "", "must be [left, top, width, height]");
         } else if (rect) {
@@ -500,6 +550,21 @@ std::optional<CharacterPart2D> CharacterCatalogLoader::ReadArt(const Json &json,
         }
         if (pivot) {
           region.pivot = ReadPoint(*pivot, -MAX_COORDINATE, MAX_COORDINATE, file, Join(field, "pivot"), problems_).value_or(CharacterPoint{});
+        }
+        // Uniones (04 §18): el punto de la región que debe caer sobre otro socket del rig, como el extremo de un muslo en la rodilla.
+        if (const Json *ends = Field(value, "ends", false, file, field, problems_)) {
+          if (!ends->is_object() || ends->size() > MAX_SOCKETS) {
+            Report(problems_, "invalid-type", "", file, Join(field, "ends"), "", "must map at most 64 rig sockets to the point of the region that touches them");
+          } else {
+            for (const auto &end : ends->items()) {
+              const std::string endField = Join(Join(field, "ends"), end.key());
+              if (!CharacterIds::IsLocal(end.key())) {
+                Report(problems_, "invalid-id", "", file, endField, end.key(), "must name a socket of the rig");
+              } else if (const auto point = ReadPoint(end.value(), -MAX_COORDINATE, MAX_COORDINATE, file, endField, problems_)) {
+                region.ends.emplace_back(end.key(), *point);
+              }
+            }
+          }
         }
         regionIndex.emplace(item.key(), art.regions.size());
         art.regions.push_back(std::move(region));
@@ -580,17 +645,27 @@ std::optional<CharacterPart2D> CharacterCatalogLoader::ReadArt(const Json &json,
 }
 
 std::optional<CharacterRig2D> CharacterCatalogLoader::ReadRig(const Json &json, const std::string &file, const Context &context,
-                                                              const CharacterCatalog2D &catalog) {
+                                                              const CharacterCatalog2D &catalog, bool asTemplate) {
   const std::size_t before = problems_.size();
   CharacterRig2D rig;
   if (!json.is_object()) {
-    Report(problems_, "invalid-type", context.identity, file, "", "", "a rig must be a JSON object");
+    Report(problems_, "invalid-type", context.identity, file, "", "", asTemplate ? "a rig template must be a JSON object" : "a rig must be a JSON object");
     return std::nullopt;
   }
-  RejectUnknown(json, {"rigId", "revision", "projection", "scale", "canvas", "root", "directions", "hysteresis", "sockets", "layers", "order", "actions", "poses", "fallbacks",
-                       "tracks", "postures"},
-                file, "", problems_);
-  rig.id = ReadId(json, "rigId", true, false, file, "", problems_).value_or("");
+  // Una plantilla es un rig completo con su templateId y sus archivos de origen; un rig puede derivar de una, nunca una plantilla de otra.
+  if (asTemplate) {
+    RejectUnknown(json, {"templateId", "revision", "projection", "scale", "canvas", "root", "directions", "hysteresis", "sockets", "layers", "order", "actions", "poses",
+                         "fallbacks", "tracks", "postures", "joints", "sources"},
+                  file, "", problems_);
+  } else {
+    RejectUnknown(json, {"rigId", "revision", "projection", "scale", "canvas", "root", "directions", "hysteresis", "sockets", "layers", "order", "actions", "poses",
+                         "fallbacks", "tracks", "postures", "joints", "template"},
+                  file, "", problems_);
+  }
+  rig.id = ReadId(json, asTemplate ? "templateId" : "rigId", true, false, file, "", problems_).value_or("");
+  if (!asTemplate) {
+    rig.templateId = ReadId(json, "template", false, false, file, "", problems_).value_or("");
+  }
   const auto number = [&](std::string_view key, int minimum, int maximum, int fallback) {
     const Json *value = Field(json, key, true, file, "", problems_);
     return value ? ReadInt(*value, minimum, maximum, file, std::string(key), problems_).value_or(fallback) : fallback;
@@ -843,11 +918,218 @@ std::optional<CharacterRig2D> CharacterCatalogLoader::ReadRig(const Json &json, 
       }
     }
   }
+  ReadJoints(json, file, rig);
   Stamp(problems_, before, context.identity, file);
   if (problems_.size() != before) {
     return std::nullopt;
   }
   return rig;
+}
+
+std::optional<CharacterRigTemplate2D> CharacterCatalogLoader::ReadRigTemplate(const Json &json, const std::string &file, const Context &context,
+                                                                              const CharacterCatalog2D &catalog) {
+  const std::size_t before = problems_.size();
+  std::optional<CharacterRig2D> rig = ReadRig(json, file, context, catalog, true);
+  CharacterRigTemplate2D result;
+  // Los archivos de los que sale, con su huella: una plantilla de los paquetes base dice de qué cuadros salió (R37).
+  if (const Json *sources = json.is_object() ? Field(json, "sources", false, file, "", problems_) : nullptr) {
+    if (!sources->is_array() || sources->size() > MAX_ENTRIES) {
+      Report(problems_, "invalid-type", "", file, "sources", "", "must be a list of at most 1024 files with path and sha256");
+    } else {
+      for (std::size_t i = 0; i < sources->size(); ++i) {
+        const Json &item = (*sources)[i];
+        const std::string field = Index("sources", i);
+        if (!item.is_object()) {
+          Report(problems_, "invalid-type", "", file, field, "", "must be an object with path and sha256");
+          continue;
+        }
+        RejectUnknown(item, {"path", "sha256"}, file, field, problems_);
+        CharacterSource2D source{ReadString(item, "path", true, file, field, problems_).value_or(""), ReadString(item, "sha256", true, file, field, problems_).value_or("")};
+        if (item.contains("path") && (source.path.empty() || source.path.size() > MAX_SOURCE_PATH ||
+                                      std::ranges::any_of(source.path, [](char c) { return static_cast<unsigned char>(c) < 32; }))) {
+          Report(problems_, "invalid-path", "", file, Join(field, "path"), source.path, "must be a path of 1 to 1024 characters without control characters");
+        }
+        if (item.contains("sha256") && !IsSha256Hex(source.sha256)) {
+          Report(problems_, "invalid-hash", "", file, Join(field, "sha256"), source.sha256, "must be the SHA-256 of the file in 64 lowercase hexadecimal digits");
+        }
+        result.sources.push_back(std::move(source));
+      }
+    }
+  }
+  Stamp(problems_, before, context.identity, file);
+  if (!rig || problems_.size() != before) {
+    return std::nullopt;
+  }
+  result.rig = std::move(*rig);
+  return result;
+}
+
+void CharacterCatalogLoader::ReadJoints(const Json &json, const std::string &file, CharacterRig2D &rig) {
+  const Json *joints = Field(json, "joints", false, file, "", problems_);
+  if (!joints) {
+    return;
+  }
+  if (!joints->is_array() || joints->size() > MAX_SOCKETS) {
+    Report(problems_, "invalid-type", "", file, "joints", "", "must be a list of at most 64 joints");
+    return;
+  }
+  for (std::size_t i = 0; i < joints->size(); ++i) {
+    const Json &item = (*joints)[i];
+    const std::string field = Index("joints", i);
+    if (!item.is_object()) {
+      Report(problems_, "invalid-type", "", file, field, "", "must be an object with socket, from, to and limits");
+      continue;
+    }
+    RejectUnknown(item, {"socket", "from", "to", "track", "limits"}, file, field, problems_);
+    CharacterJoint2D joint;
+    joint.socket = ReadId(item, "socket", true, false, file, field, problems_).value_or("");
+    joint.from = ReadId(item, "from", true, false, file, field, problems_).value_or("");
+    joint.to = ReadId(item, "to", true, false, file, field, problems_).value_or("");
+    joint.track = ReadId(item, "track", false, false, file, field, problems_).value_or("");
+    // Los dos huesos están en el árbol: from es el padre de la articulación y to, uno de sus hijos.
+    const std::optional<std::size_t> socket = rig.SocketIndex(joint.socket);
+    const std::optional<std::size_t> from = rig.SocketIndex(joint.from);
+    const std::optional<std::size_t> to = rig.SocketIndex(joint.to);
+    bool bones = socket && from && to;
+    const auto known = [&](const char *key, const std::string &name, const std::optional<std::size_t> &index) {
+      if (!name.empty() && !index) {
+        Report(problems_, "unknown-socket", "", file, Join(field, key), name, "is not a socket of the rig");
+      }
+    };
+    known("socket", joint.socket, socket);
+    known("from", joint.from, from);
+    known("to", joint.to, to);
+    if (socket && from && rig.sockets[*socket].parent != joint.from) {
+      Report(problems_, "invalid-joint", "", file, Join(field, "from"), joint.from, "must be the parent of the joint '" + joint.socket + "'");
+      bones = false;
+    }
+    if (socket && to && rig.sockets[*to].parent != joint.socket) {
+      Report(problems_, "invalid-joint", "", file, Join(field, "to"), joint.to, "must be a child of the joint '" + joint.socket + "'");
+      bones = false;
+    }
+    const std::optional<std::size_t> track = joint.track.empty() ? std::nullopt : rig.TrackIndex(joint.track);
+    if (!joint.track.empty() && !track) {
+      Report(problems_, "unknown-track", "", file, Join(field, "track"), joint.track, "is not a track of the rig");
+      bones = false;
+    }
+    if (std::ranges::any_of(rig.joints, [&](const CharacterJoint2D &other) { return other.socket == joint.socket && other.to == joint.to; })) {
+      Report(problems_, "duplicate-id", "", file, field, joint.socket, "the rig already limits the joint '" + joint.socket + "' toward '" + joint.to + "'");
+    }
+    // El rango de cada vista en grados, del mínimo al máximo; solo en vistas con poses dibujadas.
+    if (const Json *limits = Field(item, "limits", true, file, field, problems_)) {
+      if (!limits->is_object() || limits->empty()) {
+        Report(problems_, "invalid-type", "", file, Join(field, "limits"), "", "must map at least one view to [minimum, maximum] in degrees");
+      } else {
+        for (const auto &entry : limits->items()) {
+          const std::string limitField = Join(Join(field, "limits"), entry.key());
+          const std::optional<CharacterView> view = ParseCharacterView(entry.key());
+          if (!view) {
+            Report(problems_, "invalid-view", "", file, limitField, entry.key(), "is not a view (N, NE, E, SE, S, SW, W or NW)");
+            continue;
+          }
+          if (!entry.value().is_array() || entry.value().size() != 2) {
+            Report(problems_, "invalid-type", "", file, limitField, "", "must be [minimum, maximum] in degrees");
+            continue;
+          }
+          const std::optional<double> low = ReadNumber(entry.value()[0], -180, 180, file, limitField + "[0]", problems_);
+          const std::optional<double> high = ReadNumber(entry.value()[1], -180, 180, file, limitField + "[1]", problems_);
+          if (!low || !high) {
+            continue;
+          }
+          if (*low > *high) {
+            Report(problems_, "invalid-limits", "", file, limitField, entry.key(), "the minimum is greater than the maximum");
+            continue;
+          }
+          // Una vista reflejada o sustituida sigue los límites de la vista de la que sale: un rango sin poses no limitaría nada.
+          const std::size_t v = static_cast<std::size_t>(*view);
+          if (std::ranges::none_of(rig.poses, [v](const auto &action) { return !action.second[v].empty(); })) {
+            Report(problems_, "unused-limits", "", file, limitField, entry.key(),
+                   "the rig has no authored pose in this view: a mirrored or substituted view follows the limits of the view it comes from");
+            continue;
+          }
+          joint.limits[v] = std::array<double, 2>{*low, *high};
+        }
+      }
+    }
+    // Cada cuadro de las acciones que la comprueban, en cada vista con rango (R46).
+    for (const auto &[action, views] : rig.poses) {
+      if (!bones || (track && !rig.tracks[*track].Admits(action))) {
+        continue;
+      }
+      for (std::size_t v = 0; v < CHARACTER_VIEW_COUNT; ++v) {
+        const std::array<double, 2> *range = joint.Range(static_cast<CharacterView>(v));
+        if (!range) {
+          continue;
+        }
+        const std::string viewName(CharacterViewName(static_cast<CharacterView>(v)));
+        for (std::size_t f = 0; f < views[v].size(); ++f) {
+          const std::vector<CharacterPoint> &points = views[v][f];
+          const std::string frameField = Index(Join(Join("poses", action), viewName), f);
+          const std::string where = "in action '" + action + "', view " + viewName + ", frame " + std::to_string(f) + ", the joint '" + joint.socket + "' (" + joint.from + " -> " +
+                                    joint.socket + " -> " + joint.to + ")";
+          const std::optional<double> bend = CharacterJointBend(points[*from], points[*socket], points[*to]);
+          if (!bend) {
+            Report(problems_, "degenerate-joint", "", file, frameField, joint.socket, where + " has a bone without length, so its angle is undefined");
+          } else if (*bend < (*range)[0] - LIMIT_EPSILON || *bend > (*range)[1] + LIMIT_EPSILON) {
+            Report(problems_, "joint-out-of-range", "", file, frameField, joint.socket,
+                   where + " bends " + Degrees(*bend) + " degrees, outside its range [" + Degrees((*range)[0]) + ", " + Degrees((*range)[1]) + "]");
+          }
+        }
+      }
+    }
+    rig.joints.push_back(std::move(joint));
+  }
+}
+
+void CharacterCatalogLoader::CheckTemplate(const CharacterRig2D &rig, const std::string &file, const Context &context, const CharacterCatalog2D &catalog) {
+  if (rig.templateId.empty()) {
+    return;
+  }
+  const CharacterRigTemplate2D *found = catalog.FindRigTemplate(rig.templateId);
+  if (!found) {
+    Report(problems_, "unknown-template", context.identity, file, "template", rig.templateId, "names a rig template this catalog does not publish");
+    return;
+  }
+  // Compatibles (04 §12.2): la misma revisión y escala, el mismo árbol de sockets, y el mismo lienzo, raíz, proyección y direcciones.
+  const CharacterRig2D &base = found->rig;
+  const auto differs = [&](const std::string &field, const std::string &mine, const std::string &theirs) {
+    Report(problems_, "incompatible-template", context.identity, file, field, rig.templateId,
+           "the rig has " + field + " " + mine + " and its template '" + base.id + "' has " + theirs + ": a derived rig keeps the revision, scale, sockets, canvas, root, projection and directions of its template");
+  };
+  if (rig.revision != base.revision) {
+    differs("revision", std::to_string(rig.revision), std::to_string(base.revision));
+  }
+  if (rig.scale != base.scale) {
+    differs("scale", std::to_string(rig.scale), std::to_string(base.scale));
+  }
+  if (rig.projection != base.projection) {
+    differs("projection", rig.projection, base.projection);
+  }
+  if (rig.directions != base.directions) {
+    differs("directions", std::to_string(rig.directions), std::to_string(base.directions));
+  }
+  if (rig.canvas != base.canvas) {
+    differs("canvas", PointText(rig.canvas), PointText(base.canvas));
+  }
+  if (rig.root != base.root) {
+    differs("root", PointText(rig.root), PointText(base.root));
+  }
+  for (const CharacterSocket2D &socket : rig.sockets) {
+    const std::optional<std::size_t> other = base.SocketIndex(socket.id);
+    if (!other) {
+      Report(problems_, "incompatible-template", context.identity, file, "sockets", socket.id,
+             "the socket '" + socket.id + "' is not in the template '" + base.id + "': a derived rig keeps the socket tree of its template");
+    } else if (base.sockets[*other].parent != socket.parent) {
+      Report(problems_, "incompatible-template", context.identity, file, "sockets", socket.id,
+             "the parent of '" + socket.id + "' is '" + socket.parent + "' here and '" + base.sockets[*other].parent + "' in the template '" + base.id + "'");
+    }
+  }
+  for (const CharacterSocket2D &socket : base.sockets) {
+    if (!rig.SocketIndex(socket.id)) {
+      Report(problems_, "incompatible-template", context.identity, file, "sockets", socket.id,
+             "the template '" + base.id + "' has the socket '" + socket.id + "' and the derived rig does not");
+    }
+  }
 }
 
 void CharacterCatalogLoader::ReadTracks(const Json &json, const std::string &file, CharacterRig2D &rig) {
@@ -1076,8 +1358,58 @@ bool CharacterCatalogLoader::Import(const Json &manifest, const std::string &fil
   return problems_.size() == before;
 }
 
+void CharacterCatalogLoader::CheckUnions(const CharacterRig2D &rig, const std::string &part, const CharacterPart2D &art, const std::string &partField,
+                                         const Context &context) {
+  for (const CharacterRegion2D &region : art.regions) {
+    for (const auto &[socket, point] : region.ends) {
+      if (!rig.SocketIndex(socket)) {
+        Report(problems_, "incompatible-rig", context.identity, "", partField + ".regions." + region.id + ".ends." + socket, socket, "the rig '" + rig.id + "' has no such socket");
+      }
+    }
+  }
+  for (const CharacterFragment2D &fragment : art.fragments) {
+    const std::optional<std::size_t> own = rig.SocketIndex(fragment.socket);
+    if (!own) {
+      continue;
+    }
+    for (const auto &[action, views] : fragment.poses) {
+      const auto posed = rig.poses.find(action);
+      if (posed == rig.poses.end()) {
+        continue;
+      }
+      for (std::size_t v = 0; v < CHARACTER_VIEW_COUNT; ++v) {
+        const CharacterPoseFrames2D &frames = posed->second[v];
+        if (views[v].empty() || frames.size() != views[v].size()) {
+          continue;
+        }
+        const std::string viewName(CharacterViewName(static_cast<CharacterView>(v)));
+        for (std::size_t f = 0; f < frames.size(); ++f) {
+          const CharacterRegion2D &region = art.regions[views[v][f]];
+          for (const auto &[socket, point] : region.ends) {
+            const std::optional<std::size_t> target = rig.SocketIndex(socket);
+            if (!target) {
+              continue;
+            }
+            // Con el pivote de la región sobre su socket, el extremo cae donde lo pone el cuadro; debe tocar el otro socket.
+            const int x = frames[f][*own].x + point.x - region.pivot.x;
+            const int y = frames[f][*own].y + point.y - region.pivot.y;
+            const int gap = std::max(std::abs(x - frames[f][*target].x), std::abs(y - frames[f][*target].y));
+            if (gap > CHARACTER_UNION_TOLERANCE) {
+              Report(problems_, "open-union", context.identity, "", partField + ".fragments." + fragment.id + ".poses." + action + "." + viewName + "[" + std::to_string(f) + "]",
+                     part,
+                     "in action '" + action + "', view " + viewName + ", frame " + std::to_string(f) + ", the region '" + region.id + "' of fragment '" + fragment.id + "' ends " +
+                         std::to_string(gap) + " px from the socket '" + socket + "' of rig '" + rig.id + "' (at most " + std::to_string(CHARACTER_UNION_TOLERANCE) + ")");
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 void CharacterCatalogLoader::CheckDefinitions(const Context &context, const CharacterCatalog2D &catalog) {
   const CharacterModel &model = *catalog.model_;
+  std::set<std::pair<std::string, std::string>> unions; // rig y pieza ya comprobados: una pieza admitida en dos definiciones se diagnostica una vez
   for (const CharacterDefinition &definition : model.Definitions()) {
     const std::string field = "definitions." + definition.id;
     const std::size_t start = problems_.size();
@@ -1124,6 +1456,10 @@ void CharacterCatalogLoader::CheckDefinitions(const Context &context, const Char
               }
             }
           }
+        }
+        // Uniones (04 §18): el punto de cada región que debe tocar otro socket cae a CHARACTER_UNION_TOLERANCE píxeles de él en cada cuadro.
+        if (unions.emplace(rig->id, reference).second) {
+          CheckUnions(*rig, reference, *art, partField, context);
         }
       }
     }
@@ -1273,7 +1609,8 @@ std::shared_ptr<CharacterCatalog2D> CharacterCatalogLoader::Load(const Character
     Report(problems_, schema->is_number_integer() && schema->get<long long>() > 1 ? "future-schema" : "unknown-schema", context.identity, file,
            "schemaVersion", schema->dump(), "this engine reads catalog manifests of version 1");
   }
-  RejectUnknown(*manifest, {"schemaVersion", "catalogId", "catalogVersion", "shared", "imports", "definitions", "parts", "rigs2d", "clips2d", "pages", "migrations"},
+  RejectUnknown(*manifest,
+                {"schemaVersion", "catalogId", "catalogVersion", "shared", "imports", "definitions", "parts", "rigs2d", "rigTemplates", "clips2d", "pages", "migrations"},
                 file, "", problems_);
   // El manifiesto tiene la identidad y la versión exactas de la referencia (03 y 05 §4).
   const std::string catalogId = ReadString(*manifest, "catalogId", true, file, "", problems_).value_or("");
@@ -1301,9 +1638,9 @@ std::shared_ptr<CharacterCatalog2D> CharacterCatalogLoader::Load(const Character
     return nullptr;
   }
 
-  const auto files = [&](std::string_view key) {
+  const auto files = [&](std::string_view key, bool required = true) {
     const std::size_t start = problems_.size();
-    std::vector<std::string> paths = ReadPaths(*manifest, key, file, problems_).value_or(std::vector<std::string>{});
+    std::vector<std::string> paths = ReadPaths(*manifest, key, file, problems_, required).value_or(std::vector<std::string>{});
     Stamp(problems_, start, context.identity, file);
     for (std::string &path : paths) {
       path = context.folder + "/" + path;
@@ -1323,12 +1660,25 @@ std::shared_ptr<CharacterCatalog2D> CharacterCatalogLoader::Load(const Character
       Stamp(problems_, start, context.identity, path);
     }
   }
+  // Las plantillas de rig (04 §12.2) van antes que los rigs: un rig derivado se compara con la suya. La lista es opcional, como en los catálogos de 5A a 5C.
+  for (const std::string &path : files("rigTemplates", false)) {
+    if (const std::optional<Json> json = ReadJson(path, context)) {
+      if (std::optional<CharacterRigTemplate2D> found = ReadRigTemplate(*json, path, context, *catalog)) {
+        if (catalog->FindRigTemplate(found->rig.id)) {
+          Report(problems_, "duplicate-id", context.identity, path, "templateId", found->rig.id, "two rig templates use the same ID");
+        } else {
+          catalog->rigTemplates_.push_back(std::move(*found));
+        }
+      }
+    }
+  }
   for (const std::string &path : files("rigs2d")) {
     if (const std::optional<Json> json = ReadJson(path, context)) {
       if (std::optional<CharacterRig2D> rig = ReadRig(*json, path, context, *catalog)) {
         if (catalog->FindRig(rig->id)) {
           Report(problems_, "duplicate-id", context.identity, path, "rigId", rig->id, "two rigs use the same ID");
         } else {
+          CheckTemplate(*rig, path, context, *catalog);
           catalog->rigs_.push_back(std::move(*rig));
         }
       }
