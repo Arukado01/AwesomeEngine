@@ -495,14 +495,17 @@ set_tests_properties(characters.catalog PROPERTIES
 
 ##################################################################################################
 
-# Compositor, reloj y pistas con piernas y torso separados.
-foreach(suite IN ITEMS sprite render tracks)
+# Suites de sprite, render, pistas, rigs y movimiento.
+foreach(suite IN ITEMS sprite render tracks rigs)
     if(suite STREQUAL "sprite")
         set(source Characters/SpriteTests.cpp)
         set(labels "characters;headless;animation")
     elseif(suite STREQUAL "tracks")
         set(source Characters/TrackTests.cpp)
         set(labels "characters;headless;animation")
+    elseif(suite STREQUAL "rigs")
+        set(source Characters/RigTests.cpp)
+        set(labels "characters;headless")
     else()
         set(source Characters/RenderTests.cpp)
         set(labels "characters;graphics")

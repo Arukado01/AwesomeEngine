@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Adaptador 2D del Character System.
@@ -58,7 +59,10 @@ struct CharacterRegion2D {
   std::size_t page = 0; // índice en CharacterCatalog2D::Pages
   CharacterRect rect;
   CharacterPoint pivot;
+  std::vector<std::pair<std::string, CharacterPoint>> ends; // uniones con los sockets del rig
 };
+
+inline constexpr int CHARACTER_UNION_TOLERANCE = 1; // píxeles que una unión puede separarse en cada eje
 
 // Trozo de una pieza unido a un socket.
 struct CharacterFragment2D {
@@ -118,6 +122,20 @@ struct CharacterPosture2D {
   const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // orden de capas de la vista, o nullptr
 };
 
+// Articulación con su rango de ángulo.
+struct CharacterJoint2D {
+  std::string socket; // la articulación, como "knee.left"
+  std::string from; // hueso que llega
+  std::string to; // hueso que sale
+  std::string track; // pista que la comprueba, todas si está vacío
+  std::array<std::optional<std::array<double, 2>>, CHARACTER_VIEW_COUNT> limits; // rango en grados por vista
+
+  const std::array<double, 2> *Range(CharacterView view) const; // nullptr si esa vista no tiene rango
+};
+
+// Ángulo de una articulación, de -180 a 180 grados.
+std::optional<double> CharacterJointBend(CharacterPoint from, CharacterPoint joint, CharacterPoint to);
+
 // Esqueleto 2D de una familia.
 struct CharacterRig2D {
   std::string id; // rigId
@@ -136,6 +154,8 @@ struct CharacterRig2D {
   std::vector<CharacterFallback2D> fallbacks; // en el orden declarado
   std::vector<CharacterTrack2D> tracks; // pistas, la primera es la principal
   std::vector<CharacterPosture2D> postures; // posturas, manda la primera que encaja
+  std::vector<CharacterJoint2D> joints; // articulaciones con su rango por vista, comprobadas en cada cuadro
+  std::string templateId; // plantilla de origen
 
   std::optional<std::size_t> SocketIndex(std::string_view socket) const;
   std::optional<std::size_t> TrackIndex(std::string_view track) const;
@@ -143,6 +163,18 @@ struct CharacterRig2D {
   const CharacterPoseFrames2D *Pose(std::string_view action, CharacterView view) const; // nullptr si esa vista no está autorada
   std::vector<CharacterView> Outputs() const; // vistas del selector
   const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // orden de la vista pedida o de la autorada
+};
+
+// Un archivo del que sale una plantilla, con su huella.
+struct CharacterSource2D {
+  std::string path; // ruta tal como la anotó quien hizo la plantilla
+  std::string sha256; // huella de sus bytes en 64 dígitos hexadecimales en minúsculas
+};
+
+// Plantilla de rig reutilizable.
+struct CharacterRigTemplate2D {
+  CharacterRig2D rig; // su rigId es el templateId
+  std::vector<CharacterSource2D> sources; // origen del arte
 };
 
 // Marca de un clip.
@@ -200,6 +232,8 @@ public:
   const std::vector<CharacterClip2D> &Clips() const { return clips_; }
   const CharacterRig2D *FindRig(std::string_view id) const;
   const CharacterRig2D *RigOf(std::string_view definition) const; // el rig de su representación 2D
+  const std::vector<CharacterRigTemplate2D> &RigTemplates() const { return rigTemplates_; }
+  const CharacterRigTemplate2D *FindRigTemplate(std::string_view id) const; // nullptr si el catálogo no publica esa plantilla
   const CharacterClip2D *FindClip(std::string_view id) const;
   const CharacterClip2D *ClipOf(const CharacterRig2D &rig, std::string_view action) const;
   const CharacterPart2D *FindArt(std::string_view part) const; // busca el arte de una pieza
@@ -223,6 +257,7 @@ private:
   bool shared_ = false;
   std::vector<CharacterPage2D> pages_;
   std::vector<CharacterRig2D> rigs_;
+  std::vector<CharacterRigTemplate2D> rigTemplates_;
   std::vector<CharacterClip2D> clips_;
   std::map<std::string, CharacterPart2D, std::less<>> art_; // referencia de la pieza -> su arte 2D
   std::vector<CharacterMigrationStep> migrations_;
