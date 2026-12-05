@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CharacterLab/ImportSheet.h"
+#include "CharacterLab/RigDocument.h"
 
 #include "ProjectGenerator/Descriptor.h"
 
@@ -62,6 +63,11 @@ namespace AeCharacterLab {
     std::vector<std::string> added; // variantes y canales que la edición añade, para el resumen
     std::vector<std::string> copied; // archivos que pasan a la versión nueva
     std::vector<std::string> created; // los nuevos, relativos a Content/
+    std::string rig; // rigId que se publica
+    std::string rigFile; // archivo como lo cita rigs2d
+    std::string rigBytes; // el rig tal como lo escribe CharacterLab
+    bool rigEdit = false; // sustituye el rig con el mismo rigId
+    std::vector<std::string> users; // definiciones que usan el rig
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"
@@ -85,6 +91,9 @@ namespace AeCharacterLab {
   // Edita una pieza publicada como PATCH o MINOR.
   std::optional<PublishPlan> PlanPartEdit(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                           std::string_view part, const PartChange &change, std::vector<std::string> &problems);
+  // Publica un rig como MINOR o PATCH según el cambio.
+  std::optional<PublishPlan> PlanRigPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                            const RigDraft &rig, std::vector<std::string> &problems);
 
   struct PublishResult {
     bool ok = false;

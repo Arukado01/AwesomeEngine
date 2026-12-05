@@ -48,6 +48,9 @@ namespace AeProject::Files {
     // Reintenta si un antivirus retiene el destino un instante.
     bool IsTransient(DWORD code) { return code == ERROR_SHARING_VIOLATION || code == ERROR_ACCESS_DENIED; }
 
+    constexpr int REMOVE_ATTEMPTS = 40; // un segundo de reintentos al borrar, por el antivirus
+    constexpr int FOLDER_ATTEMPTS = 80; // unos dos segundos de reintentos al mover una carpeta
+
     // Ruta con prefijo extendido para pasar de 260 caracteres.
     std::wstring ExtendedPath(const std::filesystem::path &path) {
       std::error_code ec;
@@ -180,6 +183,30 @@ namespace AeProject::Files {
 #endif
   }
 
+  void MoveFolder(const std::filesystem::path &from, const std::filesystem::path &to) {
+    CreateParent(to);
+#ifdef _WIN32
+    for (int attempt = 0;; ++attempt) {
+      // Sin MOVEFILE_REPLACE_EXISTING no pisa un destino existente.
+      if (MoveFileExW(from.c_str(), to.c_str(), 0)) {
+        return;
+      }
+      const DWORD code = GetLastError();
+      // Reintenta mientras otro proceso retenga un archivo de la carpeta.
+      if (!IsTransient(code) || attempt == FOLDER_ATTEMPTS) {
+        ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (Windows error " + std::to_string(code) + ")");
+      }
+      std::this_thread::sleep_for(25ms);
+    }
+#else
+    std::error_code ec;
+    std::filesystem::rename(from, to, ec);
+    if (ec) {
+      ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (" + ec.message() + ")");
+    }
+#endif
+  }
+
   bool ExistsExactCase(const std::filesystem::path &root, std::string_view relative) {
     std::filesystem::path current = root;
     while (!relative.empty()) {
@@ -207,7 +234,17 @@ namespace AeProject::Files {
   bool RemoveTree(const std::filesystem::path &path) {
 #ifdef _WIN32
     // Sin remove_all, que falla con rutas largas en Windows.
-    return RemoveExtended(ExtendedPath(path));
+    const std::wstring extended = ExtendedPath(path);
+    for (int attempt = 0;; ++attempt) {
+      if (RemoveExtended(extended)) {
+        return true;
+      }
+      // Reintenta si otro proceso retiene un archivo un instante.
+      if (attempt == REMOVE_ATTEMPTS) {
+        return false;
+      }
+      std::this_thread::sleep_for(25ms);
+    }
 #else
     std::error_code ec;
     std::filesystem::remove_all(path, ec); // no sigue enlaces simbólicos

@@ -6,6 +6,7 @@
 #include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/Palette.h"
 #include "CharacterLab/Publish.h"
+#include "CharacterLab/RigFile.h"
 #include "CharacterLab/SavedAppearance.h"
 
 #include "Graphics/Characters/CharacterCatalog2D.h"
@@ -78,6 +79,17 @@ namespace AeCharacterLab {
     CandidateCheck check_; // la última comprobación del candidato
     std::uint64_t checkSerial_ = 0; // hoja y revisión comprobadas, 0 ninguna
     std::uint64_t checkRevision_ = 0;
+    // Rig en edición con su borrador y comprobación.
+    std::vector<std::string> rigDrafts_;
+    std::optional<RigDocument> rig_;
+    std::uint64_t rigSerial_ = 0; // sube al abrir, crear o cerrar un rig
+    std::uint64_t rigSaved_ = 0; // revisión del rig que está en el disco
+    std::uint64_t rigSeen_ = 0; // última revisión observada por Tick
+    double rigChangedAt_ = 0.0;
+    std::string rigProblem_; // último fallo al guardar el rig
+    RigCheck rigCheck_;
+    std::uint64_t rigCheckSerial_ = 0; // rig y revisión comprobados, 0 ninguno
+    std::uint64_t rigCheckRevision_ = 0;
 
     void Say(bool error, const std::string &text) const;
     bool Place(std::string name, DrawingDocument document, std::string &problem); // guarda un dibujo nuevo y lo abre
@@ -88,6 +100,9 @@ namespace AeCharacterLab {
     void Drop(); // olvida el dibujo abierto, sin guardar
     bool PersistSheet(); // igual con la hoja de la mesa
     void DropSheet(); // olvida la hoja abierta y su comprobación, sin guardar
+    bool PersistRig(); // igual con el rig en edición
+    void DropRig(); // olvida el rig abierto y su comprobación, sin guardar
+    bool PlaceRig(RigDocument document, std::string &problem); // guarda un rig recién hecho y lo abre
     PartSpec ProposedPart(const std::string &name) const; // pieza inicial con el primer rig
     // Abre una hoja nueva con esos bytes de PNG.
     bool AddSheet(const std::string &base, std::string source, const std::string &bytes, Bitmap image, std::string &problem);
@@ -175,6 +190,26 @@ namespace AeCharacterLab {
     bool SheetFromPart(std::string_view part, std::string &problem);
     std::optional<PublishPlan> PlanPartEdit(std::string_view part, const PartChange &change, std::vector<std::string> &problems) const;
     PublishResult PublishPartEdit(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
+
+    // Borradores de rig del proyecto elegido.
+    const std::vector<std::string> &RigDrafts() const { return rigDrafts_; }
+    void RefreshRigs();
+    bool CreateRig(std::string_view id, CharacterPoint canvas, CharacterPoint root, int directions, std::string_view projection, std::string &problem);
+    bool EditRig(std::string_view id, std::string &problem); // abre su borrador o el rig publicado
+    bool OpenRig(std::string_view id, std::string &problem);
+    bool CloseRig(std::string &problem); // guarda antes, si falla sigue abierto
+    RigDocument *Rig() { return rig_ ? &*rig_ : nullptr; }
+    const RigDocument *Rig() const { return rig_ ? &*rig_ : nullptr; }
+    std::uint64_t RigSerial() const { return rigSerial_; }
+    bool RigDirty() const { return rig_ && rig_->Revision() != rigSaved_; }
+    bool SaveRig(std::string &problem);
+    const std::string &RigProblem() const { return rigProblem_; }
+    // Valida el rig abierto en un catálogo candidato.
+    bool CheckRig();
+    const RigCheck &RigChecked() const { return rigCheck_; }
+    bool RigCheckCurrent() const { return rig_ && rigCheckSerial_ == rigSerial_ && rigCheckRevision_ == rig_->Revision(); }
+    std::optional<PublishPlan> PlanRigPublish(std::vector<std::string> &problems) const;
+    PublishResult PublishRig(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
 
     // Apariencias guardadas del proyecto elegido.
     std::vector<std::string> SavedAppearances() const;
