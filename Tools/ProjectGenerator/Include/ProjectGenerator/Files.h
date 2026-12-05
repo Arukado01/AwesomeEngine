@@ -15,6 +15,7 @@ namespace AeProject::Files {
   void Write(const std::filesystem::path &path, std::string_view bytes); // crea o sustituye el archivo, con sus carpetas
   bool PublishNew(const std::filesystem::path &from, const std::filesystem::path &to); // renombra sin sobrescribir; false si el destino existe
   void Replace(const std::filesystem::path &from, const std::filesystem::path &to); // sustitución atómica dentro del mismo volumen
+  void MoveFolder(const std::filesystem::path &from, const std::filesystem::path &to); // renombra una carpeta a un destino que no existe; lanza si no puede
   bool ExistsExactCase(const std::filesystem::path &root, std::string_view relative); // existe con esa capitalización exacta
   bool RemoveTree(const std::filesystem::path &path); // sin seguir enlaces y con rutas largas; true si ya no existe
   bool IsLink(const std::filesystem::path &path); // enlace simbólico o punto de montaje (unión de Windows): no se sigue ni se mueve

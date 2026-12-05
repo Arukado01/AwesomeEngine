@@ -424,9 +424,10 @@ namespace AeEditor {
       DropStaging();
       return;
     }
-    fs::rename(staging_, destination_, ec);
-    if (ec) {
-      Fail(SampleFailure::Register, Utf8(destination_) + ": " + ec.message());
+    try {
+      AeProject::Files::MoveFolder(staging_, destination_); // espera a que el antivirus suelte lo recién descargado (H-58)
+    } catch (const AeProject::Failure &failure) {
+      Fail(SampleFailure::Register, failure.Problems().empty() ? Utf8(destination_) : AeProject::Format(failure.Problems().front()));
       DropStaging();
       return;
     }

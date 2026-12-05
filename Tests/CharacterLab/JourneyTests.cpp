@@ -242,7 +242,11 @@ int main() {
   planProblems.clear();
   plan = bench.PlanPartEdit("linen01", worn, planProblems);
   Print(planProblems, "plan otra vez");
-  EXPECT_TRUE(plan && bench.PublishPartEdit(generator, *plan).ok);
+  const PublishResult again = plan ? bench.PublishPartEdit(generator, *plan) : PublishResult{};
+  EXPECT_TRUE(plan && again.ok);
+  if (plan && !again.ok) {
+    std::fprintf(stderr, "publicar otra vez: %s\n", again.message.c_str()); // el motivo, si vuelve a fallar (H-58)
+  }
   const std::string published = RootFixture::Read(alba);
   EXPECT_TRUE(Contains(published, "Ruta") && Contains(published, "Characters/FixtureA/1.1.0/catalog.json"));
   // Un borrador preparado y cancelado no cambia nada: la última publicación sigue cargando.

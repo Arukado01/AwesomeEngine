@@ -1,12 +1,17 @@
 // Retirar un juego de una raíz y devolverlo (ED-04, 4C.3): ae-project remove y restore, con diario y bajo el bloqueo de
 // autoría. Nada se borra: los archivos van a Games/Projects/.ae-trash/ y un corte se completa o se deshace al repetir.
+// También mover y borrar carpetas con un archivo que otro proceso tiene abierto un instante (H-58).
 #include "GeneratorSupport.h"
 #include "ProjectGenerator/Project.h"
 #include "ProjectGenerator/Trash.h"
 #include "TempWorkspace.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
+#include <fstream>
+#include <memory>
+#include <thread>
 
 using namespace AeProject;
 using namespace GeneratorSupport;
@@ -215,6 +220,49 @@ namespace {
     EXPECT_TRUE(Restore(root, "Faro").outcome == Outcome::Recovered);
     EXPECT_TRUE(Valid(catalog, root) == 2 && ReadText(root / "Games/Source/Faro.cpp").find("otra línea tras el corte") != std::string::npos);
   }
+
+  // Un archivo abierto ya al volver, como lo abre un antivirus para analizarlo, que se cierra solo pasado ese tiempo.
+  std::thread HoldFor(const fs::path &file, std::chrono::milliseconds time) {
+    auto stream = std::make_shared<std::ifstream>(file, std::ios::binary);
+    return std::thread([stream, time] {
+      std::this_thread::sleep_for(time);
+      stream->close();
+    });
+  }
+
+  // H-58: mientras otro proceso tiene abierto un archivo, Windows no deja renombrar su carpeta ni borrarlo del todo; mover y borrar
+  // carpetas esperan a que lo suelte en vez de fallar. Un destino que ya existe sigue sin pisarse.
+  void TestBriefLocks() {
+    using namespace std::chrono_literals;
+    TestSupport::TempWorkspace workspace("ae_project_brief_locks");
+    const fs::path base = workspace.Root();
+    const fs::path version = base / "Content/Characters/Atlas/1.1.0";
+    WriteText(base / "staged/catalog.json", "{}\n");
+    WriteText(base / "staged/parts/linen01.json", "{}\n");
+    std::thread holder = HoldFor(base / "staged/parts/linen01.json", 150ms);
+    bool moved = true;
+    try {
+      Files::MoveFolder(base / "staged", version);
+    } catch (const Failure &) {
+      moved = false;
+    }
+    holder.join();
+    EXPECT_TRUE(moved && !Exists(base / "staged") && ReadText(version / "parts/linen01.json") == "{}\n");
+    WriteText(base / "other/catalog.json", "[]\n");
+    bool refused = false;
+    try {
+      Files::MoveFolder(base / "other", version);
+    } catch (const Failure &) {
+      refused = true;
+    }
+    EXPECT_TRUE(refused && ReadText(base / "other/catalog.json") == "[]\n" && ReadText(version / "catalog.json") == "{}\n");
+    // Borrar la preparación de una publicación con uno de sus archivos abierto un instante: se borra entera al soltarlo.
+    WriteText(base / "publish/Content/catalog.json", "{}\n");
+    holder = HoldFor(base / "publish/Content/catalog.json", 150ms);
+    const bool removed = Files::RemoveTree(base / "publish");
+    holder.join();
+    EXPECT_TRUE(removed && !Exists(base / "publish"));
+  }
 } // namespace
 
 int main() {
@@ -224,5 +272,6 @@ int main() {
   TestRemoveAndRestore();
   TestInterruptions();
   TestRefusals();
+  TestBriefLocks();
   return TestSupport::Result();
 }
