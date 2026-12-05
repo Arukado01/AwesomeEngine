@@ -28,6 +28,7 @@ namespace AeCharacterLab {
     std::string slot;
     std::vector<std::string> accepts; // en el orden en que se ofrecen
     std::string fallback; // reserva de un slot obligatorio
+    std::optional<bool> required; // obligatorio u opcional, volverlo obligatorio es MAJOR
 
     bool operator==(const SlotChange &) const = default;
   };
@@ -73,12 +74,39 @@ namespace AeCharacterLab {
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"
   std::string NextPatch(std::string_view version, int step = 1); // "1.2.0" da "1.2.1"
 
+  // Región de la pieza para cada cuadro.
+  struct PoseChange {
+    std::string fragment;
+    std::string action;
+    CharacterView view = CharacterView::S;
+    std::vector<std::string> regions; // una por cuadro, vacío deja de dibujarse
+
+    bool operator==(const PoseChange &) const = default;
+  };
+
+  // Punto de unión de una región con otro socket.
+  struct EndChange {
+    std::string region;
+    std::string socket;
+    std::optional<CharacterPoint> point; // vacío quita la unión
+
+    bool operator==(const EndChange &) const = default;
+  };
+
   // Cambios a una pieza publicada, solo añadidos.
   struct PartChange {
     std::vector<std::string> variants; // nuevas, detrás de las publicadas
     std::vector<std::string> channels; // nuevos
     std::optional<bool> visibilityEditable; // vacío deja como está
     std::map<std::string, std::string> fragmentChannels; // canal de tinte de cada fragmento
+    // Pieza sobre el rig como PATCH, validada entera.
+    std::map<std::string, std::string> fragmentSockets; // fragmentId y el socket del rig donde va su pivote
+    std::map<std::string, std::string> fragmentLayers; // fragmentId y la capa del rig donde se dibuja
+    std::optional<std::vector<std::string>> hides; // capas de otras piezas que tapa
+    std::vector<PoseChange> poses;
+    std::vector<EndChange> ends;
+
+    bool Empty() const; // no pide ningún cambio
   };
   std::filesystem::path PublishFolder(const std::filesystem::path &root, std::string_view project); // .ae-characterlab/<ID>/publish
 

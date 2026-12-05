@@ -3,6 +3,7 @@
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/Painter.h"
 #include "CharacterLab/PartCard.h"
+#include "CharacterLab/RigParts.h"
 #include "CharacterLab/Workbench.h"
 
 #include "Editor/EditorPanel.h"
@@ -286,6 +287,7 @@ namespace AeCharacterLab {
     // Piezas marcadas y reservas por slot hasta publicar.
     std::map<std::string, std::set<std::string>> accepts_;
     std::map<std::string, std::string> fallbacks_;
+    std::set<std::string> optional_; // slots obligatorios que pasarán a opcionales
     std::optional<PublishPlan> plan_;
     std::vector<std::string> publishProblems_; // por qué no se pudo preparar
     std::string publishMessage_; // cómo terminó la última publicación
@@ -349,9 +351,16 @@ namespace AeCharacterLab {
     PublishResult result_;
     std::string sheetProblem_; // por qué su arte no pudo ir a la mesa
     bool scrollToPlan_ = false; // lleva a la vista lo nuevo
+    // Pose y socket de unión de la pieza sobre el rig.
+    std::string poseAction_;
+    CharacterView poseView_ = CharacterView::S;
+    std::string poseFill_; // dibujo para todos los cuadros
+    std::string unionSocket_;
 
     void Choose(Workbench &bench, const std::string &part); // lee ficha y cobertura
     void Refresh(); // la cobertura con el rig y la variante elegidos
+    // Uniones y dibujos de un fragmento sobre el rig.
+    void OnRig(AeEditor::PanelContext &context, const FragmentCard &fragment, const CharacterRig2D &rig, const CharacterPart2D &art);
 
   public:
     explicit PartPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
@@ -397,18 +406,38 @@ namespace AeCharacterLab {
     std::string publishMessage_;
     PublishResult publishResult_;
     bool scrollToPlan_ = false;
+    // Uniones abiertas y vista de piezas sobre el rig.
+    std::vector<OpenUnion> unions_;
+    std::uint64_t unionsRevision_ = ~std::uint64_t{0}; // revisión del rig y catálogo de unions_
+    std::shared_ptr<const CharacterCatalog2D> unionsCatalog_;
+    bool pieces_ = false; // «Ver piezas»
+    std::string piecesDefinition_; // definición que se ve
+    std::vector<std::string> piecesUsers_; // definiciones que lo usan
+    AnimationManager animations_;
+    std::unique_ptr<CharacterSprite2D> actor_; // con una pieza en cada slot que tiene alguna
+    std::shared_ptr<const CharacterCatalog2D> actorCatalog_; // candidato del actor
+    std::string actorDefinition_;
+    std::string actorAction_; // lo que enseña el actor ahora
+    CharacterView actorView_ = CharacterView::S;
+    int actorFrame_ = -1;
+    std::map<std::size_t, std::unique_ptr<sf::Texture>> pages_; // páginas del candidato leídas
+    sf::RenderTexture target_;
 
     void Reset(const RigDocument *document); // otro rig reinicia las elecciones
+    const std::vector<OpenUnion> &Unions(Workbench &bench, const RigDocument &document); // las del borrador con el catálogo del proyecto
+    bool Pieces(Workbench &bench, const RigDraft &rig); // compone el actor, false si no hay nada
+    void DropActor();
     void Header(AeEditor::PanelContext &context, Workbench &bench);
     void Skeleton(AeEditor::PanelContext &context, RigDocument &document);
     void Layers(AeEditor::PanelContext &context, RigDocument &document);
     void Actions(AeEditor::PanelContext &context, RigDocument &document);
-    void Joints(AeEditor::PanelContext &context, RigDocument &document);
+    void Joints(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document);
     void Publishing(AeEditor::PanelContext &context, Workbench &bench);
-    void Stage(AeEditor::PanelContext &context, RigDocument &document);
+    void Stage(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document);
 
   public:
     explicit RigPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
+    ~RigPanel() override; // retira el actor antes que su reloj
 
     const AeEditor::PanelInfo &Info() const override;
     void Draw(AeEditor::PanelContext &context) override;

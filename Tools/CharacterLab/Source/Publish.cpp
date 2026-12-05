@@ -640,6 +640,85 @@ namespace AeCharacterLab {
     // Las mismas claves y valores, en cualquier orden.
     bool SameJson(const OrderedJson &a, const OrderedJson &b) { return nlohmann::json::parse(a.dump()) == nlohmann::json::parse(b.dump()); }
 
+    // Par [x, y] de enteros, o vacío.
+    std::optional<CharacterPoint> PointOf(const OrderedJson &object, const char *key) {
+      if (!object.is_object() || !object.contains(key)) {
+        return std::nullopt;
+      }
+      const OrderedJson &value = object[key];
+      if (!value.is_array() || value.size() != 2 || !value[0].is_number_integer() || !value[1].is_number_integer()) {
+        return std::nullopt;
+      }
+      return CharacterPoint{value[0].get<int>(), value[1].get<int>()};
+    }
+
+    // Conserva las uniones al rehacer la pieza.
+    void KeepEnds(const OrderedJson &oldArt, OrderedJson &newArt) {
+      if (!oldArt.is_object() || !oldArt.contains("regions") || !oldArt["regions"].is_object() || !oldArt.contains("fragments") || !oldArt["fragments"].is_array() ||
+          !newArt.is_object() || !newArt.contains("regions") || !newArt["regions"].is_object() || !newArt.contains("fragments") || !newArt["fragments"].is_array()) {
+        return;
+      }
+      const OrderedJson &oldRegions = oldArt["regions"];
+      OrderedJson &regions = newArt["regions"];
+      for (const OrderedJson &fragment : newArt["fragments"]) {
+        // Fragmento publicado por ID o por nombre base.
+        const std::string id = Text(fragment, "fragmentId");
+        const OrderedJson *old = nullptr;
+        for (const OrderedJson &candidate : oldArt["fragments"]) {
+          const std::string oldId = Text(candidate, "fragmentId");
+          if (oldId == id) {
+            old = &candidate;
+            break;
+          }
+          if (old == nullptr && !oldId.empty() && id.starts_with(oldId + ".")) {
+            old = &candidate;
+          }
+        }
+        if (old == nullptr || !fragment.contains("poses") || !fragment["poses"].is_object() || !old->contains("poses") || !(*old)["poses"].is_object()) {
+          continue;
+        }
+        const OrderedJson &oldPoses = (*old)["poses"];
+        for (const auto &action : fragment["poses"].items()) {
+          if (!action.value().is_object() || !oldPoses.contains(action.key()) || !oldPoses[action.key()].is_object()) {
+            continue;
+          }
+          const OrderedJson &oldViews = oldPoses[action.key()];
+          for (const auto &view : action.value().items()) {
+            if (!view.value().is_array() || !oldViews.contains(view.key()) || !oldViews[view.key()].is_array()) {
+              continue;
+            }
+            const OrderedJson &oldFrames = oldViews[view.key()];
+            for (std::size_t f = 0; f < view.value().size() && f < oldFrames.size(); ++f) {
+              if (!view.value()[f].is_string() || !oldFrames[f].is_string()) {
+                continue;
+              }
+              const std::string now = view.value()[f].get<std::string>();
+              const std::string was = oldFrames[f].get<std::string>();
+              if (!regions.contains(now) || !oldRegions.contains(was) || !oldRegions[was].is_object() || !oldRegions[was].contains("ends") ||
+                  !oldRegions[was]["ends"].is_object() || regions[now].contains("ends")) {
+                continue;
+              }
+              const std::optional<CharacterPoint> oldPivot = PointOf(oldRegions[was], "pivot");
+              const std::optional<CharacterPoint> pivot = PointOf(regions[now], "pivot");
+              if (!oldPivot || !pivot) {
+                continue;
+              }
+              OrderedJson ends = OrderedJson::object();
+              for (const auto &end : oldRegions[was]["ends"].items()) {
+                const OrderedJson &point = end.value();
+                if (point.is_array() && point.size() == 2 && point[0].is_number_integer() && point[1].is_number_integer()) {
+                  ends[end.key()] = OrderedJson::array({point[0].get<int>() + pivot->x - oldPivot->x, point[1].get<int>() + pivot->y - oldPivot->y});
+                }
+              }
+              if (!ends.empty()) {
+                regions[now]["ends"] = std::move(ends);
+              }
+            }
+          }
+        }
+      }
+    }
+
     std::optional<PublishPlan> Plan(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const ImportSheet &sheet,
                                     std::vector<std::string> &problems) {
       PublishPlan plan;
@@ -724,6 +803,7 @@ namespace AeCharacterLab {
         if (oldArt.is_object() && oldArt.contains("hides")) {
           part["representations"]["2d"]["hides"] = oldArt["hides"];
         }
+        KeepEnds(oldArt, part["representations"]["2d"]);
         if (!Contract(record, part, plan, problems)) {
           return std::nullopt;
         }
@@ -820,6 +900,16 @@ namespace AeCharacterLab {
           (*slot)["fallback"] = change.fallback;
           changed = true;
         }
+        // Pasar a opcional quita la reserva, al revés es MAJOR.
+        if (change.required && *change.required != slot->value("required", false)) {
+          if (*change.required) {
+            problems.push_back("the slot '" + change.slot + "' is optional; making it required is a MAJOR change (saved appearances may leave it empty)");
+          } else {
+            slot->erase("required");
+            slot->erase("fallback");
+            changed = true;
+          }
+        }
         // La reserva debe ser una pieza admitida.
         const std::string fallback = Text(*slot, "fallback");
         if (slot->value("required", false) && std::ranges::find(change.accepts, fallback) == change.accepts.end()) {
@@ -898,6 +988,117 @@ namespace AeCharacterLab {
           found->erase("channel");
         } else {
           (*found)["channel"] = channel;
+        }
+      }
+      // Cambios de la pieza sobre el rig.
+      const bool onRig = !change.fragmentSockets.empty() || !change.fragmentLayers.empty() || change.hides.has_value() || !change.poses.empty() || !change.ends.empty();
+      OrderedJson *art = edited.contains("representations") && edited["representations"].is_object() && edited["representations"].contains("2d") &&
+                                 edited["representations"]["2d"].is_object()
+                             ? &edited["representations"]["2d"]
+                             : nullptr;
+      if (onRig && (art == nullptr || !art->contains("fragments") || !(*art)["fragments"].is_array() || !art->contains("regions") || !(*art)["regions"].is_object())) {
+        problems.push_back("the part '" + std::string(part) + "' has no 2D art to place on a rig");
+      } else if (onRig) {
+        OrderedJson &fragments = (*art)["fragments"];
+        OrderedJson &regions = (*art)["regions"];
+        const auto fragmentOf = [&](const std::string &id) -> OrderedJson * {
+          const auto found = std::ranges::find_if(fragments, [&](const OrderedJson &fragment) { return Text(fragment, "fragmentId") == id; });
+          if (found == fragments.end()) {
+            problems.push_back("the part '" + std::string(part) + "' has no fragment '" + id + "'");
+            return nullptr;
+          }
+          return &*found;
+        };
+        // Reasigna socket o capa sin tocar el rig.
+        const auto bind = [&](const std::map<std::string, std::string> &values, const char *field) {
+          for (const auto &[fragmentId, value] : values) {
+            if (!CharacterIds::IsLocal(value)) {
+              problems.push_back("'" + value + "' is not a valid " + field + " ID for the fragment '" + fragmentId + "'");
+            } else if (OrderedJson *fragment = fragmentOf(fragmentId)) {
+              (*fragment)[field] = value;
+            }
+          }
+        };
+        bind(change.fragmentSockets, "socket");
+        bind(change.fragmentLayers, "layer");
+        if (change.hides) {
+          OrderedJson hides = OrderedJson::array();
+          for (std::size_t i = 0; i < change.hides->size(); ++i) {
+            const std::string &layer = (*change.hides)[i];
+            const auto repeated = change.hides->begin() + static_cast<std::ptrdiff_t>(i);
+            if (!CharacterIds::IsLocal(layer)) {
+              problems.push_back("'" + layer + "' is not a valid layer ID to hide");
+            } else if (std::find(change.hides->begin(), repeated, layer) != repeated) {
+              problems.push_back("the part '" + std::string(part) + "' would hide the layer '" + layer + "' twice");
+            } else {
+              hides.push_back(layer);
+            }
+          }
+          (*art)["hides"] = std::move(hides);
+        }
+        // Cada cuadro elige una región existente.
+        for (const PoseChange &pose : change.poses) {
+          OrderedJson *fragment = fragmentOf(pose.fragment);
+          if (fragment == nullptr) {
+            continue;
+          }
+          const std::string view(CharacterViewName(pose.view));
+          if (!CharacterIds::IsLocal(pose.action)) {
+            problems.push_back("'" + pose.action + "' is not a valid action ID for the fragment '" + pose.fragment + "'");
+            continue;
+          }
+          const auto unknown = std::ranges::find_if(pose.regions, [&](const std::string &region) { return !regions.contains(region); });
+          if (unknown != pose.regions.end()) {
+            problems.push_back("the part '" + std::string(part) + "' has no region '" + *unknown + "' for the fragment '" + pose.fragment + "' in action '" + pose.action +
+                               "', view " + view);
+            continue;
+          }
+          if (!fragment->contains("poses") || !(*fragment)["poses"].is_object()) {
+            (*fragment)["poses"] = OrderedJson::object();
+          }
+          OrderedJson &poses = (*fragment)["poses"];
+          if (pose.regions.empty()) {
+            if (poses.contains(pose.action) && poses[pose.action].is_object()) {
+              poses[pose.action].erase(view);
+              if (poses[pose.action].empty()) {
+                poses.erase(pose.action);
+              }
+            }
+            continue;
+          }
+          if (!poses.contains(pose.action) || !poses[pose.action].is_object()) {
+            poses[pose.action] = OrderedJson::object();
+          }
+          OrderedJson list = OrderedJson::array();
+          for (const std::string &region : pose.regions) {
+            list.push_back(region);
+          }
+          poses[pose.action][view] = std::move(list);
+        }
+        // Uniones de cada región con otro socket.
+        for (const EndChange &end : change.ends) {
+          if (!regions.contains(end.region) || !regions[end.region].is_object()) {
+            problems.push_back("the part '" + std::string(part) + "' has no region '" + end.region + "'");
+            continue;
+          }
+          if (!CharacterIds::IsLocal(end.socket)) {
+            problems.push_back("'" + end.socket + "' is not a valid socket ID for a union of the region '" + end.region + "'");
+            continue;
+          }
+          OrderedJson &region = regions[end.region];
+          if (!end.point) {
+            if (region.contains("ends") && region["ends"].is_object()) {
+              region["ends"].erase(end.socket);
+              if (region["ends"].empty()) {
+                region.erase("ends");
+              }
+            }
+            continue;
+          }
+          if (!region.contains("ends") || !region["ends"].is_object()) {
+            region["ends"] = OrderedJson::object();
+          }
+          region["ends"][end.socket] = OrderedJson::array({end.point->x, end.point->y});
         }
       }
       if (problems.size() != before) {
@@ -1036,6 +1237,11 @@ namespace AeCharacterLab {
       return Checked(root, project, Finish(content, std::move(plan), *base, replaced, {}, problems), "with the rig", problems);
     }
   } // namespace
+
+  bool PartChange::Empty() const {
+    return variants.empty() && channels.empty() && !visibilityEditable && fragmentChannels.empty() && fragmentSockets.empty() && fragmentLayers.empty() && !hides &&
+           poses.empty() && ends.empty();
+  }
 
   std::string NextVersion(std::string_view version, int step) {
     if (!CharacterIds::IsVersion(version) || step < 1) {

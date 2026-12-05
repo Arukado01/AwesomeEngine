@@ -3,6 +3,7 @@
 #include "CharacterLab/ImportFile.h"
 #include "CharacterLab/Palette.h"
 #include "CharacterLab/Raster.h"
+#include "CharacterLab/RigParts.h"
 #include "CharacterLab/Strings.h"
 #include "CharacterLab/Workbench.h"
 #include "CharacterLab/Workspace.h"
@@ -835,6 +836,87 @@ int main() {
                 published->FindRig("pierna.v1")->joints.size() == 1);
     EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the rig 'pierna.v1' in fixture-a@1.2.0 and Isla now uses it"}).empty());
     scrollRig(false);
+  }
+
+  // Une la linterna al cuerpo y marca la unión abierta.
+  const auto reveal = [&](const char *window, const std::string &probe) {
+    const auto scrollTo = [&](float scroll) {
+      session.Run(
+          [window, scroll] {
+            for (ImGuiWindow *candidate : GImGui->Windows) {
+              if (std::string_view(candidate->Name).find(window) != std::string_view::npos) {
+                ImGui::SetScrollY(candidate, scroll);
+              }
+            }
+          },
+          3);
+    };
+    for (int step = 0; step < 80; ++step) {
+      const float scroll = static_cast<float>(step) * 100.f;
+      scrollTo(scroll);
+      if (app.Probe().Find(probe)) {
+        scrollTo(scroll + 50.f);
+        return app.Probe().Find(probe).has_value();
+      }
+    }
+    return false;
+  };
+  session.Run([&] { app.ShowPanel(AeCharacterLab::PART_PANEL); }, 4);
+  scrollCard(false);
+  EXPECT_TRUE(session.Click("characterlab.part.choose") && session.Click("characterlab.part.choose.lantern01"));
+  EXPECT_TRUE(reveal("##part-card", "characterlab.part.fragment.lantern") && session.Click("characterlab.part.fragment.lantern"));
+  session.Frames(2);
+  EXPECT_TRUE(reveal("##part-card", "characterlab.part.fragment.lantern.union") && session.Click("characterlab.part.fragment.lantern.union") &&
+              session.Click("characterlab.part.fragment.lantern.union.to.body"));
+  EXPECT_TRUE(session.Click("characterlab.part.fragment.lantern.union.add"));
+  scrollCard(true);
+  EXPECT_TRUE(session.Click("characterlab.part.publish") && app.Probe().Find("characterlab.part.plan").has_value());
+  scrollCard(true);
+  EXPECT_TRUE(session.Click("characterlab.part.confirm"));
+  session.Frames(4);
+  {
+    const std::shared_ptr<const CharacterCatalog2D> joined = bench->Catalog().catalog;
+    const CharacterPart2D *lantern = joined != nullptr ? joined->FindArt("lantern01") : nullptr;
+    EXPECT_TRUE(joined != nullptr && joined->Identity() == "fixture-a@1.2.1" && lantern != nullptr && !lantern->regions.empty() && lantern->regions[0].ends.size() == 1 &&
+                lantern->regions[0].ends[0].first == "body");
+  }
+  session.Run([&] { app.ShowPanel(AeCharacterLab::RIG_PANEL); }, 4);
+  EXPECT_TRUE(session.Click("characterlab.rig.choose") && session.Click("characterlab.rig.choose.small.v1"));
+  session.Frames(2);
+  EXPECT_TRUE(bench->Rig() != nullptr && bench->Rig()->Rig().id == "small.v1");
+  if (bench->Rig() != nullptr && bench->Rig()->Rig().id == "small.v1") {
+    // La linterna cuelga de la mano y el motor la compone.
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.skeleton") && session.Click("characterlab.rig.tree.hand.right") &&
+                app.Probe().Find("characterlab.rig.socket.fragments").has_value());
+    EXPECT_TRUE(session.Click("characterlab.rig.stage.pieces") && app.Probe().Find("characterlab.rig.stage.pieces.note").has_value() &&
+                !app.Probe().Find("characterlab.rig.stage.composed").has_value());
+    EXPECT_TRUE(session.Click("characterlab.rig.stage.pieces.validate"));
+    session.Frames(2);
+    EXPECT_TRUE(bench->RigCheckCurrent() && app.Probe().Find("characterlab.rig.stage.composed").has_value() &&
+                !app.Probe().Find("characterlab.rig.stage.pieces.note").has_value());
+    // Alejar la mano abre la unión y se avisa.
+    const std::optional<AeEditor::UiRect> stage = app.Probe().Find("characterlab.rig.stage");
+    const std::optional<AeEditor::UiRect> hand = app.Probe().Find("characterlab.rig.stage.socket.hand.right");
+    EXPECT_TRUE(stage.has_value() && hand.has_value() && !app.Probe().Find("characterlab.rig.stage.union.body").has_value());
+    if (stage && hand) {
+      const float zoom = (stage->max.x - stage->min.x) / 48.f;
+      const ImVec2 from = hand->Center();
+      session.Drag(from, [&] { return ImVec2(from.x + 4.f * zoom, from.y); });
+      const std::vector<AeCharacterLab::OpenUnion> open = AeCharacterLab::OpenUnions(bench->Rig()->Rig(), *bench->Catalog().catalog);
+      EXPECT_TRUE(open.size() == 1 && open.front().part == "lantern01" && open.front().socket == "body" && open.front().gap == 4);
+      EXPECT_TRUE(app.Probe().Find("characterlab.rig.stage.union.body").has_value());
+      // Si el rig cambió, las piezas se ocultan hasta validar.
+      EXPECT_TRUE(!bench->RigCheckCurrent() && !app.Probe().Find("characterlab.rig.stage.composed").has_value() &&
+                  app.Probe().Find("characterlab.rig.stage.pieces.note").has_value());
+      EXPECT_TRUE(session.Click("characterlab.rig.tab.joints"));
+      scrollRig(true);
+      EXPECT_TRUE(app.Probe().Find("characterlab.rig.unions.open").has_value());
+      scrollRig(false);
+      EXPECT_TRUE(session.Click("characterlab.rig.undo"));
+      EXPECT_TRUE(AeCharacterLab::OpenUnions(bench->Rig()->Rig(), *bench->Catalog().catalog).empty() &&
+                  !app.Probe().Find("characterlab.rig.stage.union.body").has_value());
+    }
+    EXPECT_TRUE(session.Click("characterlab.rig.stage.pieces"));
   }
   // Y el dibujo de Isla, para lo que sigue.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
