@@ -26,6 +26,9 @@ namespace AeCharacterLab {
   // JSON publicado de un rig y su archivo.
   std::optional<nlohmann::ordered_json> PublishedRig(const std::filesystem::path &content, const AeProject::CharacterCatalogRef &catalog, std::string_view id,
                                           std::string &file, std::string &problem);
+  // Lo mismo con una plantilla de rigTemplates, por su templateId.
+  std::optional<nlohmann::ordered_json> PublishedTemplate(const std::filesystem::path &content, const AeProject::CharacterCatalogRef &catalog, std::string_view id,
+                                               std::string &file, std::string &problem);
 
   // Rig en edición dentro de un catálogo candidato.
   struct RigCheck {

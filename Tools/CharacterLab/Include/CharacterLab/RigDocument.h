@@ -88,6 +88,11 @@ namespace AeCharacterLab {
   nlohmann::ordered_json RigJson(const RigDraft &rig); // claves en orden fijo
   std::string RigBytes(const RigDraft &rig); // los mismos datos dan los mismos bytes
 
+  // Plantilla de rig con templateId.
+  std::optional<RigDraft> ReadTemplate(const nlohmann::ordered_json &json, std::string &problem); // su templateId queda en RigDraft::id
+  nlohmann::ordered_json TemplateJson(const RigDraft &rig, std::string_view templateId, const std::vector<CharacterSource2D> &sources = {});
+  std::string TemplateBytes(const RigDraft &rig, std::string_view templateId, const std::vector<CharacterSource2D> &sources = {});
+
   // Cuánto se dobla una articulación en un cuadro.
   std::optional<double> JointBend(const RigDraft &rig, const RigJoint &joint, const std::vector<CharacterPoint> &frame);
 
@@ -119,6 +124,7 @@ namespace AeCharacterLab {
 
     explicit RigDocument(RigDraft state) : state_(std::move(state)) {}
     bool Action(std::string_view label, const std::function<bool(RigDraft &)> &change); // un paso, o parte de la transacción abierta
+    bool KeepsTree(std::string &problem) const; // false si deriva de una plantilla
 
   public:
     // Rig nuevo con «root» en los pies.
@@ -126,6 +132,8 @@ namespace AeCharacterLab {
                                              std::string &problem);
     // Rig leído con su forma comprobada.
     static std::optional<RigDocument> FromDraft(RigDraft draft, std::string &problem);
+    // Rig derivado de una plantilla con su árbol fijo.
+    static std::optional<RigDocument> Derive(const RigDraft &base, std::string id, std::string templateId, std::string &problem);
 
     const RigDraft &Rig() const { return state_; }
     std::uint64_t Revision() const { return revision_; }

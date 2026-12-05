@@ -69,6 +69,11 @@ namespace AeCharacterLab {
     std::string rigBytes; // el rig tal como lo escribe CharacterLab
     bool rigEdit = false; // sustituye el rig con el mismo rigId
     std::vector<std::string> users; // definiciones que usan el rig
+    std::string rigTemplate; // templateId que se publica
+    std::string templateFile; // archivo como lo cita rigTemplates
+    std::string templateBytes; // la plantilla tal como la escribe CharacterLab
+    std::string appliedTemplate; // plantilla que se aplica a la definición
+    std::string appliedRig; // rig derivado de la definición
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"
@@ -122,6 +127,13 @@ namespace AeCharacterLab {
   // Publica un rig como MINOR o PATCH según el cambio.
   std::optional<PublishPlan> PlanRigPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                             const RigDraft &rig, std::vector<std::string> &problems);
+  // Guarda un rig como plantilla en una MINOR.
+  std::optional<PublishPlan> PlanTemplatePublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                 const RigDraft &rig, std::string_view templateId, std::vector<std::string> &problems,
+                                                 const std::vector<CharacterSource2D> &sources = {});
+  // Aplica una plantilla a una definición compatible.
+  std::optional<PublishPlan> PlanTemplateApply(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                               std::string_view templateId, std::string_view definition, std::string_view rigId, std::vector<std::string> &problems);
 
   struct PublishResult {
     bool ok = false;
