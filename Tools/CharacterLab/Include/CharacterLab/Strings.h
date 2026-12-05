@@ -524,7 +524,39 @@
   X(RIG_SHOWS_FALLBACK, "La vista %s de %s no tiene pose propia (%s): se ve y no se edita.")                      \
   X(RIG_DRAG_HINT, "Arrastra un socket para moverlo; el botón derecho o Esc cancelan el arrastre.")               \
   X(RIG_HOVER, "Píxel %d, %d")                                                                                    \
-  X(RIG_AT, "%s en %d, %d")
+  X(RIG_AT, "%s en %d, %d")                                                                                       \
+  /* Piezas sobre el rig (5D.3) */                                                                                \
+  X(PART_ON_RIG, "Sobre el rig %s")                                                                               \
+  X(PART_HIDES_LAYERS, "Mientras se ve, tapa estas capas de otras piezas:")                                       \
+  X(PART_UNIONS, "Uniones: sus dibujos llegan a %s.")                                                             \
+  X(PART_NO_UNIONS, "ningún otro socket")                                                                         \
+  X(PART_UNION_HINT, "Una unión dice qué punto de cada dibujo toca otro socket, como el muslo en la rodilla. La validación la comprueba en cada cuadro, hasta 1 px.") \
+  X(PART_UNION_TO, "Unir a")                                                                                      \
+  X(PART_UNION_PICK, "socket")                                                                                    \
+  X(PART_UNION_ADD, "Unir")                                                                                       \
+  X(PART_UNION_DROP, "Quitar la unión con %s")                                                                    \
+  X(PART_UNION_AFTER_SOCKET, "Publica antes el socket nuevo del fragmento: la unión se mide desde él.")           \
+  X(PART_DRAWINGS, "Dibujo de cada cuadro")                                                                       \
+  X(PART_FRAME, "Cuadro %d")                                                                                      \
+  X(PART_NO_DRAWING, "El fragmento no se dibuja en la vista %s de %s.")                                           \
+  X(PART_FILL_WITH, "Dibujo")                                                                                     \
+  X(PART_FILL, "Usar en todos los cuadros")                                                                       \
+  X(PART_POSE_REMOVE, "Dejar de dibujarlo en esta vista")                                                         \
+  X(PART_NO_CLIP, "El rig no tiene la acción %s.")                                                                \
+  X(ACCEPT_REQUIRED, "Obligatorio")                                                                               \
+  X(ACCEPT_REQUIRED_HINT, "Un slot obligatorio nunca queda vacío y lleva una pieza de reserva. Puede pasar a opcional; volverlo obligatorio es un cambio MAJOR.") \
+  X(ACCEPT_BECOMES_OPTIONAL, "%s pasa a opcional: puede quedar sin pieza.")                                       \
+  X(RIG_COMMON_SOCKETS, "Habituales")                                                                             \
+  X(RIG_SOCKET_FRAGMENTS, "Fragmentos unidos a este socket: %s.")                                                 \
+  X(RIG_SHOW_PIECES, "Ver piezas")                                                                                \
+  X(RIG_PIECES_OF, "Definición")                                                                                  \
+  X(RIG_PIECES_STALE, "Valida el rig para ver sus piezas con el compositor del motor.")                           \
+  X(RIG_PIECES_NONE, "Ninguna definición del catálogo usa este rig todavía: no hay piezas que ver.")              \
+  X(RIG_PIECES_INVALID, "El rig no valida: sus problemas están en «Validar y publicar».")                         \
+  X(RIG_PIECES_VALIDATE, "Validar ahora")                                                                         \
+  X(RIG_UNIONS_TITLE, "Uniones abiertas")                                                                         \
+  X(RIG_UNIONS_OK, "Las uniones de las piezas cierran en todos los cuadros.")                                     \
+  X(RIG_UNION_OPEN, "%s %s, cuadro %d: %s.%s termina a %d px de %s")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

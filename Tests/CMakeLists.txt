@@ -1461,6 +1461,15 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_rigs_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_rigs_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
+    # Piezas sobre el rig (5D.3, 04 §12.1 y §18): socket y capa de cada fragmento, lo que tapa, el dibujo de cada cuadro y las uniones, que la
+    # mesa conserva; las uniones que abre el rig en edición y el adjunto obligatorio u opcional de un slot.
+    ae_characterlab_test(rigparts RigPartsTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_rigparts_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_rigparts_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
     # Equipamiento (5C.4, FAB-10): la linterna de 04 §4 montada desde CharacterLab, equipo a mitad de Attack, y arma, escudo, armadura y casco.
     ae_characterlab_test(equipment EquipmentTests.cpp
         LIBS awesome_engine_characterlab_core
