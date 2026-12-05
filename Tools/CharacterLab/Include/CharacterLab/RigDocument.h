@@ -88,6 +88,11 @@ namespace AeCharacterLab {
   nlohmann::ordered_json RigJson(const RigDraft &rig); // claves en orden fijo
   std::string RigBytes(const RigDraft &rig); // los mismos datos dan los mismos bytes
 
+  // Una plantilla de rig (04 §12.2, 5D.4): un rig completo con templateId en vez de rigId y, si los declara, sus archivos de origen (R37).
+  std::optional<RigDraft> ReadTemplate(const nlohmann::ordered_json &json, std::string &problem); // su templateId queda en RigDraft::id
+  nlohmann::ordered_json TemplateJson(const RigDraft &rig, std::string_view templateId, const std::vector<CharacterSource2D> &sources = {});
+  std::string TemplateBytes(const RigDraft &rig, std::string_view templateId, const std::vector<CharacterSource2D> &sources = {});
+
   // Cuánto se dobla una articulación en un cuadro (CharacterJointBend); vacío si falta un socket o un hueso no tiene largo.
   std::optional<double> JointBend(const RigDraft &rig, const RigJoint &joint, const std::vector<CharacterPoint> &frame);
 
@@ -119,6 +124,7 @@ namespace AeCharacterLab {
 
     explicit RigDocument(RigDraft state) : state_(std::move(state)) {}
     bool Action(std::string_view label, const std::function<bool(RigDraft &)> &change); // un paso, o parte de la transacción abierta
+    bool KeepsTree(std::string &problem) const; // false y la causa si deriva de una plantilla: su árbol de sockets no se toca
 
   public:
     // Un rig nuevo con un socket «root» en los pies; vacío y la causa si el ID, el lienzo, la raíz o las direcciones no valen.
@@ -126,6 +132,9 @@ namespace AeCharacterLab {
                                              std::string &problem);
     // Un rig leído (un borrador o uno publicado): comprueba su forma.
     static std::optional<RigDocument> FromDraft(RigDraft draft, std::string &problem);
+    // Un rig nuevo que deriva de una plantilla (04 §12.2, 5D.4): nace con todo lo suyo. Sus poses, capas, acciones y rangos se editan; su
+    // cabecera y su árbol de sockets son los de la plantilla, y las operaciones del esqueleto se niegan.
+    static std::optional<RigDocument> Derive(const RigDraft &base, std::string id, std::string templateId, std::string &problem);
 
     const RigDraft &Rig() const { return state_; }
     std::uint64_t Revision() const { return revision_; }

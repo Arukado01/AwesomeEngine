@@ -70,6 +70,11 @@ namespace AeCharacterLab {
     std::string rigBytes; // el rig tal como lo escribe CharacterLab
     bool rigEdit = false; // sustituye al rig publicado con el mismo rigId en lugar de añadir uno
     std::vector<std::string> users; // definiciones que usan el rig: el impacto, para el resumen
+    std::string rigTemplate; // templateId que se publica (5D.4); vacío si no
+    std::string templateFile; // su archivo, relativo a la carpeta de la versión, como lo cita rigTemplates
+    std::string templateBytes; // la plantilla tal como la escribe CharacterLab
+    std::string appliedTemplate; // plantilla que se aplica a `definition` (5D.4): pasa a `appliedRig`, que deriva de ella
+    std::string appliedRig; // el rig derivado al que pasa la definición; si es nuevo, es también `rig`
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"; vacía si no es una versión exacta
@@ -125,6 +130,15 @@ namespace AeCharacterLab {
   // alternativas, y MINOR si además añade sockets, capas, acciones o vistas. Quitar algo o cambiar la cabecera o el árbol es MAJOR, fuera de F5D.
   std::optional<PublishPlan> PlanRigPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                             const RigDraft &rig, std::vector<std::string> &problems);
+  // Guardar un rig como plantilla (5D.4, 04 §12.2): una MINOR que la cita en rigTemplates con su templateId. El rig no cambia, y una plantilla
+  // publicada tampoco: otra plantilla lleva otro ID. sources son los archivos de los que salió, con su huella (R37); el panel no los pide.
+  std::optional<PublishPlan> PlanTemplatePublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                 const RigDraft &rig, std::string_view templateId, std::vector<std::string> &problems,
+                                                 const std::vector<CharacterSource2D> &sources = {});
+  // Aplicar una plantilla a una definición compatible (5D.4): la que no tiene rig, o cuyo rig tiene su misma revisión y escala. La definición
+  // pasa a rigId, un rig nuevo que deriva de la plantilla, o uno del catálogo que ya deriva de ella. Es MINOR y su cobertura se valida entera.
+  std::optional<PublishPlan> PlanTemplateApply(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                               std::string_view templateId, std::string_view definition, std::string_view rigId, std::vector<std::string> &problems);
 
   struct PublishResult {
     bool ok = false;

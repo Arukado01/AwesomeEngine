@@ -537,6 +537,53 @@ namespace AeCharacterLab {
 
   std::string RigBytes(const RigDraft &rig) { return RigJson(rig).dump(2) + "\n"; }
 
+  std::optional<RigDraft> ReadTemplate(const OrderedJson &json, std::string &problem) {
+    if (!json.is_object() || !json.contains("templateId") || !json["templateId"].is_string()) {
+      problem = "a rig template must be a JSON object with its templateId";
+      return std::nullopt;
+    }
+    if (json.contains("rigId") || json.contains("template")) {
+      problem = "a rig template has a templateId, not a rigId, and does not derive from another template";
+      return std::nullopt;
+    }
+    // El mismo lector que un rig: la plantilla es un rig completo con otro nombre para su ID.
+    OrderedJson rig = OrderedJson::object();
+    rig["rigId"] = json["templateId"];
+    for (const auto &item : json.items()) {
+      if (item.key() != "templateId" && item.key() != "sources") {
+        rig[item.key()] = item.value();
+      }
+    }
+    return ReadRig(rig, problem);
+  }
+
+  OrderedJson TemplateJson(const RigDraft &rig, std::string_view templateId, const std::vector<CharacterSource2D> &sources) {
+    // El rig tal cual, con templateId en el sitio de rigId; una plantilla no deriva de otra, así que «template» no pasa.
+    OrderedJson json = OrderedJson::object();
+    json["templateId"] = std::string(templateId);
+    const OrderedJson whole = RigJson(rig);
+    for (const auto &item : whole.items()) {
+      if (item.key() != "rigId" && item.key() != "template") {
+        json[item.key()] = item.value();
+      }
+    }
+    if (!sources.empty()) {
+      OrderedJson list = OrderedJson::array();
+      for (const CharacterSource2D &source : sources) {
+        OrderedJson entry = OrderedJson::object();
+        entry["path"] = source.path;
+        entry["sha256"] = source.sha256;
+        list.push_back(std::move(entry));
+      }
+      json["sources"] = std::move(list);
+    }
+    return json;
+  }
+
+  std::string TemplateBytes(const RigDraft &rig, std::string_view templateId, const std::vector<CharacterSource2D> &sources) {
+    return TemplateJson(rig, templateId, sources).dump(2) + "\n";
+  }
+
   std::optional<double> JointBend(const RigDraft &rig, const RigJoint &joint, const std::vector<CharacterPoint> &frame) {
     const std::optional<std::size_t> from = rig.SocketIndex(joint.from);
     const std::optional<std::size_t> socket = rig.SocketIndex(joint.socket);
@@ -641,6 +688,25 @@ namespace AeCharacterLab {
     return RigDocument(std::move(draft));
   }
 
+  std::optional<RigDocument> RigDocument::Derive(const RigDraft &base, std::string id, std::string templateId, std::string &problem) {
+    if (!CharacterIds::IsLocal(id) || !CharacterIds::IsLocal(templateId)) {
+      problem = "the rig ID and the template ID must use lowercase ASCII letters, digits, '.', '_' or '-' and start with a letter";
+      return std::nullopt;
+    }
+    RigDraft draft = base;
+    draft.id = std::move(id);
+    draft.templateId = std::move(templateId);
+    return FromDraft(std::move(draft), problem);
+  }
+
+  bool RigDocument::KeepsTree(std::string &problem) const {
+    if (state_.templateId.empty()) {
+      return true;
+    }
+    problem = "the rig derives from the template '" + state_.templateId + "' and keeps its socket tree; make another template to change it";
+    return false;
+  }
+
   bool RigDocument::Action(std::string_view label, const std::function<bool(RigDraft &)> &change) {
     RigDraft next = state_;
     if (!change(next) || next == state_) {
@@ -661,6 +727,9 @@ namespace AeCharacterLab {
   }
 
   bool RigDocument::AddSocket(std::string id, std::string parent, std::string &problem) {
+    if (!KeepsTree(problem)) {
+      return false;
+    }
     if (!CharacterIds::IsLocal(id)) {
       problem = "a socket ID uses lowercase ASCII letters, digits, '.', '_' or '-' and starts with a letter";
       return false;
@@ -692,6 +761,9 @@ namespace AeCharacterLab {
   }
 
   bool RigDocument::RenameSocket(std::string_view id, std::string to, std::string &problem) {
+    if (!KeepsTree(problem)) {
+      return false;
+    }
     if (!state_.SocketIndex(id)) {
       problem = "the rig has no socket '" + std::string(id) + "'";
       return false;
@@ -741,6 +813,9 @@ namespace AeCharacterLab {
   }
 
   bool RigDocument::SetParent(std::string_view id, std::string parent, std::string &problem) {
+    if (!KeepsTree(problem)) {
+      return false;
+    }
     const std::optional<std::size_t> index = state_.SocketIndex(id);
     if (!index) {
       problem = "the rig has no socket '" + std::string(id) + "'";
@@ -773,6 +848,9 @@ namespace AeCharacterLab {
   }
 
   bool RigDocument::RemoveSocket(std::string_view id, std::string &problem) {
+    if (!KeepsTree(problem)) {
+      return false;
+    }
     const std::optional<std::size_t> index = state_.SocketIndex(id);
     if (!index) {
       problem = "the rig has no socket '" + std::string(id) + "'";

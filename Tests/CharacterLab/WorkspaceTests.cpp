@@ -931,6 +931,37 @@ int main() {
                   !app.Probe().Find("characterlab.rig.stage.union.body").has_value());
     }
     EXPECT_TRUE(session.Click("characterlab.rig.stage.pieces"));
+
+    // 8i. Plantillas (5D.4, FAB-06 y FAB-08): small.v1 se guarda como plantilla, una MINOR, y desde la biblioteca de esqueletos se aplica
+    // al scout, que pasa a un rig derivado de ella con su cobertura validada.
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.publish"));
+    scrollRig(true);
+    EXPECT_TRUE(session.Click("characterlab.rig.template.id"));
+    session.Type(L"humano.base");
+    EXPECT_TRUE(session.Click("characterlab.rig.template.save"));
+    scrollRig(true);
+    EXPECT_TRUE(app.Probe().Find("characterlab.rig.template.plan").has_value() && session.Click("characterlab.rig.template.confirm"));
+    session.Frames(4);
+    scrollRig(false);
+    {
+      const std::shared_ptr<const CharacterCatalog2D> saved = bench->Catalog().catalog;
+      EXPECT_TRUE(saved != nullptr && saved->Identity() == "fixture-a@1.3.0" && saved->FindRigTemplate("humano.base") != nullptr &&
+                  saved->FindRigTemplate("humano.base")->rig.sockets.size() == 4);
+    }
+    EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the rig template 'humano.base' in fixture-a@1.3.0 and Isla now uses it"}).empty());
+    EXPECT_TRUE(session.Click("characterlab.rig.library") && app.Probe().Find("characterlab.rig.library.template.humano.base").has_value());
+    EXPECT_TRUE(session.Click("characterlab.rig.library.rig"));
+    session.Type(L"scout.humano");
+    EXPECT_TRUE(session.Click("characterlab.rig.library.definition") && session.Click("characterlab.rig.library.definition.scout"));
+    EXPECT_TRUE(session.Click("characterlab.rig.library.apply") && app.Probe().Find("characterlab.rig.library.plan").has_value());
+    EXPECT_TRUE(session.Click("characterlab.rig.library.confirm"));
+    session.Frames(4);
+    {
+      const std::shared_ptr<const CharacterCatalog2D> applied = bench->Catalog().catalog;
+      const CharacterRig2D *rig = applied != nullptr ? applied->RigOf("scout") : nullptr;
+      EXPECT_TRUE(applied != nullptr && applied->Identity() == "fixture-a@1.4.0" && rig != nullptr && rig->id == "scout.humano" && rig->templateId == "humano.base");
+    }
+    EXPECT_TRUE(app.Probe().Find("characterlab.rig.library.derived").has_value() && session.Click("characterlab.rig.library"));
   }
   // Y el dibujo de Isla, para lo que sigue.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);

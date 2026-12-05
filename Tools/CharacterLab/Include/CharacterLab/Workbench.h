@@ -212,6 +212,14 @@ namespace AeCharacterLab {
     std::optional<PublishPlan> PlanRigPublish(std::vector<std::string> &problems) const;
     PublishResult PublishRig(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
 
+    // Plantillas de rig (5D.4, 04 §12.2): guardar el rig abierto como plantilla, derivar de una un rig nuevo y aplicarla a una definición.
+    std::optional<PublishPlan> PlanTemplatePublish(std::string_view templateId, std::vector<std::string> &problems,
+                                                   const std::vector<CharacterSource2D> &sources = {}) const; // sources: los archivos de los que salió (R37)
+    bool DeriveRig(std::string_view templateId, std::string_view id, std::string &problem); // un borrador nuevo con todo lo de la plantilla publicada
+    std::optional<PublishPlan> PlanTemplateApply(std::string_view templateId, std::string_view definition, std::string_view rigId,
+                                                 std::vector<std::string> &problems) const;
+    PublishResult PublishTemplate(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {}); // cualquiera de los dos planes
+
     // Apariencias guardadas del proyecto elegido (5C.2, R38), en slots de SaveManager de Content/Slots/; lo hecho se dice en la Consola.
     std::vector<std::string> SavedAppearances() const;
     std::string SaveAppearance(std::string_view name, const CharacterAppearance &validated, bool replace); // vacío si se guardó

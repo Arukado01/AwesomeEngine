@@ -556,7 +556,25 @@
   X(RIG_PIECES_VALIDATE, "Validar ahora")                                                                         \
   X(RIG_UNIONS_TITLE, "Uniones abiertas")                                                                         \
   X(RIG_UNIONS_OK, "Las uniones de las piezas cierran en todos los cuadros.")                                     \
-  X(RIG_UNION_OPEN, "%s %s, cuadro %d: %s.%s termina a %d px de %s")
+  X(RIG_UNION_OPEN, "%s %s, cuadro %d: %s.%s termina a %d px de %s")                                              \
+  /* Plantillas de rig y biblioteca de esqueletos (5D.4) */                                                       \
+  X(RIG_TEMPLATE_TITLE, "Plantilla")                                                                              \
+  X(RIG_TEMPLATE_HINT, "Guardar el rig como plantilla lo publica en el catálogo con otro ID, para derivar de él los rigs de otros personajes con la misma revisión, escala y árbol de sockets. Una plantilla publicada ya no cambia.") \
+  X(RIG_TEMPLATE_ID, "ID de la plantilla")                                                                        \
+  X(RIG_TEMPLATE_SAVE, "Guardar como plantilla...")                                                               \
+  X(RIG_TEMPLATE_PLAN, "La plantilla %s irá a %s@%s, una versión MINOR nueva del catálogo (ahora %s). El Character System ya la validó entera.") \
+  X(RIG_DERIVED_FROM, "Deriva de la plantilla %s: conserva su árbol de sockets, y lo demás se edita sin tocarla.") \
+  X(RIG_LIBRARY, "Biblioteca de esqueletos")                                                                      \
+  X(RIG_LIBRARY_EMPTY, "El catálogo no publica ninguna plantilla de rig todavía. Abre un rig y guárdalo como plantilla en «Validar y publicar».") \
+  X(RIG_LIBRARY_LINE, "%s · revisión %d · escala %d · lienzo de %d × %d · %d sockets · %d direcciones")           \
+  X(RIG_LIBRARY_DERIVED, "Rigs que derivan de %s: %s.")                                                           \
+  X(RIG_LIBRARY_RIG, "ID del rig derivado")                                                                       \
+  X(RIG_DERIVE, "Derivar un rig")                                                                                 \
+  X(RIG_LIBRARY_DEFINITION, "Definición")                                                                         \
+  X(RIG_LIBRARY_PICK, "elige una")                                                                                \
+  X(RIG_APPLY, "Aplicar a la definición...")                                                                      \
+  X(RIG_APPLY_PLAN, "La definición %s pasará al rig %s, que deriva de la plantilla %s, en %s@%s, una versión MINOR nueva del catálogo (ahora %s). El Character System ya validó su cobertura.") \
+  X(RIG_APPLY_NEW_RIG, "El rig %s nace con todo lo de la plantilla; después se edita como cualquier rig, sin tocarla.")
 
 namespace AeCharacterLab::Strings {
 #define AE_CHARACTERLAB_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

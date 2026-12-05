@@ -133,6 +133,8 @@ namespace AeCharacterLab {
     rename_.clear();
     jointChild_.clear();
     unionsRevision_ = ~std::uint64_t{0}; // otro rig puede tener la misma revisión: sus uniones se vuelven a calcular
+    template_.plan.reset(); // el plan de plantilla era del rig anterior
+    template_.problems.clear();
     piecesDefinition_.clear();
     DropActor();
     if (document == nullptr) {
@@ -169,6 +171,8 @@ namespace AeCharacterLab {
     if (bench.Catalog().catalog != catalog_) {
       catalog_ = bench.Catalog().catalog;
       plan_.reset();
+      template_.plan.reset();
+      apply_.plan.reset();
     }
     if (bench.RigSerial() != shownSerial_) {
       shownSerial_ = bench.RigSerial();
@@ -324,6 +328,8 @@ namespace AeCharacterLab {
       }
       ImGui::Separator();
     }
+    Library(context, bench);
+    document = bench.Rig(); // derivar un rig de una plantilla abre su borrador
     if (document == nullptr) {
       if (!creating_) {
         AeEditor::Widgets::Hint(Strings::RIG_PICK);
@@ -369,6 +375,13 @@ namespace AeCharacterLab {
 
   void RigPanel::Skeleton(AeEditor::PanelContext &context, RigDocument &document) {
     const RigDraft &rig = document.Rig();
+    if (!rig.templateId.empty()) {
+      // Un rig derivado (04 §12.2): su árbol es el de su plantilla; añadir, renombrar, mover de padre o quitar sockets se niega.
+      char derived[256];
+      std::snprintf(derived, sizeof(derived), Strings::RIG_DERIVED_FROM, rig.templateId.c_str());
+      AeEditor::Widgets::Hint(derived);
+      context.probe.MarkLastItem("characterlab.rig.derived");
+    }
     // El árbol de sockets: un hueso va de cada socket a su padre.
     for (const auto &[socket, depth] : TreeOrder(rig)) {
       ImGui::Indent(static_cast<float>(depth) * 14.f * context.scale + 1.f);
@@ -955,6 +968,9 @@ namespace AeCharacterLab {
         ImGui::TextWrapped("%s", publishMessage_.c_str());
       }
       context.probe.MarkLastItem("characterlab.rig.result");
+    }
+    if (const RigDocument *document = bench.Rig()) {
+      TemplateSave(context, bench, *document);
     }
     if (scrollToPlan_) {
       ImGui::SetScrollHereY(1.f);

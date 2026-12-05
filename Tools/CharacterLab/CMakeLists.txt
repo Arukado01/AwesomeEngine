@@ -43,6 +43,7 @@ add_library(awesome_engine_characterlab STATIC
     Source/PreviewPanel.cpp
     Source/RigPanel.cpp
     Source/RigPieces.cpp
+    Source/RigTemplates.cpp
     Source/Workspace.cpp
 )
 add_library(AwesomeEngine::CharacterLab ALIAS awesome_engine_characterlab)

@@ -37,22 +37,27 @@ namespace AeCharacterLab {
       return slash == std::string::npos ? std::string() : manifest.substr(0, slash);
     }
 
-    // El archivo de rigs2d que declara un rig, leído de la carpeta de la versión; vacío si ninguno.
-    std::optional<std::pair<std::string, OrderedJson>> FindRig(const fs::path &versionFolder, const OrderedJson &manifest, std::string_view id) {
-      if (!manifest.contains("rigs2d") || !manifest["rigs2d"].is_array()) {
+    // El archivo de una lista del manifiesto (rigs2d o rigTemplates) que declara ese ID, leído de la carpeta de la versión; vacío si ninguno.
+    std::optional<std::pair<std::string, OrderedJson>> FindRecord(const fs::path &versionFolder, const OrderedJson &manifest, const char *list, const char *key,
+                                                                  std::string_view id) {
+      if (!manifest.contains(list) || !manifest[list].is_array()) {
         return std::nullopt;
       }
-      for (const OrderedJson &entry : manifest["rigs2d"]) {
+      for (const OrderedJson &entry : manifest[list]) {
         if (!entry.is_string()) {
           continue;
         }
         const std::optional<std::string> bytes = AeProject::Files::Read(Under(versionFolder, entry.get<std::string>()));
         OrderedJson json = bytes ? OrderedJson::parse(*bytes, nullptr, false) : OrderedJson();
-        if (json.is_object() && json.contains("rigId") && json["rigId"].is_string() && json["rigId"].get<std::string>() == id) {
+        if (json.is_object() && json.contains(key) && json[key].is_string() && json[key].get<std::string>() == id) {
           return std::pair<std::string, OrderedJson>(entry.get<std::string>(), std::move(json));
         }
       }
       return std::nullopt;
+    }
+
+    std::optional<std::pair<std::string, OrderedJson>> FindRig(const fs::path &versionFolder, const OrderedJson &manifest, std::string_view id) {
+      return FindRecord(versionFolder, manifest, "rigs2d", "rigId", id);
     }
   } // namespace
 
@@ -147,6 +152,23 @@ namespace AeCharacterLab {
     std::optional<std::pair<std::string, OrderedJson>> found = FindRig(Under(content, FolderOf(catalog.manifest)), manifest, id);
     if (!found) {
       problem = "the catalog " + catalog.catalogId + "@" + catalog.catalogVersion + " does not publish the rig '" + std::string(id) + "'";
+      return std::nullopt;
+    }
+    file = found->first;
+    return std::move(found->second);
+  }
+
+  std::optional<OrderedJson> PublishedTemplate(const fs::path &content, const AeProject::CharacterCatalogRef &catalog, std::string_view id, std::string &file,
+                                               std::string &problem) {
+    const std::optional<std::string> bytes = AeProject::Files::Read(Under(content, catalog.manifest));
+    const OrderedJson manifest = bytes ? OrderedJson::parse(*bytes, nullptr, false) : OrderedJson();
+    if (manifest.is_discarded() || !manifest.is_object()) {
+      problem = catalog.manifest + ": is not a catalog manifest";
+      return std::nullopt;
+    }
+    std::optional<std::pair<std::string, OrderedJson>> found = FindRecord(Under(content, FolderOf(catalog.manifest)), manifest, "rigTemplates", "templateId", id);
+    if (!found) {
+      problem = "the catalog " + catalog.catalogId + "@" + catalog.catalogVersion + " does not publish the rig template '" + std::string(id) + "'";
       return std::nullopt;
     }
     file = found->first;

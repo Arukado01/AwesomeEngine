@@ -100,6 +100,9 @@ namespace AeCharacterLab {
       if (!plan.rig.empty()) {
         add(folder + plan.rigFile, plan.rigBytes);
       }
+      if (!plan.rigTemplate.empty()) {
+        add(folder + plan.templateFile, plan.templateBytes);
+      }
       add(folder + MigrationFile(plan.from.catalogVersion, plan.to.catalogVersion), plan.migrationBytes);
       if (!plan.page.empty()) {
         add("Textures/" + plan.texture, plan.pageBytes);
@@ -361,6 +364,26 @@ namespace AeCharacterLab {
           manifest["rigs2d"] = OrderedJson::array();
         }
         manifest["rigs2d"].push_back(plan.rigFile);
+      }
+      // Una plantilla nueva se cita en rigTemplates (5D.4). Los catálogos de 5A a 5C no tienen esa lista: nace detrás de rigs2d.
+      if (!plan.rigTemplate.empty()) {
+        if (!manifest.contains("rigTemplates") || !manifest["rigTemplates"].is_array()) {
+          OrderedJson ordered = OrderedJson::object();
+          for (const auto &item : manifest.items()) {
+            if (item.key() == "rigTemplates") {
+              continue;
+            }
+            ordered[item.key()] = item.value();
+            if (item.key() == "rigs2d") {
+              ordered["rigTemplates"] = OrderedJson::array();
+            }
+          }
+          if (!ordered.contains("rigTemplates")) {
+            ordered["rigTemplates"] = OrderedJson::array();
+          }
+          manifest = std::move(ordered);
+        }
+        manifest["rigTemplates"].push_back(plan.templateFile);
       }
       manifest["migrations"] = OrderedJson::array({MigrationFile(plan.from.catalogVersion, version)});
       plan.manifestBytes = manifest.dump(2) + "\n";
@@ -1238,6 +1261,123 @@ namespace AeCharacterLab {
       }
       return Checked(root, project, Finish(content, std::move(plan), *base, replaced, {}, problems), "with the rig", problems);
     }
+
+    std::optional<PublishPlan> PlanTemplate(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
+                                            std::string_view templateId, const std::vector<CharacterSource2D> &sources, std::vector<std::string> &problems) {
+      PublishPlan plan;
+      plan.rigTemplate = templateId;
+      std::string fileProblem;
+      if (!ValidRigFileName(templateId, fileProblem)) {
+        problems.push_back(fileProblem);
+        return std::nullopt;
+      }
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      // El original permanece inmutable (04 §12.1): una plantilla publicada no se sustituye; otra plantilla lleva otro ID.
+      if (base->current->FindRigTemplate(templateId) != nullptr) {
+        problems.push_back("the catalog " + Identity(from) + " already publishes the rig template '" + std::string(templateId) +
+                           "'; a published template does not change: give this one another ID");
+        return std::nullopt;
+      }
+      plan.templateFile = "templates/" + std::string(templateId) + ".json";
+      plan.templateBytes = TemplateBytes(rig, templateId, sources);
+      plan.patch = false;
+      return Checked(root, project, Finish(root / "Content", std::move(plan), *base, {}, {}, problems), "with the rig template", problems);
+    }
+
+    // El registro publicado de una definición: el archivo de la lista del manifiesto que la declara, y su JSON.
+    bool FindDefinitionRecord(const fs::path &content, const PublishPlan &plan, const Base &base, std::string_view definition, std::string &file, OrderedJson &record) {
+      const std::string folder = VersionFolder("Characters", plan.owner, plan.from.catalogVersion) + "/";
+      for (const std::string &entry : ListOf(base.manifest, "definitions")) {
+        const std::optional<std::string> bytes = AeProject::Files::Read(Under(content, folder + entry));
+        OrderedJson json = bytes ? OrderedJson::parse(*bytes, nullptr, false) : OrderedJson();
+        if (json.is_object() && Text(json, "definitionId") == definition) {
+          file = entry;
+          record = std::move(json);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    std::optional<PublishPlan> PlanApply(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, std::string_view templateId,
+                                         std::string_view definition, std::string_view rigId, std::vector<std::string> &problems) {
+      PublishPlan plan;
+      std::string fileProblem;
+      if (!ValidRigFileName(rigId, fileProblem)) {
+        problems.push_back(fileProblem);
+        return std::nullopt;
+      }
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      const fs::path content = root / "Content";
+      const CharacterCatalog2D &current = *base->current;
+      const CharacterRigTemplate2D *found = current.FindRigTemplate(templateId);
+      if (found == nullptr) {
+        problems.push_back("the catalog " + Identity(from) + " publishes no rig template '" + std::string(templateId) + "'");
+        return std::nullopt;
+      }
+      if (current.Model().FindDefinition(definition) == nullptr) {
+        problems.push_back("the catalog " + Identity(from) + " has no definition '" + std::string(definition) + "'");
+        return std::nullopt;
+      }
+      // Compatibles (04 §12.2): la misma revisión de rig y la misma escala de autoría que el rig que la definición ya usa.
+      const CharacterRig2D *used = current.RigOf(definition);
+      if (used != nullptr && used->id == rigId) {
+        problems.push_back("the definition '" + std::string(definition) + "' already uses the rig '" + std::string(rigId) + "'");
+        return std::nullopt;
+      }
+      if (used != nullptr && (used->revision != found->rig.revision || used->scale != found->rig.scale)) {
+        problems.push_back("the definition '" + std::string(definition) + "' uses the rig '" + used->id + "' (revision " + std::to_string(used->revision) + ", scale " +
+                           std::to_string(used->scale) + ") and the template '" + std::string(templateId) + "' has revision " + std::to_string(found->rig.revision) +
+                           ", scale " + std::to_string(found->rig.scale) + ": a template applies to definitions with the same rig revision and scale");
+        return std::nullopt;
+      }
+      // El rig derivado: uno nuevo con ese ID, que nace con todo lo de la plantilla, o el del catálogo que ya deriva de ella.
+      if (const CharacterRig2D *existing = current.FindRig(rigId)) {
+        if (existing->templateId != templateId) {
+          problems.push_back("the catalog " + Identity(from) + " already has a rig '" + std::string(rigId) + "' that does not derive from the template '" +
+                             std::string(templateId) + "': choose another ID");
+          return std::nullopt;
+        }
+      } else {
+        std::string file;
+        std::string problem;
+        const std::optional<OrderedJson> published = PublishedTemplate(content, from, templateId, file, problem);
+        std::optional<RigDraft> derived = published ? ReadTemplate(*published, problem) : std::nullopt;
+        if (!derived) {
+          problems.push_back("the rig template '" + std::string(templateId) + "' cannot be derived: " + problem);
+          return std::nullopt;
+        }
+        derived->id = rigId;
+        derived->templateId = templateId;
+        plan.rig = rigId;
+        plan.rigFile = "rigs/" + std::string(rigId) + ".json";
+        plan.rigBytes = RigBytes(*derived);
+      }
+      // La definición pasa al rig derivado; lo demás de su registro queda igual.
+      std::string file;
+      OrderedJson record;
+      if (!FindDefinitionRecord(content, plan, *base, definition, file, record)) {
+        problems.push_back(from.manifest + ": no definition file declares '" + std::string(definition) + "'");
+        return std::nullopt;
+      }
+      if (!record.contains("representations") || !record["representations"].is_object()) {
+        record["representations"] = OrderedJson::object();
+      }
+      record["representations"]["2d"] = std::string(rigId);
+      plan.definition = definition;
+      plan.definitionFile = file;
+      plan.definitionBytes = record.dump(2) + "\n";
+      plan.appliedTemplate = templateId;
+      plan.appliedRig = rigId;
+      plan.patch = false;
+      return Checked(root, project, Finish(content, std::move(plan), *base, {file}, {}, problems), "with the template applied", problems);
+    }
   } // namespace
 
   bool PartChange::Empty() const {
@@ -1313,6 +1453,30 @@ namespace AeCharacterLab {
                                             std::vector<std::string> &problems) {
     try {
       return PlanRig(root, project, from, rig, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanTemplatePublish(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
+                                                 std::string_view templateId, std::vector<std::string> &problems, const std::vector<CharacterSource2D> &sources) {
+    try {
+      return PlanTemplate(root, project, from, rig, templateId, sources, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanTemplateApply(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, std::string_view templateId,
+                                               std::string_view definition, std::string_view rigId, std::vector<std::string> &problems) {
+    try {
+      return PlanApply(root, project, from, templateId, definition, rigId, problems);
     } catch (const AeProject::Failure &failure) {
       problems.push_back(Describe(failure));
     } catch (const std::exception &cause) {
