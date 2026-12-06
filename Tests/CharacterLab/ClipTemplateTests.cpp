@@ -201,6 +201,29 @@ int main() {
   // Una plantilla publicada no cambia: otra con su ID no se publica.
   problems.clear();
   EXPECT_FALSE(bench.PlanClipTemplatePublish("walk", "walk.biped", problems).has_value() || !AnyWith(problems, {"already publishes the clip template 'walk.biped'"}));
+  // Varias acciones a la vez (5E.5, 04 §19): cada una con su plantilla, en una sola versión. Sin acciones, con una que el rig no tiene o
+  // con dos plantillas del mismo ID, no se prepara. Preparar no escribe nada: las versiones de abajo siguen igual.
+  {
+    std::vector<ClipTemplateRequest> requests(2);
+    requests[0].action = "idle";
+    requests[0].templateId = "idle.biped";
+    requests[1].action = "walk";
+    requests[1].templateId = "walk.again";
+    problems.clear();
+    const std::optional<PublishPlan> both = bench.PlanClipTemplatesPublish(requests, problems);
+    Print(problems, "dos plantillas");
+    EXPECT_TRUE(both && !both->patch && both->to.catalogVersion == "1.3.0" && both->clipTemplates == 2 && both->clipTemplate == "idle.biped" && both->files.size() == 2 &&
+                both->listed.size() == 2 && both->files[1].path == "cliptemplates/walk.again.json");
+    requests[1].templateId = "idle.biped";
+    problems.clear();
+    EXPECT_FALSE(bench.PlanClipTemplatesPublish(requests, problems).has_value() || !AnyWith(problems, {"the clip template 'idle.biped' is listed twice"}));
+    requests[1].templateId = "jump.biped";
+    requests[1].action = "jump";
+    problems.clear();
+    EXPECT_FALSE(bench.PlanClipTemplatesPublish(requests, problems).has_value() || !AnyWith(problems, {"'jump' is not one"}));
+    problems.clear();
+    EXPECT_FALSE(bench.PlanClipTemplatesPublish({}, problems).has_value() || !AnyWith(problems, {"choose at least one action"}));
+  }
   // Lo que no es una plantilla: una acción sin ninguna vista dibujada, o un clip que no es el de la acción.
   {
     RigDraft bare = bench.Rig()->Rig();

@@ -10,7 +10,14 @@
 //   {"canvas": [w, h], "root": [x, y], "anchor": "<pieza que sujeta a las demás>", "folder": "<de dónde cuelgan los patrones>",
 //    "output": "<carpeta nueva>", "full": "{folder}{action}/{action}{frame}.png", "piece": "{folder}{action}/{piece}/{action}{frame}.png",
 //    "pieces": [{"piece": "...", "part": "...", "socket": "...", "holder": "...", "optional": false}], de atrás adelante,
-//    "actions": [{"action": "...", "source": "...", "folder": "...", "frames": n, "fps": f}]}
+//    "actions": [{"action": "...", "source": "...", "folder": "...", "frames": n, "fps": f, "durations": [ms, ...]}],
+//    "clipTemplates": true, "heir": {"definition": "...", "rig": "...", "family": "...", "prefix": "...", "tint": [r, g, b], "actions": ["..."]}}
+//
+// La biblioteca de clips (5E.5, 04 §19): con "durations", una por cuadro de origen como las da Aseprite, el clip de la acción tiene frecuencia
+// uniforme. Su paso es el máximo común divisor de las duraciones, y cada cuadro repite su pose y su dibujo los pasos que dura: la acción dura
+// lo mismo. Con "clipTemplates", cada acción queda además como plantilla de clip del catálogo, en una sola versión. Con "heir", un personaje
+// nuevo con piezas propias, las de la receta con otro color, hace su rig desde cero con los mismos sockets, deriva esas plantillas y se
+// compone cuadro a cuadro como el de origen.
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/Publish.h"
@@ -39,6 +46,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <string>
@@ -71,6 +79,45 @@ namespace {
     std::string folder; // carpeta que la contiene, con su barra; vacío si ninguna
     int frames = 1;
     double fps = 10;
+    std::vector<int> durations; // milisegundos de cada cuadro de origen; vacío: todos duran lo mismo, 1 / fps
+  };
+
+  // El ritmo de una acción como clip de frecuencia uniforme (04 §19): de qué cuadro de origen sale cada cuadro del clip, y su frecuencia.
+  struct Timing {
+    double fps = 10;
+    std::vector<int> source;
+    int total = 0; // milisegundos que dura en su origen; 0 si no los dice
+  };
+
+  Timing TimingOf(const ActionSpec &action) {
+    Timing timing;
+    timing.fps = action.fps;
+    int step = 0;
+    for (const int duration : action.durations) {
+      step = std::gcd(step, duration);
+      timing.total += duration;
+    }
+    for (int f = 0; f < action.frames; ++f) {
+      const int holds = step > 0 ? action.durations[static_cast<std::size_t>(f)] / step : 1;
+      for (int h = 0; h < holds; ++h) {
+        timing.source.push_back(f);
+      }
+    }
+    if (step > 0) {
+      timing.fps = std::round(1000000.0 / step) / 1000.0; // tres decimales, como los guarda un clip
+    }
+    return timing;
+  }
+
+  // Un personaje nuevo con piezas propias que deriva las plantillas de clip (5E.5): su definición, su rig, su familia, el prefijo de sus
+  // piezas y de sus clips, el color que distingue su arte y las acciones que deriva.
+  struct Heir {
+    std::string definition;
+    std::string rig;
+    std::string family;
+    std::string prefix;
+    Rgba tint{255, 255, 255, 255};
+    std::vector<std::string> actions;
   };
 
   struct Recipe {
@@ -89,6 +136,8 @@ namespace {
     std::string piece; // patrón de la imagen de una pieza
     std::vector<PieceSpec> pieces; // de atrás adelante
     std::vector<ActionSpec> actions;
+    bool clipTemplates = false; // cada acción, además, como plantilla de clip del catálogo
+    std::optional<Heir> heir;
   };
 
   struct Built {
@@ -103,6 +152,12 @@ namespace {
     std::vector<std::string> layers; // las capas del rig, de atrás adelante
     std::shared_ptr<const CharacterCatalog2D> catalog;
     std::string listing; // la lista de archivos de origen que viaja con el catálogo
+    std::size_t templates = 0; // plantillas de clip publicadas
+    double drift = 0; // lo más que cambia la duración de una acción al pasar a frecuencia uniforme, en milisegundos
+    int heirFrames = 0; // cuadros del personaje nuevo compuestos y comparados en la vista dibujada
+    int heirDifferent = 0;
+    int heirMirrored = 0;
+    int sheets = 0; // hojas de contacto del personaje nuevo exportadas
     std::map<std::string, std::vector<std::vector<CharacterPoint>>> sockets; // acción -> cuadro -> socket: la raíz y luego uno por pieza de la receta
   };
 
@@ -373,6 +428,21 @@ namespace {
     return true;
   }
 
+  // El arte del personaje nuevo: el mismo dibujo con otro color, mitad el suyo y mitad el del tinte.
+  Bitmap Tinted(const Bitmap &image, Rgba tint) {
+    Bitmap tinted(image.Width(), image.Height());
+    for (int y = 0; y < image.Height(); ++y) {
+      for (int x = 0; x < image.Width(); ++x) {
+        const Rgba pixel = image.At(x, y);
+        if (pixel.a != 0) {
+          tinted.Set(x, y, Rgba{static_cast<std::uint8_t>((pixel.r + tint.r) / 2), static_cast<std::uint8_t>((pixel.g + tint.g) / 2),
+                                static_cast<std::uint8_t>((pixel.b + tint.b) / 2), pixel.a});
+        }
+      }
+    }
+    return tinted;
+  }
+
   std::vector<AeProject::Descriptor> Games(const AeProject::Catalog &catalog, const fs::path &root) {
     std::vector<AeProject::Problem> problems;
     std::vector<AeProject::Descriptor> games;
@@ -439,6 +509,19 @@ namespace {
     if (sequence.size() != count) {
       built.problem = "the pieces hold each other in a cycle";
       return built;
+    }
+    // El ritmo de cada acción: sin duraciones, un cuadro del clip por cuadro de origen.
+    std::map<std::string, Timing> timings;
+    for (const ActionSpec &action : recipe.actions) {
+      if (!action.durations.empty() && (action.durations.size() != static_cast<std::size_t>(action.frames) || std::ranges::any_of(action.durations, [](int ms) { return ms < 1; }))) {
+        built.problem = "the action '" + action.action + "' needs one duration above 0 for each of its frames";
+        return built;
+      }
+      timings[action.action] = TimingOf(action);
+      const Timing &timing = timings[action.action];
+      if (timing.total > 0) {
+        built.drift = std::max(built.drift, std::abs(static_cast<double>(timing.source.size()) * 1000.0 / timing.fps - timing.total));
+      }
     }
 
     // 1. Las imágenes: cada pieza de cada cuadro, y el cuadro entero. Cada archivo queda anotado con su huella. Una pieza opcional puede
@@ -648,11 +731,13 @@ namespace {
       done = done && document.AddLayer(layer, problem);
     }
     for (const ActionSpec &action : recipe.actions) {
-      done = done && document.AddAction(action.action, action.action, problem) && document.AuthorView(action.action, CharacterView::E, action.frames, std::nullopt, problem);
+      const std::vector<int> &source = timings[action.action].source;
+      done = done && document.AddAction(action.action, action.action, problem) &&
+             document.AuthorView(action.action, CharacterView::E, static_cast<int>(source.size()), std::nullopt, problem);
       document.Begin("pose");
-      for (std::size_t f = 0; done && f < built.sockets[action.action].size(); ++f) {
+      for (std::size_t f = 0; done && f < source.size(); ++f) {
         for (std::size_t p = 0; p < count; ++p) {
-          (void)document.MoveSocket(action.action, CharacterView::E, f, recipe.pieces[p].socket, built.sockets[action.action][f][p + 1], false);
+          (void)document.MoveSocket(action.action, CharacterView::E, f, recipe.pieces[p].socket, built.sockets[action.action][static_cast<std::size_t>(source[f])][p + 1], false);
         }
       }
       document.End();
@@ -665,10 +750,11 @@ namespace {
     }
     for (const ActionSpec &action : recipe.actions) {
       const RigFrames *posed = document.Rig().Pose(action.action, CharacterView::E);
-      for (std::size_t f = 0; f < built.sockets[action.action].size(); ++f) {
+      const std::vector<int> &source = timings[action.action].source;
+      for (std::size_t f = 0; f < source.size(); ++f) {
         for (std::size_t p = 0; p < count; ++p) {
           const std::optional<std::size_t> index = document.Rig().SocketIndex(recipe.pieces[p].socket);
-          if (posed == nullptr || !index || (*posed)[f][*index] != built.sockets[action.action][f][p + 1]) {
+          if (posed == nullptr || !index || (*posed)[f][*index] != built.sockets[action.action][static_cast<std::size_t>(source[f])][p + 1]) {
             built.problem = "the socket '" + recipe.pieces[p].socket + "' is not where it was measured in '" + action.action + "', frame " + std::to_string(f);
             return built;
           }
@@ -695,6 +781,14 @@ namespace {
     manifest["rigs2d"] = OrderedJson::array({"rigs/" + recipe.rig + ".json"});
     manifest["clips2d"] = OrderedJson::array();
     RootFixture::Write(characters("rigs/" + recipe.rig + ".json"), RigBytes(document.Rig()));
+    // Las piezas del personaje nuevo, si lo hay: el mismo atlas con su color, en otra página.
+    const Bitmap heirAtlas = recipe.heir ? Tinted(atlas, recipe.heir->tint) : Bitmap();
+    const std::string heirPng = recipe.heir ? PngBytes(heirAtlas).value_or("") : std::string();
+    if (recipe.heir && heirPng.empty()) {
+      built.problem = "the atlas of the new character could not be encoded as PNG";
+      return built;
+    }
+    std::vector<SlotChange> heirSlots;
     OrderedJson slots = OrderedJson::array();
     for (std::size_t p = 0; p < count; ++p) {
       const PieceSpec &piece = recipe.pieces[p];
@@ -713,8 +807,9 @@ namespace {
         OrderedJson poses = OrderedJson::object();
         for (const ActionSpec &action : recipe.actions) {
           OrderedJson list = OrderedJson::array();
-          for (std::size_t f = 0; f < frames[action.action].size(); ++f) {
-            // Lo que esta pieza dibuja en esta capa en este cuadro, si dibuja algo.
+          for (const int held : timings[action.action].source) {
+            // Lo que esta pieza dibuja en esta capa en este cuadro, si dibuja algo. Un cuadro sostenido repite el dibujo de su origen.
+            const std::size_t f = static_cast<std::size_t>(held);
             const std::vector<Cut> &cuts = frames[action.action][f].cuts;
             const auto cut = std::ranges::find_if(cuts, [&](const Cut &candidate) { return candidate.piece == p && candidate.placed == place; });
             const std::string id = cut == cuts.end() ? std::string() : regionId(*cut, action, f);
@@ -753,6 +848,33 @@ namespace {
       part["representations"]["2d"] = std::move(art);
       RootFixture::Write(characters("parts/" + piece.part + ".json"), part.dump(2) + "\n");
       manifest["parts"].push_back("parts/" + piece.part + ".json");
+      if (recipe.heir) {
+        // La pieza propia del personaje nuevo: los mismos recortes en su página, con su color, y solo las acciones que deriva.
+        OrderedJson own = part;
+        const std::string id = recipe.heir->prefix + piece.part;
+        own["partId"] = id;
+        own["families"] = OrderedJson::array({recipe.heir->family});
+        for (auto &region : own["representations"]["2d"]["regions"].items()) {
+          region.value()["page"] = "heir";
+        }
+        for (OrderedJson &fragment : own["representations"]["2d"]["fragments"]) {
+          OrderedJson kept = OrderedJson::object();
+          for (const std::string &action : recipe.heir->actions) {
+            if (fragment["poses"].contains(action)) {
+              kept[action] = fragment["poses"][action];
+            }
+          }
+          fragment["poses"] = std::move(kept);
+        }
+        RootFixture::Write(characters("parts/" + id + ".json"), own.dump(2) + "\n");
+        manifest["parts"].push_back("parts/" + id + ".json");
+        SlotChange accepted;
+        accepted.slot = piece.part;
+        accepted.accepts = {id};
+        accepted.required = !piece.optional;
+        accepted.fallback = piece.optional ? std::string() : id;
+        heirSlots.push_back(std::move(accepted));
+      }
       OrderedJson slot;
       slot["slot"] = piece.part;
       slot["required"] = !piece.optional;
@@ -765,8 +887,8 @@ namespace {
     for (const ActionSpec &action : recipe.actions) {
       OrderedJson clip;
       clip["clipId"] = action.action;
-      clip["frames"] = action.frames;
-      clip["fps"] = action.fps;
+      clip["frames"] = timings[action.action].source.size();
+      clip["fps"] = timings[action.action].fps;
       clip["mode"] = "loop";
       clip["mirror"] = true;
       clip["entryMarks"] = OrderedJson::array();
@@ -787,6 +909,17 @@ namespace {
     pageJson["height"] = atlas.Height();
     pageJson["sha256"] = Sha256Hex(png);
     manifest["pages"] = OrderedJson::array({std::move(pageJson)});
+    if (recipe.heir) {
+      const std::string heirPage = recipe.owner + "/" + version + "/heir.png";
+      RootFixture::Write(content / "Textures" / AeProject::Text::PathFromUtf8(heirPage), heirPng);
+      OrderedJson heirJson;
+      heirJson["pageId"] = "heir";
+      heirJson["texture"] = heirPage;
+      heirJson["width"] = heirAtlas.Width();
+      heirJson["height"] = heirAtlas.Height();
+      heirJson["sha256"] = Sha256Hex(heirPng);
+      manifest["pages"].push_back(std::move(heirJson));
+    }
     manifest["migrations"] = OrderedJson::array();
     RootFixture::Write(characters("catalog.json"), manifest.dump(2) + "\n");
     for (const CharacterSource2D &source : sources) {
@@ -867,15 +1000,17 @@ namespace {
         }
         actor.SetView(view);
         actor.SetFeet(sf::Vector2f(static_cast<float>(view == CharacterView::W ? recipe.canvas.x - recipe.root.x : recipe.root.x), static_cast<float>(recipe.root.y)));
-        for (int f = 0; f < action.frames; ++f) {
+        const Timing &timing = timings[action.action];
+        for (int f = 0; f < static_cast<int>(timing.source.size()); ++f) {
           (void)actor.Restart();
-          animations.AdvanceGroup(1, (static_cast<float>(f) + 0.5f) / static_cast<float>(action.fps));
+          animations.AdvanceGroup(1, (static_cast<float>(f) + 0.5f) / static_cast<float>(timing.fps));
           (void)actor.TakeMarks();
           Bitmap canvas(recipe.canvas.x, recipe.canvas.y);
           for (const CharacterDrawFragment &fragment : actor.Fragments()) {
             Blit(canvas, atlas, fragment);
           }
-          const bool same = actor.Frame() == f && SamePixels(canvas, frames[action.action][static_cast<std::size_t>(f)].whole, view == CharacterView::W);
+          const bool same = actor.Frame() == f &&
+                            SamePixels(canvas, frames[action.action][static_cast<std::size_t>(timing.source[static_cast<std::size_t>(f)])].whole, view == CharacterView::W);
           if (view == CharacterView::E) {
             ++built.frames;
             built.different += same ? 0 : 1;
@@ -887,6 +1022,153 @@ namespace {
                          std::string(CharacterViewName(view)).c_str(), f);
           }
         }
+      }
+    }
+    if (!recipe.clipTemplates) {
+      return built;
+    }
+
+    // 9. La biblioteca de clips (5E.5, 04 §19): cada acción del rig, como plantilla de clip del catálogo, todas en una versión. Cada una cita
+    // la lista de archivos de origen (R37) y lleva los cuadros y la frecuencia de su clip.
+    if (!bench.EditRig(recipe.derived, problem) || bench.Rig() == nullptr) {
+      built.problem = "the derived rig could not be opened: " + problem;
+      return built;
+    }
+    std::vector<ClipTemplateRequest> requests;
+    for (const ActionSpec &action : recipe.actions) {
+      ClipTemplateRequest request;
+      request.action = action.action;
+      request.templateId = action.action;
+      requests.push_back(std::move(request));
+    }
+    std::vector<CharacterSource2D> listed;
+    listed.push_back(list);
+    problems.clear();
+    plan = bench.PlanClipTemplatesPublish(requests, problems, listed);
+    if (!plan || !bench.PublishTemplate(generator, *plan).ok) {
+      built.problem = "the clip templates could not be published: " + Joined(problems);
+      return built;
+    }
+    bench.Sync(root, Games(generator, root), ++revision);
+    built.catalog = bench.Catalog().catalog;
+    if (!built.catalog) {
+      built.problem = "the catalog with the clip templates does not validate: " + Joined(bench.Catalog().problems);
+      return built;
+    }
+    built.templates = built.catalog->ClipTemplates().size();
+    for (const ActionSpec &action : recipe.actions) {
+      const Timing &timing = timings[action.action];
+      const CharacterClipTemplate2D *saved = built.catalog->FindClipTemplate(action.action);
+      const CharacterRig2D *posed = built.catalog->FindRig(recipe.derived);
+      const CharacterPoseFrames2D *frames2d = posed != nullptr ? posed->Pose(action.action, CharacterView::E) : nullptr;
+      if (saved == nullptr || frames2d == nullptr || saved->clip.frames != static_cast<int>(timing.source.size()) ||
+          std::abs(static_cast<double>(saved->clip.fps) - timing.fps) > 0.0005 || saved->sockets.size() != count + 1 ||
+          saved->poses[static_cast<std::size_t>(CharacterView::E)] != *frames2d || saved->sources.size() != 1 || saved->sources[0].sha256 != list.sha256) {
+        built.problem = "the clip template '" + action.action + "' does not carry the frames, the rhythm and the poses of its action";
+        return built;
+      }
+    }
+    if (!recipe.heir) {
+      return built;
+    }
+
+    // 10. Un personaje nuevo con piezas propias: su rig, hecho desde cero con los mismos sockets y las mismas capas, deriva las plantillas
+    // de las acciones que quiere, cada una con su clip, y su definición admite sus piezas.
+    const Heir &heir = *recipe.heir;
+    if (!bench.CreateRig(heir.rig, recipe.canvas, recipe.root, 4, "side-scroller", problem) || bench.Rig() == nullptr) {
+      built.problem = "the rig of the new character could not be created: " + problem;
+      return built;
+    }
+    RigDocument &own = *bench.Rig();
+    done = true;
+    for (const std::size_t p : sequence) {
+      done = done && own.AddSocket(recipe.pieces[p].socket, p == anchor ? std::string("root") : recipe.pieces[holder[p]].socket, problem);
+    }
+    for (const std::string &layer : built.layers) {
+      done = done && own.AddLayer(layer, problem);
+    }
+    for (const std::string &action : heir.actions) {
+      done = done && bench.DeriveClip(action, action, heir.prefix + action, problem);
+    }
+    done = done && own.SetFallback(CharacterView::W, CharacterView::E, true, problem) && own.SetFallback(CharacterView::N, CharacterView::E, false, problem) &&
+           own.SetFallback(CharacterView::S, CharacterView::E, false, problem);
+    if (!done || !bench.CheckRig()) {
+      built.problem = "the rig of the new character could not derive the clip templates: " + problem + Joined(bench.RigChecked().problems);
+      return built;
+    }
+    problems.clear();
+    plan = bench.PlanRigPublish(problems);
+    if (!plan || !bench.PublishRig(generator, *plan).ok) {
+      built.problem = "the rig of the new character could not be published: " + Joined(problems);
+      return built;
+    }
+    bench.Sync(root, Games(generator, root), ++revision);
+    problems.clear();
+    plan = bench.PlanDefinitionCreate(heir.definition, heir.family, heir.rig, heirSlots, problems);
+    if (!plan || !bench.PublishTemplate(generator, *plan).ok) {
+      built.problem = "the definition of the new character could not be published: " + Joined(problems);
+      return built;
+    }
+    bench.Sync(root, Games(generator, root), ++revision);
+    built.catalog = bench.Catalog().catalog;
+    const CharacterRig2D *heirRig = built.catalog ? built.catalog->RigOf(heir.definition) : nullptr;
+    if (heirRig == nullptr || heirRig->id != heir.rig) {
+      built.problem = "the new character does not use its rig: " + Joined(bench.Catalog().problems);
+      return built;
+    }
+    for (const std::string &action : heir.actions) {
+      const CharacterClip2D *clip = built.catalog->ClipOf(*heirRig, action);
+      if (clip == nullptr || clip->id != heir.prefix + action || clip->templateId != action || clip->frames != static_cast<int>(timings[action].source.size())) {
+        built.problem = "the action '" + action + "' of the new character does not play a clip derived from its template";
+        return built;
+      }
+    }
+
+    // 11. El compositor del motor con el personaje nuevo: cada cuadro de lo que deriva sale como el de origen con su color, y su espejo. Y
+    // su revisión visual: la hoja de contacto de cada acción.
+    CharacterSprite2D heirActor(built.catalog, heir.definition, animations, 2);
+    CharacterAppearance heirAppearance = heirActor.Appearance();
+    for (const PieceSpec &piece : recipe.pieces) {
+      if (piece.optional) {
+        CharacterSelection selection;
+        selection.part = heir.prefix + piece.part;
+        selection.variant = "standard";
+        heirAppearance.slots[piece.part] = selection;
+      }
+    }
+    if (!heirActor.Valid() || !heirActor.ApplyAppearance(heirAppearance, applying)) {
+      built.problem = "the new character cannot wear every piece";
+      return built;
+    }
+    for (const std::string &action : heir.actions) {
+      const Timing &timing = timings[action];
+      for (const CharacterView view : {CharacterView::E, CharacterView::W}) {
+        if (!heirActor.SetAction(action)) {
+          built.problem = "the new character cannot play '" + action + "'";
+          return built;
+        }
+        heirActor.SetView(view);
+        heirActor.SetFeet(sf::Vector2f(static_cast<float>(view == CharacterView::W ? recipe.canvas.x - recipe.root.x : recipe.root.x), static_cast<float>(recipe.root.y)));
+        for (int f = 0; f < static_cast<int>(timing.source.size()); ++f) {
+          (void)heirActor.Restart();
+          animations.AdvanceGroup(2, (static_cast<float>(f) + 0.5f) / static_cast<float>(timing.fps));
+          (void)heirActor.TakeMarks();
+          Bitmap canvas(recipe.canvas.x, recipe.canvas.y);
+          for (const CharacterDrawFragment &fragment : heirActor.Fragments()) {
+            Blit(canvas, heirAtlas, fragment);
+          }
+          const Bitmap expected = Tinted(frames[action][static_cast<std::size_t>(timing.source[static_cast<std::size_t>(f)])].whole, heir.tint);
+          const bool same = heirActor.Frame() == f && SamePixels(canvas, expected, view == CharacterView::W);
+          if (view == CharacterView::E) {
+            ++built.heirFrames;
+            built.heirDifferent += same ? 0 : 1;
+          } else {
+            built.heirMirrored += same ? 0 : 1;
+          }
+        }
+      }
+      if (bench.ExportContactSheet(heir.definition, action, CharacterView::E, 4, problem)) {
+        ++built.sheets;
       }
     }
     return built;
@@ -1024,7 +1306,20 @@ namespace {
         action.folder = item.value("folder", std::string());
         action.frames = item.at("frames").get<int>();
         action.fps = item.value("fps", 10.0);
+        action.durations = item.value("durations", std::vector<int>{});
         recipe.actions.push_back(std::move(action));
+      }
+      recipe.clipTemplates = json.value("clipTemplates", false);
+      if (json.contains("heir")) {
+        const nlohmann::json &item = json.at("heir");
+        Heir heir;
+        heir.definition = item.at("definition").get<std::string>();
+        heir.rig = item.at("rig").get<std::string>();
+        heir.family = item.at("family").get<std::string>();
+        heir.prefix = item.at("prefix").get<std::string>();
+        heir.tint = Rgba{item.at("tint").at(0).get<std::uint8_t>(), item.at("tint").at(1).get<std::uint8_t>(), item.at("tint").at(2).get<std::uint8_t>(), 255};
+        heir.actions = item.at("actions").get<std::vector<std::string>>();
+        recipe.heir = std::move(heir);
       }
       output = AeProject::Text::PathFromUtf8(json.at("output").get<std::string>());
       return recipe;
@@ -1134,6 +1429,57 @@ int main() {
   missing.pieces.push_back(tail);
   EXPECT_TRUE(Build(missing, workspace.Root() / "Incompleto", generator).problem == "parts/Idle/Tail/Idle01.png: does not exist");
 
+  // 3b. La biblioteca de clips (5E.5, 04 §19): el segundo cuadro de andar dura el doble, como una duración de Aseprite. El clip pasa a
+  // frecuencia uniforme con ese cuadro sostenido, y dura lo mismo. Cada acción queda como plantilla de clip, y un personaje nuevo, con
+  // piezas de otro color y su propio rig, las deriva y se compone como el de origen.
+  {
+    Recipe timed = doll;
+    timed.actions[1].durations = {100, 200, 100};
+    timed.clipTemplates = true;
+    Heir heir;
+    heir.definition = "robot";
+    heir.rig = "robot.v1";
+    heir.family = "robot.lateral";
+    heir.prefix = "robot.";
+    heir.tint = Rgba{40, 200, 80, 255};
+    heir.actions = {"idle", "walk"};
+    timed.heir = heir;
+    const Built library = Build(timed, workspace.Root() / "Ritmo", generator);
+    if (!library.problem.empty()) {
+      std::fprintf(stderr, "timed doll: %s\n", library.problem.c_str());
+    }
+    // Seis cuadros: dos de reposo y cuatro de andar, el segundo dos veces. 400 ms a 10 cuadros por segundo son los 400 ms de origen.
+    EXPECT_TRUE(library.problem.empty() && library.frames == 6 && library.different == 0 && library.mirrored == 0 && library.drift < 0.001 && library.templates == 2);
+    EXPECT_TRUE(library.heirFrames == 6 && library.heirDifferent == 0 && library.heirMirrored == 0 && library.sheets == 2);
+    if (library.catalog) {
+      const CharacterClip2D *walked = library.catalog->FindClip("walk");
+      const CharacterClipTemplate2D *saved = library.catalog->FindClipTemplate("walk");
+      const CharacterRig2D *posed = library.catalog->FindRig("mannequin.lateral");
+      EXPECT_TRUE(walked != nullptr && walked->frames == 4 && walked->fps == 10.f && saved != nullptr && saved->clip.frames == 4 && saved->clip.fps == 10.f &&
+                  saved->rigRevision == 1 && saved->sockets.size() == 6 && saved->sources.size() == 1 && saved->sources[0].path == "sources/humanoid.lateral.sha256");
+      // El cuadro sostenido repite la pose y el dibujo de su origen.
+      const CharacterPoseFrames2D *poses = posed != nullptr ? posed->Pose("walk", CharacterView::E) : nullptr;
+      EXPECT_TRUE(poses != nullptr && poses->size() == 4 && (*poses)[1] == (*poses)[2] && (*poses)[0] != (*poses)[1]);
+      const CharacterPart2D *front = library.catalog->FindArt("arm.front");
+      const std::vector<std::size_t> *drawn = front != nullptr && !front->fragments.empty() ? front->fragments[0].Frames("walk", CharacterView::E) : nullptr;
+      EXPECT_TRUE(drawn != nullptr && drawn->size() == 4 && (*drawn)[1] == (*drawn)[2] && front->regions[(*drawn)[1]].id == "arm.front.walk.e.1");
+      // El personaje nuevo: su definición, su rig sin plantilla de rig, y sus dos acciones con un clip que cita la plantilla y su versión.
+      const CharacterRig2D *own = library.catalog->RigOf("robot");
+      const CharacterClip2D *derived = own != nullptr ? library.catalog->ClipOf(*own, "walk") : nullptr;
+      CharacterProblems coverage;
+      EXPECT_TRUE(own != nullptr && own->id == "robot.v1" && own->templateId.empty() && own->sockets.size() == 6 && derived != nullptr && derived->id == "robot.walk" &&
+                  derived->templateId == "walk" && derived->templateVersion == "pieces@1.3.0" && derived->frames == 4 && library.catalog->Identity() == "pieces@1.5.0" &&
+                  library.catalog->Model().Covers("robot", "2d", coverage) && coverage.empty());
+      const CharacterPart2D *ownArm = library.catalog->FindArt("robot.arm.front");
+      EXPECT_TRUE(ownArm != nullptr && library.catalog->Model().FindPart("robot.arm.front")->families == (std::vector<std::string>{"robot.lateral"}) &&
+                  library.catalog->Pages().size() == 2 && library.catalog->Pages()[ownArm->regions.front().page].id == "heir");
+    }
+    // Una duración por cuadro, y mayor que cero.
+    Recipe uneven = doll;
+    uneven.actions[1].durations = {100, 200};
+    EXPECT_TRUE(Build(uneven, workspace.Root() / "Desigual", generator).problem == "the action 'walk' needs one duration above 0 for each of its frames");
+  }
+
   // 4. Con una receta de fuera del repositorio (solo en la QA): las piezas de un paquete, cuadro a cuadro.
   if (const char *file = std::getenv("AE_TEST_PIECES_RECIPE"); file != nullptr && *file != '\0') {
     fs::path output;
@@ -1142,9 +1488,9 @@ int main() {
     EXPECT_TRUE(recipe.has_value() && !fs::exists(output));
     if (recipe && !fs::exists(output)) {
       const Built pack = Build(*recipe, output, generator);
-      int expected = 0;
+      int expected = 0; // los cuadros de cada clip: con duraciones, más que los de origen
       for (const ActionSpec &action : recipe->actions) {
-        expected += action.frames;
+        expected += static_cast<int>(TimingOf(action).source.size());
       }
       std::string layers;
       for (const std::string &layer : pack.layers) {
@@ -1155,7 +1501,17 @@ int main() {
       std::printf("pieces: layers %s\n", layers.c_str());
       std::printf("pieces: %zu source files, %zu cited by the template; atlas %d x %d%s%s\n", pack.sources, pack.listed, pack.atlas.x, pack.atlas.y,
                   pack.problem.empty() ? "" : "; problem: ", pack.problem.c_str());
+      if (recipe->clipTemplates) {
+        std::printf("pieces: %zu clip templates; the uniform rate changes the length of an action by at most %.4f ms\n", pack.templates, pack.drift);
+      }
+      if (recipe->heir) {
+        std::printf("pieces: new character '%s': %d frames compared, %d differ, %d differ mirrored, %d contact sheets%s%s\n", recipe->heir->definition.c_str(),
+                    pack.heirFrames, pack.heirDifferent, pack.heirMirrored, pack.sheets, pack.catalog ? "; catalog " : "",
+                    pack.catalog ? pack.catalog->Identity().c_str() : "");
+      }
       EXPECT_TRUE(pack.problem.empty() && pack.frames == expected && pack.different == 0 && pack.mirrored == 0 && pack.catalog != nullptr);
+      EXPECT_TRUE(!recipe->clipTemplates || pack.templates == recipe->actions.size());
+      EXPECT_TRUE(!recipe->heir || (pack.heirFrames > 0 && pack.heirDifferent == 0 && pack.heirMirrored == 0 && pack.sheets == static_cast<int>(recipe->heir->actions.size())));
     } else {
       std::fprintf(stderr, "recipe: %s\n", problem.empty() ? "the output folder already exists" : problem.c_str());
     }
