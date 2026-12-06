@@ -67,3 +67,6 @@ foreach(target awesome_engine_characterlab_core awesome_engine_characterlab)
     target_compile_options(${target} PRIVATE -Wall -Wextra)
   endif()
 endforeach()
+
+# Guion de los maniquíes de prueba.
+add_subdirectory(Mannequins)

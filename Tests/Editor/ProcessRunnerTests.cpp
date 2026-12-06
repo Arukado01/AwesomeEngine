@@ -49,6 +49,19 @@ namespace {
     return running;
   }
 
+  // Abre el asa para seguir al proceso hasta que muera.
+  HANDLE Follow(unsigned long id) { return OpenProcess(SYNCHRONIZE, FALSE, id); }
+
+  // Dice si terminó y suelta el asa.
+  bool Ended(HANDLE process) {
+    if (process == nullptr) {
+      return false;
+    }
+    const bool ended = WaitForSingleObject(process, 0) == WAIT_OBJECT_0;
+    CloseHandle(process);
+    return ended;
+  }
+
   // Recoge la salida hasta que termine, máximo 10 s.
   std::string Collect(AeEditor::ChildProcess &process) {
     std::string output;
@@ -118,8 +131,12 @@ int main() {
     };
     const unsigned long son = number("child "), grandson = number("grandchild ");
     EXPECT_TRUE(son != 0 && grandson != 0 && Alive(son) && Alive(grandson) && child.ActiveProcesses() >= 3);
+    const HANDLE sonProcess = Follow(son);
+    const HANDLE grandsonProcess = Follow(grandson);
     child.Cancel(); // al volver ya no queda ninguno
-    EXPECT_FALSE(Alive(son) || Alive(grandson));
+    const bool sonEnded = Ended(sonProcess);
+    const bool grandsonEnded = Ended(grandsonProcess);
+    EXPECT_TRUE(sonEnded && grandsonEnded);
     EXPECT_TRUE(child.ActiveProcesses() == 0 && !child.Running());
   }
 
@@ -234,8 +251,10 @@ int main() {
   EXPECT_TRUE(AeEditor::CleanBuild(root).outcome == AeEditor::CleanOutcome::InUse && fs::exists(root / "Build" / "CMakeCache.txt"));
   const unsigned long builder = runner.ProcessId();
   EXPECT_TRUE(Alive(builder) && runner.ActiveProcesses() >= 2);
+  const HANDLE builderProcess = Follow(builder);
   runner.Cancel();
-  EXPECT_TRUE(runner.State() == BuildState::Cancelled && !Alive(builder) && runner.ActiveProcesses() == 0 && !AeEditor::BuildInProgress(root));
+  const bool builderEnded = Ended(builderProcess);
+  EXPECT_TRUE(runner.State() == BuildState::Cancelled && builderEnded && runner.ActiveProcesses() == 0 && !AeEditor::BuildInProgress(root));
   fs::remove(root / "Build" / "slow.flag");
   EXPECT_TRUE(runner.Start(root, BuildAction::Build, settings)); // la carpeta vuelve a compilar
   Finish(runner);

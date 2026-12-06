@@ -1,0 +1,401 @@
+{
+  "partId": "side.torso",
+  "slot": "torso",
+  "families": [
+    "mannequin"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "channels": [],
+  "visibilityEditable": false,
+  "representations": {
+    "2d": {
+      "projection": "side-scroller",
+      "mirror": true,
+      "hides": [],
+      "regions": {
+        "torso.e.0.m13": {
+          "page": "side",
+          "rect": [
+            148,
+            67,
+            9,
+            18
+          ],
+          "pivot": [
+            4,
+            15
+          ],
+          "ends": {
+            "neck": [
+              4,
+              2
+            ]
+          }
+        },
+        "torso.e.0.m14": {
+          "page": "side",
+          "rect": [
+            158,
+            67,
+            9,
+            19
+          ],
+          "pivot": [
+            4,
+            16
+          ],
+          "ends": {
+            "neck": [
+              4,
+              2
+            ]
+          }
+        },
+        "torso.e.1.m13": {
+          "page": "side",
+          "rect": [
+            168,
+            67,
+            10,
+            18
+          ],
+          "pivot": [
+            4,
+            15
+          ],
+          "ends": {
+            "neck": [
+              5,
+              2
+            ]
+          }
+        },
+        "torso.e.11.m5": {
+          "page": "side",
+          "rect": [
+            179,
+            67,
+            16,
+            12
+          ],
+          "pivot": [
+            2,
+            8
+          ],
+          "ends": {
+            "neck": [
+              13,
+              3
+            ]
+          }
+        },
+        "torso.e.12.m3": {
+          "page": "side",
+          "rect": [
+            196,
+            67,
+            17,
+            11
+          ],
+          "pivot": [
+            2,
+            7
+          ],
+          "ends": {
+            "neck": [
+              14,
+              4
+            ]
+          }
+        },
+        "torso.e.2.m13": {
+          "page": "side",
+          "rect": [
+            214,
+            67,
+            11,
+            18
+          ],
+          "pivot": [
+            4,
+            15
+          ],
+          "ends": {
+            "neck": [
+              6,
+              2
+            ]
+          }
+        },
+        "torso.e.3.m12": {
+          "page": "side",
+          "rect": [
+            226,
+            67,
+            11,
+            17
+          ],
+          "pivot": [
+            3,
+            14
+          ],
+          "ends": {
+            "neck": [
+              6,
+              2
+            ]
+          }
+        },
+        "torso.e.3.m13": {
+          "page": "side",
+          "rect": [
+            238,
+            67,
+            12,
+            18
+          ],
+          "pivot": [
+            4,
+            15
+          ],
+          "ends": {
+            "neck": [
+              7,
+              2
+            ]
+          }
+        },
+        "torso.e.4.m12": {
+          "page": "side",
+          "rect": [
+            0,
+            87,
+            11,
+            17
+          ],
+          "pivot": [
+            3,
+            14
+          ],
+          "ends": {
+            "neck": [
+              7,
+              2
+            ]
+          }
+        },
+        "torso.e.5.m11": {
+          "page": "side",
+          "rect": [
+            12,
+            87,
+            12,
+            16
+          ],
+          "pivot": [
+            3,
+            13
+          ],
+          "ends": {
+            "neck": [
+              8,
+              2
+            ]
+          }
+        },
+        "torso.e.5.m12": {
+          "page": "side",
+          "rect": [
+            25,
+            87,
+            12,
+            17
+          ],
+          "pivot": [
+            3,
+            14
+          ],
+          "ends": {
+            "neck": [
+              8,
+              2
+            ]
+          }
+        },
+        "torso.e.9.m9": {
+          "page": "side",
+          "rect": [
+            38,
+            87,
+            14,
+            14
+          ],
+          "pivot": [
+            2,
+            11
+          ],
+          "ends": {
+            "neck": [
+              11,
+              2
+            ]
+          }
+        },
+        "torso.e.m1.m13": {
+          "page": "side",
+          "rect": [
+            53,
+            87,
+            10,
+            18
+          ],
+          "pivot": [
+            5,
+            15
+          ],
+          "ends": {
+            "neck": [
+              4,
+              2
+            ]
+          }
+        },
+        "torso.e.m2.m13": {
+          "page": "side",
+          "rect": [
+            64,
+            87,
+            11,
+            18
+          ],
+          "pivot": [
+            6,
+            15
+          ],
+          "ends": {
+            "neck": [
+              4,
+              2
+            ]
+          }
+        },
+        "torso.e.m3.m13": {
+          "page": "side",
+          "rect": [
+            76,
+            87,
+            12,
+            18
+          ],
+          "pivot": [
+            7,
+            15
+          ],
+          "ends": {
+            "neck": [
+              4,
+              2
+            ]
+          }
+        }
+      },
+      "fragments": [
+        {
+          "fragmentId": "torso",
+          "layer": "torso",
+          "socket": "pelvis",
+          "poses": {
+            "idle": {
+              "E": [
+                "torso.e.0.m13",
+                "torso.e.0.m13",
+                "torso.e.0.m14",
+                "torso.e.0.m14",
+                "torso.e.0.m14",
+                "torso.e.0.m13",
+                "torso.e.0.m13"
+              ]
+            },
+            "crouch": {
+              "E": [
+                "torso.e.0.m13",
+                "torso.e.2.m13",
+                "torso.e.3.m13",
+                "torso.e.5.m12",
+                "torso.e.5.m12",
+                "torso.e.5.m12"
+              ]
+            },
+            "death": {
+              "E": [
+                "torso.e.m2.m13",
+                "torso.e.m2.m13",
+                "torso.e.0.m13",
+                "torso.e.2.m13",
+                "torso.e.4.m12",
+                "torso.e.9.m9",
+                "torso.e.11.m5",
+                "torso.e.12.m3",
+                "torso.e.12.m3"
+              ]
+            },
+            "hit": {
+              "E": [
+                "torso.e.m2.m13",
+                "torso.e.m3.m13",
+                "torso.e.m1.m13"
+              ]
+            },
+            "jump.fall": {
+              "E": [
+                "torso.e.0.m13"
+              ]
+            },
+            "jump.rise": {
+              "E": [
+                "torso.e.1.m13"
+              ]
+            },
+            "jump.top": {
+              "E": [
+                "torso.e.1.m13"
+              ]
+            },
+            "land": {
+              "E": [
+                "torso.e.5.m11",
+                "torso.e.2.m13"
+              ]
+            },
+            "run": {
+              "E": [
+                "torso.e.3.m12",
+                "torso.e.3.m12",
+                "torso.e.3.m12",
+                "torso.e.3.m12",
+                "torso.e.3.m12",
+                "torso.e.3.m12",
+                "torso.e.3.m12",
+                "torso.e.3.m12"
+              ]
+            },
+            "walk": {
+              "E": [
+                "torso.e.1.m13",
+                "torso.e.1.m13",
+                "torso.e.1.m13",
+                "torso.e.1.m13",
+                "torso.e.1.m13",
+                "torso.e.1.m13",
+                "torso.e.1.m13",
+                "torso.e.1.m13"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,722 @@
+{
+  "partId": "side.arm.right",
+  "slot": "arm.right",
+  "families": [
+    "mannequin"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "channels": [],
+  "visibilityEditable": false,
+  "representations": {
+    "2d": {
+      "projection": "side-scroller",
+      "mirror": true,
+      "hides": [],
+      "regions": {
+        "fore.e.1.7": {
+          "page": "side",
+          "rect": [
+            78,
+            13,
+            6,
+            12
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              3,
+              9
+            ]
+          }
+        },
+        "fore.e.2.7": {
+          "page": "side",
+          "rect": [
+            85,
+            13,
+            7,
+            12
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              4,
+              9
+            ]
+          }
+        },
+        "fore.e.3.6": {
+          "page": "side",
+          "rect": [
+            93,
+            13,
+            8,
+            11
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              5,
+              8
+            ]
+          }
+        },
+        "fore.e.4.6": {
+          "page": "side",
+          "rect": [
+            102,
+            13,
+            9,
+            11
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              6,
+              8
+            ]
+          }
+        },
+        "fore.e.5.5": {
+          "page": "side",
+          "rect": [
+            112,
+            13,
+            10,
+            10
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              7,
+              7
+            ]
+          }
+        },
+        "fore.e.6.3": {
+          "page": "side",
+          "rect": [
+            123,
+            13,
+            11,
+            8
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              8,
+              5
+            ]
+          }
+        },
+        "fore.e.6.4": {
+          "page": "side",
+          "rect": [
+            135,
+            13,
+            11,
+            9
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              8,
+              6
+            ]
+          }
+        },
+        "fore.e.6.m3": {
+          "page": "side",
+          "rect": [
+            147,
+            13,
+            11,
+            8
+          ],
+          "pivot": [
+            2,
+            5
+          ],
+          "ends": {
+            "hand.right": [
+              8,
+              2
+            ]
+          }
+        },
+        "fore.e.6.m4": {
+          "page": "side",
+          "rect": [
+            159,
+            13,
+            11,
+            9
+          ],
+          "pivot": [
+            2,
+            6
+          ],
+          "ends": {
+            "hand.right": [
+              8,
+              2
+            ]
+          }
+        },
+        "fore.e.7.0": {
+          "page": "side",
+          "rect": [
+            171,
+            13,
+            12,
+            5
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              9,
+              2
+            ]
+          }
+        },
+        "fore.e.7.2": {
+          "page": "side",
+          "rect": [
+            184,
+            13,
+            12,
+            7
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "hand.right": [
+              9,
+              4
+            ]
+          }
+        },
+        "fore.e.7.m1": {
+          "page": "side",
+          "rect": [
+            197,
+            13,
+            12,
+            6
+          ],
+          "pivot": [
+            2,
+            3
+          ],
+          "ends": {
+            "hand.right": [
+              9,
+              2
+            ]
+          }
+        },
+        "fore.e.m2.m7": {
+          "page": "side",
+          "rect": [
+            210,
+            13,
+            7,
+            12
+          ],
+          "pivot": [
+            4,
+            9
+          ],
+          "ends": {
+            "hand.right": [
+              2,
+              2
+            ]
+          }
+        },
+        "fore.e.m3.m6": {
+          "page": "side",
+          "rect": [
+            218,
+            13,
+            8,
+            11
+          ],
+          "pivot": [
+            5,
+            8
+          ],
+          "ends": {
+            "hand.right": [
+              2,
+              2
+            ]
+          }
+        },
+        "upper.e.0.7": {
+          "page": "side",
+          "rect": [
+            227,
+            13,
+            5,
+            12
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              9
+            ]
+          }
+        },
+        "upper.e.7.1": {
+          "page": "side",
+          "rect": [
+            233,
+            13,
+            12,
+            6
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              9,
+              3
+            ]
+          }
+        },
+        "upper.e.7.2": {
+          "page": "side",
+          "rect": [
+            0,
+            26,
+            12,
+            7
+          ],
+          "pivot": [
+            2,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              9,
+              4
+            ]
+          }
+        },
+        "upper.e.m1.7": {
+          "page": "side",
+          "rect": [
+            13,
+            26,
+            6,
+            12
+          ],
+          "pivot": [
+            3,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              9
+            ]
+          }
+        },
+        "upper.e.m2.7": {
+          "page": "side",
+          "rect": [
+            20,
+            26,
+            7,
+            12
+          ],
+          "pivot": [
+            4,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              9
+            ]
+          }
+        },
+        "upper.e.m3.5": {
+          "page": "side",
+          "rect": [
+            28,
+            26,
+            8,
+            10
+          ],
+          "pivot": [
+            5,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              7
+            ]
+          }
+        },
+        "upper.e.m3.6": {
+          "page": "side",
+          "rect": [
+            37,
+            26,
+            8,
+            11
+          ],
+          "pivot": [
+            5,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              8
+            ]
+          }
+        },
+        "upper.e.m3.7": {
+          "page": "side",
+          "rect": [
+            46,
+            26,
+            8,
+            12
+          ],
+          "pivot": [
+            5,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              9
+            ]
+          }
+        },
+        "upper.e.m4.6": {
+          "page": "side",
+          "rect": [
+            55,
+            26,
+            9,
+            11
+          ],
+          "pivot": [
+            6,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              8
+            ]
+          }
+        },
+        "upper.e.m5.5": {
+          "page": "side",
+          "rect": [
+            65,
+            26,
+            10,
+            10
+          ],
+          "pivot": [
+            7,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              7
+            ]
+          }
+        },
+        "upper.e.m6.m3": {
+          "page": "side",
+          "rect": [
+            76,
+            26,
+            11,
+            8
+          ],
+          "pivot": [
+            8,
+            5
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              2
+            ]
+          }
+        },
+        "upper.e.m7.2": {
+          "page": "side",
+          "rect": [
+            88,
+            26,
+            12,
+            7
+          ],
+          "pivot": [
+            9,
+            2
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              4
+            ]
+          }
+        },
+        "upper.e.m7.m2": {
+          "page": "side",
+          "rect": [
+            101,
+            26,
+            12,
+            7
+          ],
+          "pivot": [
+            9,
+            4
+          ],
+          "ends": {
+            "elbow.right": [
+              2,
+              2
+            ]
+          }
+        }
+      },
+      "fragments": [
+        {
+          "fragmentId": "upper",
+          "layer": "arm.right",
+          "socket": "shoulder.right",
+          "poses": {
+            "idle": {
+              "E": [
+                "upper.e.m2.7",
+                "upper.e.m2.7",
+                "upper.e.m2.7",
+                "upper.e.m2.7",
+                "upper.e.m2.7",
+                "upper.e.m2.7",
+                "upper.e.m2.7"
+              ]
+            },
+            "crouch": {
+              "E": [
+                "upper.e.m2.7",
+                "upper.e.m3.6",
+                "upper.e.m3.6",
+                "upper.e.m3.6",
+                "upper.e.m3.6",
+                "upper.e.m3.6"
+              ]
+            },
+            "death": {
+              "E": [
+                "upper.e.m1.7",
+                "upper.e.m2.7",
+                "upper.e.m3.6",
+                "upper.e.m3.6",
+                "upper.e.m3.7",
+                "upper.e.m3.6",
+                "upper.e.m3.6",
+                "upper.e.m3.6",
+                "upper.e.m3.5"
+              ]
+            },
+            "hit": {
+              "E": [
+                "upper.e.0.7",
+                "upper.e.0.7",
+                "upper.e.m1.7"
+              ]
+            },
+            "jump.fall": {
+              "E": [
+                "upper.e.7.1"
+              ]
+            },
+            "jump.rise": {
+              "E": [
+                "upper.e.7.2"
+              ]
+            },
+            "jump.top": {
+              "E": [
+                "upper.e.m3.6"
+              ]
+            },
+            "land": {
+              "E": [
+                "upper.e.m5.5",
+                "upper.e.m3.7"
+              ]
+            },
+            "run": {
+              "E": [
+                "upper.e.0.7",
+                "upper.e.m4.6",
+                "upper.e.m7.2",
+                "upper.e.m7.m2",
+                "upper.e.m6.m3",
+                "upper.e.m7.2",
+                "upper.e.m4.6",
+                "upper.e.0.7"
+              ]
+            },
+            "walk": {
+              "E": [
+                "upper.e.0.7",
+                "upper.e.m1.7",
+                "upper.e.m3.7",
+                "upper.e.m4.6",
+                "upper.e.m5.5",
+                "upper.e.m3.6",
+                "upper.e.m2.7",
+                "upper.e.0.7"
+              ]
+            }
+          }
+        },
+        {
+          "fragmentId": "fore",
+          "layer": "arm.right",
+          "socket": "elbow.right",
+          "poses": {
+            "idle": {
+              "E": [
+                "fore.e.3.6",
+                "fore.e.3.6",
+                "fore.e.3.6",
+                "fore.e.3.6",
+                "fore.e.3.6",
+                "fore.e.3.6",
+                "fore.e.3.6"
+              ]
+            },
+            "crouch": {
+              "E": [
+                "fore.e.3.6",
+                "fore.e.4.6",
+                "fore.e.5.5",
+                "fore.e.6.4",
+                "fore.e.6.3",
+                "fore.e.6.3"
+              ]
+            },
+            "death": {
+              "E": [
+                "fore.e.7.2",
+                "fore.e.7.2",
+                "fore.e.6.4",
+                "fore.e.6.4",
+                "fore.e.7.2",
+                "fore.e.6.3",
+                "fore.e.7.0",
+                "fore.e.7.m1",
+                "fore.e.7.m1"
+              ]
+            },
+            "hit": {
+              "E": [
+                "fore.e.7.2",
+                "fore.e.7.m1",
+                "fore.e.5.5"
+              ]
+            },
+            "jump.fall": {
+              "E": [
+                "fore.e.m3.m6"
+              ]
+            },
+            "jump.rise": {
+              "E": [
+                "fore.e.m2.m7"
+              ]
+            },
+            "jump.top": {
+              "E": [
+                "fore.e.7.m1"
+              ]
+            },
+            "land": {
+              "E": [
+                "fore.e.7.2",
+                "fore.e.5.5"
+              ]
+            },
+            "run": {
+              "E": [
+                "fore.e.6.m4",
+                "fore.e.7.0",
+                "fore.e.5.5",
+                "fore.e.2.7",
+                "fore.e.1.7",
+                "fore.e.5.5",
+                "fore.e.7.0",
+                "fore.e.6.m3"
+              ]
+            },
+            "walk": {
+              "E": [
+                "fore.e.5.5",
+                "fore.e.4.6",
+                "fore.e.3.6",
+                "fore.e.1.7",
+                "fore.e.1.7",
+                "fore.e.1.7",
+                "fore.e.3.6",
+                "fore.e.4.6"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

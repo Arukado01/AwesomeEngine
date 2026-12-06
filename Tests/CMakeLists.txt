@@ -1521,6 +1521,17 @@ if(AE_BUILD_EDITOR)
         AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
     )
 
+    # Maniquíes de prueba del motor.
+    ae_characterlab_test(mannequins MannequinTests.cpp
+        LIBS awesome_engine_mannequins
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_mannequins_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_mannequins_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_MANNEQUINS_DIR="${PROJECT_SOURCE_DIR}/Tools/CharacterLab/Mannequins"
+    )
+
     # Espacio «Personajes» con clics, solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp
