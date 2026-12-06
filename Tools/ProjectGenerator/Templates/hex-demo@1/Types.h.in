@@ -1,0 +1,41 @@
+#pragma once
+
+#include "Config/@ID@Config.h"
+
+#include <map>
+#include <optional>
+#include <vector>
+
+namespace @ID@ {
+  // Acciones lógicas de la escena; Start las enlaza a ratón, teclado y mando.
+  enum Action {
+    Select,
+    ZoomIn,
+    ZoomOut,
+    PanLeft,
+    PanRight,
+    PanUp,
+    PanDown
+  };
+
+  // Terrenos del mapa, en el orden de TERRAIN_COLORS; la roca no tiene coste porque no se pisa.
+  enum class Terrain {
+    Plain,
+    Forest,
+    Marsh,
+    Rock
+  };
+
+  // Una casilla del tablero.
+  struct Cell {
+    Terrain terrain = Terrain::Plain; // decide el coste y el color
+    int height = 0; // niveles sobre el suelo
+  };
+
+  // Ficha controlada por el jugador.
+  struct Token {
+    HexGrid::Hex cell; // casilla en la que está, o de la que sale mientras se mueve
+    std::vector<HexGrid::Hex> route; // casillas que le quedan por recorrer, la siguiente primero
+    float progress = 0.f; // avance hacia la siguiente casilla, de 0 a 1
+  };
+} // namespace @ID@

@@ -876,6 +876,12 @@ set_tests_properties(tools.project_cli PROPERTIES
 
 ##################################################################################################
 
+# Muestra de tactical-hex@1 (6A): la plantilla hex-demo@1 rellenada para un juego de prueba, compilada con el build del
+# motor y probada como un proyecto: cada casilla se selecciona con cualquier zoom y la ficha sigue la ruta más barata.
+add_subdirectory(ProjectGenerator/HexSample)
+
+##################################################################################################
+
 # Editor (fase 4C): sus suites solo existen con AE_BUILD_EDITOR. Cada una compila los módulos que prueba, sin ventana.
 if(AE_BUILD_EDITOR)
     set(AE_EDITOR_DIR ${PROJECT_SOURCE_DIR}/Tools/Editor)

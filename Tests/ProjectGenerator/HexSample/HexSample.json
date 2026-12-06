@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 1,
+  "id": "HexSample",
+  "profile": "tactical-hex@1",
+  "enable": [],
+  "disable": [],
+  "menu": {
+    "visible": true,
+    "title": "HexSample",
+    "controls": "Move: Click / South\nZoom: Wheel / Q / E / L1 / R1\nPan: Arrows / WASD\nPause: Esc / Start"
+  }
+}

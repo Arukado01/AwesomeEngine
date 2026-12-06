@@ -31,6 +31,7 @@ Desarrollado por **Carlos Cortina**. Este repositorio contiene el motor: la bibl
 | **Partículas** | Emisión y actualización en CPU, utilizadas por escenas como Runner. |
 | **Personajes** | Character System: personajes 2D por piezas sobre catálogos versionados, con apariencias que se guardan como JSON, cuatro u ocho direcciones con espejo autorizado y un reloj por actor. |
 | **Niveles** | Documento de escena en JSON con capas, cámara, marcadores, disparadores y comportamientos C++ registrados por nombre; el perfil `level-2d@1` de `ae-project` crea un juego que lo valida, lo carga y lo juega. |
+| **Tableros hexagonales** | Casillas axiales, rutas por coste con presupuesto y proyección con altura; el perfil `tactical-hex@1` de `ae-project` crea un juego con un tablero con relieve, una ficha que sigue la ruta más barata y selección con zoom y desplazamiento. |
 | **Persistencia** | Configuración y guardado local en JSON. |
 | **Herramientas** | Capturas PNG con F12, tiempo, temporizadores, azar, portapapeles y logs. |
 

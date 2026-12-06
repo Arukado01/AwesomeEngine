@@ -1,14 +1,14 @@
 {
   "id": "tactical-hex",
   "version": 1,
-  "status": "planned",
-  "phase": "6",
+  "status": "available",
+  "phase": "",
   "context": "tactical",
   "template": "hex-demo@1",
   "required": ["scene", "input", "render-2d", "hex-grid", "weighted-search", "axono-view"],
   "defaults": [],
   "optional": ["save-json", "character-2d"],
-  "summary": "Tablero hexagonal con rutas ponderadas y cámara axonométrica (muestra en la fase 6).",
-  "example": "Se publica cuando la muestra recorra hexágonos por coste y seleccione con zoom.",
-  "acceptanceTest": "pendiente: muestra hex-demo@1"
+  "summary": "Tablero hexagonal con relieve, rutas por coste y cámara con zoom y desplazamiento.",
+  "example": "ae-project create --root <carpeta> --id IslaHex --profile tactical-hex@1",
+  "acceptanceTest": "tools.project_hex_sample: la ficha recorre la ruta más barata y cada casilla se selecciona con cualquier zoom"
 }
