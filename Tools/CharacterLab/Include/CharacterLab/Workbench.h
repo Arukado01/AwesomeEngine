@@ -88,6 +88,9 @@ namespace AeCharacterLab {
     double rigChangedAt_ = 0.0;
     std::string rigProblem_; // último fallo al guardar el rig
     RigCheck rigCheck_;
+    std::vector<SharedPackage> packages_; // paquetes compartidos leídos la última vez
+    std::shared_ptr<const CharacterCatalog2D> packagesFor_; // catálogo con el que se leyeron
+    bool packagesRead_ = false;
     std::uint64_t rigCheckSerial_ = 0; // rig y revisión comprobados, 0 ninguno
     std::uint64_t rigCheckRevision_ = 0;
 
@@ -217,7 +220,24 @@ namespace AeCharacterLab {
     bool DeriveRig(std::string_view templateId, std::string_view id, std::string &problem); // un borrador nuevo con todo lo de la plantilla publicada
     std::optional<PublishPlan> PlanTemplateApply(std::string_view templateId, std::string_view definition, std::string_view rigId,
                                                  std::vector<std::string> &problems) const;
-    PublishResult PublishTemplate(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {}); // cualquiera de los dos planes
+    // Publica un plan de plantilla o definición.
+    PublishResult PublishTemplate(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
+
+    // Guarda y deriva plantillas de clip.
+    std::optional<PublishPlan> PlanClipTemplatePublish(std::string_view action, std::string_view templateId, std::vector<std::string> &problems,
+                                                       const std::vector<CharacterSource2D> &sources = {}) const;
+    bool DeriveClip(std::string_view templateId, std::string_view action, std::string_view clipId, std::string &problem);
+
+    // Paquetes compartidos de la raíz y su publicación.
+    const std::vector<SharedPackage> &Packages();
+    const SharedPackage *Package(std::string_view catalogId); // nullptr si la raíz no lo tiene
+    std::optional<PublishPlan> PlanTemplateCopy(std::string_view package, TemplateKind kind, std::string_view templateId, std::vector<std::string> &problems);
+    std::optional<PublishPlan> PlanPartImport(std::string_view package, std::string_view alias, std::string_view part, std::vector<std::string> &problems);
+    std::optional<PublishPlan> PlanImportUpdate(std::string_view package, std::vector<std::string> &problems); // a la versión más alta del paquete
+    std::optional<PackagePlan> PlanPackage(std::string_view packageId, std::string_view owner, const std::vector<std::string> &parts,
+                                           const std::vector<std::string> &rigTemplates, const std::vector<std::string> &clipTemplates,
+                                           std::vector<std::string> &problems) const;
+    PublishResult PublishPackage(const PackagePlan &plan);
 
     // Línea de tiempo y revisión visual.
     const CharacterClip2D *Clip(std::string_view id) const; // clip vigente del rig o del catálogo

@@ -19,6 +19,7 @@ namespace AeCharacterLab {
   inline constexpr const char *APPEARANCE_PANEL = "characterlab.appearance"; // ensamblar un personaje con las piezas del catálogo
   inline constexpr const char *PART_PANEL = "characterlab.part"; // la ficha de una pieza publicada
   inline constexpr const char *RIG_PANEL = "characterlab.rig"; // el editor de rigs
+  inline constexpr const char *LIBRARY_PANEL = "characterlab.library"; // la biblioteca de recursos
 
   // Registra los paneles y devuelve la sesión común.
   std::shared_ptr<Workbench> AddPanels(AeEditor::EditorApp &app);

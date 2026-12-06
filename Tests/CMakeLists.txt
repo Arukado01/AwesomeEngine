@@ -1461,6 +1461,22 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_timeline_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_timeline_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
+    # Plantillas de clip.
+    ae_characterlab_test(cliptemplates ClipTemplateTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_cliptemplates_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_cliptemplates_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
+    # Biblioteca de recursos con un paquete compartido.
+    ae_characterlab_test(library LibraryTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_library_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_library_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
     # Equipamiento desde CharacterLab.
     ae_characterlab_test(equipment EquipmentTests.cpp
         LIBS awesome_engine_characterlab_core

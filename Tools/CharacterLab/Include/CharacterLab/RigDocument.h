@@ -109,6 +109,7 @@ namespace AeCharacterLab {
   std::string ClipBytes(const CharacterClip2D &clip);
   std::optional<CharacterClip2D> ReadClip(const nlohmann::ordered_json &json, std::string &problem);
   bool ValidClip(const CharacterClip2D &clip, std::string &problem); // ID, 1 a 256 cuadros y frecuencia positiva
+  nlohmann::ordered_json MotionJson(const CharacterMotion2D &motion); // movimiento de una acción en JSON
   // Clave «pieza/fragmento/acción/VISTA» de una pista de pieza.
   std::string PieceKey(std::string_view part, std::string_view fragment, std::string_view action, CharacterView view);
 
