@@ -1,6 +1,8 @@
+#include "Core/InputSettings.h"
 #include "Managers/InputManager.h"
 #include "TestSupport.h"
 
+#include <cmath>
 #include <initializer_list>
 #include <map>
 #include <set>
@@ -20,7 +22,9 @@ namespace {
     std::set<sf::Mouse::Button> mouse; // botones del ratón pulsados ahora
     std::set<std::pair<unsigned int, unsigned int>> buttons; // (mando, botón físico) pulsados ahora
     std::map<std::pair<unsigned int, sf::Joystick::Axis>, float> axes; // posición de cada eje entre -100 y 100
+    std::set<unsigned int> connected; // mandos conectados; las pruebas de botones y ejes no lo necesitan
 
+    bool JoystickConnected(unsigned int id) const override { return connected.contains(id); }
     bool KeyDown(Key key) const override { return keys.contains(key); }
     bool MouseDown(sf::Mouse::Button button) const override { return mouse.contains(button); }
     bool JoystickDown(unsigned int id, unsigned int button) const override { return buttons.contains({id, button}); }
@@ -30,13 +34,13 @@ namespace {
     }
   };
 
-  // Reproduce un frame del motor: empezar, repartir los eventos y calcular los flancos.
-  void Frame(InputManager &input, std::initializer_list<sf::Event> events = {}) {
+  // Reproduce un frame del motor: empezar, repartir los eventos y calcular los flancos. seconds es lo que dura el frame.
+  void Frame(InputManager &input, std::initializer_list<sf::Event> events = {}, float seconds = 0.f) {
     input.BeginFrame();
     for (const sf::Event &event : events) {
       input.ProcessEvent(event);
     }
-    input.Update();
+    input.Update(seconds);
   }
 
   sf::Event PressKey(Key key) { return sf::Event::KeyPressed{.scancode = key}; }
@@ -45,6 +49,7 @@ namespace {
   sf::Event ReleaseMouse(sf::Mouse::Button button) { return sf::Event::MouseButtonReleased{.button = button, .position = {}}; }
   sf::Event PressPad(unsigned int id, unsigned int button) { return sf::Event::JoystickButtonPressed{.joystickId = id, .button = button}; }
   sf::Event ReleasePad(unsigned int id, unsigned int button) { return sf::Event::JoystickButtonReleased{.joystickId = id, .button = button}; }
+  sf::Event MovePad(unsigned int id, sf::Joystick::Axis axis, float position) { return sf::Event::JoystickMoved{.joystickId = id, .axis = axis, .position = position}; }
   sf::Event Scroll(sf::Mouse::Wheel wheel, float delta) { return sf::Event::MouseWheelScrolled{.wheel = wheel, .delta = delta, .position = {}}; }
 } // namespace
 
@@ -436,6 +441,306 @@ int main() {
 
     input.Clear(); // el cambio de escena las borra: la lista también
     EXPECT_TRUE(input.Bindings().empty());
+  }
+
+  // 21. Preferencias del mando: por defecto, las de siempre; lo que se pide se ajusta a su intervalo y la revisión solo
+  //     cambia cuando cambia algo.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    const Input::GamepadPreferences defaults;
+    EXPECT_TRUE(input.GetGamepadPreferences() == defaults && input.GamepadPreferencesRevision() == 0);
+    EXPECT_TRUE(defaults.profile == Input::GamepadProfile::Auto && !defaults.invertX && !defaults.invertY && !defaults.separateTriggers);
+    EXPECT_NEAR(defaults.deadzone, 0.1, 0.0001);
+    EXPECT_NEAR(defaults.sensitivity, 1.0, 0.0001);
+
+    input.SetGamepadPreferences(defaults);
+    EXPECT_TRUE(input.GamepadPreferencesRevision() == 0); // lo mismo no es un cambio
+
+    Input::GamepadPreferences wild;
+    wild.profile = static_cast<Input::GamepadProfile>(42);
+    wild.deadzone = 7.f;
+    wild.sensitivity = 0.f;
+    wild.repeatDelay = NAN;
+    wild.repeatInterval = -1.f;
+    input.SetGamepadPreferences(wild);
+    const Input::GamepadPreferences &kept = input.GetGamepadPreferences();
+    EXPECT_TRUE(kept.profile == Input::GamepadProfile::Auto);
+    EXPECT_NEAR(kept.deadzone, 0.95, 0.0001);
+    EXPECT_NEAR(kept.sensitivity, 0.25, 0.0001);
+    EXPECT_NEAR(kept.repeatDelay, 0.32, 0.0001); // lo que no es un número vuelve al valor por defecto
+    EXPECT_NEAR(kept.repeatInterval, 0.06, 0.0001);
+    EXPECT_TRUE(input.GamepadPreferencesRevision() == 1);
+    input.SetGamepadPreferences(wild); // lo mismo, ya ajustado
+    EXPECT_TRUE(input.GamepadPreferencesRevision() == 1);
+  }
+
+  // 22. Perfil: Auto elige por el fabricante, como siempre; el que fija el jugador vale para cualquier mando.
+  {
+    constexpr unsigned int MICROSOFT = 0x045E, SONY = 0x054C;
+    const auto south = static_cast<std::size_t>(GamepadButton::South), l2 = static_cast<std::size_t>(GamepadButton::L2);
+    EXPECT_TRUE(Input::HardwareMapping(Input::GamepadProfile::Auto, MICROSOFT)[south] == 0);
+    EXPECT_TRUE(Input::HardwareMapping(Input::GamepadProfile::Auto, MICROSOFT)[l2] == -1); // sus gatillos son un eje
+    EXPECT_TRUE(Input::HardwareMapping(Input::GamepadProfile::Auto, SONY)[south] == 1);
+    EXPECT_TRUE(Input::HardwareMapping(Input::GamepadProfile::Auto, 0)[l2] == 6);
+    EXPECT_TRUE(Input::HardwareMapping(Input::GamepadProfile::Xbox, SONY)[south] == 0);
+    EXPECT_TRUE(Input::HardwareMapping(Input::GamepadProfile::PlayStation, MICROSOFT)[south] == 1);
+    for (int button = 0; button < 12; ++button) {
+      EXPECT_TRUE(Input::HardwareMapping(Input::GamepadProfile::Generic, MICROSOFT)[static_cast<std::size_t>(button)] == button);
+    }
+
+    FakeDevice device;
+    InputManager input(device);
+    input.Bind(Jump, Input::Gamepad{GamepadButton::South});
+    Frame(input);
+    Input::GamepadPreferences xbox;
+    xbox.profile = Input::GamepadProfile::Xbox;
+    input.SetGamepadPreferences(xbox);
+    EXPECT_TRUE(Input::GetGamepadProfile() == Input::GamepadProfile::Xbox); // la GUI y los atajos del motor traducen igual
+    EXPECT_TRUE(Input::LogicalToHardware(GamepadButton::South, 0) == 0);
+    EXPECT_TRUE(Input::HardwareToLogical(0, 0) == GamepadButton::South);
+    Frame(input);
+
+    device.buttons.insert({0, 1}); // el botón 1 ya no es South
+    Frame(input, {PressPad(0, 1)});
+    EXPECT_FALSE(input.JustPressed(Jump) || input.Pressed(Jump));
+    device.buttons = {{0, 0}};
+    Frame(input, {ReleasePad(0, 1), PressPad(0, 0)});
+    EXPECT_TRUE(input.JustPressed(Jump) && input.Pressed(Jump));
+
+    // Cambiar de perfil con un botón pulsado no inventa una pulsación.
+    device.buttons = {{0, 1}};
+    input.SetGamepadPreferences({});
+    Frame(input);
+    EXPECT_TRUE(input.Pressed(Jump) && !input.JustPressed(Jump));
+    EXPECT_TRUE(Input::GetGamepadProfile() == Input::GamepadProfile::Auto && Input::LogicalToHardware(GamepadButton::South, 0) == 1);
+  }
+
+  // 23. Gatillos: donde el perfil no tiene botón para L2 y R2, se leen de su eje; donde lo tiene, del botón.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    enum { ZoomOut = 20, ZoomIn };
+    input.Bind(ZoomOut, Input::Gamepad{GamepadButton::L2});
+    input.Bind(ZoomIn, Input::Gamepad{GamepadButton::R2});
+    Input::GamepadPreferences xbox;
+    xbox.profile = Input::GamepadProfile::Xbox;
+    input.SetGamepadPreferences(xbox);
+    Frame(input);
+
+    device.axes[{0, sf::Joystick::Axis::Z}] = 90.f; // juntos en Z: el izquierdo empuja hacia el lado positivo
+    Frame(input);
+    EXPECT_TRUE(input.JustPressed(ZoomOut) && !input.Pressed(ZoomIn));
+    device.axes[{0, sf::Joystick::Axis::Z}] = -90.f; // y el derecho, hacia el negativo
+    Frame(input);
+    EXPECT_TRUE(input.JustReleased(ZoomOut) && input.JustPressed(ZoomIn));
+    device.axes[{0, sf::Joystick::Axis::Z}] = 30.f; // a menos de medio recorrido no cuenta
+    Frame(input);
+    EXPECT_FALSE(input.Pressed(ZoomOut) || input.Pressed(ZoomIn));
+
+    xbox.separateTriggers = true; // cada gatillo en su eje
+    input.SetGamepadPreferences(xbox);
+    device.axes[{0, sf::Joystick::Axis::Z}] = -90.f;
+    Frame(input);
+    EXPECT_FALSE(input.Pressed(ZoomOut) || input.Pressed(ZoomIn)); // Z negativo ya no es el derecho
+    device.axes[{0, sf::Joystick::Axis::Z}] = 90.f;
+    device.axes[{0, sf::Joystick::Axis::R}] = 90.f;
+    Frame(input);
+    EXPECT_TRUE(input.Pressed(ZoomOut) && input.Pressed(ZoomIn));
+
+    Input::GamepadPreferences sony;
+    sony.profile = Input::GamepadProfile::PlayStation; // aquí L2 y R2 son los botones 6 y 7
+    input.SetGamepadPreferences(sony);
+    Frame(input);
+    EXPECT_FALSE(input.Pressed(ZoomOut) || input.Pressed(ZoomIn)); // los ejes ya no cuentan
+    device.buttons.insert({0, 7});
+    Frame(input, {PressPad(0, 7)});
+    EXPECT_TRUE(input.JustPressed(ZoomIn) && !input.Pressed(ZoomOut));
+    input.SetGamepadPreferences({});
+  }
+
+  // 24. Con qué se dio la última orden: lo usa una escena para enseñar las ayudas del teclado o las del mando.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    EXPECT_TRUE(input.LastDevice() == Input::Device::KeyboardMouse);
+    Frame(input, {PressPad(2, 0)});
+    EXPECT_TRUE(input.LastDevice() == Input::Device::Gamepad);
+    Frame(input, {sf::Event::MouseMoved{.position = {10, 10}}}); // también llega cuando la palanca mueve el cursor: no cuenta
+    EXPECT_TRUE(input.LastDevice() == Input::Device::Gamepad);
+    Frame(input, {sf::Event::MouseMovedRaw{.delta = {3, 0}}}); // el ratón de verdad sí
+    EXPECT_TRUE(input.LastDevice() == Input::Device::KeyboardMouse);
+    Frame(input, {MovePad(2, sf::Joystick::Axis::X, 4.f)}); // el temblor de una palanca en reposo no es una orden
+    EXPECT_TRUE(input.LastDevice() == Input::Device::KeyboardMouse);
+    Frame(input, {MovePad(2, sf::Joystick::Axis::X, -60.f)});
+    EXPECT_TRUE(input.LastDevice() == Input::Device::Gamepad);
+    Frame(input, {PressKey(Key::Space)});
+    EXPECT_TRUE(input.LastDevice() == Input::Device::KeyboardMouse);
+    Frame(input, {MovePad(1, sf::Joystick::Axis::PovY, 100.f)});
+    EXPECT_TRUE(input.LastDevice() == Input::Device::Gamepad);
+    Frame(input, {Scroll(sf::Mouse::Wheel::Vertical, 1.f)});
+    EXPECT_TRUE(input.LastDevice() == Input::Device::KeyboardMouse);
+    Frame(input, {PressMouse(sf::Mouse::Button::Left)});
+    EXPECT_TRUE(input.LastDevice() == Input::Device::KeyboardMouse);
+  }
+
+  // 25. El mando en uso: el que dio la última orden si sigue conectado; si no, otro conectado; sin ninguno, nada.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    EXPECT_FALSE(input.ActiveGamepad().has_value());
+    device.connected = {1, 3};
+    EXPECT_TRUE(input.ActiveGamepad() == 1u); // nadie pulsó nada: el primero conectado
+    Frame(input, {PressPad(3, 0)});
+    EXPECT_TRUE(input.ActiveGamepad() == 3u);
+    device.connected = {1};
+    EXPECT_TRUE(input.ActiveGamepad() == 1u); // el 3 se desconectó
+    device.connected.clear();
+    EXPECT_FALSE(input.ActiveGamepad().has_value());
+  }
+
+  // 26. Dirección de menú: un pulso al inclinar la palanca, otro tras la espera inicial y después uno por intervalo.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    const auto none = sf::Vector2i{};
+    Frame(input);
+    EXPECT_TRUE(input.NavigationPulse() == none);
+
+    device.axes[{0, sf::Joystick::Axis::X}] = 80.f;
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(1, 0)); // al inclinar
+    Frame(input, {}, 0.1f);
+    Frame(input, {}, 0.1f);
+    Frame(input, {}, 0.1f);
+    EXPECT_TRUE(input.NavigationPulse() == none); // 0,3 s mantenida: todavía no repite
+    Frame(input, {}, 0.03f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(1, 0)); // pasada la espera de 0,32 s
+    Frame(input, {}, 0.1f);
+    EXPECT_TRUE(input.NavigationPulse() == none);
+    Frame(input, {}, 0.03f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(1, 0)); // y cada 0,12 s
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == none); // un pulso dura un frame
+
+    device.axes[{0, sf::Joystick::Axis::X}] = 5.f; // dentro de la zona muerta es reposo
+    Frame(input, {}, 0.5f);
+    EXPECT_TRUE(input.NavigationPulse() == none);
+    device.axes[{0, sf::Joystick::Axis::X}] = -80.f; // inclinar otra vez es otro pulso inmediato
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(-1, 0));
+    device.axes[{0, sf::Joystick::Axis::Y}] = 80.f; // cambiar de dirección sin soltar también
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(-1, 1));
+    device.axes.clear();
+    Frame(input);
+
+    // La cruceta manda sobre la palanca; hacia arriba SFML la da positiva y en pantalla arriba es negativo.
+    device.axes[{0, sf::Joystick::Axis::PovY}] = 100.f;
+    device.axes[{0, sf::Joystick::Axis::Y}] = 80.f;
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(0, -1));
+    device.axes.clear();
+    Frame(input);
+
+    // Invertir un eje le da la vuelta; más sensibilidad acorta el intervalo, no la espera inicial.
+    Input::GamepadPreferences preferences;
+    preferences.invertY = true;
+    preferences.sensitivity = 2.f;
+    preferences.deadzone = 0.5f;
+    input.SetGamepadPreferences(preferences);
+    device.axes[{0, sf::Joystick::Axis::Y}] = 40.f; // con esta zona muerta, 40 es reposo
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == none);
+    device.axes[{0, sf::Joystick::Axis::Y}] = 80.f;
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(0, -1));
+    Frame(input, {}, 0.3f);
+    EXPECT_TRUE(input.NavigationPulse() == none);
+    Frame(input, {}, 0.03f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(0, -1));
+    Frame(input, {}, 0.07f); // el intervalo de 0,12 s pasa a 0,06 s
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(0, -1));
+
+    // Cambiar un ajuste con la palanca inclinada no da un pulso; en pausa, la dirección es neutra.
+    preferences.sensitivity = 1.f;
+    input.SetGamepadPreferences(preferences);
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == none);
+    device.axes.clear();
+    Frame(input);
+    device.axes[{0, sf::Joystick::Axis::X}] = 90.f;
+    Frame(input, {}, 0.016f);
+    EXPECT_TRUE(input.NavigationPulse() == sf::Vector2i(1, 0));
+    input.SetPaused(true);
+    EXPECT_TRUE(input.NavigationPulse() == none);
+    input.SetPaused(false);
+    input.SetGamepadPreferences({});
+  }
+
+  // 27. La palanca que mueve el cursor: en reposo dentro de la zona muerta; fuera, lo que marca por la sensibilidad.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    EXPECT_TRUE(input.PointerDirection() == sf::Vector2f{});
+    device.axes[{0, sf::Joystick::Axis::X}] = 8.f; // 0,08 con la zona muerta de 0,1
+    EXPECT_TRUE(input.PointerDirection() == sf::Vector2f{});
+    device.axes[{0, sf::Joystick::Axis::X}] = 50.f;
+    device.axes[{0, sf::Joystick::Axis::Y}] = -100.f;
+    EXPECT_TRUE((input.PointerDirection() - sf::Vector2f(0.5f, -1.f)).length() < 0.0001f); // sin retocar: como siempre
+
+    Input::GamepadPreferences preferences;
+    preferences.sensitivity = 2.f;
+    preferences.invertX = true;
+    preferences.invertY = true;
+    input.SetGamepadPreferences(preferences);
+    EXPECT_TRUE((input.PointerDirection() - sf::Vector2f(-1.f, 2.f)).length() < 0.0001f);
+    preferences.deadzone = 0.95f; // casi todo el recorrido es reposo, pero el fondo sigue contando
+    input.SetGamepadPreferences(preferences);
+    EXPECT_TRUE(input.PointerDirection() != sf::Vector2f{});
+    device.axes[{0, sf::Joystick::Axis::Y}] = 0.f;
+    EXPECT_TRUE(input.PointerDirection() == sf::Vector2f{});
+
+    // Sigue al mando que dio la última orden, y no depende de la pausa: el cursor se mueve con la pausa abierta.
+    input.SetGamepadPreferences({});
+    device.axes.clear();
+    device.axes[{1, sf::Joystick::Axis::X}] = -70.f;
+    EXPECT_TRUE(input.PointerDirection() == sf::Vector2f{}); // el mando 1 todavía no dio ninguna orden
+    Frame(input, {MovePad(1, sf::Joystick::Axis::X, -70.f)});
+    EXPECT_TRUE((input.PointerDirection() - sf::Vector2f(-0.7f, 0.f)).length() < 0.0001f);
+    input.SetPaused(true);
+    EXPECT_TRUE((input.PointerDirection() - sf::Vector2f(-0.7f, 0.f)).length() < 0.0001f);
+  }
+
+  // 28. Formato de Save.json: ida y vuelta; lo que falta se queda como estaba; un campo mal escrito invalida el valor.
+  {
+    Input::GamepadPreferences preferences;
+    preferences.profile = Input::GamepadProfile::PlayStation;
+    preferences.deadzone = 0.25f;
+    preferences.sensitivity = 1.5f;
+    preferences.invertY = true;
+    preferences.repeatDelay = 0.4f;
+    preferences.repeatInterval = 0.2f;
+    preferences.separateTriggers = true;
+    const nlohmann::json json = ToJson(preferences);
+    EXPECT_TRUE(json["profile"] == "playstation" && json["invertY"] == true && json["invertX"] == false && json["separateTriggers"] == true);
+    EXPECT_TRUE(GamepadPreferencesFromJson(json) == preferences);
+    EXPECT_TRUE(GamepadPreferencesFromJson(ToJson(Input::GamepadPreferences{})) == Input::GamepadPreferences{});
+
+    Input::GamepadPreferences base; // lo que el motor trae de Config.json
+    base.deadzone = 0.2f;
+    const auto partial = GamepadPreferencesFromJson(nlohmann::json::parse(R"({"profile": "xbox", "invertX": true})"), base);
+    EXPECT_TRUE(partial && partial->profile == Input::GamepadProfile::Xbox && partial->invertX);
+    EXPECT_NEAR(partial ? partial->deadzone : 0.f, 0.2, 0.0001);
+    const auto bounded = GamepadPreferencesFromJson(nlohmann::json::parse(R"({"deadzone": 5, "sensitivity": 100})"));
+    EXPECT_NEAR(bounded ? bounded->deadzone : 0.f, 0.95, 0.0001); // lo guardado también se ajusta
+    EXPECT_NEAR(bounded ? bounded->sensitivity : 0.f, 3.0, 0.0001);
+    EXPECT_TRUE(GamepadPreferencesFromJson(nlohmann::json::object()) == Input::GamepadPreferences{});
+
+    for (const char *text : {"null", "[]", "\"xbox\"", R"({"profile": "nintendo"})", R"({"profile": 1})", R"({"deadzone": "low"})",
+                             R"({"invertX": 1})", R"({"separateTriggers": "yes"})"}) {
+      EXPECT_FALSE(GamepadPreferencesFromJson(nlohmann::json::parse(text)).has_value());
+    }
   }
 
   return TestSupport::Result();

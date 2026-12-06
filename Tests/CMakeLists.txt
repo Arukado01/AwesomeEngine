@@ -188,6 +188,7 @@ add_executable(ae_input_manager_tests
     Core/InputManagerTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/InputManager.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Utils/InputBindings.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/InputSettings.cpp
 )
 
 target_include_directories(ae_input_manager_tests PRIVATE
@@ -196,7 +197,7 @@ target_include_directories(ae_input_manager_tests PRIVATE
 )
 
 target_compile_features(ae_input_manager_tests PRIVATE cxx_std_20)
-target_link_libraries(ae_input_manager_tests PRIVATE SFML::Window)
+target_link_libraries(ae_input_manager_tests PRIVATE SFML::Window nlohmann_json::nlohmann_json)
 
 if(MSVC)
     target_compile_options(ae_input_manager_tests PRIVATE /W4)

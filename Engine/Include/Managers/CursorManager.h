@@ -38,7 +38,7 @@ public:
 
 private:
   friend class Engine;
-  void Update(float deltaTime);
+  void Update(float deltaTime, sf::Vector2f direction); // direction: la palanca del mando, que también mueve el cursor
   void Render(sf::RenderTarget &target) const; // la ventana o la textura de la superficie, con la vista de encaje ya puesta
   void ApplyCapture(bool allowed); // aplica la petición si está permitido; solo llama a SFML cuando cambia
   void ForgetCapture(); // la ventana recreada nace sin captura
