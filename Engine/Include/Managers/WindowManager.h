@@ -1,0 +1,60 @@
+#pragma once
+#include <SFML/System/Vector2.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "Core/DisplaySettings.h"
+
+// Lo que una escena pide de la ventana del juego.
+struct WindowRequest {
+  DisplayMode mode; // modo que se quiere, completo
+  bool confirm = false; // true: a prueba, con la pregunta y la cuenta atrás del motor, como Alt + Enter
+
+  bool operator==(const WindowRequest &) const = default;
+};
+
+// Lo que el motor le cuenta al gestor de su ventana.
+struct WindowCapabilities {
+  bool changeable = false; // la ventana es del motor y admite peticiones; false: es de un anfitrión
+  bool maximizable = false; // el sistema permite maximizar la ventana
+  sf::Vector2u minimum; // tamaño de ventana más pequeño que se admite
+  std::vector<sf::Vector2u> windowed; // tamaños de ventana que se ofrecen, de menor a mayor
+  std::vector<sf::Vector2u> fullscreen; // resoluciones de pantalla completa del sistema, de menor a mayor
+};
+
+// La ventana del juego vista desde una escena: en qué modo está, qué tamaños admite y cómo pedir otro. El motor aplica
+// la petición al acabar los eventos del frame y la guarda en Save.json. Con la ventana de un anfitrión no se aplica nada.
+class WindowManager {
+private:
+  DisplayMode mode_; // modo aplicado ahora, con el tamaño que tiene cada modo
+  sf::Vector2u size_; // tamaño actual de la ventana en píxeles
+  WindowCapabilities capabilities_;
+  std::uint64_t revision_ = 0; // cuenta los cambios de modo o de tamaño
+  std::optional<WindowRequest> request_; // petición que el motor todavía no aplicó
+
+  DisplayMode Target() const { return request_ ? request_->mode : mode_; } // sobre qué se apoya la siguiente petición del frame
+
+public:
+  const DisplayMode &Mode() const { return mode_; }
+  sf::Vector2u Size() const { return size_; } // también es la resolución del modo actual
+  bool IsFullscreen() const { return mode_.fullscreen; }
+  bool IsMaximized() const { return mode_.maximized; }
+  bool CanChange() const { return capabilities_.changeable; }
+  bool CanMaximize() const { return capabilities_.changeable && capabilities_.maximizable && !mode_.fullscreen; }
+  std::uint64_t Revision() const { return revision_; } // cambia cada vez que cambia el modo o el tamaño: quien dibuja con él sabe cuándo rehacer
+  // Tamaños que se ofrecen en ventana o en pantalla completa; vacía con la ventana de un anfitrión.
+  const std::vector<sf::Vector2u> &Resolutions(bool fullscreen) const { return fullscreen ? capabilities_.fullscreen : capabilities_.windowed; }
+
+  void Request(const DisplayMode &mode, bool confirm = false); // el modo entero; se ajusta a lo que la ventana admite
+  void SetFullscreen(bool fullscreen); // cada modo conserva su tamaño
+  void SetResolution(sf::Vector2u size); // tamaño de la ventana o resolución de la pantalla completa, según el modo
+  void SetMaximized(bool maximized); // solo en ventana y donde el sistema lo permite
+
+  // Lado del motor; las pruebas lo reproducen paso a paso.
+  bool HasRequest() const { return request_.has_value(); }
+  std::optional<WindowRequest> TakeRequest(); // la petición pendiente, una sola vez
+  void Sync(const DisplayMode &mode, sf::Vector2u size); // lo que hay aplicado ahora
+  void SetCapabilities(WindowCapabilities capabilities);
+};

@@ -1,6 +1,8 @@
 #include "Core/DisplaySettings.h"
 #include "TestSupport.h"
 
+#include <vector>
+
 namespace {
   constexpr DisplayMode WINDOWED{false};
   constexpr DisplayMode FULLSCREEN{true};
@@ -81,6 +83,67 @@ int main() {
   // 8. Un valor con otro formato no se interpreta: el motor se queda en ventana.
   for (const char *text : {"null", "true", "[]", R"({})", R"({"fullscreen": "yes"})", R"({"fullscreen": 1})"}) {
     EXPECT_FALSE(DisplayModeFromJson(nlohmann::json::parse(text)).has_value());
+  }
+
+  // 9. Cada modo guarda su tamaño. Un modo que no dice ninguno se escribe como siempre: los guardados de antes no cambian.
+  {
+    EXPECT_TRUE(ToJson(WINDOWED) == nlohmann::json::parse(R"({"fullscreen": false})"));
+    const DisplayMode sized{false, {1600, 900}, {1920, 1080}, true};
+    EXPECT_TRUE(ToJson(sized) == nlohmann::json::parse(R"({"fullscreen": false, "windowed": [1600, 900], "fullscreenSize": [1920, 1080], "maximized": true})"));
+    EXPECT_TRUE(DisplayModeFromJson(ToJson(sized)) == sized);
+    const DisplayMode window{false, {1280, 720}};
+    EXPECT_TRUE(ToJson(window) == nlohmann::json::parse(R"({"fullscreen": false, "windowed": [1280, 720]})"));
+    EXPECT_TRUE(DisplayModeFromJson(ToJson(window)) == window);
+    const DisplayMode screen{true, {}, {1366, 768}};
+    EXPECT_TRUE(DisplayModeFromJson(ToJson(screen)) == screen);
+    EXPECT_TRUE(DisplayModeFromJson(nlohmann::json::parse(R"({"fullscreen": true, "maximized": false})")) == FULLSCREEN);
+    EXPECT_FALSE(sized == (DisplayMode{false, {1600, 900}, {1920, 1080}, false})); // maximizar también cuenta al comparar
+  }
+
+  // 10. Un tamaño mal escrito invalida el valor entero: no se aplica a medias.
+  for (const char *text : {R"({"fullscreen": false, "windowed": [1600]})", R"({"fullscreen": false, "windowed": [1600, 900, 1]})",
+                           R"({"fullscreen": false, "windowed": "1600x900"})", R"({"fullscreen": false, "windowed": [1600, -900]})",
+                           R"({"fullscreen": false, "windowed": [0, 900]})", R"({"fullscreen": true, "fullscreenSize": [1920.5, 1080]})",
+                           R"({"fullscreen": true, "fullscreenSize": [99999, 1080]})", R"({"fullscreen": false, "maximized": "yes"})"}) {
+    EXPECT_FALSE(DisplayModeFromJson(nlohmann::json::parse(text)).has_value());
+  }
+
+  // 11. Tamaños de ventana: los habituales que caben en el escritorio, el de diseño y el del escritorio, sin repetir y de menor a mayor.
+  {
+    const std::vector<sf::Vector2u> full = WindowedResolutions({1920, 1080}, {800, 800}, {400, 400});
+    const std::vector<sf::Vector2u> expected = {{800, 800}, {1280, 720}, {1366, 768}, {1440, 900}, {1600, 900}, {1920, 1080}};
+    EXPECT_TRUE(full == expected); // 1920 x 1080 es habitual y es el escritorio: una sola vez; 2560 x 1440 no cabe
+    const std::vector<sf::Vector2u> laptop = WindowedResolutions({1366, 768}, {1440, 900}, {720, 450});
+    EXPECT_TRUE((laptop == std::vector<sf::Vector2u>{{1280, 720}, {1366, 768}})); // el diseño no cabe: no se ofrece
+    const std::vector<sf::Vector2u> tall = WindowedResolutions({1280, 1024}, {640, 480}, {700, 500});
+    EXPECT_TRUE((tall == std::vector<sf::Vector2u>{{1280, 720}, {1280, 1024}})); // el diseño no llega al mínimo; a igual ancho, por alto
+    EXPECT_TRUE(WindowedResolutions({}, {800, 800}, {400, 400}).empty()); // sin escritorio conocido no se ofrece nada
+  }
+
+  // 12. Resoluciones de pantalla completa: las del sistema que llegan al mínimo, sin repetir, con la del escritorio.
+  {
+    const std::vector<sf::Vector2u> system = {{1920, 1080}, {640, 480}, {1280, 720}, {1920, 1080}, {1280, 1024}, {800, 600}};
+    const std::vector<sf::Vector2u> modes = FullscreenResolutions(system, {2560, 1440}, {720, 450});
+    EXPECT_TRUE((modes == std::vector<sf::Vector2u>{{800, 600}, {1280, 720}, {1280, 1024}, {1920, 1080}, {2560, 1440}})); // 640 x 480 no llega
+    EXPECT_TRUE((FullscreenResolutions({}, {1366, 768}, {720, 450}) == std::vector<sf::Vector2u>{{1366, 768}}));
+  }
+
+  // 13. Un modo pedido se ajusta a lo que la ventana admite.
+  {
+    const std::vector<sf::Vector2u> modes = {{1280, 720}, {1920, 1080}};
+    const sf::Vector2u minimum{720, 450};
+    // La ventana, entre el mínimo y el límite; lo que no dice nada se queda sin decir.
+    EXPECT_TRUE(SanitizeDisplayMode({false, {100, 5000}}, modes, minimum) == (DisplayMode{false, {720, 5000}}));
+    EXPECT_TRUE(SanitizeDisplayMode({false, {1600, 900}}, modes, minimum) == (DisplayMode{false, {1600, 900}}));
+    EXPECT_TRUE(SanitizeDisplayMode({false, {40000, 300}}, modes, minimum) == (DisplayMode{false, {DISPLAY_SIZE_LIMIT, 450}}));
+    EXPECT_TRUE(SanitizeDisplayMode(WINDOWED, modes, minimum) == WINDOWED);
+    // La pantalla completa, en una resolución del sistema; otra cualquiera pasa a ser la del escritorio.
+    EXPECT_TRUE(SanitizeDisplayMode({true, {}, {1280, 720}}, modes, minimum) == (DisplayMode{true, {}, {1280, 720}}));
+    EXPECT_TRUE(SanitizeDisplayMode({true, {}, {1024, 768}}, modes, minimum) == FULLSCREEN);
+    EXPECT_TRUE(SanitizeDisplayMode({false, {}, {1024, 768}}, modes, minimum) == WINDOWED); // también si se pide para después
+    // Maximizar es cosa de la ventana.
+    EXPECT_TRUE(SanitizeDisplayMode({true, {1600, 900}, {}, true}, modes, minimum) == (DisplayMode{true, {1600, 900}}));
+    EXPECT_TRUE(SanitizeDisplayMode({false, {1600, 900}, {}, true}, modes, minimum) == (DisplayMode{false, {1600, 900}, {}, true}));
   }
 
   return TestSupport::Result();

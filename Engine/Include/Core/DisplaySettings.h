@@ -1,21 +1,37 @@
 #pragma once
 #include <SFML/System/Time.hpp>
+#include <SFML/System/Vector2.hpp>
 #include <nlohmann/json.hpp>
 
 #include <optional>
+#include <span>
+#include <vector>
 
 inline constexpr const char *DISPLAY_SAVE_KEY = "engine.display"; // clave de Save.json con el modo confirmado
 inline constexpr sf::Time DISPLAY_CONFIRM_TIMEOUT = sf::seconds(10.f); // plazo para confirmar antes de revertir
+inline constexpr unsigned int DISPLAY_SIZE_LIMIT = 16384; // lado más grande que se admite para una ventana o una resolución
 
-// Modo de pantalla que se aplica, se confirma y se guarda.
+// Modo de pantalla que se aplica, se confirma y se guarda. Un tamaño a cero no dice nada: vale el que ya había.
 struct DisplayMode {
-  bool fullscreen = false; // true: pantalla completa del escritorio; false: ventana
+  bool fullscreen = false; // true: pantalla completa; false: ventana
+  sf::Vector2u windowedSize{}; // tamaño de la ventana; cero: el de diseño o el último que tuvo
+  sf::Vector2u fullscreenSize{}; // resolución de la pantalla completa; cero: la del escritorio
+  bool maximized = false; // la ventana ocupa todo el escritorio; solo cuenta en ventana
 
   bool operator==(const DisplayMode &) const = default;
 };
 
-nlohmann::json ToJson(DisplayMode mode); // formato de Save.json: {"fullscreen": bool}
+// Formato de Save.json: {"fullscreen": bool} y, solo si dicen algo, "windowed": [ancho, alto], "fullscreenSize": [ancho, alto] y "maximized": true.
+nlohmann::json ToJson(DisplayMode mode);
 std::optional<DisplayMode> DisplayModeFromJson(const nlohmann::json &json); // vacío si falta o tiene otro formato
+
+// Tamaños de ventana que se ofrecen: los habituales que caben en el escritorio, el de diseño y el del escritorio, de menor a mayor.
+std::vector<sf::Vector2u> WindowedResolutions(sf::Vector2u desktop, sf::Vector2u design, sf::Vector2u minimum);
+// Resoluciones de pantalla completa: las del sistema que llegan al mínimo, sin repetir, más la del escritorio, de menor a mayor.
+std::vector<sf::Vector2u> FullscreenResolutions(std::span<const sf::Vector2u> system, sf::Vector2u desktop, sf::Vector2u minimum);
+// Deja un modo pedido en algo que se puede aplicar: la ventana, entre el mínimo y el límite; la pantalla completa, en una
+// resolución de la lista o, si no está, la del escritorio; y sin maximizar en pantalla completa.
+DisplayMode SanitizeDisplayMode(DisplayMode mode, std::span<const sf::Vector2u> fullscreen, sf::Vector2u minimum);
 
 // Cambio de pantalla a prueba: si no se confirma antes del plazo, medido en reloj real, vuelve el modo anterior.
 class DisplayConfirmation {

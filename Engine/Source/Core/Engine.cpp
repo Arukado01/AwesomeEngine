@@ -1,6 +1,7 @@
 #include "Core/Engine.h"
 #include "Core/EngineConfig.h"
 #include "Core/EngineShortcuts.h"
+#include "Core/NativeWindow.h"
 #include "Core/Overlay.h"
 #include "Utils/Log.h"
 #include "Utils/Verify.h"
@@ -40,7 +41,9 @@ Engine::Engine(EngineHost *host)
   // La ventana de un anfitrión llega configurada a su gusto: solo se ajusta la propia.
   if (ownWindow_) {
     ApplyWindowSettings();
+    SetWindowCapabilities();
   }
+  RefreshDisplay(); // Las escenas ya pueden preguntar por la ventana en su Start
   context_.cursor.SetConfine([this](bool confine) { return host_->ConfineMouse(confine); }); // el anfitrión por defecto deja hacer a la ventana
 
   if (gConfig.disableSfmlLogs) { // Si disableSfmlLogs es true, silencia los logs propios de SFML (redirige el stream de errores a null para usar el sistema propio de logs)
@@ -70,10 +73,48 @@ void Engine::ApplyWindowSettings() {
   window_.setMouseCursorVisible(false); // Oculta el cursor del sistema (AwesomeEngine dibuja el suyo)
   context_.cursor.ForgetCapture(); // La ventana recreada nace sin el ratón capturado
 
-  if (fullscreen_) { // En pantalla completa el tamaño es el del monitor: sin límites
+  if (display_.fullscreen) { // En pantalla completa el tamaño es el del monitor: sin límites
     window_.setMinimumSize(std::nullopt);
   } else {
     window_.setMinimumSize(sf::Vector2u(gConfig.windowSize) / 2u); // Mitad del tamaño de diseño como mínimo
+  }
+}
+
+/** Le cuenta al servicio de ventana qué tamaños ofrece el sistema a la ventana propia */
+void Engine::SetWindowCapabilities() {
+  const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
+  const sf::Vector2u minimum = sf::Vector2u(gConfig.windowSize) / 2u; // El mismo mínimo que tiene la ventana
+  std::vector<sf::Vector2u> system;
+  for (const sf::VideoMode &mode : sf::VideoMode::getFullscreenModes()) {
+    if (mode.bitsPerPixel == desktop.bitsPerPixel) { // Con otra profundidad de color la ventana no sería la misma
+      system.push_back(mode.size);
+    }
+  }
+  context_.window.SetCapabilities({true, NativeWindow::CanMaximize(), minimum,
+                                   WindowedResolutions(desktop.size, sf::Vector2u(gConfig.windowSize), minimum),
+                                   FullscreenResolutions(system, desktop.size, minimum)});
+}
+
+/** Pone al día lo que el motor sabe de su ventana y se lo cuenta al servicio de ventana */
+void Engine::RefreshDisplay() {
+  if (ownWindow_) {
+    display_.maximized = !display_.fullscreen && NativeWindow::IsMaximized(window_);
+    if (!display_.fullscreen) {
+      windowedMaximized_ = display_.maximized; // Para volver igual desde la pantalla completa
+      if (!display_.maximized) {
+        display_.windowedSize = window_.getSize(); // Maximizada o en pantalla completa se conserva el último tamaño propio
+      }
+    }
+  }
+  context_.window.Sync(display_, window_.getSize());
+}
+
+/** Guarda el modo aplicado como confirmado; los tamaños solo si alguna escena los pidió */
+void Engine::SaveDisplayMode() {
+  const DisplayMode saved = persistDisplaySizes_ ? display_ : DisplayMode{display_.fullscreen};
+  context_.save.Set(DISPLAY_SAVE_KEY, ToJson(saved));
+  if (const SaveResult result = context_.save.Flush(); !result) {
+    LOG_ERROR("Display mode kept but not saved: {}", result.message);
   }
 }
 
@@ -131,7 +172,8 @@ void Engine::ApplySavedDisplayMode() {
     return; // Nunca se confirmó un modo: se arranca en ventana, como siempre
   }
   if (const auto mode = DisplayModeFromJson(saved)) {
-    ApplyDisplayMode(*mode);
+    persistDisplaySizes_ = *mode != DisplayMode{mode->fullscreen}; // Si traía tamaños, se siguen guardando
+    ApplyDisplayMode(SanitizeDisplayMode(*mode, context_.window.Resolutions(true), sf::Vector2u(gConfig.windowSize) / 2u));
   } else {
     LOG_WARNING("Save.json: '{}' has an unknown format; starting windowed", DISPLAY_SAVE_KEY);
   }
@@ -211,6 +253,9 @@ void Engine::EndEvents() {
   }
   if (const auto choice = displayPrompt_.FetchChoice()) { // Botón pulsado en la confirmación de pantalla
     choice == DisplayPromptChoice::Keep ? EventDisplayConfirm() : EventDisplayCancel();
+  }
+  if (const auto request = context_.window.TakeRequest()) { // Una escena pidió otro modo o tamaño de ventana
+    EventDisplayRequest(*request);
   }
   if (context_.scenes.FetchQuit()) { // La escena pidió salir, por su botón o tras confirmar el cierre de la ventana
     CloseWindow();
@@ -370,6 +415,7 @@ void Engine::CloseWindow() {
 /** Evento: la ventana cambió de tamaño */
 void Engine::EventWindowResized(sf::Vector2u size) {
   LOG_INFO("Window resized to: {}x{}", size.x, size.y);
+  RefreshDisplay(); // El tamaño nuevo, también si lo cambió el jugador arrastrando o maximizando
 }
 
 /** Evento: la ventana perdió el foco (la escena se pausa) */
@@ -542,11 +588,29 @@ void Engine::EventFullscreenToggle() {
     return;
   }
 
-  const DisplayMode previous{fullscreen_};
-  const DisplayMode requested{!fullscreen_};
+  const DisplayMode previous = display_;
+  DisplayMode requested{!display_.fullscreen}; // Sin tamaño de ventana: al volver recupera el que tenía, como siempre
+  requested.fullscreenSize = display_.fullscreenSize; // La pantalla completa conserva la resolución que pidiera una escena
+  requested.maximized = !requested.fullscreen && windowedMaximized_; // Y vuelve maximizada si lo estaba
   ApplyDisplayMode(requested);
-  displayConfirmation_.Request(previous, requested, context_.time.GetRealTime());
+  displayConfirmation_.Request(previous, display_, context_.time.GetRealTime());
   SetDisplayPromptVisible(true);
+}
+
+/** Evento: una escena pidió otro modo o tamaño por el servicio de ventana */
+void Engine::EventDisplayRequest(const WindowRequest &request) {
+  if (!ownWindow_) {
+    return; // La ventana de un anfitrión no se toca
+  }
+  const DisplayMode previous = display_;
+  ApplyDisplayMode(request.mode);
+  persistDisplaySizes_ = true; // Desde ahora los tamaños se guardan con el modo
+  if (request.confirm) { // A prueba, con la pregunta y la cuenta atrás de Alt + Enter
+    displayConfirmation_.Request(previous, display_, context_.time.GetRealTime());
+    SetDisplayPromptVisible(true);
+  } else {
+    SaveDisplayMode(); // La escena ya lo dio por bueno
+  }
 }
 
 /** Evento: el jugador mantiene el modo nuevo (Enter o botón Mantener); solo ahora se guarda */
@@ -556,10 +620,7 @@ void Engine::EventDisplayConfirm() {
     return; // Enter sin cambio pendiente: es una tecla más para la escena
   }
 
-  context_.save.Set(DISPLAY_SAVE_KEY, ToJson(*mode));
-  if (const SaveResult saved = context_.save.Flush(); !saved) {
-    LOG_ERROR("Display mode kept but not saved: {}", saved.message);
-  }
+  SaveDisplayMode();
   LOG_INFO("Display mode confirmed: {}", mode->fullscreen ? "fullscreen" : "windowed");
   SetDisplayPromptVisible(false);
 }
@@ -599,29 +660,62 @@ void Engine::SetDisplayPromptVisible(bool visible) {
   SyncScenePause();
 }
 
-/** Aplica un modo de pantalla recreando la ventana; no pregunta ni guarda */
+/** Aplica un modo de pantalla a la ventana propia, recreándola solo si hace falta; no pregunta ni guarda */
 void Engine::ApplyDisplayMode(DisplayMode mode) {
-  if (mode.fullscreen == fullscreen_) {
-    return;
-  }
-  fullscreen_ = mode.fullscreen;
+  const sf::Vector2u none; // Un tamaño a cero no dice nada: vale el que ya había
+  const sf::Vector2u before = window_.getSize();
+  bool recreated = false;
 
-  if (fullscreen_) {
-    lastWindowedSize_ = window_.getSize(); // Recuerda el tamaño para restaurarlo al volver
-    // Pantalla completa con el modo actual del escritorio
-    window_.create(sf::VideoMode::getDesktopMode(), gConfig.windowTitle, sf::State::Fullscreen);
-    LOG_INFO("Fullscreen enabled: {}x{}", window_.getSize().x, window_.getSize().y);
-  } else {
-    // Vuelve a la ventana: tamaño previo al salto a pantalla completa, o el de diseño
-    const sf::Vector2u size =
-        lastWindowedSize_.value_or(sf::Vector2u(gConfig.windowSize));
+  if (mode.fullscreen) {
+    // La resolución pedida, si el sistema la ofrece; si no, o si no se pidió ninguna, la del escritorio
+    const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
+    sf::VideoMode video = desktop;
+    if (mode.fullscreenSize != none) {
+      const sf::VideoMode wanted(mode.fullscreenSize, desktop.bitsPerPixel);
+      if (wanted.isValid()) {
+        video = wanted;
+      } else {
+        LOG_WARNING("Fullscreen {}x{} is not available; using the desktop mode", mode.fullscreenSize.x, mode.fullscreenSize.y);
+        mode.fullscreenSize = none;
+      }
+    }
+    if (!display_.fullscreen && !NativeWindow::IsMaximized(window_)) {
+      display_.windowedSize = before; // Recuerda el tamaño para restaurarlo al volver; maximizada, vale el que tenía antes
+    }
+    if (!display_.fullscreen || before != video.size) {
+      window_.create(video, gConfig.windowTitle, sf::State::Fullscreen);
+      recreated = true;
+      LOG_INFO("Fullscreen enabled: {}x{}", window_.getSize().x, window_.getSize().y);
+    }
+  } else if (display_.fullscreen) {
+    // Vuelve a la ventana: el tamaño pedido, el previo al salto a pantalla completa o el de diseño
+    const sf::Vector2u remembered = display_.windowedSize != none ? display_.windowedSize : sf::Vector2u(gConfig.windowSize);
+    const sf::Vector2u size = mode.windowedSize != none ? mode.windowedSize : remembered;
     window_.create(sf::VideoMode(size), gConfig.windowTitle, sf::Style::Default);
+    recreated = true;
     LOG_INFO("Fullscreen disabled: {}x{}", size.x, size.y);
+  } else if (!mode.maximized && mode.windowedSize != none && mode.windowedSize != before) {
+    NativeWindow::SetMaximized(window_, false); // Maximizada no admite otro tamaño
+    window_.setSize(mode.windowedSize);
+    LOG_INFO("Window size set to: {}x{}", mode.windowedSize.x, mode.windowedSize.y);
   }
 
-  ApplyWindowSettings(); // La ventana recreada pierde icono, límite de FPS y demás ajustes
-  window_.requestFocus(); // Recrear la ventana no roba el foco: se reclama explícitamente
+  display_.fullscreen = mode.fullscreen;
+  display_.fullscreenSize = mode.fullscreenSize;
+  if (mode.windowedSize != none) {
+    display_.windowedSize = mode.windowedSize; // El tamaño de ventana pedido se recuerda también en pantalla completa
+  }
 
-  // Recrear la ventana no genera evento Resized: se avisa a la GUI del tamaño nuevo
-  context_.gui.ProcessEvent(sf::Event{sf::Event::Resized{window_.getSize()}});
+  if (recreated) {
+    ApplyWindowSettings(); // La ventana recreada pierde icono, límite de FPS y demás ajustes
+    window_.requestFocus(); // Recrear la ventana no roba el foco: se reclama explícitamente
+  }
+  if (!mode.fullscreen) {
+    NativeWindow::SetMaximized(window_, mode.maximized); // Solo actúa si no está ya como se pide
+  }
+  if (recreated || window_.getSize() != before) {
+    // Recrear la ventana no genera evento Resized: se avisa a la GUI del tamaño nuevo
+    context_.gui.ProcessEvent(sf::Event{sf::Event::Resized{window_.getSize()}});
+  }
+  RefreshDisplay();
 }

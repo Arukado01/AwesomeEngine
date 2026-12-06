@@ -33,8 +33,9 @@ private:
   bool scenePaused_ = false;
   Playback playback_; // jugar, pausar, avanzar un paso o detener, a petición del anfitrión
 
-  bool fullscreen_ = false; // Estado actual: ventana normal o pantalla completa
-  std::optional<sf::Vector2u> lastWindowedSize_; // Tamaño de la ventana antes de ir a pantalla completa
+  DisplayMode display_; // Lo aplicado a la ventana propia: pantalla completa o no, el tamaño que tiene (o tenía) en ventana, la resolución pedida para la pantalla completa y si está maximizada
+  bool windowedMaximized_ = false; // La ventana estaba maximizada la última vez que no estuvo en pantalla completa
+  bool persistDisplaySizes_ = false; // Una escena pidió tamaños por el servicio de ventana, o ya venían guardados: se guardan con el modo
 
 public:
   explicit Engine(EngineHost *host = nullptr); // sin anfitrión, el juego independiente de siempre
@@ -96,6 +97,10 @@ private:
   void ApplyWindowSettings();
   void ApplyDisplayMode(DisplayMode mode);
   void ApplySavedDisplayMode();
+  void EventDisplayRequest(const WindowRequest &request); // una escena pidió otro modo por el servicio de ventana
+  void SetWindowCapabilities(); // qué tamaños ofrece el sistema a la ventana propia
+  void RefreshDisplay(); // pone al día lo que se sabe de la ventana y se lo cuenta al servicio de ventana
+  void SaveDisplayMode(); // guarda el modo aplicado como confirmado
   void UpdateDisplayConfirmation();
   void SetDisplayPromptVisible(bool visible);
   void RegisterScenes();
