@@ -349,6 +349,33 @@ set_tests_properties(core.engine_host PROPERTIES
 
 ##################################################################################################
 
+add_executable(ae_engine_shortcuts_tests
+    Core/EngineShortcutsTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/EngineShortcuts.cpp
+)
+
+target_include_directories(ae_engine_shortcuts_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_engine_shortcuts_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_engine_shortcuts_tests PRIVATE SFML::Window)
+
+if(MSVC)
+    target_compile_options(ae_engine_shortcuts_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_engine_shortcuts_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Qué teclas y botones se queda el motor y cuáles deja a la escena que atiende su pausa o su cierre: lógica pura.
+add_test(NAME core.engine_shortcuts COMMAND ae_engine_shortcuts_tests)
+set_tests_properties(core.engine_shortcuts PROPERTIES
+    LABELS "core;headless;input"
+)
+
+##################################################################################################
+
 add_executable(ae_hex_grid_tests
     Navigation/HexGridTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Navigation/HexGrid.cpp

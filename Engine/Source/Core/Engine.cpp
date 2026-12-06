@@ -1,5 +1,6 @@
 #include "Core/Engine.h"
 #include "Core/EngineConfig.h"
+#include "Core/EngineShortcuts.h"
 #include "Core/Overlay.h"
 #include "Utils/Log.h"
 #include "Utils/Verify.h"
@@ -211,6 +212,9 @@ void Engine::EndEvents() {
   if (const auto choice = displayPrompt_.FetchChoice()) { // Botón pulsado en la confirmación de pantalla
     choice == DisplayPromptChoice::Keep ? EventDisplayConfirm() : EventDisplayCancel();
   }
+  if (context_.scenes.FetchQuit()) { // La escena pidió salir, por su botón o tras confirmar el cierre de la ventana
+    CloseWindow();
+  }
   SyncScenePause();
 }
 
@@ -347,6 +351,14 @@ sf::Vector2i Engine::TargetOrigin() const {
 
 /** Evento: el usuario cerró la ventana */
 void Engine::EventWindowClose() {
+  if (SceneHandlesClose(context_.scenes.GetPolicy(), IsModalOpen())) {
+    return; // La escena lo recibe como evento Closed y decide; si quiere salir, llama a RequestQuit
+  }
+  CloseWindow();
+}
+
+/** Cierra el juego: su ventana o, con anfitrión, lo que él decida */
+void Engine::CloseWindow() {
   if (!ownWindow_) {
     host_->OnCloseRequest(); // La ventana es del anfitrión: antes cierra sus paneles y decide cuándo
     return;
@@ -446,6 +458,7 @@ void Engine::EventSceneChange(const std::string &name) {
   context_.animations.Clear(); // Invalida las animaciones de la escena anterior.
   context_.input.Clear(); // Reinicia el estado de entrada para que la nueva escena empiece limpia
   context_.renderer.ResetPolicy(); // Efectos, filtro y escala vuelven a los valores por defecto
+  context_.scenes.ResetPolicy(); // La pausa y el cierre vuelven al motor: si la escena nueva los quiere, lo pide en Start
   context_.cursor.SetCaptured(false); // El ratón vuelve libre: si la escena nueva lo quiere, lo pide en Start
 
   currentScene_ = nextScene; // Cambia a la nueva escena e inicializa su estado
@@ -510,7 +523,7 @@ void Engine::EventOverlaySelect(OverlaySelection selection) {
     EventSceneMenuReturn();
     break;
   case OverlaySelection::Quit: // Cerrar la ventana y salir
-    EventWindowClose();
+    CloseWindow();
     break;
   default:
     break;

@@ -1,5 +1,6 @@
 #include "Core/EngineVisitor.h"
 #include "Core/Engine.h"
+#include "Core/EngineShortcuts.h"
 #include "Utils/InputBindings.h"
 
 void EngineVisitor::operator()(const sf::Event::Closed &) {
@@ -27,43 +28,40 @@ void EngineVisitor::operator()(
   engine.EventGamepadDisconnected(joystick.joystickId);
 }
 
-void EngineVisitor::operator()(const sf::Event::KeyPressed &key) {
-  if (key.scancode == sf::Keyboard::Scan::F12) {
+// Qué atajo es lo decide EngineShortcuts, según lo que la escena atienda ella misma; aquí solo se ejecuta.
+void EngineVisitor::Run(EngineShortcut shortcut) {
+  switch (shortcut) {
+  case EngineShortcut::Screenshot:
     engine.EventWindowScreenshot();
-  }
-
-  else if (key.scancode == sf::Keyboard::Scan::R) {
+    break;
+  case EngineShortcut::Restart:
     engine.EventSceneRestart();
-  }
-
-  else if (key.scancode == sf::Keyboard::Scan::M) {
+    break;
+  case EngineShortcut::Menu:
     engine.EventSceneMenuReturn();
-  }
-
-  else if (key.scancode == sf::Keyboard::Scan::Escape) {
+    break;
+  case EngineShortcut::Pause:
     engine.EventOverlayPauseToggle();
-  }
-
-  else if (key.alt && (key.scancode == sf::Keyboard::Scan::Enter ||
-                       key.scancode == sf::Keyboard::Scan::NumpadEnter)) {
+    break;
+  case EngineShortcut::Fullscreen:
     engine.EventFullscreenToggle(); // Alt + Enter: alternar pantalla completa
+    break;
+  case EngineShortcut::DisplayConfirm:
+    engine.EventDisplayConfirm(); // Enter mantiene el cambio de pantalla pendiente
+    break;
+  case EngineShortcut::None:
+    break;
   }
+}
 
-  else if (key.scancode == sf::Keyboard::Scan::Enter ||
-           key.scancode == sf::Keyboard::Scan::NumpadEnter) {
-    engine.EventDisplayConfirm(); // Enter confirma un cambio de pantalla pendiente; si no hay, no hace nada
-  }
+void EngineVisitor::operator()(const sf::Event::KeyPressed &key) {
+  Run(KeyShortcut(key, engine.context_.scenes.GetPolicy(), engine.displayConfirmation_.IsPending()));
 }
 
 void EngineVisitor::operator()(
     const sf::Event::JoystickButtonPressed &joystick) {
   if (const auto button =
           Input::HardwareToLogical(joystick.button, joystick.joystickId)) {
-
-    if (*button == GamepadButton::Select) {
-      engine.EventSceneMenuReturn();
-    } else if (*button == GamepadButton::Start) {
-      engine.EventOverlayPauseToggle();
-    }
+    Run(PadShortcut(*button, engine.context_.scenes.GetPolicy(), engine.displayConfirmation_.IsPending()));
   }
 }
