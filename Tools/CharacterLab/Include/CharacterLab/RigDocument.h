@@ -83,6 +83,11 @@ namespace AeCharacterLab {
     std::vector<RigJoint> joints;
     std::vector<RigBone> bones; // el largo de cada hueso por vista
     std::map<std::string, CharacterMotion2D> motion; // movimiento de cada acción
+    // Clips del borrador hasta publicar el rig.
+    std::map<std::string, CharacterClip2D> clips; // por clipId
+    std::map<std::string, std::vector<int>> frameSources; // por clipId, sin entrada los mismos
+    // Dibujos elegidos por cuadro, solo del borrador.
+    std::map<std::string, std::vector<std::string>> pieces; // PieceKey -> regionId de cada cuadro
     nlohmann::ordered_json tracks; // null si no tiene
     nlohmann::ordered_json postures;
 
@@ -96,8 +101,16 @@ namespace AeCharacterLab {
 
   // Lee un rig o un borrador y comprueba su forma.
   std::optional<RigDraft> ReadRig(const nlohmann::ordered_json &json, std::string &problem);
-  nlohmann::ordered_json RigJson(const RigDraft &rig); // claves en orden fijo
+  nlohmann::ordered_json RigJson(const RigDraft &rig); // claves en orden fijo como en rigs2d
   std::string RigBytes(const RigDraft &rig); // los mismos datos dan los mismos bytes
+  std::string DraftBytes(const RigDraft &rig); // borrador con el rig y sus clips
+  // Escribe y lee un clip como clips2d.
+  nlohmann::ordered_json ClipJson(const CharacterClip2D &clip);
+  std::string ClipBytes(const CharacterClip2D &clip);
+  std::optional<CharacterClip2D> ReadClip(const nlohmann::ordered_json &json, std::string &problem);
+  bool ValidClip(const CharacterClip2D &clip, std::string &problem); // ID, 1 a 256 cuadros y frecuencia positiva
+  // Clave «pieza/fragmento/acción/VISTA» de una pista de pieza.
+  std::string PieceKey(std::string_view part, std::string_view fragment, std::string_view action, CharacterView view);
 
   // Plantilla de rig con templateId.
   std::optional<RigDraft> ReadTemplate(const nlohmann::ordered_json &json, std::string &problem); // su templateId queda en RigDraft::id
@@ -177,6 +190,26 @@ namespace AeCharacterLab {
     bool AddJoint(std::string socket, std::string to, std::string &problem); // from es su padre
     bool RemoveJoint(std::size_t index);
     bool SetLimits(std::size_t index, CharacterView view, std::optional<std::array<double, 2>> limits, std::string &problem);
+
+    // Los clips cambiados viven en el borrador hasta publicar.
+    bool SetClip(CharacterClip2D clip, std::string &problem); // crea o cambia el clip y ajusta las poses
+    // Duplica o quita un cuadro en todas las acciones.
+    bool InsertFrame(const CharacterClip2D &clip, std::size_t at, std::string &problem); // el nuevo va detrás de at, con su misma pose
+    bool RemoveFrame(const CharacterClip2D &clip, std::size_t at, std::string &problem); // nunca el único
+    // Copia la pose de un cuadro a otro.
+    bool PasteFrame(std::string_view fromAction, CharacterView fromView, std::size_t fromFrame, std::string_view toAction, CharacterView toView, std::size_t toFrame,
+                    std::string *problem = nullptr);
+    // Pone la pose entera de un cuadro.
+    bool SetPose(std::string_view action, CharacterView view, std::size_t frame, const std::vector<CharacterPoint> &pose, std::string *problem = nullptr);
+    // Dibujo por cuadro de un fragmento, vacío vuelve a lo publicado.
+    bool SetPieceFrames(std::string_view part, std::string_view fragment, std::string_view action, CharacterView view, std::vector<std::string> regions,
+                        std::string &problem);
+    // Movimiento de una acción, vacío lo quita.
+    bool SetMotion(std::string_view action, CharacterMotion2D motion, int frames, std::string &problem);
+    // Mide los huesos con un margen en píxeles.
+    bool MeasureBones(double margin);
+    bool ClearBones();
+    void Published(); // el rig se publicó, sin paso de historial
 
     // Entre Begin y End todo cuenta como un paso.
     void Begin(std::string label);

@@ -2,6 +2,7 @@
 
 #include "CharacterLab/ImportSheet.h"
 #include "CharacterLab/RigDocument.h"
+#include "CharacterLab/RigFile.h"
 
 #include "ProjectGenerator/Descriptor.h"
 
@@ -74,6 +75,10 @@ namespace AeCharacterLab {
     std::string templateBytes; // la plantilla tal como la escribe CharacterLab
     std::string appliedTemplate; // plantilla que se aplica a la definición
     std::string appliedRig; // rig derivado de la definición
+    // Archivos de un rig con sus clips y piezas.
+    std::vector<CatalogFile> files;
+    std::vector<std::string> newClips; // clips nuevos en clips2d
+    std::vector<std::string> notes; // qué clips y qué piezas cambian, para el resumen
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"

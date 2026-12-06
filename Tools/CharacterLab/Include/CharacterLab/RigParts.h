@@ -26,6 +26,10 @@ namespace AeCharacterLab {
   };
   std::vector<RigFragment> FragmentsOn(const CharacterCatalog2D &catalog, std::string_view rig); // los de todas sus piezas, en su orden
 
+  // Dibujo final de cada cuadro de un fragmento.
+  std::vector<std::string> PieceFrames(const RigDraft &rig, const CharacterCatalog2D &catalog, std::string_view part, std::string_view fragment,
+                                       std::string_view action, CharacterView view);
+
   // Unión abierta más allá de la tolerancia.
   struct OpenUnion {
     std::string part;

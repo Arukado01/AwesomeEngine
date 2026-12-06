@@ -219,6 +219,11 @@ namespace AeCharacterLab {
                                                  std::vector<std::string> &problems) const;
     PublishResult PublishTemplate(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {}); // cualquiera de los dos planes
 
+    // Línea de tiempo y revisión visual.
+    const CharacterClip2D *Clip(std::string_view id) const; // clip vigente del rig o del catálogo
+    // Exporta la hoja de contacto comparando con lo publicado.
+    std::optional<std::filesystem::path> ExportContactSheet(std::string_view definition, std::string_view action, CharacterView view, int scale, std::string &problem);
+
     // Apariencias guardadas del proyecto elegido.
     std::vector<std::string> SavedAppearances() const;
     std::string SaveAppearance(std::string_view name, const CharacterAppearance &validated, bool replace); // vacío si se guardó

@@ -17,6 +17,7 @@ add_library(awesome_engine_characterlab_core STATIC
     Source/PartCard.cpp
     Source/Publish.cpp
     Source/Raster.cpp
+    Source/Review.cpp
     Source/RigDocument.cpp
     Source/RigFile.cpp
     Source/RigParts.cpp
@@ -43,6 +44,7 @@ add_library(awesome_engine_characterlab STATIC
     Source/RigPanel.cpp
     Source/RigPieces.cpp
     Source/RigTemplates.cpp
+    Source/RigTimeline.cpp
     Source/Workspace.cpp
 )
 add_library(AwesomeEngine::CharacterLab ALIAS awesome_engine_characterlab)

@@ -947,6 +947,89 @@ int main() {
       EXPECT_TRUE(applied != nullptr && applied->Identity() == "fixture-a@1.4.0" && rig != nullptr && rig->id == "scout.humano" && rig->templateId == "humano.base");
     }
     EXPECT_TRUE(app.Probe().Find("characterlab.rig.library.derived").has_value() && session.Click("characterlab.rig.library"));
+
+    // Línea de tiempo de caminar en su pestaña.
+    scrollRig(false);
+    EXPECT_TRUE(session.Click("characterlab.rig.stage.action") && session.Click("characterlab.rig.stage.action.walk"));
+    EXPECT_TRUE(session.Click("characterlab.rig.tab.timeline"));
+    session.Frames(2);
+    EXPECT_TRUE(app.Probe().Find("characterlab.rig.timeline.clip").has_value() && bench->Rig() != nullptr && bench->Rig()->Rig().id == "small.v1" &&
+                bench->Rig()->Rig().clips.empty());
+    if (bench->Rig() != nullptr) {
+      const AeCharacterLab::RigDraft &rig = bench->Rig()->Rig();
+      const auto walk = [&]() { return rig.clips.contains("walk") ? rig.clips.at("walk") : CharacterClip2D{}; };
+      EXPECT_TRUE(session.Click("characterlab.rig.timeline.frame.2") && session.Click("characterlab.rig.timeline.duplicate"));
+      EXPECT_TRUE(walk().frames == 9 && walk().marks.size() == 2 && walk().marks[0].frame == 3 && walk().marks[1].frame == 7 &&
+                  rig.frameSources.contains("walk") && rig.frameSources.at("walk") == (std::vector<int>{0, 1, 1, 2, 3, 4, 5, 6, 7}));
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.mark.name") && session.Click("characterlab.rig.timeline.mark.name"));
+      session.Type(L"paso");
+      EXPECT_TRUE(session.Click("characterlab.rig.timeline.mark.add"));
+      EXPECT_TRUE(walk().marks.size() == 3 && walk().marks[0].frame == 2 && walk().marks[0].id == "paso");
+      scrollRig(false);
+      EXPECT_TRUE(session.Click("characterlab.rig.timeline.remove"));
+      EXPECT_TRUE(walk().frames == 8 && walk().marks.size() == 2 && walk().marks[0].frame == 2 && walk().marks[0].id == "step" &&
+                  rig.frameSources.at("walk") == (std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7}));
+      // Fija el dibujo de la linterna en todos los cuadros.
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.piece.lantern01.lantern.all") && session.Click("characterlab.rig.timeline.piece.lantern01.lantern.all"));
+      EXPECT_TRUE(rig.pieces.size() == 1 && rig.pieces.begin()->first.starts_with("lantern01/lantern/walk/") && rig.pieces.begin()->second.size() == 8);
+      EXPECT_TRUE(session.Click("characterlab.rig.undo") && rig.pieces.empty() && walk().frames == 8);
+      // Escribir 12 fps es un solo paso.
+      scrollRig(false);
+      EXPECT_TRUE(session.Click("characterlab.rig.timeline.fps"));
+      session.Type(L"12");
+      EXPECT_TRUE(session.Click("characterlab.rig.tab.timeline")); // soltar el campo cierra el paso
+      EXPECT_TRUE(walk().fps == 12.f && walk().frames == 8);
+      // Reproducir muestra las marcas que cruza.
+      EXPECT_TRUE(app.Probe().Find("characterlab.rig.stage.frame.3").has_value() && !app.Probe().Find("characterlab.rig.stage.playing").has_value());
+      EXPECT_TRUE(session.Click("characterlab.rig.stage.play") && app.Probe().Find("characterlab.rig.stage.playing").has_value());
+      // A 12 fps da más de una vuelta por segundo.
+      bool moved = false;
+      for (int tick = 0; tick < 12; ++tick) {
+        session.Frames(5);
+        moved = moved || !app.Probe().Find("characterlab.rig.stage.frame.3").has_value();
+      }
+      EXPECT_TRUE(moved && app.Probe().Find("characterlab.rig.stage.playing").has_value());
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.emitted"));
+      EXPECT_TRUE(session.Click("characterlab.rig.stage.play") && !app.Probe().Find("characterlab.rig.stage.playing").has_value());
+      // Avanza y retrocede cuadro a cuadro en pausa.
+      {
+        int shown = 0;
+        for (int f = 1; f <= 8; ++f) {
+          shown = app.Probe().Find("characterlab.rig.stage.frame." + std::to_string(f)) ? f : shown;
+        }
+        EXPECT_TRUE(shown >= 1 && session.Click("characterlab.rig.stage.next") &&
+                    app.Probe().Find("characterlab.rig.stage.frame." + std::to_string(shown % 8 + 1)).has_value());
+        EXPECT_TRUE(session.Click("characterlab.rig.stage.prev") && app.Probe().Find("characterlab.rig.stage.frame." + std::to_string(shown)).has_value());
+      }
+      // Hoja de contacto de caminar en el escenario.
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.review.export") && session.Click("characterlab.rig.timeline.review.export"));
+      session.Frames(2);
+      EXPECT_TRUE(reveal("##rig-controls", "characterlab.rig.timeline.review.file"));
+      {
+        bool exported = false;
+        std::error_code error;
+        for (const fs::directory_entry &entry : fs::directory_iterator(AeCharacterLab::ExportsFolder(root, "Isla") / "review", error)) {
+          const std::string name = entry.path().filename().string();
+          exported = exported || (name.starts_with("settler.walk.") && name.ends_with(".x4.png") && entry.file_size() > 100);
+        }
+        EXPECT_TRUE(exported);
+      }
+      // Cambiar solo la frecuencia se publica como PATCH.
+      scrollRig(false);
+      EXPECT_TRUE(session.Click("characterlab.rig.tab.publish") && session.Click("characterlab.rig.validate"));
+      session.Frames(2);
+      EXPECT_TRUE(app.Probe().Find("characterlab.rig.valid").has_value() && session.Click("characterlab.rig.publish"));
+      scrollRig(true);
+      EXPECT_TRUE(app.Probe().Find("characterlab.rig.plan").has_value() && session.Click("characterlab.rig.confirm"));
+      session.Frames(4);
+      scrollRig(false);
+      {
+        const std::shared_ptr<const CharacterCatalog2D> published = bench->Catalog().catalog;
+        const CharacterClip2D *clip = published != nullptr ? published->FindClip("walk") : nullptr;
+        EXPECT_TRUE(published != nullptr && published->Identity() == "fixture-a@1.4.1" && clip != nullptr && clip->fps == 12.f && clip->frames == 8 && clip->marks.size() == 2);
+        EXPECT_TRUE(bench->Rig() != nullptr && bench->Rig()->Rig().clips.empty() && bench->Rig()->Rig().frameSources.empty());
+      }
+    }
   }
   // Y el dibujo de Isla, para lo que sigue.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);

@@ -3,6 +3,7 @@
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/Painter.h"
 #include "CharacterLab/PartCard.h"
+#include "CharacterLab/Review.h"
 #include "CharacterLab/RigParts.h"
 #include "CharacterLab/Workbench.h"
 
@@ -390,7 +391,6 @@ namespace AeCharacterLab {
     bool children_ = true; // arrastra también a los hijos
     bool onion_ = true; // el cuadro anterior, en tenue
     bool playing_ = false;
-    double playedAt_ = 0.0; // cuándo avanzó el último cuadro al reproducir
     int zoom_ = 0; // 0 ajusta al panel
     std::optional<std::string> dragging_; // socket arrastrado en un solo paso
     std::string stageProblem_; // por qué el último arrastre se paró
@@ -437,6 +437,25 @@ namespace AeCharacterLab {
     std::string libraryDefinition_; // la definición a la que se aplica
     std::string libraryProblem_; // por qué no se pudo derivar
     Pending apply_;
+    // Estado de la línea de tiempo.
+    struct CopiedPose {
+      std::string action;
+      CharacterView view = CharacterView::S;
+      int frame = 0;
+    };
+    ClipPlayer player_; // el mismo animador que usa un actor del juego
+    int playerFrame_ = -1; // cuadro del reproductor para resincronizar
+    std::vector<std::string> emitted_; // las últimas marcas que emitió la reproducción
+    std::optional<CopiedPose> copied_;
+    bool freshClip_ = false; // acción nueva con clip propio
+    int freshFrames_ = 4;
+    float freshFps_ = 8.f;
+    std::string newMark_;
+    int supportRange_[2] = {1, 1}; // del cuadro al cuadro, contando desde 1
+    float boneMargin_ = 1.f;
+    std::string reviewDefinition_; // definición de la hoja de contacto
+    int reviewScale_ = 4;
+    std::string reviewFile_; // la última hoja exportada
 
     void Reset(const RigDocument *document); // otro rig reinicia las elecciones
     void Library(AeEditor::PanelContext &context, Workbench &bench); // plantillas del catálogo
@@ -448,7 +467,8 @@ namespace AeCharacterLab {
     void Header(AeEditor::PanelContext &context, Workbench &bench);
     void Skeleton(AeEditor::PanelContext &context, RigDocument &document);
     void Layers(AeEditor::PanelContext &context, RigDocument &document);
-    void Actions(AeEditor::PanelContext &context, RigDocument &document);
+    void Actions(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document);
+    void Timeline(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document); // clip, movimiento y revisión de la acción
     void Joints(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document);
     void Publishing(AeEditor::PanelContext &context, Workbench &bench);
     void Stage(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document);
