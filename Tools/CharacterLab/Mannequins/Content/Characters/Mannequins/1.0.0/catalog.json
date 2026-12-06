@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "mannequins",
+  "catalogVersion": "1.0.0",
+  "shared": true,
+  "imports": [],
+  "definitions": [],
+  "parts": [
+    "parts/side.head.json",
+    "parts/side.torso.json",
+    "parts/side.arm.left.json",
+    "parts/side.arm.right.json",
+    "parts/side.leg.left.json",
+    "parts/side.leg.right.json",
+    "parts/iso.legs.json",
+    "parts/iso.torso.json"
+  ],
+  "rigs2d": [],
+  "rigTemplates": [
+    "templates/mannequin.side.json",
+    "templates/mannequin.iso.json"
+  ],
+  "clips2d": [
+    "clips/mannequin.crouch.json",
+    "clips/mannequin.death.json",
+    "clips/mannequin.hit.json",
+    "clips/mannequin.idle.json",
+    "clips/mannequin.jump.fall.json",
+    "clips/mannequin.jump.rise.json",
+    "clips/mannequin.jump.top.json",
+    "clips/mannequin.land.json",
+    "clips/mannequin.run.json",
+    "clips/mannequin.walk.json"
+  ],
+  "clipTemplates": [
+    "cliptemplates/mannequin.side.idle.json",
+    "cliptemplates/mannequin.side.walk.json",
+    "cliptemplates/mannequin.side.run.json",
+    "cliptemplates/mannequin.side.jump.rise.json",
+    "cliptemplates/mannequin.side.jump.top.json",
+    "cliptemplates/mannequin.side.jump.fall.json",
+    "cliptemplates/mannequin.side.land.json",
+    "cliptemplates/mannequin.side.crouch.json",
+    "cliptemplates/mannequin.side.hit.json",
+    "cliptemplates/mannequin.side.death.json",
+    "cliptemplates/mannequin.iso.idle.json",
+    "cliptemplates/mannequin.iso.walk.json",
+    "cliptemplates/mannequin.iso.run.json",
+    "cliptemplates/mannequin.iso.jump.rise.json",
+    "cliptemplates/mannequin.iso.jump.top.json",
+    "cliptemplates/mannequin.iso.jump.fall.json",
+    "cliptemplates/mannequin.iso.land.json",
+    "cliptemplates/mannequin.iso.crouch.json",
+    "cliptemplates/mannequin.iso.hit.json",
+    "cliptemplates/mannequin.iso.death.json"
+  ],
+  "pages": [
+    {
+      "pageId": "side",
+      "texture": "Mannequins/1.0.0/side.png",
+      "width": 256,
+      "height": 105,
+      "sha256": "9f7f6a077120060e559f77f0504337af801a5ad3a1601d04195f9dee55d61679"
+    },
+    {
+      "pageId": "iso",
+      "texture": "Mannequins/1.0.0/iso.png",
+      "width": 512,
+      "height": 187,
+      "sha256": "7d538c59ef706500f5cd9e65a120097d304b424612c37f25f06b91e970c5b4cd"
+    }
+  ],
+  "migrations": []
+}

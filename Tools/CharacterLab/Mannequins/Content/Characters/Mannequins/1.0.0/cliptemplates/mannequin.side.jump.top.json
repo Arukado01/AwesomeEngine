@@ -1,0 +1,107 @@
+{
+  "templateId": "mannequin.side.jump.top",
+  "rigRevision": 1,
+  "scale": 1,
+  "canvas": [
+    64,
+    64
+  ],
+  "root": [
+    32,
+    60
+  ],
+  "sockets": [
+    "root",
+    "pelvis",
+    "neck",
+    "head",
+    "shoulder.left",
+    "elbow.left",
+    "hand.left",
+    "shoulder.right",
+    "elbow.right",
+    "hand.right",
+    "hip.left",
+    "knee.left",
+    "foot.left",
+    "hip.right",
+    "knee.right",
+    "foot.right"
+  ],
+  "frames": 1,
+  "fps": 5,
+  "mode": "loop",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [],
+  "poses": {
+    "E": [
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          42
+        ],
+        "neck": [
+          33,
+          29
+        ],
+        "head": [
+          34,
+          24
+        ],
+        "shoulder.left": [
+          33,
+          31
+        ],
+        "elbow.left": [
+          32,
+          38
+        ],
+        "hand.left": [
+          38,
+          35
+        ],
+        "shoulder.right": [
+          33,
+          31
+        ],
+        "elbow.right": [
+          30,
+          37
+        ],
+        "hand.right": [
+          37,
+          36
+        ],
+        "hip.left": [
+          32,
+          42
+        ],
+        "knee.left": [
+          39,
+          46
+        ],
+        "foot.left": [
+          34,
+          51
+        ],
+        "hip.right": [
+          32,
+          42
+        ],
+        "knee.right": [
+          36,
+          49
+        ],
+        "foot.right": [
+          30,
+          52
+        ]
+      }
+    ]
+  }
+}

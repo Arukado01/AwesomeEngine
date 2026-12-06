@@ -1568,6 +1568,19 @@ if(AE_BUILD_EDITOR)
         AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
     )
 
+    # Los maniquíes de prueba del motor (5E.6, 04 §19, R47; CH-08): el guion los monta desde cero y el Character System valida sus piezas y
+    # sus acciones con las comprobaciones de 04 §18; el lateral con espejo, el de ocho direcciones con sus dos mitades, cada cuadro
+    # compuesto, las plantillas del paquete derivadas, los mismos bytes al repetirlo y los del paquete que viaja con el motor.
+    ae_characterlab_test(mannequins MannequinTests.cpp
+        LIBS awesome_engine_mannequins
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_mannequins_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_mannequins_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_MANNEQUINS_DIR="${PROJECT_SOURCE_DIR}/Tools/CharacterLab/Mannequins"
+    )
+
     # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp

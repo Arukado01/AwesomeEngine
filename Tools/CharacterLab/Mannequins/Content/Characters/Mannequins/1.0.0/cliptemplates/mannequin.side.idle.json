@@ -1,0 +1,521 @@
+{
+  "templateId": "mannequin.side.idle",
+  "rigRevision": 1,
+  "scale": 1,
+  "canvas": [
+    64,
+    64
+  ],
+  "root": [
+    32,
+    60
+  ],
+  "sockets": [
+    "root",
+    "pelvis",
+    "neck",
+    "head",
+    "shoulder.left",
+    "elbow.left",
+    "hand.left",
+    "shoulder.right",
+    "elbow.right",
+    "hand.right",
+    "hip.left",
+    "knee.left",
+    "foot.left",
+    "hip.right",
+    "knee.right",
+    "foot.right"
+  ],
+  "frames": 7,
+  "fps": 10,
+  "mode": "loop",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [],
+  "poses": {
+    "E": [
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          43
+        ],
+        "neck": [
+          32,
+          30
+        ],
+        "head": [
+          32,
+          25
+        ],
+        "shoulder.left": [
+          32,
+          32
+        ],
+        "elbow.left": [
+          30,
+          39
+        ],
+        "hand.left": [
+          33,
+          45
+        ],
+        "shoulder.right": [
+          32,
+          32
+        ],
+        "elbow.right": [
+          30,
+          39
+        ],
+        "hand.right": [
+          33,
+          45
+        ],
+        "hip.left": [
+          32,
+          43
+        ],
+        "knee.left": [
+          32,
+          51
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          32,
+          43
+        ],
+        "knee.right": [
+          32,
+          51
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      },
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          43
+        ],
+        "neck": [
+          32,
+          30
+        ],
+        "head": [
+          32,
+          25
+        ],
+        "shoulder.left": [
+          32,
+          32
+        ],
+        "elbow.left": [
+          30,
+          39
+        ],
+        "hand.left": [
+          33,
+          45
+        ],
+        "shoulder.right": [
+          32,
+          32
+        ],
+        "elbow.right": [
+          30,
+          39
+        ],
+        "hand.right": [
+          33,
+          45
+        ],
+        "hip.left": [
+          32,
+          43
+        ],
+        "knee.left": [
+          32,
+          51
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          32,
+          43
+        ],
+        "knee.right": [
+          32,
+          51
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      },
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          43
+        ],
+        "neck": [
+          32,
+          29
+        ],
+        "head": [
+          32,
+          24
+        ],
+        "shoulder.left": [
+          32,
+          31
+        ],
+        "elbow.left": [
+          30,
+          38
+        ],
+        "hand.left": [
+          33,
+          44
+        ],
+        "shoulder.right": [
+          32,
+          31
+        ],
+        "elbow.right": [
+          30,
+          38
+        ],
+        "hand.right": [
+          33,
+          44
+        ],
+        "hip.left": [
+          32,
+          43
+        ],
+        "knee.left": [
+          32,
+          51
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          32,
+          43
+        ],
+        "knee.right": [
+          32,
+          51
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      },
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          43
+        ],
+        "neck": [
+          32,
+          29
+        ],
+        "head": [
+          32,
+          24
+        ],
+        "shoulder.left": [
+          32,
+          31
+        ],
+        "elbow.left": [
+          30,
+          38
+        ],
+        "hand.left": [
+          33,
+          44
+        ],
+        "shoulder.right": [
+          32,
+          31
+        ],
+        "elbow.right": [
+          30,
+          38
+        ],
+        "hand.right": [
+          33,
+          44
+        ],
+        "hip.left": [
+          32,
+          43
+        ],
+        "knee.left": [
+          32,
+          51
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          32,
+          43
+        ],
+        "knee.right": [
+          32,
+          51
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      },
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          43
+        ],
+        "neck": [
+          32,
+          29
+        ],
+        "head": [
+          32,
+          24
+        ],
+        "shoulder.left": [
+          32,
+          31
+        ],
+        "elbow.left": [
+          30,
+          38
+        ],
+        "hand.left": [
+          33,
+          44
+        ],
+        "shoulder.right": [
+          32,
+          31
+        ],
+        "elbow.right": [
+          30,
+          38
+        ],
+        "hand.right": [
+          33,
+          44
+        ],
+        "hip.left": [
+          32,
+          43
+        ],
+        "knee.left": [
+          32,
+          51
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          32,
+          43
+        ],
+        "knee.right": [
+          32,
+          51
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      },
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          43
+        ],
+        "neck": [
+          32,
+          30
+        ],
+        "head": [
+          32,
+          25
+        ],
+        "shoulder.left": [
+          32,
+          32
+        ],
+        "elbow.left": [
+          30,
+          39
+        ],
+        "hand.left": [
+          33,
+          45
+        ],
+        "shoulder.right": [
+          32,
+          32
+        ],
+        "elbow.right": [
+          30,
+          39
+        ],
+        "hand.right": [
+          33,
+          45
+        ],
+        "hip.left": [
+          32,
+          43
+        ],
+        "knee.left": [
+          32,
+          51
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          32,
+          43
+        ],
+        "knee.right": [
+          32,
+          51
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      },
+      {
+        "root": [
+          32,
+          60
+        ],
+        "pelvis": [
+          32,
+          43
+        ],
+        "neck": [
+          32,
+          30
+        ],
+        "head": [
+          32,
+          25
+        ],
+        "shoulder.left": [
+          32,
+          32
+        ],
+        "elbow.left": [
+          30,
+          39
+        ],
+        "hand.left": [
+          33,
+          45
+        ],
+        "shoulder.right": [
+          32,
+          32
+        ],
+        "elbow.right": [
+          30,
+          39
+        ],
+        "hand.right": [
+          33,
+          45
+        ],
+        "hip.left": [
+          32,
+          43
+        ],
+        "knee.left": [
+          32,
+          51
+        ],
+        "foot.left": [
+          32,
+          58
+        ],
+        "hip.right": [
+          32,
+          43
+        ],
+        "knee.right": [
+          32,
+          51
+        ],
+        "foot.right": [
+          32,
+          58
+        ]
+      }
+    ]
+  },
+  "motion": {
+    "support": [
+      {
+        "socket": "foot.left",
+        "from": 0,
+        "to": 6
+      },
+      {
+        "socket": "foot.right",
+        "from": 0,
+        "to": 6
+      }
+    ],
+    "silhouette": [
+      1,
+      1
+    ]
+  }
+}

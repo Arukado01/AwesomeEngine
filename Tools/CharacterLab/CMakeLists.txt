@@ -68,3 +68,6 @@ foreach(target awesome_engine_characterlab_core awesome_engine_characterlab)
     target_compile_options(${target} PRIVATE -Wall -Wextra)
   endif()
 endforeach()
+
+# Los maniquíes de prueba del motor (Docs 04 §19, R47): el guion que los hace con el núcleo de CharacterLab y su paquete compartido.
+add_subdirectory(Mannequins)

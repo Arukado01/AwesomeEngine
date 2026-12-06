@@ -1,0 +1,18 @@
+{
+  "clipId": "mannequin.walk",
+  "frames": 8,
+  "fps": 8.333,
+  "mode": "loop",
+  "mirror": true,
+  "entryMarks": [],
+  "marks": [
+    {
+      "frame": 0,
+      "markId": "step.left"
+    },
+    {
+      "frame": 4,
+      "markId": "step.right"
+    }
+  ]
+}

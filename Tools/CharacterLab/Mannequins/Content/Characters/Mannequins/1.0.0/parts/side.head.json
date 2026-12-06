@@ -1,0 +1,287 @@
+{
+  "partId": "side.head",
+  "slot": "head",
+  "families": [
+    "mannequin"
+  ],
+  "variants": [
+    "standard"
+  ],
+  "channels": [],
+  "visibilityEditable": false,
+  "representations": {
+    "2d": {
+      "projection": "side-scroller",
+      "mirror": true,
+      "hides": [],
+      "regions": {
+        "head.e.0.m5": {
+          "page": "side",
+          "rect": [
+            114,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            5,
+            10
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        },
+        "head.e.1.m5": {
+          "page": "side",
+          "rect": [
+            126,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            4,
+            10
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        },
+        "head.e.2.m5": {
+          "page": "side",
+          "rect": [
+            138,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            3,
+            10
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        },
+        "head.e.4.m3": {
+          "page": "side",
+          "rect": [
+            150,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            1,
+            8
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        },
+        "head.e.5.1": {
+          "page": "side",
+          "rect": [
+            162,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            0,
+            4
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        },
+        "head.e.5.2": {
+          "page": "side",
+          "rect": [
+            174,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            0,
+            3
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        },
+        "head.e.m1.m5": {
+          "page": "side",
+          "rect": [
+            186,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            6,
+            10
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        },
+        "head.e.m2.m4": {
+          "page": "side",
+          "rect": [
+            198,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            7,
+            9
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        },
+        "head.e.m3.m4": {
+          "page": "side",
+          "rect": [
+            210,
+            26,
+            11,
+            11
+          ],
+          "pivot": [
+            8,
+            9
+          ],
+          "ends": {
+            "head": [
+              5,
+              5
+            ]
+          }
+        }
+      },
+      "fragments": [
+        {
+          "fragmentId": "head",
+          "layer": "head",
+          "socket": "neck",
+          "poses": {
+            "idle": {
+              "E": [
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5"
+              ]
+            },
+            "crouch": {
+              "E": [
+                "head.e.0.m5",
+                "head.e.1.m5",
+                "head.e.1.m5",
+                "head.e.2.m5",
+                "head.e.2.m5",
+                "head.e.2.m5"
+              ]
+            },
+            "death": {
+              "E": [
+                "head.e.m2.m4",
+                "head.e.m2.m4",
+                "head.e.0.m5",
+                "head.e.1.m5",
+                "head.e.2.m5",
+                "head.e.4.m3",
+                "head.e.5.1",
+                "head.e.5.2",
+                "head.e.5.2"
+              ]
+            },
+            "hit": {
+              "E": [
+                "head.e.m2.m4",
+                "head.e.m3.m4",
+                "head.e.m1.m5"
+              ]
+            },
+            "jump.fall": {
+              "E": [
+                "head.e.0.m5"
+              ]
+            },
+            "jump.rise": {
+              "E": [
+                "head.e.1.m5"
+              ]
+            },
+            "jump.top": {
+              "E": [
+                "head.e.1.m5"
+              ]
+            },
+            "land": {
+              "E": [
+                "head.e.2.m5",
+                "head.e.1.m5"
+              ]
+            },
+            "run": {
+              "E": [
+                "head.e.2.m5",
+                "head.e.2.m5",
+                "head.e.2.m5",
+                "head.e.2.m5",
+                "head.e.2.m5",
+                "head.e.2.m5",
+                "head.e.2.m5",
+                "head.e.2.m5"
+              ]
+            },
+            "walk": {
+              "E": [
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5",
+                "head.e.0.m5"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
