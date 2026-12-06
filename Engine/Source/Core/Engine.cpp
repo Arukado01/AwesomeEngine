@@ -1,5 +1,8 @@
 #include "Core/Engine.h"
 #include "Core/EngineConfig.h"
+#include "Core/EngineShortcuts.h"
+#include "Core/InputSettings.h"
+#include "Core/NativeWindow.h"
 #include "Core/Overlay.h"
 #include "Utils/Log.h"
 #include "Utils/Verify.h"
@@ -39,7 +42,9 @@ Engine::Engine(EngineHost *host)
   // Solo se ajusta la ventana propia.
   if (ownWindow_) {
     ApplyWindowSettings();
+    SetWindowCapabilities();
   }
+  RefreshDisplay(); // las escenas ya pueden preguntar por la ventana
   context_.cursor.SetConfine([this](bool confine) { return host_->ConfineMouse(confine); }); // el anfitrión por defecto deja hacer a la ventana
 
   if (gConfig.disableSfmlLogs) { // Si disableSfmlLogs es true, silencia los logs propios de SFML (redirige el stream de errores a null para usar el sistema propio de logs)
@@ -58,7 +63,36 @@ Engine::Engine(EngineHost *host)
   }
 
   context_.audio.SetGlobalVolume(gConfig.globalVolume); // Aplica el volumen global de audio definido en la configuración
+  ApplySavedGamepadPreferences();
   StartFirstScene();
+}
+
+/** Deja el mando como lo guardó el jugador; sin nada guardado, como siempre: con la zona muerta de Config.json */
+void Engine::ApplySavedGamepadPreferences() {
+  Input::GamepadPreferences preferences;
+  preferences.deadzone = gConfig.joystickDeadzone;
+  const nlohmann::json saved = context_.save.Get(GAMEPAD_SAVE_KEY, nlohmann::json());
+  if (!saved.is_null()) {
+    if (const auto stored = GamepadPreferencesFromJson(saved, preferences)) {
+      preferences = *stored;
+    } else {
+      LOG_WARNING("Save.json: '{}' has an unknown format; using the default gamepad settings", GAMEPAD_SAVE_KEY);
+    }
+  }
+  context_.input.SetGamepadPreferences(preferences);
+  savedGamepadRevision_ = context_.input.GamepadPreferencesRevision(); // Lo que venía guardado no se vuelve a guardar
+}
+
+/** Guarda las preferencias del mando cuando una escena las cambia */
+void Engine::SaveGamepadPreferences() {
+  if (context_.input.GamepadPreferencesRevision() == savedGamepadRevision_) {
+    return;
+  }
+  savedGamepadRevision_ = context_.input.GamepadPreferencesRevision();
+  context_.save.Set(GAMEPAD_SAVE_KEY, ToJson(context_.input.GetGamepadPreferences()));
+  if (const SaveResult result = context_.save.Flush(); !result) {
+    LOG_ERROR("Gamepad settings changed but not saved: {}", result.message);
+  }
 }
 
 /** Aplica los ajustes de ventana que se pierden al recrearla (pantalla completa, resolución, etc.) */
@@ -69,20 +103,54 @@ void Engine::ApplyWindowSettings() {
   window_.setMouseCursorVisible(false); // Oculta el cursor del sistema (AwesomeEngine dibuja el suyo)
   context_.cursor.ForgetCapture(); // La ventana recreada nace sin el ratón capturado
 
-  if (fullscreen_) { // En pantalla completa el tamaño es el del monitor: sin límites
+  if (display_.fullscreen) { // En pantalla completa el tamaño es el del monitor: sin límites
     window_.setMinimumSize(std::nullopt);
   } else {
-    window_.setMinimumSize(sf::Vector2u(gConfig.windowSize) / 2u); // Mitad del tamaño de diseño como mínimo
+    window_.setMinimumSize(gConfig.minimumWindowSize); // tamaño mínimo del proyecto
+  }
+}
+
+/** Le cuenta al servicio de ventana qué tamaños ofrece el sistema a la ventana propia */
+void Engine::SetWindowCapabilities() {
+  const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
+  const sf::Vector2u minimum = gConfig.minimumWindowSize; // El mismo mínimo que tiene la ventana
+  std::vector<sf::Vector2u> system;
+  for (const sf::VideoMode &mode : sf::VideoMode::getFullscreenModes()) {
+    if (mode.bitsPerPixel == desktop.bitsPerPixel) { // solo con la misma profundidad de color
+      system.push_back(mode.size);
+    }
+  }
+  context_.window.SetCapabilities({true, NativeWindow::CanMaximize(), minimum,
+                                   WindowedResolutions(desktop.size, sf::Vector2u(gConfig.windowSize), minimum),
+                                   FullscreenResolutions(system, desktop.size, minimum)});
+}
+
+/** Pone al día lo que el motor sabe de su ventana y se lo cuenta al servicio de ventana */
+void Engine::RefreshDisplay() {
+  if (ownWindow_) {
+    display_.maximized = !display_.fullscreen && NativeWindow::IsMaximized(window_);
+    if (!display_.fullscreen) {
+      windowedMaximized_ = display_.maximized; // Para volver igual desde la pantalla completa
+      if (!display_.maximized) {
+        display_.windowedSize = window_.getSize(); // conserva el último tamaño en ventana
+      }
+    }
+  }
+  context_.window.Sync(display_, window_.getSize());
+}
+
+/** Guarda el modo aplicado como confirmado; los tamaños solo si alguna escena los pidió */
+void Engine::SaveDisplayMode() {
+  const DisplayMode saved = persistDisplaySizes_ ? display_ : DisplayMode{display_.fullscreen};
+  context_.save.Set(DISPLAY_SAVE_KEY, ToJson(saved));
+  if (const SaveResult result = context_.save.Flush(); !result) {
+    LOG_ERROR("Display mode kept but not saved: {}", result.message);
   }
 }
 
 /** Registra las escenas que existen y avisa de los botones del menú que apuntan a una que no existe */
 void Engine::RegisterScenes() {
-  std::vector<std::string> names;
-  for (const auto &entry : scenes_) {
-    names.push_back(entry.first);
-  }
-  std::ranges::sort(names); // ordenados para que el log no cambie
+  const std::vector<std::string> names = SceneNames(); // ordenados para que el log no cambie
   context_.scenes.SetRegisteredScenes(names);
 
   std::string list;
@@ -105,13 +173,27 @@ void Engine::RegisterScenes() {
   }
 }
 
+// Nombres de las escenas que existen, ordenados.
+std::vector<std::string> Engine::SceneNames() const {
+  std::vector<std::string> names;
+  for (const auto &entry : scenes_) {
+    names.push_back(entry.first);
+  }
+  std::ranges::sort(names);
+  return names;
+}
+
 // Arranca la escena inicial.
 void Engine::StartFirstScene() {
-  const std::string first = host_->FirstScene();
-  if (!context_.scenes.ChangeScene(first) && first != "Menu") {
-    context_.scenes.ChangeScene("Menu");
+  const std::vector<std::string> names = SceneNames();
+  if (std::ranges::find(names, gConfig.firstScene) == names.end()) {
+    LOG_ERROR("Content/Config.json: field 'firstScene' names an unknown scene '{}'; the menu is used instead", gConfig.firstScene);
   }
+  context_.scenes.ChangeScene(ResolveFirstScene(host_->FirstScene(), gConfig.firstScene, names));
 }
+
+// Escena a la que se vuelve al pedir el menú.
+std::string Engine::HomeScene() const { return ResolveFirstScene({}, gConfig.firstScene, SceneNames()); }
 
 /** Aplica el modo de pantalla que el jugador confirmó en una sesión anterior, sin volver a preguntar */
 void Engine::ApplySavedDisplayMode() {
@@ -120,7 +202,8 @@ void Engine::ApplySavedDisplayMode() {
     return; // sin modo confirmado arranca en ventana
   }
   if (const auto mode = DisplayModeFromJson(saved)) {
-    ApplyDisplayMode(*mode);
+    persistDisplaySizes_ = *mode != DisplayMode{mode->fullscreen}; // Si traía tamaños, se siguen guardando
+    ApplyDisplayMode(SanitizeDisplayMode(*mode, context_.window.Resolutions(true), gConfig.minimumWindowSize));
   } else {
     LOG_WARNING("Save.json: '{}' has an unknown format; starting windowed", DISPLAY_SAVE_KEY);
   }
@@ -201,6 +284,13 @@ void Engine::EndEvents() {
   if (const auto choice = displayPrompt_.FetchChoice()) { // Botón pulsado en la confirmación de pantalla
     choice == DisplayPromptChoice::Keep ? EventDisplayConfirm() : EventDisplayCancel();
   }
+  if (const auto request = context_.window.TakeRequest()) { // Una escena pidió otro modo o tamaño de ventana
+    EventDisplayRequest(*request);
+  }
+  SaveGamepadPreferences(); // Si una escena cambió las preferencias del mando, quedan guardadas
+  if (context_.scenes.FetchQuit()) { // la escena pidió salir
+    CloseWindow();
+  }
   SyncScenePause();
 }
 
@@ -215,7 +305,7 @@ void Engine::Update() {
     return;
   }
   if (focus) { // sin foco, el mando no mueve el cursor
-    context_.cursor.Update(context_.time.GetDeltaTime()); // Actualiza el cursor con el delta time del frame
+    context_.cursor.Update(context_.time.GetDeltaTime(), context_.input.PointerDirection()); // actualiza el cursor con el delta y la palanca
   }
 
   if (IsModalOpen() || currentScene_ == nullptr) { // en pausa o sin escena no avanza nada
@@ -227,7 +317,7 @@ void Engine::Update() {
     }
     context_.time.Step(Playback::StepDelta(gConfig.frameRateLimit, gConfig.maximumDeltaTime));
   }
-  context_.input.Update(); // calcula los flancos antes de la escena
+  context_.input.Update(context_.time.GetDeltaTime()); // calcula los flancos antes de la escena
   currentScene_->Update(); // Actualiza la lógica de la escena actual
 }
 
@@ -271,7 +361,8 @@ void Engine::ComposeWindow() {
 
   const sf::View fitView = context_.renderer.GetPresentationView(window_.getSize());
 
-  context_.gui.UpdateView(fitView); // La GUI se alinea al área de contenido (mismo viewport y coordenadas de diseño)
+  // Alinea la GUI con el área de diseño.
+  context_.gui.UpdateView(context_.renderer.GetInterfacePresentationView(window_.getSize()));
   context_.gui.Render(); // Encima de la escena se dibuja la GUI (TGUI guarda y restaura la vista por su cuenta)
 
   if (host_->DrawEngineCursor()) { // solo un cursor a la vez
@@ -299,7 +390,7 @@ void Engine::ComposeTexture() {
   surface_.draw(sf::Sprite(frame));
 
   const sf::View fitView = context_.renderer.GetFitView(size); // Dentro de la textura el viewport es relativo a ella
-  context_.gui.UpdateView(fitView);
+  context_.gui.UpdateView(context_.renderer.GetInterfaceFitView(size));
   context_.gui.Render(); // TGUI dibuja en la textura
 
   if (host_->DrawEngineCursor()) {
@@ -337,6 +428,14 @@ sf::Vector2i Engine::TargetOrigin() const {
 
 /** Evento: el usuario cerró la ventana */
 void Engine::EventWindowClose() {
+  if (SceneHandlesClose(context_.scenes.GetPolicy(), IsModalOpen())) {
+    return; // la escena decide qué hacer al cerrar
+  }
+  CloseWindow();
+}
+
+/** Cierra el juego: su ventana o, con anfitrión, lo que él decida */
+void Engine::CloseWindow() {
   if (!ownWindow_) {
     host_->OnCloseRequest(); // el anfitrión decide cuándo cerrar
     return;
@@ -348,6 +447,7 @@ void Engine::EventWindowClose() {
 /** Evento: la ventana cambió de tamaño */
 void Engine::EventWindowResized(sf::Vector2u size) {
   LOG_INFO("Window resized to: {}x{}", size.x, size.y);
+  RefreshDisplay(); // recoge el tamaño nuevo
 }
 
 /** Evento: la ventana perdió el foco (la escena se pausa) */
@@ -436,6 +536,7 @@ void Engine::EventSceneChange(const std::string &name) {
   context_.animations.Clear(); // Invalida las animaciones de la escena anterior.
   context_.input.Clear(); // Reinicia el estado de entrada para que la nueva escena empiece limpia
   context_.renderer.ResetPolicy(); // Efectos, filtro y escala vuelven a los valores por defecto
+  context_.scenes.ResetPolicy(); // devuelve la pausa y el cierre al motor
   context_.cursor.SetCaptured(false); // suelta el ratón al cambiar de escena
 
   currentScene_ = nextScene; // Cambia a la nueva escena e inicializa su estado
@@ -451,11 +552,11 @@ void Engine::EventSceneRestart() {
   context_.scenes.RestartCurrentScene();
 }
 
-/** Evento: volver al menú principal */
+/** Evento: volver al menú principal (o a la escena inicial del proyecto, si declara una) */
 void Engine::EventSceneMenuReturn() {
   // Cierra el overlay de pausa antes de cambiar de escena
   overlay_.SetVisible(false);
-  context_.scenes.ChangeScene("Menu");
+  context_.scenes.ChangeScene(HomeScene());
 
   // Restaura el cursor del juego para navegar el menú
   context_.cursor.SetVisible(true);
@@ -500,7 +601,7 @@ void Engine::EventOverlaySelect(OverlaySelection selection) {
     EventSceneMenuReturn();
     break;
   case OverlaySelection::Quit: // Cerrar la ventana y salir
-    EventWindowClose();
+    CloseWindow();
     break;
   default:
     break;
@@ -519,11 +620,29 @@ void Engine::EventFullscreenToggle() {
     return;
   }
 
-  const DisplayMode previous{fullscreen_};
-  const DisplayMode requested{!fullscreen_};
+  const DisplayMode previous = display_;
+  DisplayMode requested{!display_.fullscreen}; // al volver recupera su tamaño
+  requested.fullscreenSize = display_.fullscreenSize; // La pantalla completa conserva la resolución que pidiera una escena
+  requested.maximized = !requested.fullscreen && windowedMaximized_; // Y vuelve maximizada si lo estaba
   ApplyDisplayMode(requested);
-  displayConfirmation_.Request(previous, requested, context_.time.GetRealTime());
+  displayConfirmation_.Request(previous, display_, context_.time.GetRealTime());
   SetDisplayPromptVisible(true);
+}
+
+/** Evento: una escena pidió otro modo o tamaño por el servicio de ventana */
+void Engine::EventDisplayRequest(const WindowRequest &request) {
+  if (!ownWindow_) {
+    return; // La ventana de un anfitrión no se toca
+  }
+  const DisplayMode previous = display_;
+  ApplyDisplayMode(request.mode);
+  persistDisplaySizes_ = true; // Desde ahora los tamaños se guardan con el modo
+  if (request.confirm) { // a prueba, como Alt+Enter
+    displayConfirmation_.Request(previous, display_, context_.time.GetRealTime());
+    SetDisplayPromptVisible(true);
+  } else {
+    SaveDisplayMode(); // La escena ya lo dio por bueno
+  }
 }
 
 /** Evento: el jugador mantiene el modo nuevo (Enter o botón Mantener); solo ahora se guarda */
@@ -533,10 +652,7 @@ void Engine::EventDisplayConfirm() {
     return; // Enter sin cambio pendiente es para la escena
   }
 
-  context_.save.Set(DISPLAY_SAVE_KEY, ToJson(*mode));
-  if (const SaveResult saved = context_.save.Flush(); !saved) {
-    LOG_ERROR("Display mode kept but not saved: {}", saved.message);
-  }
+  SaveDisplayMode();
   LOG_INFO("Display mode confirmed: {}", mode->fullscreen ? "fullscreen" : "windowed");
   SetDisplayPromptVisible(false);
 }
@@ -576,29 +692,62 @@ void Engine::SetDisplayPromptVisible(bool visible) {
   SyncScenePause();
 }
 
-/** Aplica un modo de pantalla recreando la ventana; no pregunta ni guarda */
+/** Aplica un modo de pantalla a la ventana propia, recreándola solo si hace falta; no pregunta ni guarda */
 void Engine::ApplyDisplayMode(DisplayMode mode) {
-  if (mode.fullscreen == fullscreen_) {
-    return;
-  }
-  fullscreen_ = mode.fullscreen;
+  const sf::Vector2u none; // un tamaño a cero conserva el que había
+  const sf::Vector2u before = window_.getSize();
+  bool recreated = false;
 
-  if (fullscreen_) {
-    lastWindowedSize_ = window_.getSize(); // Recuerda el tamaño para restaurarlo al volver
-    // Pantalla completa con el modo actual del escritorio
-    window_.create(sf::VideoMode::getDesktopMode(), gConfig.windowTitle, sf::State::Fullscreen);
-    LOG_INFO("Fullscreen enabled: {}x{}", window_.getSize().x, window_.getSize().y);
-  } else {
-    // Vuelve a la ventana: tamaño previo al salto a pantalla completa, o el de diseño
-    const sf::Vector2u size =
-        lastWindowedSize_.value_or(sf::Vector2u(gConfig.windowSize));
+  if (mode.fullscreen) {
+    // Resolución pedida, o la del escritorio.
+    const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
+    sf::VideoMode video = desktop;
+    if (mode.fullscreenSize != none) {
+      const sf::VideoMode wanted(mode.fullscreenSize, desktop.bitsPerPixel);
+      if (wanted.isValid()) {
+        video = wanted;
+      } else {
+        LOG_WARNING("Fullscreen {}x{} is not available; using the desktop mode", mode.fullscreenSize.x, mode.fullscreenSize.y);
+        mode.fullscreenSize = none;
+      }
+    }
+    if (!display_.fullscreen && !NativeWindow::IsMaximized(window_)) {
+      display_.windowedSize = before; // recuerda el tamaño para restaurarlo
+    }
+    if (!display_.fullscreen || before != video.size) {
+      window_.create(video, gConfig.windowTitle, sf::State::Fullscreen);
+      recreated = true;
+      LOG_INFO("Fullscreen enabled: {}x{}", window_.getSize().x, window_.getSize().y);
+    }
+  } else if (display_.fullscreen) {
+    // Vuelve a la ventana con marco.
+    const sf::Vector2u remembered = display_.windowedSize != none ? display_.windowedSize : sf::Vector2u(gConfig.windowSize);
+    const sf::Vector2u size = mode.windowedSize != none ? mode.windowedSize : remembered;
     window_.create(sf::VideoMode(size), gConfig.windowTitle, sf::Style::Default);
+    recreated = true;
     LOG_INFO("Fullscreen disabled: {}x{}", size.x, size.y);
+  } else if (!mode.maximized && mode.windowedSize != none && mode.windowedSize != before) {
+    NativeWindow::SetMaximized(window_, false); // Maximizada no admite otro tamaño
+    window_.setSize(mode.windowedSize);
+    LOG_INFO("Window size set to: {}x{}", mode.windowedSize.x, mode.windowedSize.y);
   }
 
-  ApplyWindowSettings(); // La ventana recreada pierde icono, límite de FPS y demás ajustes
-  window_.requestFocus(); // Recrear la ventana no roba el foco: se reclama explícitamente
+  display_.fullscreen = mode.fullscreen;
+  display_.fullscreenSize = mode.fullscreenSize;
+  if (mode.windowedSize != none) {
+    display_.windowedSize = mode.windowedSize; // recuerda el tamaño de ventana pedido
+  }
 
-  // Recrear la ventana no genera evento Resized: se avisa a la GUI del tamaño nuevo
-  context_.gui.ProcessEvent(sf::Event{sf::Event::Resized{window_.getSize()}});
+  if (recreated) {
+    ApplyWindowSettings(); // La ventana recreada pierde icono, límite de FPS y demás ajustes
+    window_.requestFocus(); // Recrear la ventana no roba el foco: se reclama explícitamente
+  }
+  if (!mode.fullscreen) {
+    NativeWindow::SetMaximized(window_, mode.maximized); // Solo actúa si no está ya como se pide
+  }
+  if (recreated || window_.getSize() != before) {
+    // Recrear la ventana no genera evento Resized: se avisa a la GUI del tamaño nuevo
+    context_.gui.ProcessEvent(sf::Event{sf::Event::Resized{window_.getSize()}});
+  }
+  RefreshDisplay();
 }

@@ -33,8 +33,10 @@ private:
   bool scenePaused_ = false;
   Playback playback_; // jugar, pausar, avanzar o detener
 
-  bool fullscreen_ = false; // Estado actual: ventana normal o pantalla completa
-  std::optional<sf::Vector2u> lastWindowedSize_; // Tamaño de la ventana antes de ir a pantalla completa
+  DisplayMode display_; // modo aplicado a la ventana propia
+  bool windowedMaximized_ = false; // maximizada la última vez en ventana
+  bool persistDisplaySizes_ = false; // guarda los tamaños junto con el modo
+  std::uint64_t savedGamepadRevision_ = 0; // revisión de las preferencias del mando guardadas
 
 public:
   explicit Engine(EngineHost *host = nullptr); // sin anfitrión, el juego independiente de siempre
@@ -73,7 +75,10 @@ private:
   bool GameFocus() const;
   PauseState CurrentPause() const;
   void StartFirstScene();
+  std::vector<std::string> SceneNames() const; // escenas que existen, ordenadas
+  std::string HomeScene() const; // a dónde se vuelve al pedir el menú
   void EventWindowClose();
+  void CloseWindow(); // cierra el juego sin preguntar a la escena
   void EventWindowResized(sf::Vector2u size);
   void EventWindowFocusLost();
   void EventWindowFocusGained();
@@ -93,6 +98,12 @@ private:
   void ApplyWindowSettings();
   void ApplyDisplayMode(DisplayMode mode);
   void ApplySavedDisplayMode();
+  void EventDisplayRequest(const WindowRequest &request); // una escena pidió otro modo por el servicio de ventana
+  void SetWindowCapabilities(); // qué tamaños ofrece el sistema a la ventana propia
+  void RefreshDisplay(); // actualiza el estado de la ventana
+  void SaveDisplayMode(); // guarda el modo aplicado como confirmado
+  void ApplySavedGamepadPreferences(); // el mando, como lo guardó el jugador
+  void SaveGamepadPreferences(); // lo guarda cuando una escena lo cambia
   void UpdateDisplayConfirmation();
   void SetDisplayPromptVisible(bool visible);
   void RegisterScenes();

@@ -17,6 +17,7 @@
 #include "Managers/SceneManager.h"
 #include "Managers/ScreenshotManager.h"
 #include "Managers/TimeManager.h"
+#include "Managers/WindowManager.h"
 
 struct EngineContext {
   RandomManager random;
@@ -34,6 +35,7 @@ struct EngineContext {
   CursorManager cursor;
   GuiManager gui;
   SceneManager scenes;
+  WindowManager window;
 
   // Sin ownsWindow, la ventana es de un anfitrión.
   explicit EngineContext(sf::RenderWindow &window, bool ownsWindow = true)

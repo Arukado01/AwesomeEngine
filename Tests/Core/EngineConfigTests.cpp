@@ -38,6 +38,7 @@ namespace {
     EXPECT_TRUE(gConfig.windowTitle == "Awesome Engine");
     EXPECT_NEAR(gConfig.windowSize.x, 800, 0.001);
     EXPECT_NEAR(gConfig.windowSize.y, 800, 0.001);
+    EXPECT_TRUE(gConfig.minimumWindowSize == sf::Vector2u(400, 400)); // la mitad del tamaño de diseño
     EXPECT_TRUE(gConfig.frameRateLimit == 120);
     EXPECT_TRUE(gConfig.disableSfmlLogs);
     EXPECT_NEAR(gConfig.maximumDeltaTime.asSeconds(), 0.03, 0.0001);
@@ -45,6 +46,7 @@ namespace {
     EXPECT_TRUE(gConfig.backgroundColor == sf::Color(100, 100, 100));
     EXPECT_NEAR(gConfig.cursorSpeed, 800, 0.001);
     EXPECT_NEAR(gConfig.joystickDeadzone, 0.1, 0.0001);
+    EXPECT_TRUE(gConfig.firstScene == "Menu"); // sin declararla, el ejecutable abre en el menú del motor
   }
 
   // El registro generado añade su entrada al final.
@@ -82,6 +84,8 @@ int main() {
   if (mode == "valid") {
     EXPECT_TRUE(gConfig.frameRateLimit == 60);
     EXPECT_NEAR(gConfig.cursorSize, 32, 0.001);
+    EXPECT_TRUE(gConfig.firstScene == "B"); // el proyecto declara con qué escena abre
+    EXPECT_TRUE(gConfig.minimumWindowSize == sf::Vector2u(640, 480)); // y hasta dónde se puede encoger su ventana
     ExpectGeneratedLast(2);
     if (gConfig.games.size() == 3) {
       EXPECT_TRUE(gConfig.games[0].name == "A");
@@ -98,6 +102,37 @@ int main() {
     EXPECT_TRUE(same.windowTitle == gConfig.windowTitle && same.windowSize == gConfig.windowSize);
     EXPECT_TRUE(same.frameRateLimit == gConfig.frameRateLimit && same.backgroundColor == gConfig.backgroundColor);
     EXPECT_TRUE(same.games.size() == 2 && same.configuredGames == 2);
+    EXPECT_TRUE(same.firstScene == "B" && same.minimumWindowSize == sf::Vector2u(640, 480));
+
+    // Una escena inicial mal escrita deja el menú.
+    const std::string base = R"("windowTitle": "Otro", "windowSize": [640, 480], "disableSfmlLogs": true, "maximumDeltaTime": 0.03,
+      "globalVolume": 50, "backgroundColor": [1, 2, 3], "cursorSpeed": 800, "joystickDeadzone": 0.1)";
+    const EngineConfig cover = EngineConfig::Parse("{" + base + R"(, "firstScene": "Cover"})");
+    EXPECT_TRUE(cover.issues.empty() && cover.firstScene == "Cover");
+    const EngineConfig none = EngineConfig::Parse("{" + base + "}");
+    EXPECT_TRUE(none.issues.empty() && none.firstScene == "Menu");
+    const EngineConfig blank = EngineConfig::Parse("{" + base + R"(, "firstScene": ""})");
+    EXPECT_TRUE(blank.issues.size() == 1 && HasIssue(blank, {"Content/Config.json", "'firstScene'", "name of a scene", "empty"}));
+    EXPECT_TRUE(blank.firstScene == "Menu");
+    const EngineConfig list = EngineConfig::Parse("{" + base + R"(, "firstScene": ["Cover"]})");
+    EXPECT_TRUE(list.issues.size() == 1 && HasIssue(list, {"'firstScene'", "name of a scene", "array"}));
+    EXPECT_TRUE(list.firstScene == "Menu");
+
+    // Sin mínimo declarado es la mitad del diseño.
+    EXPECT_TRUE(none.minimumWindowSize == sf::Vector2u(320, 240));
+    const EngineConfig odd = EngineConfig::Parse(R"({"windowTitle": "Otro", "windowSize": [801, 601], "disableSfmlLogs": true,
+      "maximumDeltaTime": 0.03, "globalVolume": 50, "backgroundColor": [1, 2, 3], "cursorSpeed": 800, "joystickDeadzone": 0.1})");
+    EXPECT_TRUE(odd.issues.empty() && odd.minimumWindowSize == sf::Vector2u(400, 300)); // la mitad entera
+    const EngineConfig exact = EngineConfig::Parse("{" + base + R"(, "minimumWindowSize": [640, 480]})");
+    EXPECT_TRUE(exact.issues.empty() && exact.minimumWindowSize == sf::Vector2u(640, 480)); // puede llegar al tamaño de diseño
+    const EngineConfig wide = EngineConfig::Parse("{" + base + R"(, "minimumWindowSize": [641, 100]})");
+    EXPECT_TRUE(wide.issues.size() == 1 && HasIssue(wide, {"Content/Config.json", "'minimumWindowSize'", "larger than windowSize"}));
+    EXPECT_TRUE(wide.minimumWindowSize == sf::Vector2u(320, 240)); // mal escrito, queda el de siempre
+    const EngineConfig shape = EngineConfig::Parse("{" + base + R"(, "minimumWindowSize": "640x480"})");
+    EXPECT_TRUE(shape.issues.size() == 1 && HasIssue(shape, {"'minimumWindowSize'", "list of 2 numbers"}));
+    const EngineConfig zero = EngineConfig::Parse("{" + base + R"(, "minimumWindowSize": [0, 240]})");
+    EXPECT_TRUE(zero.issues.size() == 1 && HasIssue(zero, {"'minimumWindowSize[0]'", "between 1 and 16384"}));
+    EXPECT_TRUE(shape.minimumWindowSize == sf::Vector2u(320, 240) && zero.minimumWindowSize == sf::Vector2u(320, 240));
 
     // Un valor inválido avisa y el resto se lee.
     const EngineConfig volume = EngineConfig::Parse(R"({"windowTitle": "Otro", "windowSize": [640, 480], "disableSfmlLogs": true,
@@ -118,6 +153,8 @@ int main() {
     // Las entradas opcionales ausentes no son un error.
     EXPECT_TRUE(gConfig.frameRateLimit == 120);
     EXPECT_NEAR(gConfig.cursorSize, 24, 0.001);
+    EXPECT_TRUE(gConfig.firstScene == "Menu");
+    EXPECT_TRUE(gConfig.minimumWindowSize == sf::Vector2u(400, 300)); // la mitad de 800 x 600
     ExpectGeneratedLast(0); // sin lista en Config.json el menú solo tiene lo generado
   } else if (mode == "missing") {
     // Sin archivo arranca con valores por defecto.
@@ -144,7 +181,9 @@ int main() {
     EXPECT_TRUE(HasIssue({"'joystickDeadzone'", "is missing"})); // obligatorio y ausente
     EXPECT_TRUE(HasIssue({"'games[1].name'", "skipped"}));
     EXPECT_TRUE(HasIssue({"'games[2].name'", "skipped"}));
-    EXPECT_TRUE(gConfig.issues.size() == 11);
+    EXPECT_TRUE(HasIssue({"'firstScene'", "name of a scene", "number"}));
+    EXPECT_TRUE(HasIssue({"'minimumWindowSize'", "larger than windowSize"})); // 900 no cabe en el ancho por defecto
+    EXPECT_TRUE(gConfig.issues.size() == 13);
     ExpectDefaults();
     EXPECT_NEAR(gConfig.cursorSize, 64, 0.001);
     ExpectGeneratedLast(1);

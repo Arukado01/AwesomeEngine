@@ -75,8 +75,8 @@ namespace {
   // Lista fija de números.
   template <std::size_t N>
   std::optional<std::array<double, N>> ReadNumbers(const nlohmann::json &json, std::string_view field, double min,
-                                                   double max, std::vector<std::string> &issues) {
-    const auto *value = Find(json, field, true, issues);
+                                                   double max, std::vector<std::string> &issues, bool required = true) {
+    const auto *value = Find(json, field, required, issues);
     if (!value) {
       return std::nullopt;
     }
@@ -173,6 +173,15 @@ void EngineConfig::Read(std::istream &input) {
   if (const auto size = ReadNumbers<2>(json, "windowSize", 1, 16384, issues)) {
     windowSize = {static_cast<float>((*size)[0]), static_cast<float>((*size)[1])};
   }
+  minimumWindowSize = sf::Vector2u(windowSize) / 2u; // por defecto, la mitad del diseño
+  if (const auto minimum = ReadNumbers<2>(json, "minimumWindowSize", 1, 16384, issues, false)) {
+    // Tamaño mínimo opcional del proyecto.
+    if ((*minimum)[0] <= windowSize.x && (*minimum)[1] <= windowSize.y) {
+      minimumWindowSize = {static_cast<unsigned int>(std::lround((*minimum)[0])), static_cast<unsigned int>(std::lround((*minimum)[1]))};
+    } else {
+      Report(issues, "minimumWindowSize", "must not be larger than windowSize");
+    }
+  }
   if (const auto *limit = Find(json, "frameRateLimit", false, issues)) {
     // Entero no negativo, 0 sin límite.
     if (limit->is_number_unsigned() && limit->get<std::uint64_t>() <= 1000) {
@@ -200,6 +209,14 @@ void EngineConfig::Read(std::istream &input) {
   }
   if (const auto deadzone = ReadNumber(json, "joystickDeadzone", 0.0, 1.0, true, issues)) {
     joystickDeadzone = static_cast<float>(*deadzone);
+  }
+  if (const auto *scene = Find(json, "firstScene", false, issues)) {
+    // Escena inicial opcional del proyecto.
+    if (scene->is_string() && !scene->get_ref<const std::string &>().empty()) {
+      firstScene = scene->get<std::string>();
+    } else {
+      Report(issues, "firstScene", std::format("must be the name of a scene (found {})", scene->is_string() ? "an empty string" : scene->type_name()));
+    }
   }
   ReadGames(json, games, issues);
 }

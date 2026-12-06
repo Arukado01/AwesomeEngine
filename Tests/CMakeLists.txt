@@ -188,6 +188,7 @@ add_executable(ae_input_manager_tests
     Core/InputManagerTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/InputManager.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Utils/InputBindings.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/InputSettings.cpp
 )
 
 target_include_directories(ae_input_manager_tests PRIVATE
@@ -196,7 +197,7 @@ target_include_directories(ae_input_manager_tests PRIVATE
 )
 
 target_compile_features(ae_input_manager_tests PRIVATE cxx_std_20)
-target_link_libraries(ae_input_manager_tests PRIVATE SFML::Window)
+target_link_libraries(ae_input_manager_tests PRIVATE SFML::Window nlohmann_json::nlohmann_json)
 
 if(MSVC)
     target_compile_options(ae_input_manager_tests PRIVATE /W4)
@@ -262,6 +263,37 @@ endif()
 
 add_test(NAME core.display_settings COMMAND ae_display_settings_tests)
 set_tests_properties(core.display_settings PROPERTIES
+    LABELS "core;headless;display"
+)
+
+##################################################################################################
+
+add_executable(ae_window_manager_tests
+    Core/WindowManagerTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/WindowManager.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/DisplaySettings.cpp
+)
+
+target_include_directories(ae_window_manager_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_window_manager_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_window_manager_tests PRIVATE
+    SFML::System
+    nlohmann_json::nlohmann_json
+)
+
+if(MSVC)
+    target_compile_options(ae_window_manager_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_window_manager_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Peticiones de ventana con el motor simulado.
+add_test(NAME core.window_manager COMMAND ae_window_manager_tests)
+set_tests_properties(core.window_manager PROPERTIES
     LABELS "core;headless;display"
 )
 
@@ -345,6 +377,33 @@ endif()
 add_test(NAME core.engine_host COMMAND ae_engine_host_tests)
 set_tests_properties(core.engine_host PROPERTIES
     LABELS "core;headless;host"
+)
+
+##################################################################################################
+
+add_executable(ae_engine_shortcuts_tests
+    Core/EngineShortcutsTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Core/EngineShortcuts.cpp
+)
+
+target_include_directories(ae_engine_shortcuts_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_engine_shortcuts_tests PRIVATE cxx_std_20)
+target_link_libraries(ae_engine_shortcuts_tests PRIVATE SFML::Window)
+
+if(MSVC)
+    target_compile_options(ae_engine_shortcuts_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_engine_shortcuts_tests PRIVATE -Wall -Wextra)
+endif()
+
+# Atajos del motor frente a la escena.
+add_test(NAME core.engine_shortcuts COMMAND ae_engine_shortcuts_tests)
+set_tests_properties(core.engine_shortcuts PROPERTIES
+    LABELS "core;headless;input"
 )
 
 ##################################################################################################

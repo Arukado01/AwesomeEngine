@@ -38,7 +38,7 @@ public:
 
 private:
   friend class Engine;
-  void Update(float deltaTime);
+  void Update(float deltaTime, sf::Vector2f direction); // la palanca del mando también mueve el cursor
   void Render(sf::RenderTarget &target) const; // dibuja el cursor en la vista de encaje
   void ApplyCapture(bool allowed); // aplica la captura si está permitida
   void ForgetCapture(); // la ventana recreada nace sin captura

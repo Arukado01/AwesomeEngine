@@ -5,7 +5,9 @@
 
 #include <bitset>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 
 #include "Graphics/PresentationSurface.h"
 
@@ -33,8 +35,8 @@ public:
 
   // Ventana del anfitrión, o nula para que el motor cree la suya.
   virtual sf::RenderWindow *Window() { return nullptr; }
-  // Escena inicial, o el menú si no está registrada.
-  virtual std::string FirstScene() const { return "Menu"; }
+  // Escena inicial que pide el anfitrión, vacía para la del proyecto.
+  virtual std::string FirstScene() const { return {}; }
   // Dónde se dibuja el frame del juego.
   virtual PresentTarget Target() const { return PresentTarget::Window; }
   // Parte de la ventana donde se ve el juego.
@@ -52,6 +54,9 @@ public:
   // Encierra o suelta el ratón cuando lo pide la escena.
   virtual bool ConfineMouse(bool) { return false; }
 };
+
+// Escena inicial del anfitrión o del proyecto, o el menú.
+std::string ResolveFirstScene(std::string_view hostScene, std::string_view projectScene, std::span<const std::string> registered);
 
 // Pasa las posiciones del ratón al origen de la textura.
 sf::Event ToTargetCoordinates(const sf::Event &event, sf::Vector2i origin);

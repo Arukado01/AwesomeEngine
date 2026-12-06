@@ -19,6 +19,7 @@ struct GameEntry {
 struct EngineConfig {
   std::string windowTitle = "Awesome Engine";
   sf::Vector2f windowSize = {800.f, 800.f};
+  sf::Vector2u minimumWindowSize = {400, 400}; // tamaño mínimo de la ventana
   unsigned int frameRateLimit = 120;
   bool disableSfmlLogs = true;
   sf::Time maximumDeltaTime = sf::seconds(0.03f);
@@ -27,6 +28,7 @@ struct EngineConfig {
   float cursorSize = 24.f;
   float cursorSpeed = 800.f;
   float joystickDeadzone = 0.1f;
+  std::string firstScene = "Menu"; // escena inicial, el menú por defecto
   std::vector<GameEntry> games;
   std::size_t configuredGames = 0; // juegos que vienen de Config.json
   std::vector<std::string> issues; // un mensaje por problema

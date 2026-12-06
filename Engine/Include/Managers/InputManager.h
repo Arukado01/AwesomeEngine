@@ -3,6 +3,7 @@
 
 #include <SFML/Window/Event.hpp>
 
+#include <cstdint>
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
@@ -18,6 +19,7 @@ public:
   virtual bool MouseDown(sf::Mouse::Button button) const = 0; // botón del ratón pulsado ahora
   virtual bool JoystickDown(unsigned int id, unsigned int button) const = 0; // botón físico del mando id pulsado ahora
   virtual float JoystickAxis(unsigned int id, sf::Joystick::Axis axis) const = 0; // posición del eje entre -100 y 100
+  virtual bool JoystickConnected(unsigned int) const { return false; } // el mando está conectado
 };
 
 class InputManager {
@@ -39,6 +41,15 @@ private:
   sf::Vector2f mouseDelta_; // movimiento crudo del ratón en este frame
   bool paused_ = false; // en pausa o sin foco toda consulta responde en neutro
 
+  Input::GamepadPreferences preferences_; // cómo quiere el jugador su mando
+  std::uint64_t preferencesRevision_ = 0; // cuenta los cambios de preferencias
+  Input::Device lastDevice_ = Input::Device::KeyboardMouse; // con qué se dio la última orden
+  unsigned int activePad_ = 0; // mando de la última orden
+  sf::Vector2i navigation_; // pulso de dirección de este frame
+  sf::Vector2i heldDirection_; // dirección que ya estaba mantenida en el frame anterior
+  float repeatElapsed_ = 0.f; // segundos con esa dirección mantenida desde el último pulso
+  bool repeating_ = false; // ya repite con el intervalo corto
+
 public:
   InputManager(); // usa el teclado, el ratón y el mando reales
   explicit InputManager(const InputDevice &device); // las pruebas inyectan un doble del hardware
@@ -52,10 +63,19 @@ public:
   float WheelDelta(sf::Mouse::Wheel wheel = sf::Mouse::Wheel::Vertical) const; // giro de la rueda en este frame
   sf::Vector2f MouseDelta() const; // movimiento relativo del ratón, para cámaras
 
+  // Preferencias del mando del jugador.
+  const Input::GamepadPreferences &GetGamepadPreferences() const { return preferences_; }
+  void SetGamepadPreferences(const Input::GamepadPreferences &preferences); // ajusta y guarda las preferencias
+  std::uint64_t GamepadPreferencesRevision() const { return preferencesRevision_; } // cambia cuando cambian las preferencias
+  Input::Device LastDevice() const { return lastDevice_; } // último dispositivo usado
+  std::optional<unsigned int> ActiveGamepad() const; // mando en uso o conectado
+  sf::Vector2i NavigationPulse() const; // pulsos para moverse por un menú
+  sf::Vector2f PointerDirection() const; // palanca izquierda ajustada, mueve el cursor
+
   // Ciclo de cada frame, también paso a paso en las pruebas.
   void BeginFrame(); // descarta los flancos y la rueda del frame anterior
   void ProcessEvent(const sf::Event &event); // anota pulsaciones, sueltas y giros de rueda
-  void Update(); // calcula los flancos antes de la escena
+  void Update(float deltaTime = 0.f); // calcula los flancos antes de la escena
   void SetPaused(bool paused); // al pausar o perder el foco todo vuelve a neutro
 
   // Consultas para las herramientas.
@@ -64,6 +84,9 @@ public:
 
 private:
   bool IsDown(int action) const; // nivel real, sin tener en cuenta la pausa
+  void TrackDevice(const sf::Event &event); // anota el último dispositivo usado
+  sf::Vector2i NavigationDirection() const; // dirección mantenida ahora en la palanca o en la cruceta
+  bool TriggerDown(const Input::Gamepad &binding) const; // L2 o R2 leídos como gatillos
   bool Pressed(const Input::Keyboard &) const;
   bool Pressed(const Input::Mouse &) const;
   bool Pressed(const Input::Gamepad &) const;
