@@ -103,6 +103,9 @@ namespace AeCharacterLab {
       if (!plan.rigTemplate.empty()) {
         add(folder + plan.templateFile, plan.templateBytes);
       }
+      for (const CatalogFile &file : plan.files) {
+        add(folder + file.path, file.bytes);
+      }
       add(folder + MigrationFile(plan.from.catalogVersion, plan.to.catalogVersion), plan.migrationBytes);
       if (!plan.page.empty()) {
         add("Textures/" + plan.texture, plan.pageBytes);
@@ -364,6 +367,13 @@ namespace AeCharacterLab {
           manifest["rigs2d"] = OrderedJson::array();
         }
         manifest["rigs2d"].push_back(plan.rigFile);
+      }
+      // Los clips nuevos de un rig (5E.2) se citan al final de clips2d; uno cambiado sigue en su sitio, con su archivo sustituido.
+      for (const std::string &clip : plan.newClips) {
+        if (!manifest.contains("clips2d") || !manifest["clips2d"].is_array()) {
+          manifest["clips2d"] = OrderedJson::array();
+        }
+        manifest["clips2d"].push_back(clip);
       }
       // Una plantilla nueva se cita en rigTemplates (5D.4). Los catálogos de 5A a 5C no tienen esa lista: nace detrás de rigs2d.
       if (!plan.rigTemplate.empty()) {
@@ -1222,6 +1232,13 @@ namespace AeCharacterLab {
         return std::nullopt;
       }
       const fs::path content = root / "Content";
+      // Lo que cambia con el rig (5E.2): su archivo, sus clips en edición y las piezas que siguen a sus cuadros.
+      std::string changeProblem;
+      std::optional<RigChanges> changes = PlanRigChanges(Under(content, VersionFolder("Characters", plan.owner, from.catalogVersion)), base->manifest, rig, changeProblem);
+      if (!changes) {
+        problems.push_back(changeProblem);
+        return std::nullopt;
+      }
       std::vector<std::string> replaced;
       if (base->current->FindRig(rig.id) != nullptr) {
         // El rig ya está publicado: se sustituye su archivo y se compara con lo publicado.
@@ -1237,7 +1254,8 @@ namespace AeCharacterLab {
           problems.push_back("the published rig '" + rig.id + "' cannot be compared: " + problem);
           return std::nullopt;
         }
-        if (*before == rig) {
+        // Lo que solo es del borrador no cuenta: un clip en edición igual al publicado no cambia nada.
+        if (RigJson(*before) == RigJson(rig) && changes->files.empty()) {
           problems.push_back("nothing changes in the rig '" + rig.id + "'");
           return std::nullopt;
         }
@@ -1252,6 +1270,24 @@ namespace AeCharacterLab {
         plan.patch = false;
       }
       plan.rigBytes = RigBytes(rig);
+      // Un clip nuevo amplía el catálogo, y uno con otros cuadros cambia lo que dibujan sus piezas: es MINOR aunque el rig no gane nada más.
+      // Cambiar su frecuencia, su modo o sus marcas corrige contenido: PATCH.
+      for (const std::string &clip : changes->newClips) {
+        plan.added.push_back("clip " + clip.substr(clip.find('/') + 1, clip.rfind('.') - clip.find('/') - 1));
+        plan.patch = false;
+      }
+      for (const std::string &clip : changes->reframed) {
+        plan.added.push_back("frames of the clip " + clip);
+        plan.patch = false;
+      }
+      for (const CatalogFile &file : changes->files) {
+        if (file.replaces) {
+          replaced.push_back(file.path);
+        }
+      }
+      plan.files = std::move(changes->files);
+      plan.newClips = std::move(changes->newClips);
+      plan.notes = std::move(changes->notes);
       // El impacto: las definiciones que lo usan se validan enteras con él antes de confirmar.
       for (const CharacterDefinition &definition : base->current->Model().Definitions()) {
         const auto used = definition.representations.find("2d");

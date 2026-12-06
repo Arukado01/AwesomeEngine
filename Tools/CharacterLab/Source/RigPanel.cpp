@@ -21,7 +21,8 @@ namespace AeCharacterLab {
     constexpr int MAX_STAGE_ZOOM = 16; // «Ajustar» no pasa de aquí: un rig de 16 px se ve a 256
     // Sockets habituales (04 §12.1): los agarres de las manos, los de respaldo para escudos y armas guardadas y uno de accesorio.
     constexpr std::array<const char *, 5> COMMON_SOCKETS = {"hand.left", "hand.right", "back", "belt", "accessory"};
-    constexpr std::array<int, 3> FIXED_ZOOMS = {2, 4, 8}; // los zooms fijos del escenario
+    constexpr std::array<int, 4> FIXED_ZOOMS = {1, 2, 4, 8}; // los zooms fijos del escenario: la escala del juego y sus ampliaciones (04 §18)
+    constexpr std::size_t SHOWN_MARKS = 8; // las últimas marcas emitidas al reproducir que se enseñan
     constexpr float PICK_RADIUS = 8.f; // píxeles de pantalla alrededor de un socket que lo toman
     constexpr std::size_t SHOWN_PROBLEMS = 10; // los primeros problemas; el resto está en la Consola
     constexpr std::array<const char *, 3> PROJECTIONS = {"topdown", "isometric", "side-scroller"};
@@ -137,6 +138,14 @@ namespace AeCharacterLab {
     template_.problems.clear();
     piecesDefinition_.clear();
     DropActor();
+    player_.Stop();
+    playerFrame_ = -1;
+    emitted_.clear();
+    copied_.reset();
+    freshClip_ = false;
+    newMark_.clear();
+    reviewDefinition_.clear();
+    reviewFile_.clear();
     if (document == nullptr) {
       return;
     }
@@ -216,7 +225,8 @@ namespace AeCharacterLab {
       };
       tab(Strings::RIG_TAB_SKELETON, "characterlab.rig.tab.skeleton", [&] { Skeleton(context, *document); });
       tab(Strings::RIG_TAB_LAYERS, "characterlab.rig.tab.layers", [&] { Layers(context, *document); });
-      tab(Strings::RIG_TAB_ACTIONS, "characterlab.rig.tab.actions", [&] { Actions(context, *document); });
+      tab(Strings::RIG_TAB_ACTIONS, "characterlab.rig.tab.actions", [&] { Actions(context, bench, *document); });
+      tab(Strings::RIG_TAB_TIMELINE, "characterlab.rig.tab.timeline", [&] { Timeline(context, bench, *document); });
       tab(Strings::RIG_TAB_JOINTS, "characterlab.rig.tab.joints", [&] { Joints(context, bench, *document); });
       tab(Strings::RIG_TAB_PUBLISH, "characterlab.rig.tab.publish", [&] { Publishing(context, bench); });
       ImGui::EndTabBar();
@@ -606,12 +616,12 @@ namespace AeCharacterLab {
     context.probe.MarkLastItem("characterlab.rig.order.clear");
   }
 
-  void RigPanel::Actions(AeEditor::PanelContext &context, RigDocument &document) {
+  void RigPanel::Actions(AeEditor::PanelContext &context, Workbench &bench, RigDocument &document) {
     const RigDraft &rig = document.Rig();
     char line[256];
-    // Cada acción reproduce un clip del catálogo; sus vistas tienen los cuadros de ese clip.
+    // Cada acción reproduce un clip, del catálogo o en edición con el rig; sus vistas tienen los cuadros de ese clip.
     for (const auto &[action, clip] : rig.actions) {
-      const CharacterClip2D *found = catalog_->FindClip(clip);
+      const CharacterClip2D *found = bench.Clip(clip);
       std::snprintf(line, sizeof(line), Strings::RIG_ACTION_LINE, action.c_str(), clip.c_str(), found != nullptr ? found->frames : 0);
       if (ImGui::Selectable(line, action == action_)) {
         action_ = action;
@@ -625,29 +635,78 @@ namespace AeCharacterLab {
     context.probe.MarkLastItem("characterlab.rig.action.name");
     ImGui::SameLine();
     ImGui::SetNextItemWidth(120.f * context.scale);
-    if (ImGui::BeginCombo("##rig-clip", newClip_.empty() ? Strings::RIG_CLIP : newClip_.c_str())) {
-      for (const CharacterClip2D &clip : catalog_->Clips()) {
+    if (ImGui::BeginCombo("##rig-clip", freshClip_ ? Strings::RIG_NEW_CLIP : (newClip_.empty() ? Strings::RIG_CLIP : newClip_.c_str()))) {
+      // Un clip nuevo, que nace con la acción (5E.2), o uno que ya existe: publicado o en edición con el rig.
+      if (ImGui::Selectable(Strings::RIG_NEW_CLIP, freshClip_)) {
+        freshClip_ = true;
+        newClip_.clear();
+      }
+      context.probe.MarkLastItem("characterlab.rig.action.clip.new");
+      const auto offer = [&](const CharacterClip2D &clip) {
         std::snprintf(line, sizeof(line), Strings::RIG_CLIP_LINE, clip.id.c_str(), clip.frames);
-        if (ImGui::Selectable(line, clip.id == newClip_)) {
+        if (ImGui::Selectable(line, !freshClip_ && clip.id == newClip_)) {
+          freshClip_ = false;
           newClip_ = clip.id;
           if (newAction_.empty()) {
             newAction_ = clip.id; // lo normal: la acción se llama como su clip
           }
         }
         context.probe.MarkLastItem("characterlab.rig.action.clip." + clip.id);
+      };
+      for (const CharacterClip2D &clip : catalog_->Clips()) {
+        const auto edited = rig.clips.find(clip.id);
+        offer(edited != rig.clips.end() ? edited->second : clip);
+      }
+      for (const auto &[id, clip] : rig.clips) {
+        if (catalog_->FindClip(id) == nullptr) {
+          offer(clip);
+        }
       }
       ImGui::EndCombo();
     }
     context.probe.MarkLastItem("characterlab.rig.action.clip");
-    ImGui::SameLine();
-    ImGui::BeginDisabled(newAction_.empty() || newClip_.empty());
+    if (freshClip_) {
+      ImGui::SetNextItemWidth(70.f * context.scale);
+      ImGui::InputInt(Strings::RIG_NEW_CLIP_FRAMES, &freshFrames_, 0, 0);
+      freshFrames_ = std::clamp(freshFrames_, 1, MAX_RIG_FRAMES);
+      context.probe.MarkLastItem("characterlab.rig.action.clip.frames");
+      ImGui::SameLine();
+      ImGui::SetNextItemWidth(70.f * context.scale);
+      ImGui::InputFloat(Strings::RIG_CLIP_FPS, &freshFps_, 0.f, 0.f, "%.4g");
+      context.probe.MarkLastItem("characterlab.rig.action.clip.fps");
+      AeEditor::Widgets::Hint(Strings::RIG_NEW_CLIP_HINT);
+    } else {
+      ImGui::SameLine();
+    }
+    ImGui::BeginDisabled(newAction_.empty() || (!freshClip_ && newClip_.empty()));
     if (ImGui::Button(Strings::RIG_ADD_ACTION)) {
       problem_.clear();
-      if (document.AddAction(newAction_, newClip_, problem_)) {
+      bool added = false;
+      if (!freshClip_) {
+        added = document.AddAction(newAction_, newClip_, problem_);
+      } else if (bench.Clip(newAction_) != nullptr) {
+        std::snprintf(line, sizeof(line), Strings::RIG_CLIP_TAKEN, newAction_.c_str());
+        problem_ = line;
+      } else {
+        // El clip y la acción, en un solo paso: deshacerlo se lleva los dos.
+        CharacterClip2D clip;
+        clip.id = newAction_;
+        clip.frames = freshFrames_;
+        clip.fps = freshFps_;
+        document.Begin(Strings::STEP_NEW_ACTION);
+        added = document.SetClip(clip, problem_) && document.AddAction(newAction_, clip.id, problem_);
+        if (added) {
+          document.End();
+        } else {
+          document.Rollback();
+        }
+      }
+      if (added) {
         action_ = newAction_;
         frame_ = 0;
         newAction_.clear();
         newClip_.clear();
+        freshClip_ = false;
       }
     }
     ImGui::EndDisabled();
@@ -678,7 +737,7 @@ namespace AeCharacterLab {
       // Dibujar la vista: empieza con lo que se veía en ella (el espejo reflejado) o con otra vista dibujada.
       if (ImGui::Button(Strings::RIG_AUTHOR_VIEW)) {
         problem_.clear();
-        const CharacterClip2D *clip = catalog_->FindClip(rig.actions.at(action_));
+        const CharacterClip2D *clip = bench.Clip(rig.actions.at(action_));
         const RigFallback *fallback = rig.FallbackOf(action_, view_);
         if (clip == nullptr) {
           std::snprintf(line, sizeof(line), Strings::RIG_NO_CLIP, rig.actions.at(action_).c_str());
@@ -919,6 +978,11 @@ namespace AeCharacterLab {
         std::snprintf(line, sizeof(line), Strings::RIG_ADDED, Join(plan_->added).c_str());
         WrappedBullet(line);
       }
+      // Los clips y las piezas que cambian con él (5E.2).
+      for (const std::string &note : plan_->notes) {
+        std::snprintf(line, sizeof(line), Strings::RIG_PLAN_NOTE, note.c_str());
+        WrappedBullet(line);
+      }
       std::snprintf(line, sizeof(line), Strings::RIG_USERS, Join(plan_->users).c_str());
       WrappedBullet(line);
       ImGui::TextWrapped(Strings::PUBLISH_FILES, static_cast<int>(plan_->created.size()), static_cast<int>(plan_->copied.size()));
@@ -1019,8 +1083,8 @@ namespace AeCharacterLab {
     const bool mirrored = own == nullptr && fallback != nullptr && fallback->mirror;
     const int frames = source != nullptr ? static_cast<int>(source->size()) : 0;
     frame_ = frames > 0 ? std::clamp(frame_, 0, frames - 1) : 0;
-    const CharacterClip2D *clip = catalog_->FindClip(rig.actions.contains(action_) ? rig.actions.at(action_) : std::string());
-    ImGui::SameLine();
+    const CharacterClip2D *clip = bench.Clip(rig.actions.contains(action_) ? rig.actions.at(action_) : std::string());
+    // Cuadro anterior, siguiente y reproducir, en su fila: con el panel estrecho no quedan tapados detrás de los desplegables.
     ImGui::BeginDisabled(frames < 2);
     if (ImGui::ArrowButton("##rig-prev", ImGuiDir_Left)) {
       frame_ = (frame_ + frames - 1) % frames;
@@ -1034,23 +1098,42 @@ namespace AeCharacterLab {
     ImGui::SameLine();
     if (ImGui::Button(playing_ ? Strings::PREVIEW_PAUSE : Strings::PREVIEW_PLAY)) {
       playing_ = !playing_;
-      playedAt_ = ImGui::GetTime();
+      // Una reproducción única que ya terminó vuelve a empezar.
+      if (playing_ && clip != nullptr && !clip->loop && frame_ >= frames - 1) {
+        frame_ = 0;
+      }
     }
     context.probe.MarkLastItem("characterlab.rig.stage.play");
+    if (playing_) {
+      context.probe.MarkLastItem("characterlab.rig.stage.playing"); // el mismo botón, mientras reproduce
+    }
     ImGui::EndDisabled();
     ImGui::SameLine();
     std::snprintf(line, sizeof(line), Strings::RIG_FRAME, frames > 0 ? frame_ + 1 : 0, frames);
     ImGui::TextUnformatted(line);
     context.probe.MarkLastItem("characterlab.rig.stage.frame");
-    // Reproducir a la frecuencia del clip: sin marcas ni piezas, solo el esqueleto.
-    if (playing_ && frames > 1 && !dragging_) {
-      const double step = 1.0 / std::max(1.0, clip != nullptr ? static_cast<double>(clip->fps) : 1.0);
-      const double now = ImGui::GetTime();
-      while (now - playedAt_ >= step) {
-        frame_ = (frame_ + 1) % frames;
-        playedAt_ += step;
+    context.probe.MarkLastItem("characterlab.rig.stage.frame." + std::to_string(frames > 0 ? frame_ + 1 : 0)); // qué cuadro enseña, para las pruebas
+    // Reproducir con el reloj del runtime (04 §13.1): el animador de un actor del juego, con la frecuencia, el modo y las marcas del clip.
+    if (playing_ && frames > 1 && !dragging_ && clip != nullptr) {
+      if (!player_.Started() || player_.Clip() != *clip || playerFrame_ != frame_) {
+        // Desde el cuadro del escenario: el reloj vuelve a empezar y avanza hasta él.
+        if (player_.Start(*clip) && frame_ > 0) {
+          (void)player_.Advance((static_cast<float>(frame_) + 0.001f) / clip->fps);
+        }
+        emitted_.clear();
+      } else {
+        const SampledStep step = player_.Advance(ImGui::GetIO().DeltaTime);
+        frame_ = std::clamp(step.frame, 0, frames - 1);
+        emitted_.insert(emitted_.end(), step.marks.begin(), step.marks.end());
+        if (emitted_.size() > SHOWN_MARKS) {
+          emitted_.erase(emitted_.begin(), emitted_.end() - static_cast<std::ptrdiff_t>(SHOWN_MARKS));
+        }
+        if (step.finished) {
+          playing_ = false;
+        }
       }
-    } else if (frames < 2) {
+      playerFrame_ = frame_;
+    } else if (frames < 2 || clip == nullptr) {
       playing_ = false;
     }
     ImGui::BeginDisabled(own == nullptr || frames < 2);

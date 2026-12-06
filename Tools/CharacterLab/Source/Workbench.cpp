@@ -2,6 +2,7 @@
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportFile.h"
 #include "CharacterLab/PartCard.h"
+#include "CharacterLab/Review.h"
 
 #include "ProjectGenerator/Files.h"
 #include "ProjectGenerator/Text.h"
@@ -1331,10 +1332,54 @@ namespace AeCharacterLab {
     result = Publish(root_, generator, plan, hook);
     if (result.ok) {
       Say(false, "CharacterLab published the rig '" + plan.rig + "' in " + plan.to.catalogId + "@" + plan.to.catalogVersion + " and " + selected_ + " now uses it");
+      // Lo publicado es la nueva partida del borrador: sus cuadros ya son los del catálogo.
+      if (rig_ && rig_->Rig().id == plan.rig) {
+        rig_->Published();
+        (void)PersistRig();
+      }
     } else {
       Say(true, "CharacterLab could not publish the rig '" + plan.rig + "': " + result.message);
     }
     return result;
+  }
+
+  const CharacterClip2D *Workbench::Clip(std::string_view id) const {
+    if (rig_) {
+      if (const auto found = rig_->Rig().clips.find(std::string(id)); found != rig_->Rig().clips.end()) {
+        return &found->second;
+      }
+    }
+    return catalog_.catalog ? catalog_.catalog->FindClip(id) : nullptr;
+  }
+
+  std::optional<std::filesystem::path> Workbench::ExportContactSheet(std::string_view definition, std::string_view action, CharacterView view, int scale, std::string &problem) {
+    if (Selected() == nullptr) {
+      problem = "choose a project first";
+      return std::nullopt;
+    }
+    // La de ahora, con el rig en edición ya validado; la de antes, con lo publicado. Sin candidato vigente, solo lo publicado.
+    const bool candidate = RigCheckCurrent() && rigCheck_.catalog != nullptr;
+    std::string ignored;
+    const std::optional<Bitmap> after = candidate ? ContactSheet(rigCheck_.catalog, rigCheck_.content, definition, action, view, scale, problem) : std::nullopt;
+    const std::optional<Bitmap> before =
+        catalog_.catalog ? ContactSheet(catalog_.catalog, root_ / "Content", definition, action, view, scale, candidate ? ignored : problem) : std::nullopt;
+    if ((candidate && !after) || (!candidate && !before)) {
+      problem = problem.empty() ? "there is no valid catalog to draw" : problem;
+      return std::nullopt;
+    }
+    const Bitmap sheet = after && before ? StackSheets(*before, *after) : (after ? *after : *before);
+    const std::filesystem::path file = ExportsFolder(root_, selected_) / "review" /
+                                       AeProject::Text::PathFromUtf8(std::string(definition) + "." + std::string(action) + "." + std::string(CharacterViewName(view)) + ".x" +
+                                                                     std::to_string(scale) + ".png");
+    std::error_code error;
+    std::filesystem::create_directories(file.parent_path(), error);
+    if (const std::string failure = WritePng(file, sheet); !failure.empty()) {
+      problem = failure;
+      Say(true, "CharacterLab could not export the contact sheet: " + failure);
+      return std::nullopt;
+    }
+    Say(false, "CharacterLab exported the contact sheet " + AeProject::Text::PathToUtf8(file));
+    return file;
   }
 
   std::optional<PublishPlan> Workbench::PlanTemplatePublish(std::string_view templateId, std::vector<std::string> &problems,

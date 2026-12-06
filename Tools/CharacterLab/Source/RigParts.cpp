@@ -84,30 +84,76 @@ namespace AeCharacterLab {
     return fragments;
   }
 
+  std::vector<std::string> PieceFrames(const RigDraft &rig, const CharacterCatalog2D &catalog, std::string_view part, std::string_view fragment,
+                                       std::string_view action, CharacterView view) {
+    const RigFrames *posed = rig.Pose(action, view);
+    const CharacterPart2D *art = catalog.FindArt(part);
+    const CharacterFragment2D *found = art != nullptr ? FindFragment(*art, fragment) : nullptr;
+    if (posed == nullptr || posed->empty() || found == nullptr) {
+      return {};
+    }
+    const std::size_t wanted = posed->size();
+    if (const auto chosen = rig.pieces.find(PieceKey(part, fragment, action, view)); chosen != rig.pieces.end() && chosen->second.size() == wanted) {
+      return chosen->second;
+    }
+    const auto named = [&](std::size_t index) { return index < art->regions.size() ? art->regions[index].id : std::string(); };
+    std::vector<std::string> regions;
+    if (const std::vector<std::size_t> *published = found->Frames(action, view); published != nullptr && !published->empty()) {
+      // Ya la dibuja: con otros cuadros en el clip, cada uno sigue al que dice el borrador.
+      const auto clip = rig.actions.find(std::string(action));
+      const auto sources = clip != rig.actions.end() ? rig.frameSources.find(clip->second) : rig.frameSources.end();
+      for (std::size_t i = 0; i < wanted; ++i) {
+        const std::size_t from = published->size() != wanted && sources != rig.frameSources.end() && sources->second.size() == wanted ? static_cast<std::size_t>(sources->second[i]) : i;
+        regions.push_back(named((*published)[std::min(from, published->size() - 1)]));
+      }
+      return regions;
+    }
+    // Una acción o una vista que el rig dibuja de nuevo: su dibujo de reposo en esa vista, el de idle o el de la primera acción que la dibuje.
+    const CharacterRig2D *before = catalog.FindRig(rig.id);
+    if (before == nullptr || before->Pose(action, view) != nullptr) {
+      return {}; // el rig publicado ya la dibujaba: la pieza no la cubre
+    }
+    const std::vector<std::size_t> *reference = found->Frames("idle", view);
+    for (const auto &[other, views] : found->poses) {
+      // Sin idle, la primera por orden alfabético, que es el orden de este mapa: la misma que elige la publicación.
+      if ((reference == nullptr || reference->empty()) && !views[static_cast<std::size_t>(view)].empty()) {
+        reference = &views[static_cast<std::size_t>(view)];
+      }
+    }
+    if (reference == nullptr || reference->empty()) {
+      return {};
+    }
+    regions.assign(wanted, named(reference->front()));
+    return regions;
+  }
+
   std::vector<OpenUnion> OpenUnions(const RigDraft &rig, const CharacterCatalog2D &catalog) {
     std::vector<OpenUnion> open;
     for (const std::string &part : PartsOn(catalog, rig.id)) {
       const CharacterPart2D &art = *catalog.FindArt(part);
+      std::map<std::string, std::size_t, std::less<>> byId; // regionId -> su índice en la pieza
+      for (std::size_t i = 0; i < art.regions.size(); ++i) {
+        byId.emplace(art.regions[i].id, i);
+      }
       for (const CharacterFragment2D &fragment : art.fragments) {
         const std::optional<std::size_t> own = rig.SocketIndex(fragment.socket);
         if (!own) {
           continue; // un socket que el rig ya no tiene lo dice la validación
         }
-        for (const auto &[action, views] : fragment.poses) {
-          const auto posed = rig.poses.find(action);
-          if (posed == rig.poses.end()) {
-            continue;
-          }
+        for (const auto &[action, posed] : rig.poses) {
           for (std::size_t v = 0; v < CHARACTER_VIEW_COUNT; ++v) {
-            const RigFrames &frames = posed->second[v];
-            if (views[v].empty() || frames.size() != views[v].size()) {
+            const RigFrames &frames = posed[v];
+            // El dibujo de cada cuadro como quedará al publicar: lo elegido en la línea de tiempo, lo publicado o el de reposo sostenido.
+            const std::vector<std::string> drawn = frames.empty() ? std::vector<std::string>{} : PieceFrames(rig, catalog, part, fragment.id, action, static_cast<CharacterView>(v));
+            if (drawn.size() != frames.size()) {
               continue; // solo las vistas dibujadas que comparten la pieza y el rig
             }
             for (std::size_t f = 0; f < frames.size(); ++f) {
-              if (views[v][f] >= art.regions.size() || *own >= frames[f].size()) {
+              const auto index = byId.find(drawn[f]);
+              if (index == byId.end() || *own >= frames[f].size()) {
                 continue;
               }
-              const CharacterRegion2D &region = art.regions[views[v][f]];
+              const CharacterRegion2D &region = art.regions[index->second];
               for (const auto &[socket, point] : region.ends) {
                 const std::optional<std::size_t> target = rig.SocketIndex(socket);
                 if (!target || *target >= frames[f].size()) {

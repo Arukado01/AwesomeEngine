@@ -174,6 +174,34 @@ namespace AeCharacterLab {
       std::erase_if(rig.motion, [&rig](const auto &entry) { return !rig.actions.contains(entry.first) || entry.second == CharacterMotion2D{}; });
     }
 
+    // La acción y la vista de una pista de pieza: los dos últimos tramos de su clave.
+    std::optional<std::pair<std::string, std::string>> PieceTarget(const std::string &key) {
+      const std::size_t view = key.rfind('/');
+      const std::size_t action = view == std::string::npos || view == 0 ? std::string::npos : key.rfind('/', view - 1);
+      if (action == std::string::npos) {
+        return std::nullopt;
+      }
+      return std::pair<std::string, std::string>(key.substr(action + 1, view - action - 1), key.substr(view + 1));
+    }
+
+    // Una pista de pieza de una acción o de una vista que el rig ya no dibuja se va con ella.
+    void DropUnusedPieces(RigDraft &rig) {
+      std::erase_if(rig.pieces, [&rig](const auto &entry) {
+        const std::optional<std::pair<std::string, std::string>> target = PieceTarget(entry.first);
+        const std::optional<CharacterView> view = target ? ParseCharacterView(target->second) : std::nullopt;
+        return !view || rig.Pose(target->first, *view) == nullptr;
+      });
+    }
+
+    // Un clip en edición que ya no reproduce ninguna acción del rig no se publicaría para nadie: se va con la última que lo usaba.
+    void DropUnusedClips(RigDraft &rig) {
+      const auto unused = [&rig](const auto &entry) {
+        return std::ranges::none_of(rig.actions, [&entry](const auto &action) { return action.second == entry.first; });
+      };
+      std::erase_if(rig.clips, unused);
+      std::erase_if(rig.frameSources, unused);
+    }
+
     bool Descendant(const RigDraft &rig, std::string_view socket, std::string_view ancestor) {
       std::set<std::string> seen;
       for (std::optional<std::size_t> at = rig.SocketIndex(socket); at; at = rig.SocketIndex(rig.sockets[*at].parent)) {
@@ -247,8 +275,9 @@ namespace AeCharacterLab {
       return std::nullopt;
     }
     // Un campo que CharacterLab no conoce no se pierde en silencio al editar: se dice.
-    static constexpr std::array<std::string_view, 20> FIELDS = {"rigId",   "revision", "projection", "scale",   "canvas", "root",      "directions", "hysteresis", "template", "sockets",
-                                                                "layers",  "order",    "actions",    "poses",   "fallbacks", "tracks", "postures",   "joints",     "bones",    "motion"};
+    static constexpr std::array<std::string_view, 23> FIELDS = {"rigId",   "revision", "projection", "scale",  "canvas",   "root",   "directions", "hysteresis",
+                                                                "template", "sockets", "layers",     "order",  "actions",  "poses",  "fallbacks",  "tracks",
+                                                                "postures", "joints",  "bones",      "motion", "clips",    "frameSources", "pieces"};
     for (const auto &item : json.items()) {
       if (std::ranges::find(FIELDS, std::string_view(item.key())) == FIELDS.end()) {
         problem = "'" + item.key() + "' is not a field of a rig that CharacterLab edits";
@@ -521,6 +550,55 @@ namespace AeCharacterLab {
         rig.motion[action.key()] = std::move(read);
       }
     }
+    // Solo en un borrador (5E.2): los clips en edición y de qué cuadro publicado sale cada uno de los suyos.
+    if (const auto clips = json.find("clips"); clips != json.end()) {
+      if (!clips->is_array()) {
+        problem = "'clips' must be a list of clips";
+        return std::nullopt;
+      }
+      for (const OrderedJson &item : *clips) {
+        std::optional<CharacterClip2D> clip = ReadClip(item, problem);
+        if (!clip) {
+          return std::nullopt;
+        }
+        rig.clips[clip->id] = std::move(*clip);
+      }
+    }
+    if (const auto sources = json.find("frameSources"); sources != json.end()) {
+      if (!sources->is_object()) {
+        problem = "'frameSources' must map each clip to the frames its own come from";
+        return std::nullopt;
+      }
+      for (const auto &item : sources->items()) {
+        std::vector<int> frames;
+        for (const OrderedJson &frame : item.value().is_array() ? item.value() : OrderedJson::array()) {
+          if (!frame.is_number_integer() || frame.get<long long>() < 0 || frame.get<long long>() >= MAX_RIG_FRAMES) {
+            problem = "'frameSources." + item.key() + "' must list frames from 0";
+            return std::nullopt;
+          }
+          frames.push_back(frame.get<int>());
+        }
+        if (!item.value().is_array()) {
+          problem = "'frameSources." + item.key() + "' must list frames from 0";
+          return std::nullopt;
+        }
+        rig.frameSources[item.key()] = std::move(frames);
+      }
+    }
+    if (const auto pieces = json.find("pieces"); pieces != json.end()) {
+      if (!pieces->is_object()) {
+        problem = "'pieces' must map each fragment, action and view to the drawing of each frame";
+        return std::nullopt;
+      }
+      for (const auto &item : pieces->items()) {
+        const std::optional<std::vector<std::string>> regions = StringsOf(item.value());
+        if (!regions || regions->empty() || regions->size() > static_cast<std::size_t>(MAX_RIG_FRAMES)) {
+          problem = "'pieces." + item.key() + "' must list the drawing of each frame";
+          return std::nullopt;
+        }
+        rig.pieces[item.key()] = *regions;
+      }
+    }
     if (json.contains("tracks")) {
       rig.tracks = json["tracks"];
     }
@@ -686,6 +764,144 @@ namespace AeCharacterLab {
   }
 
   std::string RigBytes(const RigDraft &rig) { return RigJson(rig).dump(2) + "\n"; }
+
+  std::string DraftBytes(const RigDraft &rig) {
+    OrderedJson json = RigJson(rig);
+    if (!rig.clips.empty()) {
+      OrderedJson clips = OrderedJson::array();
+      for (const auto &[id, clip] : rig.clips) {
+        clips.push_back(ClipJson(clip));
+      }
+      json["clips"] = std::move(clips);
+    }
+    if (!rig.frameSources.empty()) {
+      OrderedJson sources = OrderedJson::object();
+      for (const auto &[id, frames] : rig.frameSources) {
+        sources[id] = frames;
+      }
+      json["frameSources"] = std::move(sources);
+    }
+    if (!rig.pieces.empty()) {
+      OrderedJson pieces = OrderedJson::object();
+      for (const auto &[key, regions] : rig.pieces) {
+        pieces[key] = regions;
+      }
+      json["pieces"] = std::move(pieces);
+    }
+    return json.dump(2) + "\n";
+  }
+
+  std::string PieceKey(std::string_view part, std::string_view fragment, std::string_view action, CharacterView view) {
+    return std::string(part) + "/" + std::string(fragment) + "/" + std::string(action) + "/" + std::string(CharacterViewName(view));
+  }
+
+  OrderedJson ClipJson(const CharacterClip2D &clip) {
+    OrderedJson json = OrderedJson::object();
+    json["clipId"] = clip.id;
+    json["frames"] = clip.frames;
+    // La frecuencia se guarda como float: se escribe con tres decimales como mucho, para que 12.5 no salga como 12.500000001.
+    json["fps"] = NumberJson(std::round(static_cast<double>(clip.fps) * 1000.0) / 1000.0);
+    json["mode"] = clip.loop ? "loop" : "once";
+    json["mirror"] = clip.mirror;
+    json["entryMarks"] = clip.entryMarks;
+    OrderedJson marks = OrderedJson::array();
+    for (const CharacterMark2D &mark : clip.marks) {
+      OrderedJson item = OrderedJson::object();
+      item["frame"] = mark.frame;
+      item["markId"] = mark.id;
+      marks.push_back(std::move(item));
+    }
+    json["marks"] = std::move(marks);
+    if (!clip.templateId.empty()) {
+      json["template"] = clip.templateId;
+      json["templateVersion"] = clip.templateVersion;
+    }
+    return json;
+  }
+
+  std::string ClipBytes(const CharacterClip2D &clip) { return ClipJson(clip).dump(2) + "\n"; }
+
+  bool ValidClip(const CharacterClip2D &clip, std::string &problem) {
+    if (!CharacterIds::IsLocal(clip.id)) {
+      problem = "a clip ID uses lowercase ASCII letters, digits, '.', '_' or '-' and starts with a letter";
+      return false;
+    }
+    if (clip.frames < 1 || clip.frames > MAX_RIG_FRAMES) {
+      problem = "a clip has 1 to 256 frames";
+      return false;
+    }
+    if (!(clip.fps > 0.f) || clip.fps > 240.f) {
+      problem = "a clip plays at more than 0 and at most 240 frames per second";
+      return false;
+    }
+    for (const std::string &mark : clip.entryMarks) {
+      if (!CharacterIds::IsLocal(mark)) {
+        problem = "the entry mark '" + mark + "' is not a valid ID";
+        return false;
+      }
+    }
+    for (const CharacterMark2D &mark : clip.marks) {
+      if (!CharacterIds::IsLocal(mark.id) || mark.frame < 0 || mark.frame >= clip.frames) {
+        problem = "the mark '" + mark.id + "' needs a valid ID and a frame from 0 to " + std::to_string(clip.frames - 1);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  std::optional<CharacterClip2D> ReadClip(const OrderedJson &json, std::string &problem) {
+    if (!json.is_object() || !OnlyKeys(json, {"clipId", "frames", "fps", "mode", "mirror", "entryMarks", "marks", "template", "templateVersion"}) ||
+        !json.contains("clipId") || !json["clipId"].is_string() || !json.contains("frames") || !json["frames"].is_number_integer() || !json.contains("fps") ||
+        !json["fps"].is_number() || !json.contains("mode") || !json["mode"].is_string() || (json.contains("mirror") && !json["mirror"].is_boolean()) ||
+        (json.contains("template") && !json["template"].is_string()) || (json.contains("templateVersion") && !json["templateVersion"].is_string())) {
+      problem = "a clip must have clipId, frames, fps, mode and its marks";
+      return std::nullopt;
+    }
+    CharacterClip2D clip;
+    clip.id = json["clipId"].get<std::string>();
+    const long long frames = json["frames"].get<long long>();
+    clip.frames = frames >= 1 && frames <= MAX_RIG_FRAMES ? static_cast<int>(frames) : 0;
+    clip.fps = static_cast<float>(json["fps"].get<double>());
+    const std::string mode = json["mode"].get<std::string>();
+    if (mode != "loop" && mode != "once") {
+      problem = "the mode of the clip '" + clip.id + "' must be loop or once";
+      return std::nullopt;
+    }
+    clip.loop = mode == "loop";
+    clip.mirror = json.value("mirror", true);
+    if (json.contains("entryMarks")) {
+      const std::optional<std::vector<std::string>> marks = StringsOf(json["entryMarks"]);
+      if (!marks) {
+        problem = "the entry marks of the clip '" + clip.id + "' must be a list of IDs";
+        return std::nullopt;
+      }
+      clip.entryMarks = *marks;
+    }
+    if (json.contains("marks")) {
+      if (!json["marks"].is_array()) {
+        problem = "the marks of the clip '" + clip.id + "' must be a list of {frame, markId}";
+        return std::nullopt;
+      }
+      for (const OrderedJson &item : json["marks"]) {
+        if (!item.is_object() || !OnlyKeys(item, {"frame", "markId"}) || !item.contains("frame") || !item["frame"].is_number_integer() || !item.contains("markId") ||
+            !item["markId"].is_string()) {
+          problem = "the marks of the clip '" + clip.id + "' must be a list of {frame, markId}";
+          return std::nullopt;
+        }
+        CharacterMark2D mark;
+        mark.frame = static_cast<int>(std::clamp<long long>(item["frame"].get<long long>(), -1, MAX_RIG_FRAMES));
+        mark.id = item["markId"].get<std::string>();
+        clip.marks.push_back(std::move(mark));
+      }
+    }
+    clip.templateId = json.value("template", std::string());
+    clip.templateVersion = json.value("templateVersion", std::string());
+    if (!ValidClip(clip, problem)) {
+      problem = "the clip '" + clip.id + "': " + problem;
+      return std::nullopt;
+    }
+    return clip;
+  }
 
   std::optional<RigDraft> ReadTemplate(const OrderedJson &json, std::string &problem) {
     if (!json.is_object() || !json.contains("templateId") || !json["templateId"].is_string()) {
@@ -1181,6 +1397,8 @@ namespace AeCharacterLab {
       }
       DropUnusedLimits(rig);
       DropUnusedMotion(rig);
+      DropUnusedClips(rig);
+      DropUnusedPieces(rig);
       return true;
     });
   }
@@ -1261,6 +1479,7 @@ namespace AeCharacterLab {
       }
       DropUnusedLimits(rig);
       DropUnusedMotion(rig);
+      DropUnusedPieces(rig);
       return true;
     });
   }
@@ -1417,6 +1636,369 @@ namespace AeCharacterLab {
       rig.joints[index].limits[static_cast<std::size_t>(view)] = limits;
       return true;
     });
+  }
+
+  namespace {
+    // Los cuadros que tienen hoy las poses de las acciones que usan un clip; 0 si ninguna está dibujada.
+    std::size_t PosedFrames(const RigDraft &rig, const std::string &clipId) {
+      for (const auto &[action, clip] : rig.actions) {
+        const auto posed = rig.poses.find(action);
+        if (clip != clipId || posed == rig.poses.end()) {
+          continue;
+        }
+        for (const RigFrames &frames : posed->second) {
+          if (!frames.empty()) {
+            return frames.size();
+          }
+        }
+      }
+      return 0;
+    }
+
+    // El cuadro nuevo en el que queda un cuadro de antes: el primero que sale de él; vacío si se quitó.
+    std::optional<int> Moved(const std::vector<int> &plan, int before) {
+      const auto found = std::ranges::find(plan, before);
+      return found == plan.end() ? std::nullopt : std::optional<int>(static_cast<int>(found - plan.begin()));
+    }
+
+    // Lleva lo que depende de los cuadros de un clip a su nuevo reparto: plan[i] dice de qué cuadro de antes sale el cuadro i. Cambian las
+    // poses de las acciones que lo usan, sus apoyos, y la cuenta de qué cuadro publicado sigue cada uno, que es la que usan las piezas al publicar.
+    void Reframe(RigDraft &rig, const std::string &clipId, const std::vector<int> &plan, std::size_t before) {
+      for (const auto &[action, clip] : rig.actions) {
+        if (clip != clipId) {
+          continue;
+        }
+        if (const auto posed = rig.poses.find(action); posed != rig.poses.end()) {
+          for (RigFrames &frames : posed->second) {
+            if (frames.empty()) {
+              continue;
+            }
+            RigFrames next;
+            for (const int from : plan) {
+              next.push_back(frames[std::min(static_cast<std::size_t>(from), frames.size() - 1)]);
+            }
+            frames = std::move(next);
+          }
+        }
+        if (const auto motion = rig.motion.find(action); motion != rig.motion.end()) {
+          std::vector<CharacterSupport2D> kept;
+          for (CharacterSupport2D support : motion->second.support) {
+            // El apoyo cubre los cuadros que salen de los que cubría. Es un tramo del ciclo: puede empezar al final y acabar al principio.
+            const std::size_t count = plan.size();
+            std::vector<bool> inside(count, false);
+            for (std::size_t i = 0; i < count; ++i) {
+              inside[i] = support.from <= support.to ? plan[i] >= support.from && plan[i] <= support.to : plan[i] >= support.from || plan[i] <= support.to;
+            }
+            if (std::ranges::none_of(inside, [](bool value) { return value; })) {
+              continue; // se quitó su único cuadro
+            }
+            std::size_t first = 0;
+            if (!std::ranges::all_of(inside, [](bool value) { return value; })) {
+              while (!(inside[first] && !inside[(first + count - 1) % count])) {
+                ++first;
+              }
+            }
+            std::size_t last = first;
+            for (std::size_t steps = 1; steps < count && inside[(last + 1) % count]; ++steps) {
+              last = (last + 1) % count;
+            }
+            support.from = static_cast<int>(first);
+            support.to = static_cast<int>(last);
+            kept.push_back(std::move(support));
+          }
+          motion->second.support = std::move(kept);
+        }
+      }
+      // Las pistas de pieza de esas acciones, igual que sus poses.
+      for (auto &[key, regions] : rig.pieces) {
+        const std::optional<std::pair<std::string, std::string>> target = PieceTarget(key);
+        const auto used = target ? rig.actions.find(target->first) : rig.actions.end();
+        if (used == rig.actions.end() || used->second != clipId || regions.empty()) {
+          continue;
+        }
+        std::vector<std::string> next;
+        for (const int from : plan) {
+          next.push_back(regions[std::min(static_cast<std::size_t>(from), regions.size() - 1)]);
+        }
+        regions = std::move(next);
+      }
+      std::vector<int> sources;
+      if (const auto known = rig.frameSources.find(clipId); known != rig.frameSources.end()) {
+        sources = known->second;
+      } else {
+        for (std::size_t i = 0; i < before; ++i) {
+          sources.push_back(static_cast<int>(i));
+        }
+      }
+      std::vector<int> next;
+      for (const int from : plan) {
+        next.push_back(sources.empty() ? 0 : sources[std::min(static_cast<std::size_t>(from), sources.size() - 1)]);
+      }
+      rig.frameSources[clipId] = std::move(next);
+    }
+
+    // Las marcas de un clip tras un reparto de cuadros: cada una va al primer cuadro que sale del suyo, y se va con el que se quita.
+    std::vector<CharacterMark2D> MovedMarks(const std::vector<CharacterMark2D> &marks, const std::vector<int> &plan) {
+      std::vector<CharacterMark2D> moved;
+      for (CharacterMark2D mark : marks) {
+        if (const std::optional<int> frame = Moved(plan, mark.frame)) {
+          mark.frame = *frame;
+          moved.push_back(std::move(mark));
+        }
+      }
+      return moved;
+    }
+  } // namespace
+
+  bool RigDocument::SetClip(CharacterClip2D clip, std::string &problem) {
+    // La frecuencia, con los tres decimales con los que se escribe: lo que queda en memoria es lo que se guarda.
+    clip.fps = static_cast<float>(std::round(static_cast<double>(clip.fps) * 1000.0) / 1000.0);
+    if (!ValidClip(clip, problem)) {
+      return false;
+    }
+    // Sin doble emisión (04 §13.1): una marca no se repite en su cuadro ni entre las de entrada.
+    for (std::size_t i = 0; i < clip.entryMarks.size(); ++i) {
+      if (std::find(clip.entryMarks.begin(), clip.entryMarks.begin() + static_cast<std::ptrdiff_t>(i), clip.entryMarks[i]) != clip.entryMarks.begin() + static_cast<std::ptrdiff_t>(i)) {
+        problem = "the clip '" + clip.id + "' already emits the mark '" + clip.entryMarks[i] + "' when it starts";
+        return false;
+      }
+    }
+    for (std::size_t i = 0; i < clip.marks.size(); ++i) {
+      for (std::size_t j = 0; j < i; ++j) {
+        if (clip.marks[j] == clip.marks[i]) {
+          problem = "the clip '" + clip.id + "' already emits the mark '" + clip.marks[i].id + "' at frame " + std::to_string(clip.marks[i].frame);
+          return false;
+        }
+      }
+    }
+    return Action(Strings::STEP_SET_CLIP, [&](RigDraft &rig) {
+      // Con otros cuadros, las poses de sus acciones los siguen: los nuevos repiten el último y los que sobran se van.
+      const std::size_t posed = PosedFrames(rig, clip.id);
+      if (posed != 0 && posed != static_cast<std::size_t>(clip.frames)) {
+        std::vector<int> plan;
+        for (int i = 0; i < clip.frames; ++i) {
+          plan.push_back(std::min(i, static_cast<int>(posed) - 1));
+        }
+        Reframe(rig, clip.id, plan, posed);
+      }
+      rig.clips[clip.id] = clip;
+      return true;
+    });
+  }
+
+  bool RigDocument::InsertFrame(const CharacterClip2D &clip, std::size_t at, std::string &problem) {
+    if (at >= static_cast<std::size_t>(clip.frames)) {
+      problem = "the clip '" + clip.id + "' has no frame " + std::to_string(at);
+      return false;
+    }
+    if (clip.frames >= MAX_RIG_FRAMES) {
+      problem = "a clip has at most 256 frames";
+      return false;
+    }
+    std::vector<int> plan;
+    for (int i = 0; i < clip.frames; ++i) {
+      plan.push_back(i);
+      if (static_cast<std::size_t>(i) == at) {
+        plan.push_back(i); // el cuadro nuevo, detrás del suyo y con su misma pose
+      }
+    }
+    CharacterClip2D next = clip;
+    next.frames = clip.frames + 1;
+    next.marks = MovedMarks(clip.marks, plan);
+    return Action(Strings::STEP_INSERT_FRAME, [&](RigDraft &rig) {
+      Reframe(rig, clip.id, plan, static_cast<std::size_t>(clip.frames));
+      rig.clips[clip.id] = next;
+      return true;
+    });
+  }
+
+  bool RigDocument::RemoveFrame(const CharacterClip2D &clip, std::size_t at, std::string &problem) {
+    if (at >= static_cast<std::size_t>(clip.frames)) {
+      problem = "the clip '" + clip.id + "' has no frame " + std::to_string(at);
+      return false;
+    }
+    if (clip.frames < 2) {
+      problem = "a clip keeps at least one frame";
+      return false;
+    }
+    std::vector<int> plan;
+    for (int i = 0; i < clip.frames; ++i) {
+      if (static_cast<std::size_t>(i) != at) {
+        plan.push_back(i);
+      }
+    }
+    CharacterClip2D next = clip;
+    next.frames = clip.frames - 1;
+    next.marks = MovedMarks(clip.marks, plan);
+    return Action(Strings::STEP_REMOVE_FRAME, [&](RigDraft &rig) {
+      Reframe(rig, clip.id, plan, static_cast<std::size_t>(clip.frames));
+      rig.clips[clip.id] = next;
+      return true;
+    });
+  }
+
+  bool RigDocument::PasteFrame(std::string_view fromAction, CharacterView fromView, std::size_t fromFrame, std::string_view toAction, CharacterView toView,
+                               std::size_t toFrame, std::string *problem) {
+    const RigFrames *from = state_.Pose(fromAction, fromView);
+    if (from == nullptr || fromFrame >= from->size()) {
+      return false;
+    }
+    const std::vector<CharacterPoint> pose = (*from)[fromFrame];
+    return SetPose(toAction, toView, toFrame, pose, problem);
+  }
+
+  bool RigDocument::SetPose(std::string_view action, CharacterView view, std::size_t frame, const std::vector<CharacterPoint> &pose, std::string *problem) {
+    const RigFrames *frames = state_.Pose(action, view);
+    if (frames == nullptr || frame >= frames->size() || pose.size() != state_.sockets.size()) {
+      return false;
+    }
+    std::vector<CharacterPoint> after = pose;
+    for (CharacterPoint &point : after) {
+      point = Clamp(point);
+    }
+    // R46, como el arrastre: la pose no saca una articulación de su rango ni empeora una que ya estaba fuera.
+    const std::vector<CharacterPoint> &before = (*frames)[frame];
+    for (const RigJoint &joint : state_.joints) {
+      const auto &range = joint.limits[static_cast<std::size_t>(view)];
+      if (!range || !state_.Admits(joint, action)) {
+        continue;
+      }
+      const double was = Outside(JointBend(state_, joint, before), *range);
+      const double now = Outside(JointBend(state_, joint, after), *range);
+      if (now > LIMIT_EPSILON && now > was + LIMIT_EPSILON) {
+        if (problem != nullptr) {
+          *problem = "the joint '" + joint.socket + "' would leave its range in view " + ViewText(view);
+        }
+        return false;
+      }
+    }
+    return Action(Strings::STEP_PASTE_FRAME, [&](RigDraft &rig) {
+      rig.poses[std::string(action)][static_cast<std::size_t>(view)][frame] = after;
+      return true;
+    });
+  }
+
+  bool RigDocument::SetPieceFrames(std::string_view part, std::string_view fragment, std::string_view action, CharacterView view, std::vector<std::string> regions,
+                                   std::string &problem) {
+    const RigFrames *frames = state_.Pose(action, view);
+    if (frames == nullptr) {
+      problem = "the action '" + std::string(action) + "' has no pose in view " + ViewText(view);
+      return false;
+    }
+    if (!CharacterIds::IsLocal(part) || !CharacterIds::IsLocal(fragment)) {
+      problem = "choose a fragment of a part of this catalog";
+      return false;
+    }
+    if (!regions.empty() && (regions.size() != frames->size() || std::ranges::any_of(regions, [](const std::string &region) { return region.empty(); }))) {
+      problem = "a fragment needs one drawing for each of the " + std::to_string(frames->size()) + " frames of '" + std::string(action) + "'";
+      return false;
+    }
+    const std::string key = PieceKey(part, fragment, action, view);
+    return Action(Strings::STEP_PIECE_FRAMES, [&](RigDraft &rig) {
+      if (regions.empty()) {
+        rig.pieces.erase(key);
+      } else {
+        rig.pieces[key] = regions;
+      }
+      return true;
+    });
+  }
+
+  bool RigDocument::SetMotion(std::string_view action, CharacterMotion2D motion, int frames, std::string &problem) {
+    if (!state_.actions.contains(std::string(action))) {
+      problem = "the rig has no action '" + std::string(action) + "'";
+      return false;
+    }
+    for (const CharacterView view : VIEWS) {
+      if (motion.advance[static_cast<std::size_t>(view)] && state_.Pose(action, view) == nullptr) {
+        problem = "the action '" + std::string(action) + "' has no pose in view " + ViewText(view) + ": a mirrored or substituted view follows the advance of the view it comes from";
+        return false;
+      }
+    }
+    for (const CharacterSupport2D &support : motion.support) {
+      if (!state_.SocketIndex(support.socket)) {
+        problem = "the rig has no socket '" + support.socket + "'";
+        return false;
+      }
+      if (support.from < 0 || support.to < 0 || support.from >= frames || support.to >= frames) {
+        problem = "a support of '" + std::string(action) + "' goes between frames 0 and " + std::to_string(frames - 1);
+        return false;
+      }
+    }
+    if (motion.silhouette && ((*motion.silhouette)[0] < 0 || (*motion.silhouette)[1] < 0)) {
+      problem = "the silhouette may change 0 pixels or more";
+      return false;
+    }
+    return Action(Strings::STEP_SET_MOTION, [&](RigDraft &rig) {
+      if (motion == CharacterMotion2D{}) {
+        rig.motion.erase(std::string(action));
+      } else {
+        rig.motion[std::string(action)] = motion;
+      }
+      return true;
+    });
+  }
+
+  bool RigDocument::MeasureBones(double margin) {
+    return Action(Strings::STEP_MEASURE_BONES, [&](RigDraft &rig) {
+      std::vector<RigBone> measured;
+      for (std::size_t s = 0; s < rig.sockets.size(); ++s) {
+        const std::optional<std::size_t> parent = rig.SocketIndex(rig.sockets[s].parent);
+        if (!parent) {
+          continue;
+        }
+        RigBone bone;
+        bone.socket = rig.sockets[s].id;
+        if (const auto known = std::ranges::find(rig.bones, bone.socket, &RigBone::socket); known != rig.bones.end()) {
+          bone.track = known->track; // medir otra vez no cambia qué pista lo comprueba
+        }
+        bool any = false;
+        for (const CharacterView view : VIEWS) {
+          double low = std::numeric_limits<double>::infinity();
+          double high = 0.0;
+          for (const auto &[action, views] : rig.poses) {
+            for (const std::vector<CharacterPoint> &frame : views[static_cast<std::size_t>(view)]) {
+              const double length = std::hypot(static_cast<double>(frame[s].x - frame[*parent].x), static_cast<double>(frame[s].y - frame[*parent].y));
+              low = std::min(low, length);
+              high = std::max(high, length);
+            }
+          }
+          if (low <= high) {
+            // A la décima, hacia fuera: el rango admite lo que ya está dibujado.
+            bone.lengths[static_cast<std::size_t>(view)] = std::array<double, 2>{std::max(0.0, std::floor((low - margin) * 10.0) / 10.0), std::ceil((high + margin) * 10.0) / 10.0};
+            any = true;
+          }
+        }
+        if (any) {
+          measured.push_back(std::move(bone));
+        }
+      }
+      rig.bones = std::move(measured);
+      return true;
+    });
+  }
+
+  bool RigDocument::ClearBones() {
+    return Action(Strings::STEP_CLEAR_BONES, [](RigDraft &rig) {
+      rig.bones.clear();
+      return true;
+    });
+  }
+
+  void RigDocument::Published() {
+    if (state_.clips.empty() && state_.frameSources.empty() && state_.pieces.empty()) {
+      return;
+    }
+    // Sus clips ya son los del catálogo, que es la nueva partida. Los pasos anteriores contaban los cuadros desde la versión de antes: deshacerlos
+    // dejaría poses con otros cuadros que su clip, así que el historial empieza de nuevo.
+    state_.clips.clear();
+    state_.frameSources.clear();
+    state_.pieces.clear();
+    undo_.clear();
+    redo_.clear();
+    open_.reset();
+    openChanged_ = false;
+    ++revision_;
   }
 
   void RigDocument::Begin(std::string label) {

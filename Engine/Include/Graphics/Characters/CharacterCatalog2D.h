@@ -216,6 +216,8 @@ struct CharacterRigTemplate2D {
 struct CharacterMark2D {
   int frame = 0;
   std::string id;
+
+  bool operator==(const CharacterMark2D &) const = default;
 };
 
 // Un clip de frecuencia uniforme con sus marcas (04 §5).
@@ -229,6 +231,8 @@ struct CharacterClip2D {
   std::vector<CharacterMark2D> marks; // al cruzar su cuadro
   std::string templateId; // plantilla de clip de la que deriva (04 §13.2); vacío si de ninguna
   std::string templateVersion; // "catalogId@versión" del catálogo que la publicaba cuando se derivó
+
+  bool operator==(const CharacterClip2D &) const = default;
 };
 
 // Plantilla de movimiento (04 §13.2): un clip con las poses de los sockets que exige, para derivarlo en otro personaje compatible.

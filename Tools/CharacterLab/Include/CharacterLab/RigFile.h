@@ -30,11 +30,36 @@ namespace AeCharacterLab {
   std::optional<nlohmann::ordered_json> PublishedTemplate(const std::filesystem::path &content, const AeProject::CharacterCatalogRef &catalog, std::string_view id,
                                                std::string &file, std::string &problem);
 
+  // Un archivo de una versión del catálogo que una publicación crea o sustituye.
+  struct CatalogFile {
+    std::string path; // relativo a la carpeta de la versión, como lo cita el manifiesto
+    std::string bytes;
+    bool replaces = false; // sustituye al que ya había con esa ruta
+
+    bool operator==(const CatalogFile &) const = default;
+  };
+
+  // Lo que cambia en el catálogo al publicar un rig en edición (5E.2, 04 §13.1): su archivo, los clips nuevos o cambiados y las piezas, cuyos
+  // dibujos siguen a los cuadros de cada clip. Lo usan igual la comprobación y la publicación.
+  struct RigChanges {
+    std::string rigFile; // relativo a la carpeta de la versión
+    bool rigEdit = false; // sustituye al publicado con su rigId
+    std::vector<CatalogFile> files; // clips y piezas
+    std::vector<std::string> newClips; // los archivos que el manifiesto gana en clips2d
+    std::vector<std::string> reframed; // los clips publicados que cambian de número de cuadros
+    std::vector<std::string> notes; // qué clips y qué piezas cambian, para el resumen
+  };
+  // versionFolder es la carpeta de la versión de partida y manifest, su manifiesto. Vacío y la causa si el rig o un clip nuevo chocan con un
+  // archivo que ya está. Una pieza admitida por una definición que usa el rig gana los cuadros de una acción nueva con su dibujo de reposo
+  // (pose sostenida, 04 §13.1), y si un clip cambia de cuadros, cada cuadro sigue al que dice RigDraft::frameSources.
+  std::optional<RigChanges> PlanRigChanges(const std::filesystem::path &versionFolder, const nlohmann::ordered_json &manifest, const RigDraft &rig, std::string &problem);
+
   // El rig en edición dentro de un catálogo candidato, validado entero por el Character System.
   struct RigCheck {
     std::shared_ptr<const CharacterCatalog2D> catalog; // vacío si no valida
     std::vector<std::string> problems; // de la preparación o del Character System, una línea por problema
     std::filesystem::path content; // carpeta Content/ del candidato
+    std::vector<std::string> notes; // los clips y las piezas que cambian con el rig (5E.2)
   };
   // Copia los catálogos de la raíz en folder, pone el rig en la versión del proyecto (sustituye al publicado o se añade a rigs2d) y la carga.
   RigCheck CheckRig(const std::filesystem::path &root, const AeProject::CharacterCatalogRef &reference, const RigDraft &rig, const std::filesystem::path &folder);

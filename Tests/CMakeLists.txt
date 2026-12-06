@@ -1493,6 +1493,15 @@ if(AE_BUILD_EDITOR)
     )
     target_include_directories(ae_characterlab_pieces_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_pieces_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+    # Línea de tiempo (5E.2, 04 §13.1 y §18, FAB-07 y CH-06): clips en el borrador del rig, cuadros, marcas, movimiento y pistas por pieza; un
+    # personaje de prueba con cinco acciones en ocho vistas, el muestreo del actor frente al de la vista previa, la hoja de contacto y los
+    # sabotajes de una rodilla al revés, una unión abierta y un pie que resbala.
+    ae_characterlab_test(timeline TimelineTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_timeline_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_timeline_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
     # Equipamiento (5C.4, FAB-10): la linterna de 04 §4 montada desde CharacterLab, equipo a mitad de Attack, y arma, escudo, armadura y casco.
     ae_characterlab_test(equipment EquipmentTests.cpp
