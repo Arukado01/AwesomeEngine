@@ -14,8 +14,6 @@
 // proyecto, para derivar de una plantilla un rig nuevo o aplicarla a una definición compatible.
 namespace AeCharacterLab {
   namespace {
-    constexpr std::size_t SHOWN_PROBLEMS = 10; // los primeros problemas; el resto está en la Consola
-
     void WrappedBullet(const std::string &text) {
       ImGui::Bullet();
       ImGui::SameLine();
@@ -26,62 +24,7 @@ namespace AeCharacterLab {
   } // namespace
 
   void RigPanel::Confirm(AeEditor::PanelContext &context, Workbench &bench, Pending &pending, const std::string &probe) {
-    char line[512];
-    if (pending.plan) {
-      // Lo común a cualquier publicación: los archivos, las versiones que se saltan y el descriptor que cambia.
-      ImGui::TextWrapped(Strings::PUBLISH_FILES, static_cast<int>(pending.plan->created.size()), static_cast<int>(pending.plan->copied.size()));
-      for (const std::string &version : pending.plan->skipped) {
-        std::snprintf(line, sizeof(line), Strings::PUBLISH_SKIPPED, version.c_str());
-        AeEditor::Widgets::Hint(line);
-      }
-      if (pending.plan->resumed) {
-        ImGui::TextWrapped(Strings::PUBLISH_RESUMED, pending.plan->to.catalogVersion.c_str());
-      }
-      ImGui::TextWrapped(Strings::PUBLISH_DESCRIPTOR, pending.plan->project.c_str());
-      ImGui::PushID(probe.c_str());
-      bool confirmed = false;
-      if (ImGui::Button(Strings::PUBLISH_CONFIRM)) {
-        confirmed = true;
-      }
-      context.probe.MarkLastItem(probe + ".confirm");
-      ImGui::SameLine();
-      const bool cancelled = ImGui::Button(Strings::CANCEL);
-      context.probe.MarkLastItem(probe + ".cancel");
-      ImGui::PopID();
-      if (confirmed) {
-        const AeProject::Catalog *generator = lab_->App().View().Catalog();
-        if (generator == nullptr) {
-          pending.result = {};
-          pending.message = Strings::PUBLISH_NO_GENERATOR;
-        } else {
-          pending.result = bench.PublishTemplate(*generator, *pending.plan);
-          if (pending.result.ok) {
-            std::snprintf(line, sizeof(line), Strings::PUBLISHED, pending.plan->to.catalogId.c_str(), pending.plan->to.catalogVersion.c_str(), pending.plan->project.c_str());
-            pending.message = line;
-          } else {
-            pending.message = pending.result.message;
-          }
-          lab_->App().View().Refresh(); // el descriptor cambió: el catálogo se vuelve a abrir con la versión nueva
-        }
-        pending.plan.reset();
-      } else if (cancelled) {
-        pending.plan.reset();
-      }
-    }
-    if (!pending.problems.empty()) {
-      AeEditor::Widgets::Error(Strings::PUBLISH_FAILED);
-      context.probe.MarkLastItem(probe + ".problems");
-      for (std::size_t i = 0; i < std::min(pending.problems.size(), SHOWN_PROBLEMS); ++i) {
-        WrappedBullet(pending.problems[i]);
-      }
-    }
-    if (!pending.message.empty()) {
-      if (!pending.result.ok) {
-        AeEditor::Widgets::Error(Strings::PUBLISH_FAILED);
-      }
-      ImGui::TextWrapped("%s", pending.message.c_str());
-      context.probe.MarkLastItem(probe + ".result");
-    }
+    ConfirmPublish(context, *lab_, bench, pending, probe);
   }
 
   void RigPanel::TemplateSave(AeEditor::PanelContext &context, Workbench &bench, const RigDocument &document) {

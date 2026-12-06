@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -33,6 +34,14 @@ namespace AeCharacterLab {
     std::optional<bool> required; // adjunto obligatorio u opcional (04 §12.1, 5D.3); vacío: como está. Volverlo obligatorio es MAJOR
 
     bool operator==(const SlotChange &) const = default;
+  };
+
+  // Una entrada que el manifiesto gana en una de sus listas (5E.3): una plantilla de clip que nace o una plantilla traída de un paquete.
+  struct ManifestEntry {
+    std::string list; // «clipTemplates» o «rigTemplates»
+    std::string file; // relativo a la carpeta de la versión
+
+    bool operator==(const ManifestEntry &) const = default;
   };
 
   // Lo que se va a publicar, una pieza nueva (5B.4) o una definición con otros slots (5C.1): se enseña antes y Publish lo escribe tal cual.
@@ -80,6 +89,15 @@ namespace AeCharacterLab {
     std::vector<CatalogFile> files;
     std::vector<std::string> newClips; // los que el manifiesto gana en clips2d, relativos a la carpeta de la versión
     std::vector<std::string> notes; // qué clips y qué piezas cambian, para el resumen
+    // Plantillas de clip y biblioteca (5E.3, 04 §13.2 y §14.2): una plantilla de clip que nace, una plantilla copiada de un paquete compartido
+    // o una pieza que se importa de uno. Los archivos nuevos van en `files`.
+    std::vector<ManifestEntry> listed; // lo que el manifiesto gana en sus listas
+    std::string clipTemplate; // la plantilla de clip que nace
+    std::string copiedTemplate; // la plantilla que llega de un paquete
+    std::string package; // «catalogId@versión» del paquete del que llega la plantilla o la pieza
+    std::string imports; // la lista imports del manifiesto tal como queda, en JSON; vacío: no cambia
+    std::string imported; // «alias:pieza» que pasa a estar disponible para los slots
+    std::string movedImport; // el alias cuya importación pasa a otra versión de su paquete
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"; vacía si no es una versión exacta
@@ -144,6 +162,58 @@ namespace AeCharacterLab {
   // pasa a rigId, un rig nuevo que deriva de la plantilla, o uno del catálogo que ya deriva de ella. Es MINOR y su cobertura se valida entera.
   std::optional<PublishPlan> PlanTemplateApply(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                                std::string_view templateId, std::string_view definition, std::string_view rigId, std::vector<std::string> &problems);
+
+  // Guardar una acción como plantilla de clip (5E.3, 04 §13.2): una MINOR que la cita en clipTemplates con su templateId. clip es el vigente
+  // de la acción. Ni el rig ni el clip cambian, y una plantilla publicada tampoco: otra plantilla lleva otro ID.
+  std::optional<PublishPlan> PlanClipTemplatePublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                     const RigDraft &rig, const CharacterClip2D &clip, std::string_view action, std::string_view templateId,
+                                                     std::vector<std::string> &problems, const std::vector<CharacterSource2D> &sources = {});
+
+  // Un paquete compartido de la raíz (04 §14.2): su referencia y, si valida, su catálogo.
+  struct SharedPackage {
+    AeProject::CharacterCatalogRef reference;
+    std::shared_ptr<const CharacterCatalog2D> catalog; // vacío si no valida
+    std::vector<std::string> problems;
+  };
+  // Los paquetes compartidos de Content/Characters/, la versión más alta de cada uno, por catalogId.
+  std::vector<SharedPackage> SharedPackages(const std::filesystem::path &root);
+
+  enum class TemplateKind { Rig, Clip };
+  // Insertar una plantilla de un paquete compartido (04 §14.2): se copia al catálogo del proyecto, con su procedencia, y de la copia se deriva.
+  std::optional<PublishPlan> PlanTemplateCopy(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                              const AeProject::CharacterCatalogRef &package, TemplateKind kind, std::string_view templateId,
+                                              std::vector<std::string> &problems);
+  // Importar una pieza de un paquete compartido: el manifiesto declara el paquete con ese alias y la pieza entre lo que toma de él. Desde
+  // entonces «alias:pieza» se puede admitir en los slots. Es MINOR.
+  std::optional<PublishPlan> PlanPartImport(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                            const AeProject::CharacterCatalogRef &package, std::string_view alias, std::string_view part,
+                                            std::vector<std::string> &problems);
+  // Actualizar un paquete compartido (04 §14.2): la importación que ya declara el catálogo pasa a esa versión del paquete, que tiene que
+  // seguir publicando lo que se toma de él. Es MINOR, y la versión de partida sigue legible con la del paquete que citaba.
+  std::optional<PublishPlan> PlanImportUpdate(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                              const AeProject::CharacterCatalogRef &package, std::vector<std::string> &problems);
+
+  // Un paquete compartido que se va a publicar con piezas y plantillas del catálogo del proyecto (04 §14.2).
+  struct PackagePlan {
+    std::string project; // el juego de cuyo catálogo salen
+    AeProject::CharacterCatalogRef from; // la versión del proyecto de la que se copian
+    AeProject::CharacterCatalogRef to; // el paquete: Characters/<dueño>/<versión>/catalog.json
+    std::string owner; // su carpeta en Characters/ y en Textures/
+    std::vector<std::string> parts;
+    std::vector<std::string> rigTemplates;
+    std::vector<std::string> clipTemplates;
+    std::vector<std::string> clips; // los clips que nombran sus plantillas de rig: viajan con ellas
+    std::vector<CatalogFile> files; // sus archivos, relativos a Content/, con sus bytes
+  };
+  // Lo prepara sin escribir nada. La primera versión es 1.0.0; con el paquete ya publicado, la MINOR siguiente a la más alta. Un paquete solo
+  // lleva piezas propias del proyecto, con las páginas de sus dibujos, y plantillas, con los clips que nombran las de rig: ni definiciones ni rigs.
+  std::optional<PackagePlan> PlanPackage(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                         std::string_view packageId, std::string_view owner, const std::vector<std::string> &parts,
+                                         const std::vector<std::string> &rigTemplates, const std::vector<std::string> &clipTemplates, std::vector<std::string> &problems);
+  struct PublishResult;
+  // Lo escribe y lo valida fuera de Content/, y lo instala bajo el bloqueo de autoría sin pisar nada distinto. No cambia ningún descriptor: un
+  // juego lo usa cuando lo importa.
+  PublishResult PublishPackage(const std::filesystem::path &root, const PackagePlan &plan);
 
   struct PublishResult {
     bool ok = false;

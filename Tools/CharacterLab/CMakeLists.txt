@@ -7,12 +7,14 @@ add_library(awesome_engine_characterlab_core STATIC
     Source/Base64.cpp
     Source/Bitmap.cpp
     Source/Candidate.cpp
+    Source/ClipTemplate.cpp
     Source/DrawingDocument.cpp
     Source/DrawingFile.cpp
     Source/ImportFile.cpp
     Source/ImportSheet.cpp
     Source/Inspection.cpp
     Source/LayerStack.cpp
+    Source/Library.cpp
     Source/Painter.cpp
     Source/Palette.cpp
     Source/PartCard.cpp
@@ -40,6 +42,7 @@ add_library(awesome_engine_characterlab STATIC
     Source/ColorsPanel.cpp
     Source/ImportPanel.cpp
     Source/LayersPanel.cpp
+    Source/LibraryPanel.cpp
     Source/PartPanel.cpp
     Source/PreviewPanel.cpp
     Source/RigPanel.cpp

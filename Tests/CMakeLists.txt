@@ -1503,6 +1503,24 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_timeline_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_timeline_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
+    # Plantillas de clip (5E.3, 04 §13.2, FAB-08): la caminata del personaje de prueba, guardada como plantilla y derivada en otro personaje
+    # compatible; la derivada la reproduce, su cobertura se valida por definición y editarla no toca la plantilla.
+    ae_characterlab_test(cliptemplates ClipTemplateTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_cliptemplates_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_cliptemplates_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
+    # Biblioteca de recursos (5E.3, 04 §14.2): un juego publica un paquete compartido con una pieza y sus plantillas; otros dos insertan la
+    # pieza por importación declarada, las plantillas por copia con su procedencia, y una paleta; el paquete se actualiza y cada uno decide.
+    ae_characterlab_test(library LibraryTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS headless persistence characters
+    )
+    target_include_directories(ae_characterlab_library_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_library_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
+
     # Equipamiento (5C.4, FAB-10): la linterna de 04 §4 montada desde CharacterLab, equipo a mitad de Attack, y arma, escudo, armadura y casco.
     ae_characterlab_test(equipment EquipmentTests.cpp
         LIBS awesome_engine_characterlab_core

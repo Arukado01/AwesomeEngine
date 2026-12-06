@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CharacterLab/Appearance.h"
+#include "CharacterLab/Library.h"
 #include "CharacterLab/Painter.h"
 #include "CharacterLab/PartCard.h"
 #include "CharacterLab/Review.h"
@@ -370,6 +371,16 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
+  // Una publicación de plantilla o de biblioteca pendiente de confirmar (5D.4 y 5E.3): su plan, por qué no se pudo preparar y cómo terminó.
+  struct PendingPublish {
+    std::optional<PublishPlan> plan;
+    std::vector<std::string> problems; // por qué no se pudo preparar
+    std::string message; // cómo terminó la última publicación
+    PublishResult result;
+  };
+  // Lo común a esas publicaciones: sus archivos y el descriptor que cambia, confirmar o cancelar, y el resultado. Publica Workbench::PublishTemplate.
+  void ConfirmPublish(AeEditor::PanelContext &context, Lab &lab, Workbench &bench, PendingPublish &pending, const std::string &probe);
+
   // El panel Rig (5D.2, 04 §12): el esqueleto, las capas, las acciones con sus vistas y poses y los rangos de cada articulación (R46) de un rig,
   // con deshacer, su borrador en la raíz, la validación del Character System y la publicación como rigs2d.
   class RigPanel final : public AeEditor::EditorPanel {
@@ -424,12 +435,7 @@ namespace AeCharacterLab {
     std::map<std::size_t, std::unique_ptr<sf::Texture>> pages_; // las páginas del candidato ya leídas; nullptr si no se pudo
     sf::RenderTexture target_;
     // Plantillas (5D.4): una publicación pendiente, guardar el rig como plantilla o aplicar una a una definición, y cómo terminó.
-    struct Pending {
-      std::optional<PublishPlan> plan;
-      std::vector<std::string> problems; // por qué no se pudo preparar
-      std::string message; // cómo terminó la última publicación
-      PublishResult result;
-    };
+    using Pending = PendingPublish;
     std::string templateId_; // el ID de «Guardar como plantilla»
     Pending template_;
     std::uint64_t templateRevision_ = 0; // revisión del rig con la que se preparó template_.plan
@@ -457,6 +463,12 @@ namespace AeCharacterLab {
     std::string reviewDefinition_; // la definición de la hoja de contacto, entre las que usan el rig
     int reviewScale_ = 4;
     std::string reviewFile_; // la última hoja exportada
+    // Plantillas de clip (5E.3, 04 §13.2): guardar la acción elegida como plantilla y derivar una del catálogo en una acción nueva.
+    std::string clipTemplateId_;
+    Pending clipTemplate_;
+    std::uint64_t clipTemplateRevision_ = 0; // revisión del rig y acción con las que se preparó clipTemplate_.plan
+    std::string clipTemplateAction_;
+    std::string deriveTemplate_; // la plantilla de clip elegida para derivar
 
     void Reset(const RigDocument *document); // otro rig: las elecciones empiezan en su primera acción y su primera vista dibujada
     void Library(AeEditor::PanelContext &context, Workbench &bench); // las plantillas del catálogo: derivar un rig o aplicarla a una definición
@@ -477,6 +489,51 @@ namespace AeCharacterLab {
   public:
     explicit RigPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
     ~RigPanel() override; // retira el actor antes que su reloj
+
+    const AeEditor::PanelInfo &Info() const override;
+    void Draw(AeEditor::PanelContext &context) override;
+  };
+
+  // El panel Biblioteca (5E.3, 04 §14.2): los recursos del catálogo del proyecto y de los paquetes compartidos de la raíz, por tipo y con
+  // búsqueda; insertar los de un paquete, por copia o por importación declarada; y publicar un paquete con piezas y plantillas del proyecto.
+  class LibraryPanel final : public AeEditor::EditorPanel {
+  private:
+    std::shared_ptr<Lab> lab_;
+    std::shared_ptr<const CharacterCatalog2D> catalog_; // el del proyecto: con otra versión, la lista se vuelve a hacer
+    std::string project_; // el proyecto de lo elegido y lo marcado
+    std::vector<LibraryItem> items_;
+    bool stale_ = true; // la lista hay que volver a hacerla
+    int kind_ = -1; // el tipo del filtro; -1: todos
+    std::string search_;
+    std::optional<LibraryItem> chosen_;
+    std::optional<Palette> palette_; // la paleta elegida, leída al elegirla
+    std::unique_ptr<sf::Texture> page_; // la página del dibujo de la pieza elegida
+    std::string pageKey_; // su clave en Content/Textures/
+    std::string alias_; // el alias con el que se importa la pieza elegida
+    PendingPublish insert_; // copiar una plantilla, importar una pieza o actualizar una importación
+    std::string insertLine_; // qué va a pasar, para el resumen
+    std::string problem_; // por qué no se copió la paleta
+    std::string note_; // lo que pasó con la última paleta copiada
+    // Publicar un paquete compartido: lo marcado con «Al paquete», su ID, su carpeta y lo preparado.
+    std::set<std::string> packParts_;
+    std::set<std::string> packRigs_;
+    std::set<std::string> packClips_;
+    std::string packageId_;
+    std::string packageOwner_;
+    std::optional<PackagePlan> package_;
+    std::vector<std::string> packageProblems_;
+    std::string packageMessage_;
+    bool packageOk_ = false;
+
+    void Refresh(Workbench &bench); // la lista, con el catálogo, los paquetes y las paletas de la raíz
+    void Choose(Workbench &bench, const LibraryItem &item);
+    void Detail(AeEditor::PanelContext &context, Workbench &bench, const LibraryItem &item); // qué es, su vista previa y cómo se inserta
+    void PreviewPart(AeEditor::PanelContext &context, Workbench &bench, const CharacterCatalog2D &source, const CharacterPart2D &art);
+    void PackageMark(AeEditor::PanelContext &context, std::set<std::string> &marked, const std::string &id); // la casilla «Al paquete»
+    void Package(AeEditor::PanelContext &context, Workbench &bench); // publicar un paquete con lo marcado
+
+  public:
+    explicit LibraryPanel(std::shared_ptr<Lab> lab) : lab_(std::move(lab)) {}
 
     const AeEditor::PanelInfo &Info() const override;
     void Draw(AeEditor::PanelContext &context) override;

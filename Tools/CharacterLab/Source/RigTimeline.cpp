@@ -67,6 +67,11 @@ namespace AeCharacterLab {
     context.probe.MarkLastItem("characterlab.rig.timeline.clip");
     AeEditor::Widgets::Hint(rig.clips.contains(clip.id) ? Strings::RIG_CLIP_EDITED : Strings::RIG_CLIP_PUBLISHED);
     context.probe.MarkLastItem("characterlab.rig.timeline.state");
+    if (!clip.templateId.empty()) {
+      std::snprintf(line, sizeof(line), Strings::RIG_CLIP_DERIVED, clip.templateId.c_str(), clip.templateVersion.c_str());
+      AeEditor::Widgets::Hint(line);
+      context.probe.MarkLastItem("characterlab.rig.timeline.derived");
+    }
 
     // Los cuadros del clip: elegir uno lo lleva al escenario; el que tiene una marca de cruce lleva un asterisco.
     ImGui::SeparatorText(Strings::RIG_FRAMES_TITLE);
@@ -410,6 +415,36 @@ namespace AeCharacterLab {
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.rig.timeline.bones.clear");
+
+    // Guardar la acción como plantilla de clip (5E.3, 04 §13.2): una MINOR del catálogo. Un plan preparado con otra revisión del rig o con
+    // otra acción llevaría otros bytes: se descarta.
+    if (clipTemplate_.plan && (document.Revision() != clipTemplateRevision_ || clipTemplateAction_ != action_)) {
+      clipTemplate_.plan.reset();
+    }
+    ImGui::SeparatorText(Strings::RIG_CLIP_TEMPLATE_TITLE);
+    AeEditor::Widgets::Hint(Strings::RIG_CLIP_TEMPLATE_HINT);
+    ImGui::SetNextItemWidth(180.f * context.scale);
+    if (AeEditor::Widgets::InputString("##rig-clip-template-id", clipTemplateId_, 0, Strings::RIG_TEMPLATE_ID)) {
+      clipTemplate_.plan.reset();
+    }
+    context.probe.MarkLastItem("characterlab.rig.timeline.template.id");
+    ImGui::BeginDisabled(clipTemplateId_.empty() || clipTemplate_.plan.has_value());
+    if (ImGui::Button(Strings::RIG_CLIP_TEMPLATE_SAVE)) {
+      clipTemplate_.problems.clear();
+      clipTemplate_.message.clear();
+      clipTemplate_.plan = bench.PlanClipTemplatePublish(action_, clipTemplateId_, clipTemplate_.problems);
+      clipTemplateRevision_ = document.Revision();
+      clipTemplateAction_ = action_;
+    }
+    ImGui::EndDisabled();
+    context.probe.MarkLastItem("characterlab.rig.timeline.template.save");
+    if (clipTemplate_.plan) {
+      std::snprintf(line, sizeof(line), Strings::RIG_CLIP_TEMPLATE_PLAN, action_.c_str(), clipTemplate_.plan->clipTemplate.c_str(), clipTemplate_.plan->to.catalogId.c_str(),
+                    clipTemplate_.plan->to.catalogVersion.c_str(), clipTemplate_.plan->from.catalogVersion.c_str());
+      ImGui::TextWrapped("%s", line);
+      context.probe.MarkLastItem("characterlab.rig.timeline.template.plan");
+    }
+    Confirm(context, bench, clipTemplate_, "characterlab.rig.timeline.template");
 
     // Revisión visual (04 §18): la hoja de contacto de la acción en la vista del escenario, con lo publicado encima si hay con qué comparar.
     ImGui::SeparatorText(Strings::RIG_REVIEW_TITLE);

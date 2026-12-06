@@ -111,6 +111,7 @@ namespace AeCharacterLab {
   std::string ClipBytes(const CharacterClip2D &clip);
   std::optional<CharacterClip2D> ReadClip(const nlohmann::ordered_json &json, std::string &problem);
   bool ValidClip(const CharacterClip2D &clip, std::string &problem); // ID, de 1 a 256 cuadros, frecuencia mayor que 0 y marcas en sus cuadros
+  nlohmann::ordered_json MotionJson(const CharacterMotion2D &motion); // el movimiento de una acción, como lo escriben el rig y la plantilla de clip
   // La clave de una pista de pieza en RigDraft::pieces: «pieza/fragmento/acción/VISTA».
   std::string PieceKey(std::string_view part, std::string_view fragment, std::string_view action, CharacterView view);
 
