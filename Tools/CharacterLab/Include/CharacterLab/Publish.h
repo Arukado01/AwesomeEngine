@@ -96,6 +96,7 @@ namespace AeCharacterLab {
     std::string imports; // lista imports resultante en JSON
     std::string imported; // pieza importada disponible para los slots
     std::string movedImport; // alias que cambia de versión
+    std::string newDefinition; // definición nueva de una familia
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"
@@ -132,6 +133,8 @@ namespace AeCharacterLab {
     std::optional<std::vector<std::string>> hides; // capas de otras piezas que tapa
     std::vector<PoseChange> poses;
     std::vector<EndChange> ends;
+    // Proyección del dibujo, comprobada en cada definición.
+    std::optional<std::string> projection;
 
     bool Empty() const; // no pide ningún cambio
   };
@@ -143,6 +146,10 @@ namespace AeCharacterLab {
   // Igual para una definición con otros slots.
   std::optional<PublishPlan> PlanDefinitionPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                                    std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems);
+  // Crea otra definición de una familia como MINOR.
+  std::optional<PublishPlan> PlanDefinitionCreate(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                  std::string_view definition, std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots,
+                                                  std::vector<std::string> &problems);
   // Edita una pieza publicada como PATCH o MINOR.
   std::optional<PublishPlan> PlanPartEdit(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                           std::string_view part, const PartChange &change, std::vector<std::string> &problems);

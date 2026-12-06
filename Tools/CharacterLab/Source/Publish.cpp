@@ -1166,6 +1166,18 @@ namespace AeCharacterLab {
           region["ends"][end.socket] = OrderedJson::array({end.point->x, end.point->y});
         }
       }
+      // Fija o quita la proyección.
+      if (change.projection) {
+        if (art == nullptr) {
+          problems.push_back("the part '" + std::string(part) + "' has no 2D art to declare a projection for");
+        } else if (change.projection->empty()) {
+          art->erase("projection");
+        } else if (*change.projection != "topdown" && *change.projection != "isometric" && *change.projection != "side-scroller") {
+          problems.push_back("the projection of a part is topdown, isometric or side-scroller");
+        } else {
+          (*art)["projection"] = *change.projection;
+        }
+      }
       if (problems.size() != before) {
         return std::nullopt;
       }
@@ -1461,6 +1473,90 @@ namespace AeCharacterLab {
       return true;
     }
 
+    // Definición nueva de una familia.
+    std::optional<PublishPlan> PlanNewDefinition(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, std::string_view definition,
+                                                 std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) {
+      const std::size_t before = problems.size();
+      PublishPlan plan;
+      plan.newDefinition = definition;
+      std::string reserved;
+      if (!CharacterIds::IsLocal(definition) || !CharacterIds::IsLocal(family)) {
+        problems.push_back("a definition ID uses lowercase ASCII letters, digits, '.', '_' or '-', starts with a letter and has at most 64 characters, and so does its family");
+        return std::nullopt;
+      }
+      if (!ValidRigFileName(definition, reserved)) {
+        problems.push_back(reserved); // nombre reservado por Windows
+        return std::nullopt;
+      }
+      const std::optional<Base> base = Begin(root, project, from, plan, problems);
+      if (!base) {
+        return std::nullopt;
+      }
+      const fs::path content = root / "Content";
+      if (base->current->Model().FindDefinition(definition) != nullptr) {
+        problems.push_back("the catalog " + Identity(from) + " already has a definition '" + std::string(definition) + "'");
+        return std::nullopt;
+      }
+      if (base->current->FindRig(rig) == nullptr) {
+        problems.push_back("the catalog " + Identity(from) + " has no rig '" + std::string(rig) + "'");
+        return std::nullopt;
+      }
+      if (slots.empty()) {
+        problems.push_back("a definition needs at least one slot");
+        return std::nullopt;
+      }
+      // Slots con sus piezas y la reserva obligatoria.
+      OrderedJson list = OrderedJson::array();
+      for (std::size_t i = 0; i < slots.size(); ++i) {
+        const SlotChange &slot = slots[i];
+        if (!CharacterIds::IsLocal(slot.slot)) {
+          problems.push_back("'" + slot.slot + "' is not a valid slot ID");
+          continue;
+        }
+        if (std::find_if(slots.begin(), slots.begin() + static_cast<std::ptrdiff_t>(i), [&](const SlotChange &other) { return other.slot == slot.slot; }) !=
+            slots.begin() + static_cast<std::ptrdiff_t>(i)) {
+          problems.push_back("the slot '" + slot.slot + "' is listed twice");
+          continue;
+        }
+        OrderedJson item = OrderedJson::object();
+        item["slot"] = slot.slot;
+        if (slot.required.value_or(false)) {
+          item["required"] = true;
+          item["fallback"] = slot.fallback;
+          if (std::ranges::find(slot.accepts, slot.fallback) == slot.accepts.end()) {
+            problems.push_back("the slot '" + slot.slot + "' is required and its fallback '" + slot.fallback + "' must be one of its accepted parts");
+          }
+        }
+        OrderedJson accepts = OrderedJson::array();
+        for (std::size_t a = 0; a < slot.accepts.size(); ++a) {
+          const std::string &accepted = slot.accepts[a];
+          if (std::find(slot.accepts.begin(), slot.accepts.begin() + static_cast<std::ptrdiff_t>(a), accepted) != slot.accepts.begin() + static_cast<std::ptrdiff_t>(a)) {
+            problems.push_back("the slot '" + slot.slot + "' lists the part '" + accepted + "' twice");
+          } else if (base->current->Model().FindPart(accepted) == nullptr) {
+            problems.push_back("the catalog " + Identity(from) + " has no part '" + accepted + "' for the slot '" + slot.slot + "'");
+          } else {
+            accepts.push_back(accepted);
+          }
+        }
+        item["accepts"] = std::move(accepts);
+        list.push_back(std::move(item));
+      }
+      if (problems.size() != before) {
+        return std::nullopt;
+      }
+      OrderedJson record = OrderedJson::object();
+      record["definitionId"] = std::string(definition);
+      record["familyId"] = std::string(family);
+      record["slots"] = std::move(list);
+      record["representations"]["2d"] = std::string(rig);
+      if (!Listed(content, plan, "definitions", "definitions/" + std::string(definition) + ".json", record.dump(2) + "\n", problems)) {
+        return std::nullopt;
+      }
+      plan.slots = slots;
+      plan.patch = false;
+      return Checked(root, project, Finish(content, std::move(plan), *base, {}, {}, problems), "with the new definition", problems);
+    }
+
     std::optional<PublishPlan> PlanClipTemplate(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, const RigDraft &rig,
                                                 const CharacterClip2D &clip, std::string_view action, std::string_view templateId,
                                                 const std::vector<CharacterSource2D> &sources, std::vector<std::string> &problems) {
@@ -1747,7 +1843,7 @@ namespace AeCharacterLab {
 
   bool PartChange::Empty() const {
     return variants.empty() && channels.empty() && !visibilityEditable && fragmentChannels.empty() && fragmentSockets.empty() && fragmentLayers.empty() && !hides &&
-           poses.empty() && ends.empty();
+           poses.empty() && ends.empty() && !projection;
   }
 
   std::string NextVersion(std::string_view version, int step) {
@@ -1794,6 +1890,18 @@ namespace AeCharacterLab {
                                                    std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) {
     try {
       return PlanDefinition(root, project, from, definition, slots, problems);
+    } catch (const AeProject::Failure &failure) {
+      problems.push_back(Describe(failure));
+    } catch (const std::exception &cause) {
+      problems.push_back(std::string("the publication could not be prepared: ") + cause.what());
+    }
+    return std::nullopt;
+  }
+
+  std::optional<PublishPlan> PlanDefinitionCreate(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, std::string_view definition,
+                                                  std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) {
+    try {
+      return PlanNewDefinition(root, project, from, definition, family, rig, slots, problems);
     } catch (const AeProject::Failure &failure) {
       problems.push_back(Describe(failure));
     } catch (const std::exception &cause) {

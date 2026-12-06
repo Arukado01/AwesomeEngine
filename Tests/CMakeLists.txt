@@ -1509,6 +1509,18 @@ if(AE_BUILD_EDITOR)
         AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
     )
 
+    # Perfiles de perspectiva.
+    ae_characterlab_test(perspectives PerspectiveTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS integration persistence characters
+    )
+    add_dependencies(ae_characterlab_perspectives_tests ae_characters_journey_consumer)
+    target_include_directories(ae_characterlab_perspectives_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_perspectives_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
+    )
+
     # Espacio «Personajes» con clics, solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp

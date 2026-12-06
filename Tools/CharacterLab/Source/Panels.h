@@ -252,6 +252,16 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
+  // Publicación pendiente de confirmar.
+  struct PendingPublish {
+    std::optional<PublishPlan> plan;
+    std::vector<std::string> problems; // por qué no se pudo preparar
+    std::string message; // cómo terminó la última publicación
+    PublishResult result;
+  };
+  // Confirmación común de esas publicaciones.
+  void ConfirmPublish(AeEditor::PanelContext &context, Lab &lab, Workbench &bench, PendingPublish &pending, const std::string &probe);
+
   // Ensambla un personaje con dos actores.
   class AppearancePanel final : public AeEditor::EditorPanel {
   private:
@@ -309,6 +319,11 @@ namespace AeCharacterLab {
     std::vector<std::string> migrationProblems_;
     std::string migrationMessage_;
     bool scrollToMigration_ = false; // lleva a la vista la migración
+    // Variante de perspectiva con otro rig.
+    std::string variantId_;
+    std::string variantRig_;
+    PendingPublish variant_;
+    std::vector<std::string> variantLines_; // resumen de la definición nueva
 
     // Adopta otra versión conservando lo que valide.
     void Adopt(const std::filesystem::path &root, const std::shared_ptr<const CharacterCatalog2D> &catalog);
@@ -319,7 +334,7 @@ namespace AeCharacterLab {
     const sf::Texture *Page(std::size_t index); // la lee de Content/Textures/ la primera vez
     void Choose(const std::string &definition); // otra definición con actores nuevos
     void Open(Workbench &bench, const std::string &name); // lee y valida una guardada
-    void Definitions(AeEditor::PanelContext &context);
+    void Definitions(AeEditor::PanelContext &context, Workbench &bench);
     void Slots(AeEditor::PanelContext &context, Actor &actor);
     void Coverages(AeEditor::PanelContext &context, Actor &actor);
     void Accept(AeEditor::PanelContext &context, Workbench &bench);
@@ -370,16 +385,6 @@ namespace AeCharacterLab {
     const AeEditor::PanelInfo &Info() const override;
     void Draw(AeEditor::PanelContext &context) override;
   };
-
-  // Publicación pendiente de confirmar.
-  struct PendingPublish {
-    std::optional<PublishPlan> plan;
-    std::vector<std::string> problems; // por qué no se pudo preparar
-    std::string message; // cómo terminó la última publicación
-    PublishResult result;
-  };
-  // Confirmación común de esas publicaciones.
-  void ConfirmPublish(AeEditor::PanelContext &context, Lab &lab, Workbench &bench, PendingPublish &pending, const std::string &probe);
 
   // Panel Rig para editar, validar y publicar rigs.
   class RigPanel final : public AeEditor::EditorPanel {

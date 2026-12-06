@@ -239,6 +239,12 @@ namespace AeCharacterLab {
                                            std::vector<std::string> &problems) const;
     PublishResult PublishPackage(const PackagePlan &plan);
 
+    // Variantes de perspectiva como definiciones nuevas.
+    std::vector<SlotChange> VariantSlots(std::string_view source, std::string_view rig, std::vector<std::string> &problems) const;
+    std::optional<PublishPlan> PlanVariant(std::string_view source, std::string_view definition, std::string_view rig, std::vector<std::string> &problems) const;
+    std::optional<PublishPlan> PlanDefinitionCreate(std::string_view definition, std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots,
+                                                    std::vector<std::string> &problems) const;
+
     // Línea de tiempo y revisión visual.
     const CharacterClip2D *Clip(std::string_view id) const; // clip vigente del rig o del catálogo
     // Exporta la hoja de contacto comparando con lo publicado.

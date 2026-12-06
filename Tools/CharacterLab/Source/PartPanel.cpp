@@ -387,6 +387,26 @@ namespace AeCharacterLab {
         plan_.reset();
       }
       context.probe.MarkLastItem("characterlab.part.hideable");
+      // Proyección para la que está dibujada.
+      const CharacterPart2D *drawn = catalog_->FindArt(card.id);
+      const std::string published = drawn != nullptr ? drawn->projection : std::string();
+      const std::string projection = change_.projection.value_or(published);
+      ImGui::SetNextItemWidth(180.f * context.scale);
+      if (ImGui::BeginCombo(Strings::PART_PROJECTION, projection.empty() ? Strings::PART_PROJECTION_ANY : projection.c_str())) {
+        for (const char *option : {"", "topdown", "isometric", "side-scroller"}) {
+          const std::string value = option;
+          if (ImGui::Selectable(value.empty() ? Strings::PART_PROJECTION_ANY : option, value == projection) && value != projection) {
+            change_.projection = value == published ? std::nullopt : std::optional<std::string>(value);
+            plan_.reset();
+          }
+          context.probe.MarkLastItem(std::string("characterlab.part.projection.") + (value.empty() ? "any" : option));
+        }
+        ImGui::EndCombo();
+      }
+      context.probe.MarkLastItem("characterlab.part.projection");
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", Strings::PART_PROJECTION_HINT);
+      }
     }
 
     // Lo que tapa de otras piezas.
