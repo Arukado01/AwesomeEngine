@@ -5,6 +5,10 @@
 
 namespace AeCharacterLab {
   bool DrawnForRig(const CharacterRig2D &rig, const CharacterPart2D &art) {
+    // El arte de una perspectiva no vale en un rig de otra (04 §11.2); el que no dice la suya vale en cualquiera.
+    if (!art.projection.empty() && art.projection != rig.projection) {
+      return false;
+    }
     return !art.fragments.empty() && std::ranges::all_of(art.fragments, [&](const CharacterFragment2D &fragment) {
       return std::ranges::find(rig.layers, fragment.layer) != rig.layers.end() &&
              std::ranges::any_of(rig.sockets, [&](const CharacterSocket2D &socket) { return socket.id == fragment.socket; });

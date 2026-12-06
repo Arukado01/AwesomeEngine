@@ -1554,6 +1554,20 @@ if(AE_BUILD_EDITOR)
         AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
     )
 
+    # Perfiles de perspectiva (5E.4, 04 §11; FAB-09 a FAB-12): las variantes cenital, isométrica y lateral de una familia, hechas con
+    # CharacterLab. Cada una con su rig, su definición y su clip; el arte de una no vale en otra; su equipo en cada vista; y la misma escena
+    # de juego de 5C.5, que solo enlaza el motor, carga las tres.
+    ae_characterlab_test(perspectives PerspectiveTests.cpp
+        LIBS awesome_engine_characterlab_core
+        LABELS integration persistence characters
+    )
+    add_dependencies(ae_characterlab_perspectives_tests ae_characters_journey_consumer)
+    target_include_directories(ae_characterlab_perspectives_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
+    target_compile_definitions(ae_characterlab_perspectives_tests PRIVATE
+        AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator"
+        AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
+    )
+
     # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp

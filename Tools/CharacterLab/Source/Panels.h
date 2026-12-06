@@ -252,6 +252,17 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
+  // Una publicación de plantilla, de biblioteca o de una definición nueva pendiente de confirmar (5D.4, 5E.3 y 5E.4): su plan, por qué no se
+  // pudo preparar y cómo terminó.
+  struct PendingPublish {
+    std::optional<PublishPlan> plan;
+    std::vector<std::string> problems; // por qué no se pudo preparar
+    std::string message; // cómo terminó la última publicación
+    PublishResult result;
+  };
+  // Lo común a esas publicaciones: sus archivos y el descriptor que cambia, confirmar o cancelar, y el resultado. Publica Workbench::PublishTemplate.
+  void ConfirmPublish(AeEditor::PanelContext &context, Lab &lab, Workbench &bench, PendingPublish &pending, const std::string &probe);
+
   // Ensamblar un personaje (5C.1, 04 §6.2 pasos 4 a 9) con dos actores sobre el mismo catálogo, y aceptar piezas en su definición.
   class AppearancePanel final : public AeEditor::EditorPanel {
   private:
@@ -309,6 +320,11 @@ namespace AeCharacterLab {
     std::vector<std::string> migrationProblems_;
     std::string migrationMessage_;
     bool scrollToMigration_ = false; // lleva a la vista la migración propuesta o por qué no se puede
+    // Variantes de perspectiva (5E.4, 04 §11): otra definición de la familia, con el rig de otra proyección.
+    std::string variantId_;
+    std::string variantRig_;
+    PendingPublish variant_;
+    std::vector<std::string> variantLines_; // el resumen: la definición que nace y lo que admite cada slot
 
     // Otra versión u otro catálogo: con otra versión del mismo, cada actor conserva su apariencia si valida en ella.
     void Adopt(const std::filesystem::path &root, const std::shared_ptr<const CharacterCatalog2D> &catalog);
@@ -319,7 +335,7 @@ namespace AeCharacterLab {
     const sf::Texture *Page(std::size_t index); // la lee de Content/Textures/ la primera vez
     void Choose(const std::string &definition); // otra definición: actores nuevos con sus reservas
     void Open(Workbench &bench, const std::string &name); // lee una guardada y la valida si es de la versión actual
-    void Definitions(AeEditor::PanelContext &context);
+    void Definitions(AeEditor::PanelContext &context, Workbench &bench);
     void Slots(AeEditor::PanelContext &context, Actor &actor);
     void Coverages(AeEditor::PanelContext &context, Actor &actor);
     void Accept(AeEditor::PanelContext &context, Workbench &bench);
@@ -370,16 +386,6 @@ namespace AeCharacterLab {
     const AeEditor::PanelInfo &Info() const override;
     void Draw(AeEditor::PanelContext &context) override;
   };
-
-  // Una publicación de plantilla o de biblioteca pendiente de confirmar (5D.4 y 5E.3): su plan, por qué no se pudo preparar y cómo terminó.
-  struct PendingPublish {
-    std::optional<PublishPlan> plan;
-    std::vector<std::string> problems; // por qué no se pudo preparar
-    std::string message; // cómo terminó la última publicación
-    PublishResult result;
-  };
-  // Lo común a esas publicaciones: sus archivos y el descriptor que cambia, confirmar o cancelar, y el resultado. Publica Workbench::PublishTemplate.
-  void ConfirmPublish(AeEditor::PanelContext &context, Lab &lab, Workbench &bench, PendingPublish &pending, const std::string &probe);
 
   // El panel Rig (5D.2, 04 §12): el esqueleto, las capas, las acciones con sus vistas y poses y los rangos de cada articulación (R46) de un rig,
   // con deshacer, su borrador en la raíz, la validación del Character System y la publicación como rigs2d.

@@ -98,6 +98,7 @@ namespace AeCharacterLab {
     std::string imports; // la lista imports del manifiesto tal como queda, en JSON; vacío: no cambia
     std::string imported; // «alias:pieza» que pasa a estar disponible para los slots
     std::string movedImport; // el alias cuya importación pasa a otra versión de su paquete
+    std::string newDefinition; // la definición que nace (5E.4, 04 §11): otra variante de una familia, con su rig y sus slots
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"; vacía si no es una versión exacta
@@ -134,6 +135,9 @@ namespace AeCharacterLab {
     std::optional<std::vector<std::string>> hides; // las capas de otras piezas que tapa; vacío: como está
     std::vector<PoseChange> poses;
     std::vector<EndChange> ends;
+    // Para qué proyección está dibujada (5E.4, 04 §11.2): «topdown», «isometric» o «side-scroller»; un texto vacío deja de decirla. El arte
+    // de una perspectiva no vale en un rig de otra, y el Character System lo comprueba en cada definición que la admite.
+    std::optional<std::string> projection;
 
     bool Empty() const; // no pide ningún cambio
   };
@@ -146,6 +150,11 @@ namespace AeCharacterLab {
   // Lo mismo para una definición con otros slots (5C.1): su registro cambia solo en las piezas admitidas y la reserva de esos slots.
   std::optional<PublishPlan> PlanDefinitionPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                                    std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems);
+  // Una definición nueva (5E.4, 04 §11): otra variante de una familia, con su rig y sus slots, cada uno con las piezas que admite y, si es
+  // obligatorio, su reserva. Es MINOR, y el Character System valida antes su cobertura: cada pieza encaja en ese rig y es de su proyección.
+  std::optional<PublishPlan> PlanDefinitionCreate(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                  std::string_view definition, std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots,
+                                                  std::vector<std::string> &problems);
   // Y para los metadatos de una pieza publicada (5C.3): PATCH si conserva su contrato y MINOR si añade, validada entera antes de confirmar.
   std::optional<PublishPlan> PlanPartEdit(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                           std::string_view part, const PartChange &change, std::vector<std::string> &problems);
