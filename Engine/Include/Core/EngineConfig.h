@@ -19,6 +19,7 @@ struct GameEntry {
 struct EngineConfig {
   std::string windowTitle = "Awesome Engine";
   sf::Vector2f windowSize = {800.f, 800.f};
+  sf::Vector2u minimumWindowSize = {400, 400}; // la ventana no se encoge por debajo de esto; sin declararlo, la mitad de windowSize
   unsigned int frameRateLimit = 120;
   bool disableSfmlLogs = true;
   sf::Time maximumDeltaTime = sf::seconds(0.03f);

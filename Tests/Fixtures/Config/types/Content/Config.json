@@ -1,6 +1,7 @@
 {
   "windowTitle": 5,
   "windowSize": [800],
+  "minimumWindowSize": [900, 100],
   "frameRateLimit": "fast",
   "disableSfmlLogs": "yes",
   "maximumDeltaTime": 0,
