@@ -496,7 +496,7 @@ set_tests_properties(characters.catalog PROPERTIES
 ##################################################################################################
 
 # Suites de sprite, render, pistas, rigs y movimiento.
-foreach(suite IN ITEMS sprite render tracks rigs)
+foreach(suite IN ITEMS sprite render tracks rigs motion)
     if(suite STREQUAL "sprite")
         set(source Characters/SpriteTests.cpp)
         set(labels "characters;headless;animation")
@@ -506,6 +506,9 @@ foreach(suite IN ITEMS sprite render tracks rigs)
     elseif(suite STREQUAL "rigs")
         set(source Characters/RigTests.cpp)
         set(labels "characters;headless")
+    elseif(suite STREQUAL "motion")
+        set(source Characters/MotionTests.cpp)
+        set(labels "characters;headless;animation")
     else()
         set(source Characters/RenderTests.cpp)
         set(labels "characters;graphics")

@@ -665,6 +665,9 @@ namespace {
     // Una plantilla de rig ausente se avisa antes.
     EXPECT_TRUE(rejects([&] { manifest({{"rigTemplates", {"rigs/missing.template.json"}}}); },
                         {"characterCatalog.manifest", "Characters/Atlas/1.0.0/rigs/missing.template.json"}));
+    // Y las plantillas de clip.
+    EXPECT_TRUE(rejects([&] { manifest({{"clipTemplates", {"clips/missing.template.json"}}}); },
+                        {"characterCatalog.manifest", "Characters/Atlas/1.0.0/clips/missing.template.json"}));
     EXPECT_TRUE(rejects([&] { manifest({{"pages", {{{"texture", "Atlas/1.0.0/missing.png"}}}}}); }, {"characterCatalog.manifest", "Textures/Atlas/1.0.0/missing.png"}));
     EXPECT_TRUE(rejects([&] { manifest({{"imports", {{{"manifest", "Characters/Common/1.0.0/catalog.json"}}}}}); },
                         {"characterCatalog.manifest", "Characters/Common/1.0.0/catalog.json"}));

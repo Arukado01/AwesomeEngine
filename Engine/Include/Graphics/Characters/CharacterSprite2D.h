@@ -133,6 +133,10 @@ public:
   std::optional<sf::Vector2f> Socket(std::string_view socket) const; // socket de la pista principal en el mundo
   std::optional<sf::Vector2f> Socket(std::string_view socket, std::string_view track) const; // posición de un socket en esa pista
 
+  // Avance por ciclo y velocidad para que el apoyo no patine.
+  sf::Vector2f Advance() const;
+  sf::Vector2f Velocity() const; // el avance de un ciclo entre lo que dura
+
   std::vector<CharacterMarkEvent> TakeMarks(); // las marcas emitidas desde la última llamada, en orden
   const std::vector<CharacterDrawFragment> &Fragments() const; // fragmentos de la pose, de atrás adelante
 

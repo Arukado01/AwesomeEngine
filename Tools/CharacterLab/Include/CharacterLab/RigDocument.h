@@ -52,6 +52,15 @@ namespace AeCharacterLab {
     bool operator==(const RigJoint &) const = default;
   };
 
+  // Largo de un hueso y su rango por vista.
+  struct RigBone {
+    std::string socket; // el extremo del hueso
+    std::string track; // pista que lo comprueba, vacío todas
+    std::array<std::optional<std::array<double, 2>>, CHARACTER_VIEW_COUNT> lengths; // píxeles, mínimo y máximo
+
+    bool operator==(const RigBone &) const = default;
+  };
+
   using RigFrames = std::vector<std::vector<CharacterPoint>>; // posiciones de socket por cuadro
 
   // Rig como se publica en rigs2d.
@@ -72,6 +81,8 @@ namespace AeCharacterLab {
     std::map<std::string, std::array<RigFrames, CHARACTER_VIEW_COUNT>> poses; // cuadros por acción y vista
     std::vector<RigFallback> fallbacks;
     std::vector<RigJoint> joints;
+    std::vector<RigBone> bones; // el largo de cada hueso por vista
+    std::map<std::string, CharacterMotion2D> motion; // movimiento de cada acción
     nlohmann::ordered_json tracks; // null si no tiene
     nlohmann::ordered_json postures;
 
