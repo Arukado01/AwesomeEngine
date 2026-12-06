@@ -95,5 +95,61 @@ int main() {
     EXPECT_TRUE(Near(Pixels(FitDesignView(wide, {2000, 1300}, true), {2000, 1300}), {{200.f, 50.f}, {1600.f, 1200.f}}));
   }
 
+  // 7. Diseño extendido: toda la ventana es contenido. El lado que encaja mide lo que el diseño y el otro crece.
+  {
+    const sf::Vector2f wide{1440.f, 900.f};
+    const sf::FloatRect whole({0.f, 0.f}, {1.f, 1.f});
+    const sf::View screen = FitDesignView(wide, {1920, 1080}, false, true); // 16:9 con un diseño 16:10: sobra ancho
+    EXPECT_TRUE(screen.getViewport() == whole);
+    EXPECT_NEAR(screen.getSize().x, 1600, 0.01);
+    EXPECT_NEAR(screen.getSize().y, 900, 0.01);
+    EXPECT_NEAR(DesignScale(screen, {1920, 1080}), 1.2, 0.0001);
+    const sf::View tall = FitDesignView(wide, {1024, 768}, false, true); // 4:3: sobra alto
+    EXPECT_TRUE(tall.getViewport() == whole);
+    EXPECT_NEAR(tall.getSize().x, 1440, 0.01);
+    EXPECT_NEAR(tall.getSize().y, 1080, 0.01);
+    const sf::View same = FitDesignView(wide, {2880, 1800}, false, true); // la misma proporción: el diseño justo
+    EXPECT_TRUE((same.getSize() - wide).length() < 0.01f);
+    EXPECT_NEAR(DesignScale(same, {2880, 1800}), 2.0, 0.0001);
+    const sf::View small = FitDesignView(wide, {1280, 720}, false, true); // más pequeña que el diseño: se extiende igual
+    EXPECT_NEAR(small.getSize().x, 1600, 0.01);
+    EXPECT_NEAR(small.getSize().y, 900, 0.01);
+    EXPECT_NEAR(DesignScale(small, {1280, 720}), 0.8, 0.0001);
+    // El diseño empieza en la esquina de la ventana y termina en la opuesta: no queda banda que no sea escena.
+    EXPECT_TRUE(ToDesign(screen, {1920, 1080}, {0.f, 0.f}).length() < 0.01f);
+    EXPECT_TRUE((ToDesign(screen, {1920, 1080}, {1920.f, 1080.f}) - sf::Vector2f{1600.f, 900.f}).length() < 0.01f);
+    EXPECT_TRUE((ToDesign(screen, {1920, 1080}, {960.f, 540.f}) - sf::Vector2f{800.f, 450.f}).length() < 0.01f);
+  }
+
+  // 8. Extendido con escala entera: cada unidad de diseño ocupa un número entero de píxeles.
+  {
+    const sf::View one = FitDesignView(design, {1700, 900}, true, true);
+    EXPECT_TRUE((one.getSize() - sf::Vector2f{1700.f, 900.f}).length() < 0.01f);
+    EXPECT_NEAR(DesignScale(one, {1700, 900}), 1.0, 0.0001);
+    const sf::View two = FitDesignView(design, {2500, 1700}, true, true);
+    EXPECT_TRUE((two.getSize() - sf::Vector2f{1250.f, 850.f}).length() < 0.01f);
+    EXPECT_NEAR(DesignScale(two, {2500, 1700}), 2.0, 0.0001);
+    const sf::View less = FitDesignView(design, {700, 900}, true, true); // no cabe a escala 1: la fraccionaria
+    EXPECT_NEAR(less.getSize().x, 800, 0.01);
+    EXPECT_NEAR(less.getSize().y, 900.0 / 0.875, 0.01);
+  }
+
+  // 9. Sin extender, la escala es la del encaje de siempre, con bandas.
+  {
+    EXPECT_NEAR(DesignScale(FitDesignView(design, {1700, 900}, false), {1700, 900}), 1.125, 0.0001);
+    EXPECT_NEAR(DesignScale(FitDesignView(design, {1700, 900}, true), {1700, 900}), 1.0, 0.0001);
+    EXPECT_NEAR(DesignScale(FitDesignView(design, {900, 1700}, false), {900, 1700}), 1.125, 0.0001);
+    EXPECT_NEAR(DesignScale(FitDesignView(design, {0, 0}, false), {0, 0}), 0.0, 0.0001);
+  }
+
+  // 10. Extender se pide: por defecto el encaje no cambia, y una ventana sin área tampoco divide entre cero al extender.
+  for (const sf::Vector2u size : {sf::Vector2u{800, 800}, {1700, 900}, {900, 1700}, {1024, 768}, {1, 1}, {0, 0}}) {
+    EXPECT_TRUE(SameView(FitDesignView(design, size, false, false), LegacyFit(design, size)));
+  }
+  {
+    const sf::View view = FitDesignView(design, {0, 0}, false, true);
+    EXPECT_TRUE(view.getViewport() == sf::FloatRect({0.f, 0.f}, {1.f, 1.f}) && view.getSize() == design);
+  }
+
   return TestSupport::Result();
 }

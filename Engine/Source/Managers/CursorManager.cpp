@@ -37,9 +37,10 @@ void CursorManager::Update(float deltaTime) {
 
   if (joystickDirection.length() > gConfig.joystickDeadzone) {
     shape_.move(joystickDirection * speed_ * deltaTime);
+    const sf::Vector2f design = renderer_.GetDesignSize(); // el tamaño de diseño o, si la escena lo extiende, todo lo que ve
     shape_.setPosition(
-        {std::clamp(shape_.getPosition().x, 0.f, gConfig.windowSize.x - 1),
-         std::clamp(shape_.getPosition().y, 0.f, gConfig.windowSize.y - 1)});
+        {std::clamp(shape_.getPosition().x, 0.f, design.x - 1),
+         std::clamp(shape_.getPosition().y, 0.f, design.y - 1)});
 
     SetPosition(shape_.getPosition());
   } else {

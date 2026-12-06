@@ -40,7 +40,7 @@ void RenderManager::ResetView() { SetView(target_.getDefaultView()); }
 
 // El cálculo vive en ViewFit para probarlo sin ventana; aquí se aplica la escala que pidió la escena.
 sf::View RenderManager::GetFitView(sf::Vector2u windowSize) const {
-  return FitDesignView(gConfig.windowSize, windowSize, policy_.integerScale);
+  return FitDesignView(gConfig.windowSize, windowSize, policy_.integerScale, policy_.extend);
 }
 
 sf::View RenderManager::GetPresentationView(sf::Vector2u windowSize) const {
@@ -49,6 +49,24 @@ sf::View RenderManager::GetPresentationView(sf::Vector2u windowSize) const {
   }
   return PlaceInWindow(GetFitView(surface_->size), *surface_, windowSize);
 }
+
+// La interfaz del motor no se extiende: su pausa y sus preguntas están pensadas para el área de diseño.
+sf::View RenderManager::GetInterfaceFitView(sf::Vector2u windowSize) const {
+  return FitDesignView(gConfig.windowSize, windowSize, policy_.integerScale);
+}
+
+sf::View RenderManager::GetInterfacePresentationView(sf::Vector2u windowSize) const {
+  if (!surface_) {
+    return GetInterfaceFitView(windowSize);
+  }
+  return PlaceInWindow(GetInterfaceFitView(surface_->size), *surface_, windowSize);
+}
+
+sf::Vector2u RenderManager::GetSurfaceSize() const { return target_.getSize(); }
+
+sf::Vector2f RenderManager::GetDesignSize() const { return GetFitView(target_.getSize()).getSize(); }
+
+float RenderManager::GetDesignScale() const { return DesignScale(GetFitView(target_.getSize()), target_.getSize()); }
 
 void RenderManager::SetSurface(const std::optional<PresentationSurface> &surface) { surface_ = surface; }
 
