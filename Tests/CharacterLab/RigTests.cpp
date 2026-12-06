@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -370,6 +371,95 @@ namespace {
   }
 } // namespace
 
+  // Huesos y movimiento (5E.1, 04 §18): se leen y se escriben como los lee el Character System, y siguen a los sockets, las acciones y las
+  // vistas cuando el rig cambia.
+  void TestMotion() {
+    std::string problem;
+    std::optional<RigDocument> made = RigDocument::Create("leg.v1", {64, 64}, {32, 63}, 4, "side-scroller", problem);
+    EXPECT_TRUE(made.has_value());
+    if (!made) {
+      return;
+    }
+    BuildLeg(*made);
+    nlohmann::ordered_json json = RigJson(made->Rig());
+    EXPECT_FALSE(json.contains("bones") || json.contains("motion")); // sin declararlos, el rig se escribe como antes
+    const auto bone = [](const char *socket, double low, double high) {
+      nlohmann::ordered_json item;
+      item["socket"] = socket;
+      item["length"]["E"] = nlohmann::ordered_json::array({low, high});
+      return item;
+    };
+    const auto support = [](const char *socket, int from, int to) {
+      nlohmann::ordered_json item;
+      item["socket"] = socket;
+      item["from"] = from;
+      item["to"] = to;
+      return item;
+    };
+    json["bones"] = nlohmann::ordered_json::array({bone("knee", 11, 13), bone("foot", 9, 14.5)});
+    json["motion"]["idle"]["support"] = nlohmann::ordered_json::array({support("foot", 0, 1)});
+    json["motion"]["walk"]["advance"]["E"] = nlohmann::ordered_json::array({16, 0});
+    json["motion"]["walk"]["support"] = nlohmann::ordered_json::array({support("foot", 0, 4)});
+    json["motion"]["walk"]["silhouette"] = nlohmann::ordered_json::array({5, 2});
+    const std::optional<RigDraft> read = ReadRig(json, problem);
+    EXPECT_TRUE(read.has_value());
+    if (!read) {
+      std::fprintf(stderr, "TestMotion: %s\n", problem.c_str());
+      return;
+    }
+    const std::size_t east = static_cast<std::size_t>(CharacterView::E);
+    const CharacterSupport2D planted{"foot", 0, 4};
+    EXPECT_TRUE(read->bones.size() == 2 && read->bones[0].socket == "knee" && read->bones[0].lengths[east] == (std::array<double, 2>{11.0, 13.0}) &&
+                read->bones[1].lengths[east] == (std::array<double, 2>{9.0, 14.5}) && !read->bones[0].lengths[static_cast<std::size_t>(CharacterView::W)]);
+    EXPECT_TRUE(read->motion.size() == 2 && read->motion.at("walk").advance[east] == (std::array<double, 2>{16.0, 0.0}) &&
+                read->motion.at("walk").support == std::vector<CharacterSupport2D>{planted} && read->motion.at("walk").silhouette == (std::array<double, 2>{5.0, 2.0}) &&
+                read->motion.at("idle").support.size() == 1 && !read->motion.at("idle").silhouette);
+    // Ida y vuelta: los mismos datos, con los enteros sin decimales.
+    EXPECT_TRUE(SameJson(RigJson(*read), Json::parse(json.dump())) && RigBytes(*read).find("\"length\"") != std::string::npos);
+    // Lo que no tiene su forma se dice, y no se pierde en silencio al editar.
+    const auto bad = [&](const std::function<void(nlohmann::ordered_json &)> &change, const char *expected) {
+      nlohmann::ordered_json broken = json;
+      change(broken);
+      std::string cause;
+      const bool refused = !ReadRig(broken, cause).has_value() && Contains(cause, expected);
+      if (!refused) {
+        std::fprintf(stderr, "TestMotion: expected '%s' and got '%s'\n", expected, cause.c_str());
+      }
+      return refused;
+    };
+    EXPECT_TRUE(bad([](nlohmann::ordered_json &rig) { rig["bones"] = 3; }, "'bones' must be a list of bones"));
+    EXPECT_TRUE(bad([](nlohmann::ordered_json &rig) { rig["bones"][0].erase("length"); }, "each bone must have socket"));
+    EXPECT_TRUE(bad([](nlohmann::ordered_json &rig) { rig["bones"][0]["length"]["E"] = 12; }, "the length of the bone 'knee'"));
+    EXPECT_TRUE(bad([](nlohmann::ordered_json &rig) { rig["motion"] = nlohmann::ordered_json::array(); }, "'motion' must map each action"));
+    EXPECT_TRUE(bad([](nlohmann::ordered_json &rig) { rig["motion"]["walk"]["speed"] = 2; }, "'motion.walk' must have"));
+    EXPECT_TRUE(bad([](nlohmann::ordered_json &rig) { rig["motion"]["walk"]["advance"]["E"] = "fast"; }, "'motion.walk.advance'"));
+    EXPECT_TRUE(bad([](nlohmann::ordered_json &rig) { rig["motion"]["walk"]["support"][0].erase("to"); }, "each support of 'motion.walk'"));
+    EXPECT_TRUE(bad([](nlohmann::ordered_json &rig) { rig["motion"]["walk"]["silhouette"] = 5; }, "'motion.walk.silhouette'"));
+
+    std::optional<RigDocument> document = RigDocument::FromDraft(*read, problem);
+    EXPECT_TRUE(document.has_value());
+    if (!document) {
+      return;
+    }
+    const RigDraft &rig = document->Rig();
+    // Renombrar un socket lleva su nombre a su hueso y a sus apoyos.
+    EXPECT_TRUE(document->RenameSocket("foot", "sole", problem) && rig.bones[1].socket == "sole" && rig.motion.at("walk").support[0].socket == "sole" &&
+                rig.motion.at("idle").support[0].socket == "sole");
+    EXPECT_TRUE(document->Undo() && rig.bones[1].socket == "foot" && rig.motion.at("walk").support[0].socket == "foot");
+    // Quitarlo se lleva su hueso y sus apoyos; el movimiento que ya no dice nada desaparece.
+    EXPECT_TRUE(document->RemoveSocket("foot", problem) && rig.bones.size() == 1 && rig.bones[0].socket == "knee" && rig.motion.at("walk").support.empty() &&
+                rig.motion.at("walk").silhouette.has_value() && !rig.motion.contains("idle"));
+    EXPECT_TRUE(document->Undo() && rig.bones.size() == 2 && rig.motion.size() == 2);
+    // Una vista que la acción deja de dibujar se lleva su avance; los huesos siguen midiendo mientras otra acción la dibuje.
+    EXPECT_TRUE(document->AuthorView("walk", CharacterView::S, 8, CharacterView::E, problem));
+    EXPECT_TRUE(document->RemoveView("walk", CharacterView::E) && !rig.motion.at("walk").advance[east] && rig.motion.at("walk").support.size() == 1 &&
+                rig.bones.size() == 2 && rig.bones[0].lengths[east].has_value());
+    EXPECT_TRUE(document->Undo() && rig.motion.at("walk").advance[east].has_value());
+    // Quitar la acción quita su movimiento; y sin ninguna pose de lado, los rangos de lado no miden nada.
+    EXPECT_TRUE(document->RemoveAction("walk", problem) && !rig.motion.contains("walk") && rig.motion.contains("idle") && rig.bones.size() == 2);
+    EXPECT_TRUE(document->RemoveView("idle", CharacterView::E) && rig.bones.empty() && rig.motion.at("idle").support.size() == 1);
+    EXPECT_TRUE(document->Undo() && document->Undo() && rig.bones.size() == 2 && rig.motion.size() == 2);
+  }
 int main() {
   if (std::getenv("AE_TEST_FORCE_FAIL")) {
     EXPECT_TRUE(false);
@@ -377,5 +467,6 @@ int main() {
   TestDocument();
   TestFiles();
   TestSession();
+  TestMotion();
   return TestSupport::Result();
 }

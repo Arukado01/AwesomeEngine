@@ -134,6 +134,11 @@ public:
   std::optional<sf::Vector2f> Socket(std::string_view socket) const; // un socket de la pose de la pista principal en el mundo, con el espejo aplicado
   std::optional<sf::Vector2f> Socket(std::string_view socket, std::string_view track) const; // en la pose de esa pista, ya unida a la suya
 
+  // Movimiento (04 §18): lo que avanza el personaje en un ciclo de la acción de la pista principal, en el mundo, hacia donde mira su vista,
+  // con la escala visual; y la velocidad a la que la escena debe moverlo para que su apoyo no patine. Cero si la acción no declara avance.
+  sf::Vector2f Advance() const;
+  sf::Vector2f Velocity() const; // el avance de un ciclo entre lo que dura
+
   std::vector<CharacterMarkEvent> TakeMarks(); // las marcas emitidas desde la última llamada, en orden
   const std::vector<CharacterDrawFragment> &Fragments() const; // la pose actual, de atrás adelante; no cambia el estado
 

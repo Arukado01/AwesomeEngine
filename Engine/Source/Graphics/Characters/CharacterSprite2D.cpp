@@ -324,6 +324,25 @@ std::optional<CharacterViewSource> CharacterSprite2D::SourceOf(std::size_t track
 
 std::optional<CharacterViewSource> CharacterSprite2D::ResolvedView() const { return SourceOf(0); }
 
+sf::Vector2f CharacterSprite2D::Advance() const {
+  const std::optional<CharacterViewSource> source = SourceOf(0);
+  if (!source) {
+    return {};
+  }
+  const std::array<double, 2> advance = rig_->Advance(tracks_.front().action, source->from, source->mirror);
+  return {static_cast<float>(advance[0]) * scale_, static_cast<float>(advance[1]) * scale_};
+}
+
+sf::Vector2f CharacterSprite2D::Velocity() const {
+  const CharacterClip2D *clip = valid_ && !tracks_.empty() ? tracks_.front().clip : nullptr;
+  if (!clip || clip->frames < 1 || clip->fps <= 0) {
+    return {};
+  }
+  const sf::Vector2f advance = Advance();
+  const float cycle = static_cast<float>(clip->frames) / clip->fps;
+  return {advance.x / cycle, advance.y / cycle};
+}
+
 std::optional<CharacterViewSource> CharacterSprite2D::ResolvedView(std::string_view track) const {
   const std::optional<std::size_t> index = FindTrack(track, nullptr);
   return index ? SourceOf(*index) : std::nullopt;

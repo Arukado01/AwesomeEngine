@@ -498,7 +498,9 @@ set_tests_properties(characters.catalog PROPERTIES
 # Compositor y reloj (5A.3): el consumidor técnico sin ventana y la prueba que dibuja en una textura de render.
 # Pistas (5B.2B, 04 §17): piernas y torso con acciones distintas unidos por la pelvis, posturas y límites a la medida de noTrace.
 # Rigs (5D.1, R46): el rango de cada articulación por vista, las uniones entre piezas y las plantillas de rig con sus derivadas.
-foreach(suite IN ITEMS sprite render tracks rigs)
+# Movimiento (5E.1, 04 §18 y §13.3): el largo de cada hueso, los apoyos y el avance de cada acción, la silueta, las plantillas de clip y la
+# proyección del arte de una pieza.
+foreach(suite IN ITEMS sprite render tracks rigs motion)
     if(suite STREQUAL "sprite")
         set(source Characters/SpriteTests.cpp)
         set(labels "characters;headless;animation")
@@ -508,6 +510,9 @@ foreach(suite IN ITEMS sprite render tracks rigs)
     elseif(suite STREQUAL "rigs")
         set(source Characters/RigTests.cpp)
         set(labels "characters;headless")
+    elseif(suite STREQUAL "motion")
+        set(source Characters/MotionTests.cpp)
+        set(labels "characters;headless;animation")
     else()
         set(source Characters/RenderTests.cpp)
         set(labels "characters;graphics")
