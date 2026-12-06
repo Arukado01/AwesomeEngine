@@ -5,7 +5,9 @@
 
 #include <bitset>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 
 #include "Graphics/PresentationSurface.h"
 
@@ -33,8 +35,8 @@ public:
 
   // Ventana del anfitrión, ya creada y configurada, que el motor no recrea ni ajusta; nula: el motor crea, configura, lee y presenta la suya. Se consulta al crear el motor.
   virtual sf::RenderWindow *Window() { return nullptr; }
-  // Escena con la que arranca el motor; si no está registrada, arranca en el menú.
-  virtual std::string FirstScene() const { return "Menu"; }
+  // Escena con la que arranca el motor; vacía: la que declare el proyecto (firstScene de Config.json), que por defecto es el menú.
+  virtual std::string FirstScene() const { return {}; }
   // Destino del frame del juego; se consulta al crear el motor y no cambia después.
   virtual PresentTarget Target() const { return PresentTarget::Window; }
   // Rectángulo de la ventana donde se presenta el juego; vacío: toda la ventana. Debe ser el mismo durante todo un frame.
@@ -53,6 +55,9 @@ public:
   // true: lo encierra el anfitrión donde se ve el juego; false: el motor lo encierra en su ventana, como el juego independiente.
   virtual bool ConfineMouse(bool) { return false; }
 };
+
+// Escena inicial: la que pide el anfitrión o, si no pide ninguna, la del proyecto; una que no esté registrada acaba en el menú.
+std::string ResolveFirstScene(std::string_view hostScene, std::string_view projectScene, std::span<const std::string> registered);
 
 // Traslada al origen de la textura del juego las posiciones del ratón y del tacto de un evento; los demás eventos no cambian.
 sf::Event ToTargetCoordinates(const sf::Event &event, sf::Vector2i origin);

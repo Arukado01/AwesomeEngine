@@ -45,6 +45,7 @@ namespace {
     EXPECT_TRUE(gConfig.backgroundColor == sf::Color(100, 100, 100));
     EXPECT_NEAR(gConfig.cursorSpeed, 800, 0.001);
     EXPECT_NEAR(gConfig.joystickDeadzone, 0.1, 0.0001);
+    EXPECT_TRUE(gConfig.firstScene == "Menu"); // sin declararla, el ejecutable abre en el menú del motor
   }
 
   // El registro generado (aquí, el doble de ProjectRegistryStub.cpp) añade su entrada al final, después de Config.json.
@@ -82,6 +83,7 @@ int main() {
   if (mode == "valid") {
     EXPECT_TRUE(gConfig.frameRateLimit == 60);
     EXPECT_NEAR(gConfig.cursorSize, 32, 0.001);
+    EXPECT_TRUE(gConfig.firstScene == "B"); // el proyecto declara con qué escena abre
     ExpectGeneratedLast(2);
     if (gConfig.games.size() == 3) {
       EXPECT_TRUE(gConfig.games[0].name == "A");
@@ -98,6 +100,21 @@ int main() {
     EXPECT_TRUE(same.windowTitle == gConfig.windowTitle && same.windowSize == gConfig.windowSize);
     EXPECT_TRUE(same.frameRateLimit == gConfig.frameRateLimit && same.backgroundColor == gConfig.backgroundColor);
     EXPECT_TRUE(same.games.size() == 2 && same.configuredGames == 2);
+    EXPECT_TRUE(same.firstScene == "B");
+
+    // La escena inicial es opcional; mal escrita, se diagnostica y queda el menú.
+    const std::string base = R"("windowTitle": "Otro", "windowSize": [640, 480], "disableSfmlLogs": true, "maximumDeltaTime": 0.03,
+      "globalVolume": 50, "backgroundColor": [1, 2, 3], "cursorSpeed": 800, "joystickDeadzone": 0.1)";
+    const EngineConfig cover = EngineConfig::Parse("{" + base + R"(, "firstScene": "Cover"})");
+    EXPECT_TRUE(cover.issues.empty() && cover.firstScene == "Cover");
+    const EngineConfig none = EngineConfig::Parse("{" + base + "}");
+    EXPECT_TRUE(none.issues.empty() && none.firstScene == "Menu");
+    const EngineConfig blank = EngineConfig::Parse("{" + base + R"(, "firstScene": ""})");
+    EXPECT_TRUE(blank.issues.size() == 1 && HasIssue(blank, {"Content/Config.json", "'firstScene'", "name of a scene", "empty"}));
+    EXPECT_TRUE(blank.firstScene == "Menu");
+    const EngineConfig list = EngineConfig::Parse("{" + base + R"(, "firstScene": ["Cover"]})");
+    EXPECT_TRUE(list.issues.size() == 1 && HasIssue(list, {"'firstScene'", "name of a scene", "array"}));
+    EXPECT_TRUE(list.firstScene == "Menu");
 
     // Un valor inválido escrito por una herramienta: archivo, campo y causa, y el resto se lee igual.
     const EngineConfig volume = EngineConfig::Parse(R"({"windowTitle": "Otro", "windowSize": [640, 480], "disableSfmlLogs": true,
@@ -118,6 +135,7 @@ int main() {
     // Las entradas opcionales ausentes no son un error.
     EXPECT_TRUE(gConfig.frameRateLimit == 120);
     EXPECT_NEAR(gConfig.cursorSize, 24, 0.001);
+    EXPECT_TRUE(gConfig.firstScene == "Menu");
     ExpectGeneratedLast(0); // sin lista en Config.json el menú solo tiene lo generado
   } else if (mode == "missing") {
     // Sin archivo: un diagnóstico con la ruta y el motor arranca con valores por defecto.
@@ -144,7 +162,8 @@ int main() {
     EXPECT_TRUE(HasIssue({"'joystickDeadzone'", "is missing"})); // obligatorio y ausente
     EXPECT_TRUE(HasIssue({"'games[1].name'", "skipped"}));
     EXPECT_TRUE(HasIssue({"'games[2].name'", "skipped"}));
-    EXPECT_TRUE(gConfig.issues.size() == 11);
+    EXPECT_TRUE(HasIssue({"'firstScene'", "name of a scene", "number"}));
+    EXPECT_TRUE(gConfig.issues.size() == 12);
     ExpectDefaults();
     EXPECT_NEAR(gConfig.cursorSize, 64, 0.001);
     ExpectGeneratedLast(1);

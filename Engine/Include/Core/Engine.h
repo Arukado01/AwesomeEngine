@@ -73,6 +73,8 @@ private:
   bool GameFocus() const;
   PauseState CurrentPause() const;
   void StartFirstScene();
+  std::vector<std::string> SceneNames() const; // escenas que existen, ordenadas
+  std::string HomeScene() const; // a dónde se vuelve al pedir el menú
   void EventWindowClose();
   void EventWindowResized(sf::Vector2u size);
   void EventWindowFocusLost();
