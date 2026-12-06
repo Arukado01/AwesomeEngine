@@ -227,6 +227,9 @@ namespace AeCharacterLab {
     std::optional<PublishPlan> PlanClipTemplatePublish(std::string_view action, std::string_view templateId, std::vector<std::string> &problems,
                                                        const std::vector<CharacterSource2D> &sources = {}) const;
     bool DeriveClip(std::string_view templateId, std::string_view action, std::string_view clipId, std::string &problem);
+    // Varias plantillas de clip en una sola versión.
+    std::optional<PublishPlan> PlanClipTemplatesPublish(const std::vector<ClipTemplateRequest> &requests, std::vector<std::string> &problems,
+                                                        const std::vector<CharacterSource2D> &sources = {}) const;
 
     // Paquetes compartidos de la raíz y su publicación.
     const std::vector<SharedPackage> &Packages();

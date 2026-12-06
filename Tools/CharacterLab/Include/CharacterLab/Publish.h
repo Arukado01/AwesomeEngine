@@ -97,6 +97,7 @@ namespace AeCharacterLab {
     std::string imported; // pieza importada disponible para los slots
     std::string movedImport; // alias que cambia de versión
     std::string newDefinition; // definición nueva de una familia
+    std::size_t clipTemplates = 0; // plantillas de clip que nacen
   };
 
   std::string NextVersion(std::string_view version, int step = 1); // "1.0.0" da "1.1.0"
@@ -168,6 +169,15 @@ namespace AeCharacterLab {
   std::optional<PublishPlan> PlanClipTemplatePublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
                                                      const RigDraft &rig, const CharacterClip2D &clip, std::string_view action, std::string_view templateId,
                                                      std::vector<std::string> &problems, const std::vector<CharacterSource2D> &sources = {});
+
+  // Varias plantillas de clip de un rig en una versión.
+  struct ClipTemplateRequest {
+    std::string action;
+    std::string templateId;
+  };
+  std::optional<PublishPlan> PlanClipTemplatesPublish(const std::filesystem::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from,
+                                                      const RigDraft &rig, const std::vector<ClipTemplateRequest> &requests, const std::vector<CharacterClip2D> &clips,
+                                                      std::vector<std::string> &problems, const std::vector<CharacterSource2D> &sources = {});
 
   // Paquete compartido y su catálogo si valida.
   struct SharedPackage {
