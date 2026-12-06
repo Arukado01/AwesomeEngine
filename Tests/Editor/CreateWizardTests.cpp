@@ -208,7 +208,7 @@ int main() {
     AeEditor::WizardInput planned;
     planned.root = root;
     planned.request.id = "Tactico";
-    planned.request.profile = "tactical-hex@1";
+    planned.request.profile = "tactical-stealth@1"; // el hexagonal ya se publicó, el de sigilo no
     wizard.Reset(planned);
     EXPECT_TRUE(Mentions(wizard.StepProblems(AeEditor::WizardStep::Profile), "", "profile"));
     EXPECT_FALSE(wizard.CanCreate());

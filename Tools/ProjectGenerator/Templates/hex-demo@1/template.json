@@ -1,0 +1,16 @@
+{
+  "id": "hex-demo",
+  "version": 1,
+  "summary": "Tablero hexagonal con relieve: una ficha recorre la ruta más barata hasta la casilla que se elige con el cursor, con zoom entero y desplazamiento.",
+  "defaultControls": "Move: Click / South\nZoom: Wheel / Q / E / L1 / R1\nPan: Arrows / WASD\nPause: Esc / Start",
+  "files": {
+    "projectCMake": "CMakeLists.txt.in",
+    "projectConfig": "Config.json.in",
+    "config": "Config.h.in",
+    "types": "Types.h.in",
+    "header": "Scene.h.in",
+    "source": "Scene.cpp.in",
+    "partHeader": "Part.h.in",
+    "partSource": "Part.cpp.in"
+  }
+}

@@ -868,6 +868,11 @@ set_tests_properties(tools.project_cli PROPERTIES
 
 ##################################################################################################
 
+# Muestra compilada de tactical-hex@1.
+add_subdirectory(ProjectGenerator/HexSample)
+
+##################################################################################################
+
 # Suites del editor, solo con AE_BUILD_EDITOR.
 if(AE_BUILD_EDITOR)
     set(AE_EDITOR_DIR ${PROJECT_SOURCE_DIR}/Tools/Editor)
