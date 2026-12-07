@@ -33,6 +33,8 @@ private:
   WindowCapabilities capabilities_;
   std::uint64_t revision_ = 0; // cuenta los cambios de modo o de tamaño
   std::optional<WindowRequest> request_; // petición que el motor todavía no aplicó
+  std::optional<float> trial_; // segundos que le quedan a un cambio a prueba; vacío: no hay ninguno
+  std::optional<bool> answer_; // lo que respondió la escena a ese cambio y el motor todavía no leyó; true: se queda
 
   DisplayMode Target() const { return request_ ? request_->mode : mode_; } // sobre qué se apoya la siguiente petición del frame
 
@@ -52,9 +54,17 @@ public:
   void SetResolution(sf::Vector2u size); // tamaño de la ventana o resolución de la pantalla completa, según el modo
   void SetMaximized(bool maximized); // solo en ventana y donde el sistema lo permite
 
+  // Un cambio a prueba, por Alt + Enter o por una petición con confirm: los segundos que le quedan antes de volver al modo anterior.
+  // Una escena con ScenePolicy::handlesDisplayPrompt lo pregunta ella y responde; sin respuesta, el motor lo revierte al vencer.
+  std::optional<float> Trial() const { return trial_; }
+  void Keep(); // el modo nuevo se queda y se guarda
+  void Revert(); // vuelve el modo anterior
+
   // Lado del motor; las pruebas lo reproducen paso a paso.
   bool HasRequest() const { return request_.has_value(); }
   std::optional<WindowRequest> TakeRequest(); // la petición pendiente, una sola vez
+  std::optional<bool> TakeAnswer(); // la respuesta pendiente a un cambio a prueba, una sola vez
+  void SyncTrial(std::optional<float> remaining); // lo que le queda al cambio a prueba; vacío cuando ya no lo hay
   void Sync(const DisplayMode &mode, sf::Vector2u size); // lo que hay aplicado ahora
   void SetCapabilities(WindowCapabilities capabilities);
 };

@@ -78,5 +78,27 @@ int main() {
     EXPECT_FALSE(SceneHandlesClose(ownClose, true));
   }
 
+  // 6. Una escena que hace ella la pregunta del cambio de pantalla: el motor no la enseña, y Enter, Esc y Start le llegan a
+  //    ella. Alt + Enter sigue siendo del motor. Por defecto, y con las otras dos, pregunta el motor.
+  {
+    const ScenePolicy ownPrompt{.handlesPause = true, .handlesDisplayPrompt = true};
+    EXPECT_TRUE(!engineOwned.handlesDisplayPrompt && !ownPause.handlesDisplayPrompt && !ownClose.handlesDisplayPrompt);
+    EXPECT_TRUE(EngineAsksDisplay(engineOwned, true) && EngineAsksDisplay(ownPause, true) && EngineAsksDisplay(ownClose, true));
+    EXPECT_FALSE(EngineAsksDisplay(engineOwned, false)); // sin cambio pendiente no pregunta nadie
+    EXPECT_FALSE(EngineAsksDisplay(ownPrompt, true));
+    EXPECT_FALSE(EngineAsksDisplay(ownPrompt, false));
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Enter), ownPrompt, true) == EngineShortcut::None);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::NumpadEnter), ownPrompt, true) == EngineShortcut::None);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Escape), ownPrompt, true) == EngineShortcut::None);
+    EXPECT_TRUE(PadShortcut(GamepadButton::Start, ownPrompt, true) == EngineShortcut::None);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Enter, true), ownPrompt, true) == EngineShortcut::Fullscreen);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::F12), ownPrompt, true) == EngineShortcut::Screenshot);
+    // Sin su propia pausa, Esc y Start siguen siendo la pausa del motor, que revierte el cambio pendiente; Enter es suya.
+    const ScenePolicy onlyPrompt{.handlesDisplayPrompt = true};
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Escape), onlyPrompt, true) == EngineShortcut::Pause);
+    EXPECT_TRUE(PadShortcut(GamepadButton::Start, onlyPrompt, true) == EngineShortcut::Pause);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Enter), onlyPrompt, true) == EngineShortcut::None);
+  }
+
   return TestSupport::Result();
 }

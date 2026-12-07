@@ -106,6 +106,7 @@ private:
   void SaveGamepadPreferences(); // lo guarda cuando una escena lo cambia
   void UpdateDisplayConfirmation();
   void SetDisplayPromptVisible(bool visible);
+  void SyncDisplayPrompt(); // quién pregunta por un cambio a prueba, el motor o la escena, y lo que le queda
   void RegisterScenes();
   bool IsModalOpen() const;
 };
