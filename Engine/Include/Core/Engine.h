@@ -106,6 +106,7 @@ private:
   void SaveGamepadPreferences(); // lo guarda cuando una escena lo cambia
   void UpdateDisplayConfirmation();
   void SetDisplayPromptVisible(bool visible);
+  void SyncDisplayPrompt(); // muestra la pregunta del cambio de pantalla
   void RegisterScenes();
   bool IsModalOpen() const;
 };

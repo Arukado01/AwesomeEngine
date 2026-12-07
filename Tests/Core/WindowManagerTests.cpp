@@ -123,5 +123,36 @@ int main() {
     EXPECT_TRUE(window.TakeRequest() == (WindowRequest{{true, {1600, 900}, {1920, 1080}}, true})); // sin maximizar porque es pantalla completa
   }
 
+  // La escena puede responder el cambio a prueba.
+  {
+    WindowManager window = OwnWindow();
+    EXPECT_FALSE(window.Trial().has_value());
+    window.Keep(); // sin cambio a prueba no hay nada que responder
+    window.Revert();
+    EXPECT_FALSE(window.TakeAnswer().has_value());
+    window.SyncTrial(15.f);
+    EXPECT_TRUE(window.Trial() == 15.f);
+    EXPECT_FALSE(window.TakeAnswer().has_value()); // ver la prueba no es responderla
+    window.SyncTrial(9.5f);
+    EXPECT_TRUE(window.Trial() == 9.5f);
+    window.Keep();
+    EXPECT_TRUE(window.TakeAnswer() == true);
+    EXPECT_FALSE(window.TakeAnswer().has_value());
+    window.Revert();
+    EXPECT_TRUE(window.TakeAnswer() == false);
+    window.Keep(); // con dos respuestas vale la última
+    window.Revert();
+    EXPECT_TRUE(window.TakeAnswer() == false);
+    // Una respuesta sobrante no pasa a la siguiente prueba.
+    window.Keep();
+    window.SyncTrial(std::nullopt);
+    EXPECT_FALSE(window.Trial().has_value() || window.TakeAnswer().has_value());
+    window.SyncTrial(15.f);
+    EXPECT_FALSE(window.TakeAnswer().has_value());
+    // Pedir otro modo mientras tanto sigue siendo una petición aparte.
+    window.SetFullscreen(true);
+    EXPECT_TRUE(window.HasRequest() && window.Trial() == 15.f);
+  }
+
   return TestSupport::Result();
 }

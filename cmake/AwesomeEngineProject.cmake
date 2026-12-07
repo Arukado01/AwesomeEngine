@@ -87,6 +87,8 @@ function(_ae_copy_content engine root run)
   foreach(item IN LISTS base shaders)
     configure_file("${engine}/Content/${item}" "${run}/Content/${item}" COPYONLY)
   endforeach()
+  # Cursor con el logo del motor salvo que haya Cursor.png.
+  configure_file("${engine}/Content/Textures/Icon.png" "${run}/Content/Textures/Cursor.png" COPYONLY)
 
   # Save.json, capturas y slots viven solo en ejecución.
   file(GLOB_RECURSE own LIST_DIRECTORIES false RELATIVE "${root}/Content" CONFIGURE_DEPENDS "${root}/Content/*")

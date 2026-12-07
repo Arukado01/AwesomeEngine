@@ -39,7 +39,29 @@ void WindowManager::SetMaximized(bool maximized) {
   Request(mode);
 }
 
+// Mantiene el cambio a prueba.
+void WindowManager::Keep() {
+  if (trial_) {
+    answer_ = true;
+  }
+}
+
+void WindowManager::Revert() {
+  if (trial_) {
+    answer_ = false;
+  }
+}
+
 std::optional<WindowRequest> WindowManager::TakeRequest() { return std::exchange(request_, std::nullopt); }
+
+std::optional<bool> WindowManager::TakeAnswer() { return std::exchange(answer_, std::nullopt); }
+
+void WindowManager::SyncTrial(std::optional<float> remaining) {
+  trial_ = remaining;
+  if (!trial_) {
+    answer_.reset(); // descarta una respuesta tardía
+  }
+}
 
 void WindowManager::Sync(const DisplayMode &mode, sf::Vector2u size) {
   if (mode == mode_ && size == size_) {

@@ -3,10 +3,19 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/View.hpp>
 
+#include <filesystem>
 #include <functional>
+#include <string>
+#include <system_error>
 
 class ResourceManager;
 class RenderManager;
+
+// Textura del cursor, Cursor.png o si no Icon.png.
+inline std::string CursorTextureName(const std::filesystem::path &textures = "Content/Textures") {
+  std::error_code ignored;
+  return std::filesystem::is_regular_file(textures / "Cursor.png", ignored) ? "Cursor.png" : "Icon.png";
+}
 
 class CursorManager {
 private:
@@ -28,6 +37,7 @@ public:
 
   void SetVisible(bool visible);
   bool IsVisible() const;
+  const sf::RectangleShape &Shape() const { return shape_; } // dibujo del cursor, con el clic en el origen
 
   void SetPosition(sf::Vector2f position);
   sf::Vector2f GetPosition() const;

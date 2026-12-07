@@ -76,5 +76,26 @@ int main() {
     EXPECT_FALSE(SceneHandlesClose(ownClose, true));
   }
 
+  // La escena puede hacer su propia pregunta de pantalla.
+  {
+    const ScenePolicy ownPrompt{.handlesPause = true, .handlesDisplayPrompt = true};
+    EXPECT_TRUE(!engineOwned.handlesDisplayPrompt && !ownPause.handlesDisplayPrompt && !ownClose.handlesDisplayPrompt);
+    EXPECT_TRUE(EngineAsksDisplay(engineOwned, true) && EngineAsksDisplay(ownPause, true) && EngineAsksDisplay(ownClose, true));
+    EXPECT_FALSE(EngineAsksDisplay(engineOwned, false)); // sin cambio pendiente no pregunta nadie
+    EXPECT_FALSE(EngineAsksDisplay(ownPrompt, true));
+    EXPECT_FALSE(EngineAsksDisplay(ownPrompt, false));
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Enter), ownPrompt, true) == EngineShortcut::None);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::NumpadEnter), ownPrompt, true) == EngineShortcut::None);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Escape), ownPrompt, true) == EngineShortcut::None);
+    EXPECT_TRUE(PadShortcut(GamepadButton::Start, ownPrompt, true) == EngineShortcut::None);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Enter, true), ownPrompt, true) == EngineShortcut::Fullscreen);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::F12), ownPrompt, true) == EngineShortcut::Screenshot);
+    // Sin pausa propia, Esc revierte y Enter es suyo.
+    const ScenePolicy onlyPrompt{.handlesDisplayPrompt = true};
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Escape), onlyPrompt, true) == EngineShortcut::Pause);
+    EXPECT_TRUE(PadShortcut(GamepadButton::Start, onlyPrompt, true) == EngineShortcut::Pause);
+    EXPECT_TRUE(KeyShortcut(Key(Scan::Enter), onlyPrompt, true) == EngineShortcut::None);
+  }
+
   return TestSupport::Result();
 }

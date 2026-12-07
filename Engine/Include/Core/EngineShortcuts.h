@@ -15,6 +15,9 @@ enum class EngineShortcut {
   DisplayConfirm // Enter mantiene el cambio de pantalla
 };
 
+// El motor enseña la pregunta del cambio de pantalla.
+bool EngineAsksDisplay(const ScenePolicy &policy, bool displayPending);
+
 // Atajo de una tecla.
 EngineShortcut KeyShortcut(const sf::Event::KeyPressed &key, const ScenePolicy &policy, bool displayPending);
 

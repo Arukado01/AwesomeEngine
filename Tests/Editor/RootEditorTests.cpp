@@ -92,6 +92,9 @@ int main() {
     EXPECT_TRUE(info && info->project == "ae_game_root");
     EXPECT_TRUE(fs::is_regular_file(editorExe.parent_path() / "Content" / "Config.json")); // el de la raíz, sobre la base del motor
     EXPECT_TRUE(fs::is_regular_file(editorExe.parent_path() / "Content" / "Fonts" / "Relidux.otf"));
+    // El cursor es el logo del motor, haya o no icono propio.
+    const fs::path cursor = editorExe.parent_path() / "Content" / "Textures" / "Cursor.png";
+    EXPECT_TRUE(fs::is_regular_file(cursor) && ReadBytes(cursor) == ReadBytes(AeProject::Text::PathFromUtf8(AE_TEST_ENGINE_ICON)));
     EXPECT_TRUE(fs::is_directory(editorExe.parent_path() / "EditorAssets" / "Fonts"));
     EXPECT_FALSE(fs::exists(editorExe.parent_path() / "Content" / "Save.json")); // los archivos del jugador nunca se copian
   }
