@@ -14,7 +14,7 @@
 CursorManager::CursorManager(sf::RenderWindow &window, ResourceManager &resources,
                              RenderManager &renderer)
     : window_(window), renderer_(renderer), speed_(gConfig.cursorSpeed), visible_(true) {
-  if (auto *texture = resources.FetchTexture("Icon.png")) {
+  if (auto *texture = resources.FetchTexture(CursorTextureName())) {
     const sf::Vector2f imageSize(texture->getSize());
     const float longestSide = std::max(imageSize.x, imageSize.y);
     if (longestSide > 0.f) {

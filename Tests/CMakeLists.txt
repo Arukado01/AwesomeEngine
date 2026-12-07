@@ -1367,6 +1367,7 @@ if(AE_BUILD_EDITOR)
             AE_TEST_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/GameRoot"
             AE_TEST_GAME_ROOT_EDITOR="$<TARGET_FILE:ae_game_root_editor>"
             AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>"
+            AE_TEST_ENGINE_ICON="${PROJECT_SOURCE_DIR}/Content/Textures/Icon.png"
         )
         add_dependencies(ae_editor_root_editor_tests ae_game_root_editor ae_test_child)
         set_tests_properties(editor.root_editor PROPERTIES
