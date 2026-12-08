@@ -1,0 +1,51 @@
+#pragma once
+
+#include "@ID@Capabilities.h"
+#include "Graphics/Projection/Axonometric2D.h"
+#include "Scene/Scene.h"
+
+#include <string>
+
+// Constantes de @ID@, ajustables sin tocar la escena.
+namespace @ID@ {
+  // --- Escenario en unidades del mundo ---
+  const sf::FloatRect FLOOR({0.f, 0.f}, {16.f, 12.f}); // todo lo que se puede pisar
+  const sf::FloatRect PLATFORM({10.f, 0.f}, {6.f, 5.f}); // la zona elevada
+  const float PLATFORM_HEIGHT = 1.f; // su altura sobre el suelo
+  const sf::FloatRect RAMP({8.f, 1.f}, {2.f, 3.f}); // sube de oeste a este hasta la zona elevada
+  const sf::FloatRect OBSTACLE({6.5f, 5.2f}, {2.f, 0.6f}); // muro que tapa la vista y no se pisa
+  const float OBSTACLE_HEIGHT = 1.9f; // más alto que los ojos de quien está abajo
+
+  // --- Reglas de la muestra ---
+  const sf::Vector2f OBSERVER(2.f, 9.f); // dónde está el observador, en el suelo
+  const float SIGHT_RANGE = 12.f; // hasta dónde ve
+  const float EYE_HEIGHT = 1.5f; // altura de los ojos sobre el suelo que se pisa
+  const sf::Vector2f ACTOR_START(3.f, 4.f); // dónde empieza el actor
+  const float ACTOR_SPEED = 4.f; // unidades por segundo
+  const float ACTOR_RADIUS = 0.3f; // lo que se separa del obstáculo
+  const float MAX_STEP = 0.25f; // desnivel de un paso, la rampa sí y el borde no
+  const float STEP_LENGTH = 0.1f; // un movimiento largo se comprueba en tramos de esta longitud
+  const float STICK_THRESHOLD = 0.25f; // inclinación mínima del stick para moverse
+
+  // --- Vista de frente desde arriba ---
+  const Axonometric2D::Basis VIEW_BASIS = {{80.f, 330.f}, {40.f, 0.f}, {0.f, 20.f}, {0.f, -40.f}};
+
+  // --- Colores ---
+  const sf::Color FLOOR_COLOR(46, 70, 84); // el suelo
+  const sf::Color RAISED_COLOR(66, 96, 112); // la zona elevada y la rampa
+  const sf::Color WALL_COLOR(34, 50, 62); // el frente de la zona elevada
+  const sf::Color OBSTACLE_COLOR(150, 120, 70); // la cara de arriba del obstáculo
+  const sf::Color OBSTACLE_SHADE(104, 80, 46); // su frente
+  const sf::Color EDGE_COLOR(16, 24, 30); // el borde de cada pieza
+  const sf::Color OBSERVER_COLOR(230, 180, 60); // el observador y el borde de su alcance
+  const sf::Color ACTOR_COLOR(90, 200, 220); // el actor
+  const sf::Color SEEN_COLOR(236, 80, 70); // la línea de visión cuando lo ve
+  const sf::Color HIDDEN_COLOR(120, 130, 140); // la línea de visión cuando no lo ve
+  const sf::Color SHADOW_COLOR(0, 0, 0, 90); // la sombra del actor en el suelo que pisa
+
+  // --- Textos ---
+  const std::string HINT_TEXT = "Move: Arrows / WASD   Obstacle on / off: Space   Pause: Esc"; // recordatorio de controles
+  const unsigned HINT_TEXT_SIZE = 18; // tamaño de letra de la ayuda y del estado
+  const sf::Color HINT_COLOR(200, 200, 230); // color de los textos
+  const float TEXT_MARGIN = 30.f; // distancia de los textos al borde de la ventana
+} // namespace @ID@

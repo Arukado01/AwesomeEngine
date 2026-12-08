@@ -1,0 +1,16 @@
+{
+  "id": "stealth-demo",
+  "version": 1,
+  "summary": "Escenario de sigilo en vista de frente desde arriba: un actor recorre dos alturas y un observador lo ve o lo pierde tras un obstáculo, que se puede anular sin mover a nadie.",
+  "defaultControls": "Move: Arrows / WASD / Left stick\nObstacle on / off: Space / South\nPause: Esc / Start",
+  "files": {
+    "projectCMake": "CMakeLists.txt.in",
+    "projectConfig": "Config.json.in",
+    "config": "Config.h.in",
+    "types": "Types.h.in",
+    "header": "Scene.h.in",
+    "source": "Scene.cpp.in",
+    "partHeader": "Part.h.in",
+    "partSource": "Part.cpp.in"
+  }
+}

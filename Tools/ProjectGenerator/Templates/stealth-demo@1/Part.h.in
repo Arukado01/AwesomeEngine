@@ -1,0 +1,8 @@
+#pragma once
+
+#include <string_view>
+
+// Par auxiliar @PART@ de @ID@ donde delegar reglas o cálculos.
+namespace @ID@::@PART@ {
+  std::string_view Name(); // nombre del par, para comprobar que compila y enlaza
+} // namespace @ID@::@PART@

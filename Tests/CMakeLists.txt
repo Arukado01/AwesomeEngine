@@ -930,6 +930,9 @@ set_tests_properties(tools.project_cli PROPERTIES
 # Muestra compilada de tactical-hex@1.
 add_subdirectory(ProjectGenerator/HexSample)
 
+# Muestra compilada de tactical-stealth@1.
+add_subdirectory(ProjectGenerator/StealthSample)
+
 ##################################################################################################
 
 # Suites del editor, solo con AE_BUILD_EDITOR.
