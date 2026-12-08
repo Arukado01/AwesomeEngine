@@ -302,6 +302,9 @@ void Engine::Update() {
 
   context_.time.Update(); // Actualiza el tiempo con el delta time del frame
   UpdateDisplayConfirmation(); // El plazo de la confirmación corre en tiempo real, también sin foco
+  if (currentScene_ != nullptr) {
+    currentScene_->OnService(); // Una vez por iteración y antes de cualquier retorno: la sesión LAN sigue sin foco, en pausa o con la pausa abierta
+  }
   const bool step = playback_.TakeStep(); // Un paso pedido vale para este frame: si no puede darse, se pierde
   const bool focus = GameFocus();
   if (!focus && host_->PauseWithoutFocus()) { // Mantiene el reloj al día sin avanzar la simulación.
