@@ -1,0 +1,48 @@
+#pragma once
+
+#include "Types/@ID@Types.h"
+
+// Escena de @ID@ creada con la plantilla @TEMPLATE@; a partir de aquí el código es del autor.
+namespace @ID@ {
+  class Game : public Scene {
+  private:
+    Axonometric2D projection = *Axonometric2D::Create(VIEW_BASIS); // mundo y altura -> píxeles del diseño; la base es fija y válida
+
+    Actor actor; // estado de partida: se reinicia en cada Start
+    bool obstacleBlocks = true; // el obstáculo tapa la vista; apagado, sigue en su sitio pero se ve a través
+
+    sf::Text hint{GetDefaultFont()}; // recordatorio de controles
+    sf::Text status{GetDefaultFont()}; // si el observador ve al actor, y a qué altura está
+
+  public:
+    Game(EngineContext &context);
+
+    // --- Ciclo de vida de la escena (heredado de Scene) ---
+    void Start() override;
+    void Update() override;
+    void Render() const override;
+
+    // --- Consultas y órdenes del escenario: las usa la propia escena y sirven para probarla sin teclado ---
+    std::optional<float> HeightAt(sf::Vector2f world) const; // altura del suelo en un punto; vacío fuera del escenario
+    bool CanStand(sf::Vector2f world) const; // hay suelo y el obstáculo no lo ocupa
+    bool Place(sf::Vector2f world); // coloca al actor donde pueda estar; false si no puede
+    bool Step(sf::Vector2f direction, float seconds); // lo mueve si el suelo lo sostiene; false si no avanza nada
+    void SetObstacle(bool blocks); // enciende o apaga el obstáculo: no mueve a nadie
+    bool ObstacleBlocks() const { return obstacleBlocks; }
+    bool Seen() const; // el observador ve al actor ahora
+    sf::Vector2f ActorPosition() const { return actor.position; }
+    float ActorHeight() const { return actor.height; }
+    sf::Vector2f PointOf(sf::Vector2f world, float height) const; // mundo -> diseño
+    sf::Vector2f WorldAt(sf::Vector2f point, float height) const; // diseño -> mundo, sobre el plano de esa altura
+
+  private:
+    void InitTexts(); // prepara la ayuda y el texto de estado
+    void BindInputs(); // enlaza las acciones a teclado y mando
+    void UpdateStatus(); // escribe lo que pasa ahora
+
+    void DrawSurface(sf::FloatRect area, float west, float east, sf::Color color) const; // un suelo, llano o en rampa
+    void DrawBlock(sf::FloatRect area, float height, sf::Color top, sf::Color front, bool solid) const; // una pieza con su frente
+    void DrawObserver() const; // el observador, su alcance y su línea de visión
+    void DrawActor() const; // el actor, levantado a la altura que pisa, y su sombra
+  };
+} // namespace @ID@

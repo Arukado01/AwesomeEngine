@@ -1,0 +1,300 @@
+#include "@ID@.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <string>
+
+using namespace @ID@;
+
+namespace {
+  // El mismo color, más transparente: para lo que está pero no cuenta.
+  sf::Color Faded(sf::Color color, std::uint8_t alpha) {
+    return {color.r, color.g, color.b, alpha};
+  }
+
+  // El rectángulo crecido por cada lado.
+  sf::FloatRect Grown(sf::FloatRect area, float margin) {
+    return {{area.position.x - margin, area.position.y - margin}, {area.size.x + 2.f * margin, area.size.y + 2.f * margin}};
+  }
+} // namespace
+
+// El constructor solo prepara los textos; el estado de partida se instala en Start.
+Game::Game(EngineContext &context) : Scene(context) {
+  InitTexts();
+}
+
+// La ayuda va centrada abajo; el estado se coloca arriba cada vez que cambia.
+void Game::InitTexts() {
+  hint.setString(HINT_TEXT);
+  hint.setCharacterSize(HINT_TEXT_SIZE);
+  hint.setFillColor(HINT_COLOR);
+  hint.setOrigin(hint.getLocalBounds().getCenter());
+  hint.setPosition({gConfig.windowSize.x / 2.f, gConfig.windowSize.y - TEXT_MARGIN});
+
+  status.setCharacterSize(HINT_TEXT_SIZE);
+  status.setFillColor(HINT_COLOR);
+}
+
+// Cada Start (al entrar o al pulsar R) devuelve al actor a su sitio y enciende el obstáculo.
+void Game::Start() {
+  ctx.cursor.SetVisible(false); // la escena no usa el ratón; la pausa lo vuelve a mostrar
+  BindInputs();
+
+  obstacleBlocks = true;
+  Place(ACTOR_START);
+  UpdateStatus();
+}
+
+// El motor borra los bindings al cambiar de escena: se enlazan de nuevo en cada Start.
+void Game::BindInputs() {
+  ctx.input.Bind(MoveLeft, Input::Keyboard{sf::Keyboard::Scan::Left});
+  ctx.input.Bind(MoveLeft, Input::Keyboard{sf::Keyboard::Scan::A});
+  ctx.input.Bind(MoveLeft, Input::Axis{sf::Joystick::Axis::X, -STICK_THRESHOLD});
+
+  ctx.input.Bind(MoveRight, Input::Keyboard{sf::Keyboard::Scan::Right});
+  ctx.input.Bind(MoveRight, Input::Keyboard{sf::Keyboard::Scan::D});
+  ctx.input.Bind(MoveRight, Input::Axis{sf::Joystick::Axis::X, STICK_THRESHOLD});
+
+  ctx.input.Bind(MoveUp, Input::Keyboard{sf::Keyboard::Scan::Up});
+  ctx.input.Bind(MoveUp, Input::Keyboard{sf::Keyboard::Scan::W});
+  ctx.input.Bind(MoveUp, Input::Axis{sf::Joystick::Axis::Y, -STICK_THRESHOLD});
+
+  ctx.input.Bind(MoveDown, Input::Keyboard{sf::Keyboard::Scan::Down});
+  ctx.input.Bind(MoveDown, Input::Keyboard{sf::Keyboard::Scan::S});
+  ctx.input.Bind(MoveDown, Input::Axis{sf::Joystick::Axis::Y, STICK_THRESHOLD});
+
+  ctx.input.Bind(ToggleObstacle, Input::Keyboard{sf::Keyboard::Scan::Space});
+  ctx.input.Bind(ToggleObstacle, Input::Gamepad{GamepadButton::South});
+}
+
+// Arriba en pantalla es el fondo del escenario: y menor.
+void Game::Update() {
+  sf::Vector2f direction;
+  direction.x -= ctx.input.Pressed(MoveLeft) ? 1.f : 0.f;
+  direction.x += ctx.input.Pressed(MoveRight) ? 1.f : 0.f;
+  direction.y -= ctx.input.Pressed(MoveUp) ? 1.f : 0.f;
+  direction.y += ctx.input.Pressed(MoveDown) ? 1.f : 0.f;
+  Step(direction, ctx.time.GetDeltaTime());
+  if (ctx.input.JustPressed(ToggleObstacle)) {
+    SetObstacle(!obstacleBlocks);
+  }
+  UpdateStatus();
+}
+
+// La zona elevada está a su altura, la rampa sube de oeste a este y lo demás es suelo llano.
+std::optional<float> Game::HeightAt(sf::Vector2f world) const {
+  if (!FLOOR.contains(world)) {
+    return std::nullopt;
+  }
+  if (PLATFORM.contains(world)) {
+    return PLATFORM_HEIGHT;
+  }
+  if (RAMP.contains(world)) {
+    return PLATFORM_HEIGHT * (world.x - RAMP.position.x) / RAMP.size.x;
+  }
+  return 0.f;
+}
+
+bool Game::CanStand(sf::Vector2f world) const {
+  return HeightAt(world).has_value() && !Grown(OBSTACLE, ACTOR_RADIUS).contains(world);
+}
+
+bool Game::Place(sf::Vector2f world) {
+  if (!CanStand(world)) {
+    return false;
+  }
+  actor = {world, *HeightAt(world)};
+  return true;
+}
+
+// Avanza en tramos cortos: en cada uno prueba el paso entero y, si no cabe, cada eje por separado, para resbalar por lo que le cierra el paso.
+bool Game::Step(sf::Vector2f direction, float seconds) {
+  if (direction == sf::Vector2f() || seconds <= 0.f) {
+    return false;
+  }
+  const sf::Vector2f heading = direction.normalized();
+  float left = ACTOR_SPEED * seconds;
+  bool moved = false;
+  while (left > 0.f) {
+    const sf::Vector2f stride = heading * std::min(left, STEP_LENGTH);
+    left -= STEP_LENGTH;
+    bool stepped = false;
+    for (const sf::Vector2f part : {stride, sf::Vector2f(stride.x, 0.f), sf::Vector2f(0.f, stride.y)}) {
+      const sf::Vector2f target = actor.position + part;
+      // Un tramo vale si hay suelo, el obstáculo no lo ocupa y el desnivel se puede salvar.
+      if (part != sf::Vector2f() && CanStand(target) && std::abs(*HeightAt(target) - actor.height) <= MAX_STEP) {
+        actor = {target, *HeightAt(target)};
+        stepped = true;
+        break;
+      }
+    }
+    if (!stepped) {
+      break; // cerrado por los dos ejes: no sigue
+    }
+    moved = true;
+  }
+  return moved;
+}
+
+void Game::SetObstacle(bool blocks) {
+  obstacleBlocks = blocks;
+}
+
+// Lo ve si está a su alcance y la mirada pasa: de ojo a ojo, la línea cruza la huella del obstáculo por encima de él o no la cruza.
+bool Game::Seen() const {
+  const sf::Vector2f sight = actor.position - OBSERVER;
+  if (sight.length() > SIGHT_RANGE) {
+    return false;
+  }
+  if (!obstacleBlocks) {
+    return true;
+  }
+  // El tramo de la mirada que pasa sobre la huella: se recorta con sus cuatro lados.
+  float enter = 0.f;
+  float leave = 1.f;
+  const sf::Vector2f low = OBSTACLE.position - OBSERVER;
+  const sf::Vector2f high = OBSTACLE.position + OBSTACLE.size - OBSERVER;
+  for (const auto &[from, to, change] : {std::array<float, 3>{low.x, high.x, sight.x}, std::array<float, 3>{low.y, high.y, sight.y}}) {
+    if (std::abs(change) < 1e-6f) {
+      if (from > 0.f || to < 0.f) {
+        return true; // paralela a ese lado y fuera de la huella
+      }
+      continue;
+    }
+    enter = std::max(enter, std::min(from / change, to / change));
+    leave = std::min(leave, std::max(from / change, to / change));
+  }
+  if (enter > leave) {
+    return true; // no cruza la huella
+  }
+  const float eye = *HeightAt(OBSERVER) + EYE_HEIGHT;
+  const float head = actor.height + EYE_HEIGHT;
+  return std::min(eye + (head - eye) * enter, eye + (head - eye) * leave) >= OBSTACLE_HEIGHT;
+}
+
+sf::Vector2f Game::PointOf(sf::Vector2f world, float height) const {
+  return projection.Project(world, height);
+}
+
+sf::Vector2f Game::WorldAt(sf::Vector2f point, float height) const {
+  return projection.Unproject(point, height);
+}
+
+void Game::UpdateStatus() {
+  std::string text = Seen() ? "Seen" : "Hidden";
+  text += obstacleBlocks ? "   Obstacle: on" : "   Obstacle: off";
+  text += "   Height: " + std::to_string(actor.height).substr(0, 4);
+  status.setString(text);
+  status.setOrigin(status.getLocalBounds().getCenter());
+  status.setPosition({gConfig.windowSize.x / 2.f, TEXT_MARGIN});
+}
+
+// De atrás adelante: los suelos, y después lo que está de pie, por su y.
+void Game::Render() const {
+  DrawSurface(FLOOR, 0.f, 0.f, FLOOR_COLOR);
+  DrawBlock(PLATFORM, PLATFORM_HEIGHT, RAISED_COLOR, WALL_COLOR, true);
+  DrawSurface(RAMP, 0.f, PLATFORM_HEIGHT, RAISED_COLOR);
+
+  const float obstacleFront = OBSTACLE.position.y + OBSTACLE.size.y;
+  const bool behind = actor.position.y < obstacleFront; // el actor queda detrás del obstáculo y este lo tapa en pantalla
+  if (behind) {
+    DrawActor();
+  }
+  DrawBlock(OBSTACLE, OBSTACLE_HEIGHT, OBSTACLE_COLOR, OBSTACLE_SHADE, obstacleBlocks);
+  DrawObserver();
+  if (!behind) {
+    DrawActor();
+  }
+  ctx.renderer.Draw(hint);
+  ctx.renderer.Draw(status);
+}
+
+// Un suelo: sus cuatro esquinas proyectadas, con el lado oeste y el este cada uno a su altura.
+void Game::DrawSurface(sf::FloatRect area, float west, float east, sf::Color color) const {
+  const sf::Vector2f far = area.position + area.size;
+  sf::ConvexShape shape(4);
+  shape.setPoint(0, PointOf(area.position, west));
+  shape.setPoint(1, PointOf({far.x, area.position.y}, east));
+  shape.setPoint(2, PointOf(far, east));
+  shape.setPoint(3, PointOf({area.position.x, far.y}, west));
+  shape.setFillColor(color);
+  shape.setOutlineColor(EDGE_COLOR);
+  shape.setOutlineThickness(-1.f); // hacia dentro: no invade lo de al lado
+  ctx.renderer.Draw(shape);
+}
+
+// Una pieza con altura: su frente, que mira a quien ve la escena, y su cara de arriba. Apagada, solo se dibuja su contorno.
+void Game::DrawBlock(sf::FloatRect area, float height, sf::Color top, sf::Color front, bool solid) const {
+  const sf::Vector2f far = area.position + area.size;
+  const std::uint8_t alpha = solid ? 255 : 40;
+  sf::ConvexShape face(4);
+  face.setPoint(0, PointOf({area.position.x, far.y}, height));
+  face.setPoint(1, PointOf(far, height));
+  face.setPoint(2, PointOf(far, 0.f));
+  face.setPoint(3, PointOf({area.position.x, far.y}, 0.f));
+  face.setFillColor(Faded(front, alpha));
+  face.setOutlineColor(EDGE_COLOR);
+  face.setOutlineThickness(-1.f);
+  ctx.renderer.Draw(face);
+
+  sf::ConvexShape roof(4);
+  roof.setPoint(0, PointOf(area.position, height));
+  roof.setPoint(1, PointOf({far.x, area.position.y}, height));
+  roof.setPoint(2, PointOf(far, height));
+  roof.setPoint(3, PointOf({area.position.x, far.y}, height));
+  roof.setFillColor(Faded(top, alpha));
+  roof.setOutlineColor(EDGE_COLOR);
+  roof.setOutlineThickness(-1.f);
+  ctx.renderer.Draw(roof);
+}
+
+// El alcance es un círculo en el suelo: en pantalla, una elipse con el fondo a la mitad.
+void Game::DrawObserver() const {
+  const Axonometric2D::Basis &basis = projection.GetBasis();
+  const float floor = *HeightAt(OBSERVER);
+  sf::CircleShape reach(SIGHT_RANGE * basis.axisX.x, 64);
+  reach.setOrigin(reach.getGeometricCenter());
+  reach.setScale({1.f, basis.axisY.y / basis.axisX.x});
+  reach.setPosition(PointOf(OBSERVER, floor));
+  reach.setFillColor(sf::Color::Transparent);
+  reach.setOutlineColor(Faded(OBSERVER_COLOR, 70));
+  reach.setOutlineThickness(-2.f);
+  ctx.renderer.Draw(reach);
+
+  // La mirada, de sus ojos a los del actor.
+  const sf::Color sightColor = Seen() ? SEEN_COLOR : HIDDEN_COLOR;
+  sf::VertexArray sight(sf::PrimitiveType::Lines, 2);
+  sight[0] = sf::Vertex{PointOf(OBSERVER, floor + EYE_HEIGHT), sightColor};
+  sight[1] = sf::Vertex{PointOf(actor.position, actor.height + EYE_HEIGHT), sightColor};
+  ctx.renderer.Draw(sight);
+
+  sf::RectangleShape body({16.f, EYE_HEIGHT * -basis.axisZ.y});
+  body.setOrigin({8.f, body.getSize().y});
+  body.setPosition(PointOf(OBSERVER, floor));
+  body.setFillColor(OBSERVER_COLOR);
+  body.setOutlineColor(EDGE_COLOR);
+  body.setOutlineThickness(-1.f);
+  ctx.renderer.Draw(body);
+}
+
+void Game::DrawActor() const {
+  const Axonometric2D::Basis &basis = projection.GetBasis();
+  const sf::Vector2f feet = PointOf(actor.position, actor.height);
+
+  sf::CircleShape shadow(ACTOR_RADIUS * basis.axisX.x, 24);
+  shadow.setOrigin(shadow.getGeometricCenter());
+  shadow.setScale({1.f, basis.axisY.y / basis.axisX.x});
+  shadow.setPosition(feet);
+  shadow.setFillColor(SHADOW_COLOR);
+  ctx.renderer.Draw(shadow);
+
+  sf::RectangleShape body({16.f, EYE_HEIGHT * -basis.axisZ.y});
+  body.setOrigin({8.f, body.getSize().y});
+  body.setPosition(feet);
+  body.setFillColor(ACTOR_COLOR);
+  body.setOutlineColor(EDGE_COLOR);
+  body.setOutlineThickness(-1.f);
+  ctx.renderer.Draw(body);
+}

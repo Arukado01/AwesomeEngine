@@ -1,14 +1,14 @@
 {
   "id": "tactical-stealth",
   "version": 1,
-  "status": "planned",
-  "phase": "7",
+  "status": "available",
+  "phase": "",
   "context": "tactical",
   "template": "stealth-demo@1",
   "required": ["scene", "input", "render-2d", "axono-view"],
   "defaults": [],
   "optional": ["character-2d", "lan"],
-  "summary": "Escenario axonométrico con altura y oclusión local (muestra en la fase 7).",
-  "example": "Se publica cuando la muestra proyecte dos alturas con un obstáculo.",
-  "acceptanceTest": "pendiente: muestra stealth-demo@1"
+  "summary": "Escenario en vista de frente desde arriba, con dos alturas, un observador y un obstáculo con oclusión local.",
+  "example": "ae-project create --root <carpeta> --id IslaSigilo --profile tactical-stealth@1",
+  "acceptanceTest": "tools.project_stealth_sample: el actor se proyecta en dos alturas y anular el obstáculo cambia lo que se ve sin mover a nadie"
 }

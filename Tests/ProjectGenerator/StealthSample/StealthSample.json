@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 1,
+  "id": "StealthSample",
+  "profile": "tactical-stealth@1",
+  "enable": [],
+  "disable": [],
+  "menu": {
+    "visible": true,
+    "title": "StealthSample",
+    "controls": "Move: Arrows / WASD / Left stick\nObstacle on / off: Space / South\nPause: Esc / Start"
+  }
+}

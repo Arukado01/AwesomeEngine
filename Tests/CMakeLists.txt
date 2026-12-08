@@ -939,6 +939,10 @@ set_tests_properties(tools.project_cli PROPERTIES
 # motor y probada como un proyecto: cada casilla se selecciona con cualquier zoom y la ficha sigue la ruta más barata.
 add_subdirectory(ProjectGenerator/HexSample)
 
+# Muestra de tactical-stealth@1 (7A.1): la plantilla stealth-demo@1, compilada y probada igual.
+# El escenario se proyecta en dos alturas y anular el obstáculo cambia lo que ve el observador sin mover al actor.
+add_subdirectory(ProjectGenerator/StealthSample)
+
 ##################################################################################################
 
 # Editor (fase 4C): sus suites solo existen con AE_BUILD_EDITOR. Cada una compila los módulos que prueba, sin ventana.
