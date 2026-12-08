@@ -44,6 +44,7 @@ target_compile_features(ae_sha256 PUBLIC cxx_std_20)
 file(GLOB_RECURSE AE_ENGINE_SOURCES CONFIGURE_DEPENDS Engine/Source/*.cpp)
 list(REMOVE_ITEM AE_ENGINE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Main.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Core/RunnerStart.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Scene/ProjectSceneFactory.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/Sha256.cpp"
@@ -62,8 +63,8 @@ if(AE_ENABLE_LAN)
   target_link_libraries(awesome_engine PUBLIC SFML::Network)
 endif()
 
-# Main con el bucle del motor, compilado una vez.
-add_library(awesome_engine_runner OBJECT Engine/Source/Main.cpp)
+# Runner con el main y el bucle del motor, compilado una vez.
+add_library(awesome_engine_runner OBJECT Engine/Source/Main.cpp Engine/Source/Core/RunnerStart.cpp)
 add_library(AwesomeEngine::Runner ALIAS awesome_engine_runner)
 target_link_libraries(awesome_engine_runner PUBLIC awesome_engine)
 
