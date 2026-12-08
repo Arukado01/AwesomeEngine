@@ -150,6 +150,81 @@ set_tests_properties(core.engine_config.missing PROPERTIES
 
 ##################################################################################################
 
+# La carpeta del ejecutable: su ruta y entrar en ella, desde otro directorio de trabajo, solo si tiene lo que se le pide.
+add_executable(ae_launch_folder_tests
+    Core/LaunchFolderTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Utils/LaunchFolder.cpp
+)
+
+target_include_directories(ae_launch_folder_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_launch_folder_tests PRIVATE cxx_std_20)
+
+if(MSVC)
+    target_compile_options(ae_launch_folder_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_launch_folder_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME core.launch_folder COMMAND ae_launch_folder_tests)
+set_tests_properties(core.launch_folder PROPERTIES
+    LABELS "core;headless"
+)
+
+##################################################################################################
+
+# El arranque del runner, enlazado como en un juego: dos ejecutables iguales, uno con su Content/ al lado y otro sin él.
+foreach(case own bare)
+    add_executable(ae_runner_start_${case}_tests
+        Core/RunnerStartTests.cpp
+        Core/ProjectRegistryStub.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Core/RunnerStart.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Utils/LaunchFolder.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Core/EngineConfig.cpp
+    )
+
+    target_include_directories(ae_runner_start_${case}_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PROJECT_SOURCE_DIR}/Engine/Include
+    )
+
+    target_compile_features(ae_runner_start_${case}_tests PRIVATE cxx_std_20)
+    target_link_libraries(ae_runner_start_${case}_tests PRIVATE
+        SFML::Graphics
+        nlohmann_json::nlohmann_json
+    )
+    # Cada uno en su carpeta de salida: lo que hay junto al ejecutable es parte del caso y nadie más escribe ahí.
+    set_target_properties(ae_runner_start_${case}_tests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/RunnerStart/${case}"
+    )
+
+    if(MSVC)
+        target_compile_options(ae_runner_start_${case}_tests PRIVATE /W4)
+    else()
+        target_compile_options(ae_runner_start_${case}_tests PRIVATE -Wall -Wextra)
+    endif()
+
+    # Los dos se lanzan desde Fixtures/Config/valid, que tiene otro Content/: cuál leyeron dice dónde se situaron.
+    add_test(NAME core.runner_start.${case} COMMAND ae_runner_start_${case}_tests)
+    set_tests_properties(core.runner_start.${case} PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Config/valid"
+        ENVIRONMENT "AE_RUNNER_START_CASE=${case}"
+        LABELS "core;headless;config"
+    )
+endforeach()
+
+# El Content/ del primero es el de Fixtures/Config/minimal, que no declara juegos ni primera escena.
+add_custom_command(TARGET ae_runner_start_own_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Config/minimal/Content"
+        "$<TARGET_FILE_DIR:ae_runner_start_own_tests>/Content"
+)
+
+##################################################################################################
+
 add_executable(ae_resource_manager_tests
     Core/ResourceManagerTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/ResourceManager.cpp

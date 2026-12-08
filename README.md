@@ -158,6 +158,8 @@ cmake --build AwesomeDemos/Build
 
 Sin el motor en disco, AwesomeDemos también lo descarga en un commit fijo: su README explica cómo.
 
+El ejecutable de un proyecto, como `demos.exe`, lleva su `Content/` al lado: al arrancar se sitúa en su carpeta, así que también se puede lanzar desde cualquier otra. El ejecutable mínimo no lo lleva, y por eso se lanza desde la raíz.
+
 Para otra configuración puedes emplear un directorio separado, por ejemplo `-B BuildRelease -DCMAKE_BUILD_TYPE=Release`. No mezcles generadores ni compiladores en la misma caché. Las rutas absolutas que puedan aparecer en `.vscode` deben adaptarse al equipo.
 
 El motor arranca siempre en la escena `Menu`. Cada proyecto añade sus escenas y sus botones desde sus descriptores (`Games/Projects/*.json`); `ae-project create` crea un proyecto nuevo con su propio ejecutable. `ae-project remove` retira un proyecto de su raíz, moviendo sus archivos a `Games/Projects/.ae-trash/` sin borrar nada, y `ae-project restore` lo devuelve.
