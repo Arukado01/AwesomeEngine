@@ -931,6 +931,53 @@ endif()
 
 ##################################################################################################
 
+# Transporte opcional (7B): solo existe con AE_ENABLE_LAN=ON y cada suite compila lo que prueba.
+# Todo escucha y envía en 127.0.0.1: nada se difunde a la red local ni sale a internet, y el cortafuegos de Windows no pregunta.
+if(AE_ENABLE_LAN)
+    set(AE_NETWORK_SOURCE ${PROJECT_SOURCE_DIR}/Engine/Source/Network)
+
+    # ae_network_test(<tema> <Archivo>Tests.cpp [SOURCES <cpp de Engine/Source/Network>...] [LIBS <bibliotecas>...])
+    function(ae_network_test topic file)
+        cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "SOURCES;LIBS")
+        list(TRANSFORM AE_SOURCES PREPEND ${AE_NETWORK_SOURCE}/)
+        add_executable(ae_network_${topic}_tests Network/${file} ${AE_SOURCES})
+        target_include_directories(ae_network_${topic}_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+            ${PROJECT_SOURCE_DIR}/Engine/Include
+        )
+        target_compile_features(ae_network_${topic}_tests PRIVATE cxx_std_20)
+        target_link_libraries(ae_network_${topic}_tests PRIVATE ${AE_LIBS})
+        if(MSVC)
+            target_compile_options(ae_network_${topic}_tests PRIVATE /W4)
+        else()
+            target_compile_options(ae_network_${topic}_tests PRIVATE -Wall -Wextra)
+        endif()
+        add_test(NAME network.${topic} COMMAND ae_network_${topic}_tests)
+        set_tests_properties(network.${topic} PROPERTIES LABELS "lan;headless")
+    endfunction()
+
+    # El códec y el código de sala son lógica pura: sin SFML.
+    ae_network_test(compression CompressionTests.cpp SOURCES Compression.cpp)
+    ae_network_test(room_code RoomCodeTests.cpp SOURCES RoomCode.cpp)
+    ae_network_test(transport TransportTests.cpp SOURCES LanTransport.cpp Compression.cpp LIBS SFML::Network spdlog::spdlog)
+    ae_network_test(discovery DiscoveryTests.cpp SOURCES RoomDiscovery.cpp LIBS SFML::Network spdlog::spdlog)
+    # El router de mentira vive en la propia prueba, en 127.0.0.1; la apertura pide además la IP local del transporte.
+    ae_network_test(port_mapping PortMappingTests.cpp SOURCES PortMapping.cpp LanTransport.cpp Compression.cpp LIBS SFML::Network spdlog::spdlog)
+    if(WIN32)
+        target_link_libraries(ae_network_port_mapping_tests PRIVATE ws2_32)
+    endif()
+
+    # Una suite que no puede fallar no prueba nada: forzada a fallar, debe fallar.
+    add_test(NAME network.compression.detects_failure COMMAND ae_network_compression_tests)
+    set_tests_properties(network.compression.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "lan;headless;negative"
+    )
+endif()
+
+##################################################################################################
+
 # Frontera R15: el árbol del motor no vuelve a contener fuentes de juego ni assets de proyectos.
 add_test(NAME engine.boundary
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake

@@ -31,7 +31,7 @@ namespace AeProject {
         {"Navigation/WeightedSearch", "Navigation/WeightedSearch.h", true},
         {"Graphics/Projection/Axonometric2D", "Graphics/Projection/Axonometric2D.h", true},
         {"Graphics/Characters", "Graphics/Characters/CharacterSprite2D.h", true},
-        {"Network/LanTransport", "", false},
+        {"Network/LanTransport", "Network/LanTransport.h", true}, // 7B: existe con AE_ENABLE_LAN=ON, la opción que exige la ficha lan
     }};
 
     // Archivos *.json de una carpeta en orden ordinal; los que empiezan por '.' son de trabajo de la herramienta.

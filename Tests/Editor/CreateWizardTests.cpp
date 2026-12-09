@@ -115,9 +115,9 @@ int main() {
   EXPECT_TRUE(std::ranges::any_of(choices, [](const AeEditor::CapabilityChoice &c) { return c.id == "save-json" && c.available && !c.defaultOn; }));
   // character-2d está publicada desde F5A: se ofrece apagada y disponible.
   EXPECT_TRUE(std::ranges::any_of(choices, [](const AeEditor::CapabilityChoice &c) { return c.id == "character-2d" && c.available && !c.defaultOn; }));
-  // Una capacidad planificada se ofrece no disponible y con su fase: la LAN del perfil táctico de sigilo.
+  // La LAN del perfil táctico de sigilo está publicada desde 7B: se ofrece apagada y disponible, ya sin fase pendiente.
   const std::vector<AeEditor::CapabilityChoice> stealth = AeEditor::CapabilityChoices(catalog, "tactical-stealth@1");
-  EXPECT_TRUE(std::ranges::any_of(stealth, [](const AeEditor::CapabilityChoice &c) { return c.id == "lan" && !c.available && c.phase == "7"; }));
+  EXPECT_TRUE(std::ranges::any_of(stealth, [](const AeEditor::CapabilityChoice &c) { return c.id == "lan" && c.available && c.phase.empty() && !c.defaultOn; }));
   wizard.Edit().request.enable = {"save-json"};
   EXPECT_TRUE(wizard.Next() && wizard.Step() == AeEditor::WizardStep::Menu);
   wizard.Edit().request.title = TITLE;
