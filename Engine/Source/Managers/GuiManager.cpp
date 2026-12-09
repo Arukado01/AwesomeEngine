@@ -59,6 +59,14 @@ void GuiManager::UpdateView(const sf::View &view) {
                         world.size.x, world.size.y}); // Coordenadas de diseño dentro de esa región
 }
 
+// La posición sigue al tamaño del padre: si la interfaz cambia de tamaño, el grupo vuelve al centro sin rehacer nada.
+tgui::Group::Ptr AddCenteredGroup(const tgui::Group::Ptr &parent, sf::Vector2f size) {
+  auto group = tgui::Group::create({size.x, size.y});
+  group->setPosition({(tgui::bindWidth(parent) - size.x) / 2.f, (tgui::bindHeight(parent) - size.y) / 2.f});
+  parent->add(group);
+  return group;
+}
+
 // El clic sintético del mando usa la posición real del ratón, trasladada como los eventos del ratón que recibe TGUI.
 void GuiManager::HandleEvent(const sf::Event::JoystickButtonPressed &joystick) {
   if (Input::HardwareToLogical(joystick.button, joystick.joystickId) ==

@@ -35,3 +35,6 @@ private:
   void HandleEvent(const sf::Event::JoystickButtonReleased &);
   void HandleEvent(const auto &) {}
 };
+
+// Añade a parent un grupo de ese tamaño, centrado en él: el contenido de un diálogo del motor guarda el tamaño de diseño aunque la interfaz se extienda.
+tgui::Group::Ptr AddCenteredGroup(const tgui::Group::Ptr &parent, sf::Vector2f size);

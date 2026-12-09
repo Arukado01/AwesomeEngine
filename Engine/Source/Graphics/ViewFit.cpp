@@ -8,6 +8,11 @@ float DesignScale(const sf::View &view, sf::Vector2u windowSize) {
   return width > 0.f ? view.getViewport().size.x * static_cast<float>(windowSize.x) / width : 0.f;
 }
 
+// extendInterface solo vale con extend: sin diseño extendido la interfaz va siempre en la banda, como la escena.
+sf::View FitInterfaceView(sf::Vector2f designSize, sf::Vector2u windowSize, bool integerScale, bool extend, bool extendInterface) {
+  return FitDesignView(designSize, windowSize, integerScale, extend && extendInterface);
+}
+
 sf::View FitDesignView(sf::Vector2f designSize, sf::Vector2u windowSize, bool integerScale, bool extend) {
   // El mundo de la vista es siempre el rectángulo de diseño; solo cambia dónde se dibuja (el viewport).
   sf::View view(sf::FloatRect({0.f, 0.f}, designSize));

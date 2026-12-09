@@ -1,5 +1,7 @@
 #include "Core/Overlay.h"
 
+#include "Core/EngineConfig.h"
+
 #include <magic_enum/magic_enum.hpp>
 
 #include <utility>
@@ -30,6 +32,8 @@ bool Overlay::IsVisible() const {
 void Overlay::InitBackground() {
   auto background = tgui::Panel::create();
   background->getRenderer()->setBackgroundColor({0, 0, 0, 200});
+  background->getRenderer()->setRoundedBorderRadius(0); // sin las esquinas redondeadas del tema: oscurece la interfaz entera, de borde a borde
+  background->getRenderer()->setBorders(0); // ni el borde gris de un píxel que el tema da a todo widget (Borders y BorderColor globales)
 
   auto card = tgui::Panel::create();
   card->getRenderer()->setBackgroundColor({18, 23, 37, 235}); // fondo azul muy oscuro
@@ -47,8 +51,10 @@ void Overlay::InitBackground() {
   title->setSize("40%", "8%");
 
   group_->add(background);
-  group_->add(card);
-  group_->add(title);
+  // Los porcentajes de la tarjeta son del diseño: si la escena extiende la interfaz, queda en su centro, con su tamaño (R67).
+  content_ = AddCenteredGroup(group_, sf::Vector2f(gConfig.windowSize));
+  content_->add(card);
+  content_->add(title);
 }
 
 /* Un botón por cada valor del enum OverlaySelection, colocados a mano dentro de la tarjeta. */
@@ -78,6 +84,6 @@ void Overlay::InitButtons() {
     // Captura selection POR VALOR: cada botón guarda su propio valor
     button->onPress([this, selection] { this->selection_ = selection; });
 
-    group_->add(button);
+    content_->add(button);
   }
 }
