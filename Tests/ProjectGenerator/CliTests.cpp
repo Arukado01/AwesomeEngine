@@ -70,7 +70,8 @@ int main() {
                              " --id IslaDemo --profile minimal@1 --enable save-json --part Rules --title \"Isla de prueba\"";
 
   EXPECT_TRUE(Run(log, "list --all") == EXIT_OK);
-  EXPECT_TRUE(Contains(log, "minimal@1") && Contains(log, "planned (phase 7)") && !Contains(log, "planned (phase 5)")); // character-2d, publicada en F5A
+  // character-2d se publicó en F5A y la LAN en 7B: ya no queda nada planificado.
+  EXPECT_TRUE(Contains(log, "minimal@1") && Contains(log, "lan               v1  available") && !Contains(log, "planned (phase"));
   EXPECT_TRUE(Run(log, "describe --profile minimal@1") == EXIT_OK && Contains(log, "scene-basic@1"));
   EXPECT_TRUE(Run(log, "plan --root " + Quote(root) + " --id IslaDemo --profile minimal@1") == EXIT_OK);
   EXPECT_TRUE(Contains(log, "Games/Source/IslaDemo.cpp") && !fs::exists(root / "Games")); // plan no escribe
@@ -110,9 +111,33 @@ int main() {
   EXPECT_TRUE(Contains(log, "conflict:") && Snapshot(root) == before);
   EXPECT_TRUE(Run(log, "create --root " + Quote(root) + " --id Menu --profile minimal@1") == EXIT_INVALID);
   EXPECT_TRUE(Contains(log, "'Menu' collides with the engine name"));
-  // Lo planificado no se puede pedir: la LAN, que se publica en la fase 7. Los perfiles ya están todos publicados.
-  EXPECT_TRUE(Run(log, "create --root " + Quote(workspace.Root() / "red") + " --id EnRed --profile minimal@1 --enable lan") == EXIT_INVALID);
-  EXPECT_TRUE(Contains(log, "planned for phase 7") && !fs::exists(workspace.Root() / "red"));
+  // 7B: la LAN solo con AE_ENABLE_LAN=ON; con OFF, create la rechaza sin escribir nada y registry falla, y con ON sus capacidades incluyen el transporte.
+  const fs::path red = workspace.Root() / "red";
+  const std::string createRed = "create --root " + Quote(red) + " --id EnRed --profile tactical-stealth@1 --enable lan --option AE_ENABLE_LAN=";
+  EXPECT_TRUE(Run(log, createRed + "OFF") == EXIT_INVALID);
+  EXPECT_TRUE(Contains(log, "requires AE_ENABLE_LAN=ON") && !fs::exists(red));
+  EXPECT_TRUE(Run(log, createRed + "ON") == EXIT_OK && fs::exists(red / "Games/Projects/EnRed.json"));
+  const auto registryRed = [&](const std::string &value) {
+    return Run(log, "registry --root " + Quote(red) + " --out " + Quote(workspace.Root() / ("build/Red" + value)) + " --option AE_ENABLE_LAN=" + value);
+  };
+  const auto capabilitiesRed = [&](const std::string &value) {
+    return AeProject::Files::Read(workspace.Root() / ("build/Red" + value) / "EnRedCapabilities.h").value_or("");
+  };
+  EXPECT_TRUE(registryRed("ON") == EXIT_OK);
+  EXPECT_TRUE(capabilitiesRed("ON").find("#include \"Network/LanTransport.h\"") != std::string::npos && capabilitiesRed("ON").find("HAS_LAN = true") != std::string::npos);
+  EXPECT_TRUE(registryRed("OFF") == EXIT_INVALID && Contains(log, "requires AE_ENABLE_LAN=ON"));
+  // Con enableWhen (como noTrace) el mismo juego vale en los dos builds: con la LAN en ON y sin ella en OFF.
+  {
+    const fs::path descriptor = red / "Games/Projects/EnRed.json";
+    nlohmann::ordered_json json = nlohmann::ordered_json::parse(ReadText(descriptor));
+    json["enable"] = nlohmann::ordered_json::array();
+    json["enableWhen"] = nlohmann::ordered_json::object({{"lan", "AE_ENABLE_LAN"}});
+    WriteText(descriptor, json.dump(2) + "\n");
+    EXPECT_TRUE(Run(log, "validate --all --root " + Quote(red)) == EXIT_OK);
+    EXPECT_TRUE(registryRed("ON") == EXIT_OK && capabilitiesRed("ON").find("HAS_LAN = true") != std::string::npos);
+    EXPECT_TRUE(registryRed("OFF") == EXIT_OK);
+    EXPECT_TRUE(capabilitiesRed("OFF").find("HAS_LAN = false") != std::string::npos && capabilitiesRed("OFF").find("LanTransport") == std::string::npos);
+  }
   // 7A.1: tactical-stealth@1 ya se puede elegir; crea su muestra stealth-demo@1 y valida con la vista con altura.
   const fs::path stealth = workspace.Root() / "sigilo";
   EXPECT_TRUE(Run(log, "describe --profile tactical-stealth@1") == EXIT_OK && Contains(log, "stealth-demo@1"));

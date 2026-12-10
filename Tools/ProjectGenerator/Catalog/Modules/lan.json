@@ -1,13 +1,13 @@
 {
   "id": "lan",
   "version": 1,
-  "status": "planned",
-  "phase": "7",
+  "status": "available",
+  "phase": "",
   "requires": [],
   "conflicts": [],
   "buildOptions": ["AE_ENABLE_LAN"],
   "binding": "Network/LanTransport",
-  "summary": "Transporte LAN opcional con límites de tamaño, cola y tiempo.",
-  "example": "Se publica en la fase 7; requiere AE_ENABLE_LAN=ON.",
-  "acceptanceTest": "pendiente: fase 7"
+  "summary": "Transporte TCP opcional para jugar en la red local o por internet: límites de tamaño, cola y tiempo, compresión, lista de salas, apertura del puerto en el router (UPnP) y código de sala.",
+  "example": "Network::LanTransport lan; lan.Host(); /* en OnService: */ lan.Update(); for (const Network::Event &event : lan.Drain()) { ... }",
+  "acceptanceTest": "network.transport, network.compression, network.discovery, network.port_mapping y network.room_code"
 }

@@ -551,13 +551,13 @@ namespace {
     EXPECT_TRUE(WriteRegistry(catalog, {root, out, OFF}).written.empty() && Snapshot(out) == regenerated);
     EXPECT_TRUE(AuthorHashes(root) == authored);
 
-    // Módulo planificado o descriptor duplicado: falla antes de publicar; los derivados anteriores quedan y la marca se invalida.
+    // Un módulo que exige una opción apagada (la LAN de 7B en este build OFF) o un descriptor duplicado: falla antes de publicar; los derivados anteriores quedan y la marca se invalida.
     const fs::path secret = root / "Games/Projects/IslaOculta.json";
     const std::string secretText = ReadText(secret);
     std::string broken = secretText;
     broken.replace(broken.find("\"enable\": []"), 12, "\"enable\": [\"lan\"]");
     WriteText(secret, broken);
-    EXPECT_TRUE(HasProblem(ProblemsOf([&] { WriteRegistry(catalog, {root, out, OFF}); }), {"Games/Projects/IslaOculta.json", "enable[0]", "planned"}));
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { WriteRegistry(catalog, {root, out, OFF}); }), {"Games/Projects/IslaOculta.json", "enable[0]", "requires AE_ENABLE_LAN=ON"}));
     auto withoutStamp = regenerated;
     withoutStamp.erase("registry.stamp");
     EXPECT_TRUE(Snapshot(out) == withoutStamp);
