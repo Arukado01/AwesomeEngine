@@ -903,6 +903,34 @@ set_tests_properties(core.manager_queries.detects_failure PROPERTIES
 
 ##################################################################################################
 
+# Gancho de servicio de sesión (7B): un Engine de verdad llama a OnService una vez por Update también sin foco, con la pausa abierta y en pausa o detenido.
+# Solo Windows: la ventana es hija de otra que nunca se muestra, así no aparece nada ni se roba el foco.
+if(WIN32)
+    add_executable(ae_scene_service_tests Core/SceneServiceTests.cpp)
+    target_include_directories(ae_scene_service_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ae_scene_service_tests PRIVATE cxx_std_20)
+    # Las bibliotecas de objetos no se enlazan de forma transitiva: la fábrica se nombra; el registro lo pone la propia prueba.
+    target_link_libraries(ae_scene_service_tests PRIVATE awesome_engine_project_factory awesome_engine)
+
+    if(MSVC)
+        target_compile_options(ae_scene_service_tests PRIVATE /W4)
+    else()
+        target_compile_options(ae_scene_service_tests PRIVATE -Wall -Wextra)
+    endif()
+
+    # Corre con el Content/ base del motor y un Config.json cuya escena inicial es la de prueba: el menú (y su música) nunca entra.
+    set(AE_SERVICE_RUN "${CMAKE_CURRENT_BINARY_DIR}/ServiceRun")
+    _ae_copy_content("${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Service" "${AE_SERVICE_RUN}")
+    add_test(NAME core.scene_service COMMAND ae_scene_service_tests)
+    set_tests_properties(core.scene_service PROPERTIES
+        WORKING_DIRECTORY "${AE_SERVICE_RUN}"
+        LABELS "core;integration;host"
+        RUN_SERIAL TRUE
+    )
+endif()
+
+##################################################################################################
+
 # Frontera R15: el árbol del motor no vuelve a contener fuentes de juego ni assets de proyectos.
 add_test(NAME engine.boundary
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
