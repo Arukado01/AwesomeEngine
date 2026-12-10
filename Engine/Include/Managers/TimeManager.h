@@ -10,9 +10,11 @@ private:
   sf::Time deltaTime_;
   sf::Time previousTime_;
   sf::Time stepped_; // tiempo avanzado por pasos sueltos
+  sf::Time realDelta_; // tiempo real del último Update
 
 public:
   float GetDeltaTime() const;
+  float GetRealDeltaTime() const; // segundos reales desde el último Update
   /* Conserva la consulta anterior de tiempo real en segundos. */
   float GetElapsedTime() const;
   /* Devuelve el tiempo que avanza solamente mientras la partida no está pausada. */

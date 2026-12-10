@@ -114,9 +114,9 @@ int main() {
   EXPECT_TRUE(std::ranges::any_of(choices, [](const AeEditor::CapabilityChoice &c) { return c.id == "save-json" && c.available && !c.defaultOn; }));
   // El módulo character-2d se ofrece apagado y disponible.
   EXPECT_TRUE(std::ranges::any_of(choices, [](const AeEditor::CapabilityChoice &c) { return c.id == "character-2d" && c.available && !c.defaultOn; }));
-  // Una capacidad planificada sale no disponible, como la LAN.
+  // La LAN de sigilo se ofrece apagada y disponible.
   const std::vector<AeEditor::CapabilityChoice> stealth = AeEditor::CapabilityChoices(catalog, "tactical-stealth@1");
-  EXPECT_TRUE(std::ranges::any_of(stealth, [](const AeEditor::CapabilityChoice &c) { return c.id == "lan" && !c.available && c.phase == "7"; }));
+  EXPECT_TRUE(std::ranges::any_of(stealth, [](const AeEditor::CapabilityChoice &c) { return c.id == "lan" && c.available && c.phase.empty() && !c.defaultOn; }));
   wizard.Edit().request.enable = {"save-json"};
   EXPECT_TRUE(wizard.Next() && wizard.Step() == AeEditor::WizardStep::Menu);
   wizard.Edit().request.title = TITLE;

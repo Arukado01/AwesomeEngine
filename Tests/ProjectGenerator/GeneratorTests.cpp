@@ -199,9 +199,36 @@ namespace {
     const Template documentTemplate = LoadTemplate(catalog.root, "scene-doc@1");
     EXPECT_TRUE(documentTemplate.content.size() == 1 && documentTemplate.content[0].first == "Scenes/@ID@/Main.json");
     EXPECT_TRUE(LoadTemplate(catalog.root, "scene-basic@1").content.empty()); // las demás plantillas no cambian
+    // La LAN está publicada con su opción de build.
     const Module *lan = catalog.FindModule("lan");
-    // La LAN sigue planificada, el sigilo la ofrece sin activarla.
-    EXPECT_TRUE(lan && !lan->available && lan->phase == "7" && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
+    EXPECT_TRUE(lan && lan->available && lan->phase.empty() && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
+    const Binding *network = lan ? FindBinding(lan->binding) : nullptr;
+    EXPECT_TRUE(network && network->available && network->header == "Network/LanTransport.h");
+    EXPECT_TRUE(lan && lan->acceptanceTest.find("network.transport") != std::string::npos);
+    EXPECT_TRUE(std::ranges::all_of(catalog.modules, [](const auto &entry) { return entry.second.available; }));
+    // Sigilo con LAN opcional según AE_ENABLE_LAN.
+    {
+      Descriptor conditional;
+      conditional.catalogVersion = catalog.catalogVersion;
+      conditional.id = "IslaRed";
+      conditional.profile = "tactical-stealth@1";
+      conditional.menu = {true, "Isla en red", ""};
+      conditional.file = DescriptorPath(conditional.id);
+      conditional.enableWhen = {{"lan", "AE_ENABLE_LAN"}};
+      std::vector<Problem> problems;
+      const Options on = ParseOptions({"AE_ENABLE_LAN=ON"}, catalog, problems);
+      const Options off = ParseOptions({"AE_ENABLE_LAN=OFF"}, catalog, problems);
+      const Resolution withLan = Resolve(conditional, catalog, on, ResolveMode::Strict, problems);
+      EXPECT_TRUE(problems.empty() && Find(withLan, "lan") && Find(withLan, "lan")->reason == Reason::Condition);
+      EXPECT_TRUE(withLan.requiredOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
+      const Resolution withoutLan = Resolve(conditional, catalog, off, ResolveMode::Strict, problems);
+      EXPECT_TRUE(problems.empty() && !withoutLan.Contains("lan") && withoutLan.Contains("axono-view") && withoutLan.requiredOptions.empty());
+      Descriptor always = conditional;
+      always.enableWhen.clear();
+      always.enable = {"lan"};
+      Resolve(always, catalog, off, ResolveMode::Strict, problems);
+      EXPECT_TRUE(HasProblem(problems, {"Games/Projects/IslaRed.json", "enable[0]", "requires AE_ENABLE_LAN=ON"}));
+    }
     EXPECT_TRUE(catalog.fingerprint.size() == 64);
     EXPECT_TRUE(LoadCatalog(CATALOG).fingerprint == catalog.fingerprint); // misma fuente, misma huella
     // El motor ya no registra escenas heredadas.
@@ -229,8 +256,8 @@ namespace {
                            {"Catalog/Modules/x.json", "requires", "planned", "x -> p"}));
     EXPECT_TRUE(HasProblem(problemsFor("binding", {{"x", ModuleJson("x", "available", {}, {}, {}, "ctx.teleport")}}, {}),
                            {"Catalog/Modules/x.json", "binding", "ctx.teleport"}));
-    EXPECT_TRUE(HasProblem(problemsFor("planned-binding", {{"x", ModuleJson("x", "available", {}, {}, {}, "Network/LanTransport")}}, {}),
-                           {"binding", "planned integration"}));
+    // Una ficha disponible ya puede usar la red.
+    EXPECT_TRUE(problemsFor("network-binding", {{"x", ModuleJson("x", "available", {}, {}, {"AE_ENABLE_LAN"}, "Network/LanTransport")}}, {}).empty());
     EXPECT_TRUE(HasProblem(problemsFor("option", {{"x", ModuleJson("x", "available", {}, {}, {"AE_ENABLE_WARP"})}}, {}),
                            {"buildOptions[0]", "AE_ENABLE_WARP"}));
     EXPECT_TRUE(HasProblem(problemsFor("name", {{"x", ModuleJson("y")}}, {}), {"Catalog/Modules/x.json", "id", "'x.json'"}));

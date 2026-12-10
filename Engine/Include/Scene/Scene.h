@@ -20,4 +20,6 @@ public:
   virtual void OnEvent(const sf::Event &) {};
   virtual void OnPause(bool /* pausa */) {};
   virtual void OnCleanup() {};
+  // Servicio de sesión, una vez por iteración aunque esté en pausa.
+  virtual void OnService() {}
 };

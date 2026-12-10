@@ -59,8 +59,15 @@ target_include_directories(awesome_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/En
 target_compile_features(awesome_engine PUBLIC cxx_std_20)
 target_link_libraries(awesome_engine PUBLIC
   ae_file_lock ae_sha256 SFML::Graphics SFML::Audio nlohmann_json::nlohmann_json spdlog::spdlog TGUI::TGUI magic_enum::magic_enum)
+# AE_ENABLE_LAN siempre vale 1 o 0.
 if(AE_ENABLE_LAN)
   target_link_libraries(awesome_engine PUBLIC SFML::Network)
+  target_compile_definitions(awesome_engine PUBLIC AE_ENABLE_LAN=1)
+  if(WIN32)
+    target_link_libraries(awesome_engine PRIVATE ws2_32) # PortMapping elige la tarjeta de la multidifusión con setsockopt
+  endif()
+else()
+  target_compile_definitions(awesome_engine PUBLIC AE_ENABLE_LAN=0)
 endif()
 
 # Runner con el main y el bucle del motor, compilado una vez.

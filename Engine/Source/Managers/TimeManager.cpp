@@ -8,12 +8,17 @@ void TimeManager::Update() {
   const sf::Time currentTime = clock_.getElapsedTime();
   // Limita el delta para evitar saltos grandes en la simulación tras una demora.
   deltaTime_ = std::min(currentTime - previousTime_, gConfig.maximumDeltaTime);
+  // Acota el delta real a un segundo.
+  realDelta_ = std::clamp(currentTime - previousTime_, sf::Time::Zero, sf::seconds(1.f));
   // Guarda el instante actual para calcular la diferencia en el siguiente frame.
   previousTime_ = currentTime;
 }
 
 /* Devuelve en segundos el delta calculado en la última actualización. */
 float TimeManager::GetDeltaTime() const { return deltaTime_.asSeconds(); }
+
+// Tiempo real del último Update.
+float TimeManager::GetRealDeltaTime() const { return realDelta_.asSeconds(); }
 
 /* Devuelve en segundos el tiempo real transcurrido desde que se creó el gestor. */
 float TimeManager::GetElapsedTime() const {

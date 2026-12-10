@@ -895,6 +895,79 @@ set_tests_properties(core.manager_queries.detects_failure PROPERTIES
 
 ##################################################################################################
 
+# OnService se llama una vez por Update siempre.
+if(WIN32)
+    add_executable(ae_scene_service_tests Core/SceneServiceTests.cpp)
+    target_include_directories(ae_scene_service_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ae_scene_service_tests PRIVATE cxx_std_20)
+    # La fábrica se enlaza a mano.
+    target_link_libraries(ae_scene_service_tests PRIVATE awesome_engine_project_factory awesome_engine)
+
+    if(MSVC)
+        target_compile_options(ae_scene_service_tests PRIVATE /W4)
+    else()
+        target_compile_options(ae_scene_service_tests PRIVATE -Wall -Wextra)
+    endif()
+
+    # Arranca en la escena de prueba, sin menú.
+    set(AE_SERVICE_RUN "${CMAKE_CURRENT_BINARY_DIR}/ServiceRun")
+    _ae_copy_content("${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Service" "${AE_SERVICE_RUN}")
+    add_test(NAME core.scene_service COMMAND ae_scene_service_tests)
+    set_tests_properties(core.scene_service PROPERTIES
+        WORKING_DIRECTORY "${AE_SERVICE_RUN}"
+        LABELS "core;integration;host"
+        RUN_SERIAL TRUE
+    )
+endif()
+
+##################################################################################################
+
+# Red opcional con AE_ENABLE_LAN, todo en 127.0.0.1.
+if(AE_ENABLE_LAN)
+    set(AE_NETWORK_SOURCE ${PROJECT_SOURCE_DIR}/Engine/Source/Network)
+
+    # Suite de red con sus fuentes y bibliotecas.
+    function(ae_network_test topic file)
+        cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "SOURCES;LIBS")
+        list(TRANSFORM AE_SOURCES PREPEND ${AE_NETWORK_SOURCE}/)
+        add_executable(ae_network_${topic}_tests Network/${file} ${AE_SOURCES})
+        target_include_directories(ae_network_${topic}_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+            ${PROJECT_SOURCE_DIR}/Engine/Include
+        )
+        target_compile_features(ae_network_${topic}_tests PRIVATE cxx_std_20)
+        target_link_libraries(ae_network_${topic}_tests PRIVATE ${AE_LIBS})
+        if(MSVC)
+            target_compile_options(ae_network_${topic}_tests PRIVATE /W4)
+        else()
+            target_compile_options(ae_network_${topic}_tests PRIVATE -Wall -Wextra)
+        endif()
+        add_test(NAME network.${topic} COMMAND ae_network_${topic}_tests)
+        set_tests_properties(network.${topic} PROPERTIES LABELS "lan;headless")
+    endfunction()
+
+    # Códec y código de sala sin SFML.
+    ae_network_test(compression CompressionTests.cpp SOURCES Compression.cpp)
+    ae_network_test(room_code RoomCodeTests.cpp SOURCES RoomCode.cpp)
+    ae_network_test(transport TransportTests.cpp SOURCES LanTransport.cpp Compression.cpp LIBS SFML::Network spdlog::spdlog)
+    ae_network_test(discovery DiscoveryTests.cpp SOURCES RoomDiscovery.cpp LIBS SFML::Network spdlog::spdlog)
+    # Router falso local dentro de la prueba.
+    ae_network_test(port_mapping PortMappingTests.cpp SOURCES PortMapping.cpp LanTransport.cpp Compression.cpp LIBS SFML::Network spdlog::spdlog)
+    if(WIN32)
+        target_link_libraries(ae_network_port_mapping_tests PRIVATE ws2_32)
+    endif()
+
+    # Forzada a fallar, la suite debe fallar.
+    add_test(NAME network.compression.detects_failure COMMAND ae_network_compression_tests)
+    set_tests_properties(network.compression.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "lan;headless;negative"
+    )
+endif()
+
+##################################################################################################
+
 # El motor no contiene juegos ni sus assets.
 add_test(NAME engine.boundary
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake

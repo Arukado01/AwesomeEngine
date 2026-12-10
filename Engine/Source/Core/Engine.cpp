@@ -302,6 +302,9 @@ void Engine::Update() {
 
   context_.time.Update(); // Actualiza el tiempo con el delta time del frame
   UpdateDisplayConfirmation(); // el plazo corre en tiempo real
+  if (currentScene_ != nullptr) {
+    currentScene_->OnService(); // servicio de sesión, siempre una vez por iteración
+  }
   const bool step = playback_.TakeStep(); // un paso pedido vale solo para este frame
   const bool focus = GameFocus();
   if (!focus && host_->PauseWithoutFocus()) { // Mantiene el reloj al día sin avanzar la simulación.

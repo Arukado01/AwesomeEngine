@@ -550,13 +550,13 @@ namespace {
     EXPECT_TRUE(WriteRegistry(catalog, {root, out, OFF}).written.empty() && Snapshot(out) == regenerated);
     EXPECT_TRUE(AuthorHashes(root) == authored);
 
-    // Planificado o duplicado falla antes de publicar e invalida la marca.
+    // Opción apagada o descriptor duplicado fallan antes de publicar.
     const fs::path secret = root / "Games/Projects/IslaOculta.json";
     const std::string secretText = ReadText(secret);
     std::string broken = secretText;
     broken.replace(broken.find("\"enable\": []"), 12, "\"enable\": [\"lan\"]");
     WriteText(secret, broken);
-    EXPECT_TRUE(HasProblem(ProblemsOf([&] { WriteRegistry(catalog, {root, out, OFF}); }), {"Games/Projects/IslaOculta.json", "enable[0]", "planned"}));
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { WriteRegistry(catalog, {root, out, OFF}); }), {"Games/Projects/IslaOculta.json", "enable[0]", "requires AE_ENABLE_LAN=ON"}));
     auto withoutStamp = regenerated;
     withoutStamp.erase("registry.stamp");
     EXPECT_TRUE(Snapshot(out) == withoutStamp);
