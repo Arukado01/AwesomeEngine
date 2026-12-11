@@ -1004,6 +1004,47 @@ if(AE_ENABLE_LAN)
         target_link_libraries(ae_network_port_mapping_tests PRIVATE ws2_32)
     endif()
 
+    # Punto de encuentro (7C.2): el protocolo es lógica pura; el servidor, en el proceso, con relojes inyectados y clientes TCP a mano.
+    ae_network_test(room_protocol RoomProtocolTests.cpp LIBS ae_room_protocol)
+    foreach(suite IN ITEMS server cli)
+        if(suite STREQUAL "server")
+            set(name network.room_server)
+            set(source RoomServer/ServerTests.cpp)
+            set(labels "lan;headless")
+        else()
+            set(name tools.room_server_cli)
+            set(source RoomServer/CliTests.cpp)
+            set(labels "tools;lan;headless")
+        endif()
+        add_executable(ae_room_${suite}_tests ${source})
+        target_include_directories(ae_room_${suite}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(ae_room_${suite}_tests PRIVATE ae_room_server)
+        if(MSVC)
+            target_compile_options(ae_room_${suite}_tests PRIVATE /W4)
+        else()
+            target_compile_options(ae_room_${suite}_tests PRIVATE -Wall -Wextra)
+        endif()
+        add_test(NAME ${name} COMMAND ae_room_${suite}_tests)
+        set_tests_properties(${name} PROPERTIES LABELS "${labels}" TIMEOUT 300)
+    endforeach()
+    add_test(NAME network.room_server.detects_failure COMMAND ae_room_server_tests)
+    set_tests_properties(network.room_server.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "lan;headless;negative"
+    )
+
+    # Transporte por el punto de encuentro (7C.2): un ae-rooms de verdad en el proceso, por 127.0.0.1; la paridad pasa el mismo guion por los dos caminos.
+    ae_network_test(relay_transport RelayTransportTests.cpp SOURCES RelayTransport.cpp RoomDirectory.cpp RoomLink.cpp Compression.cpp LIBS ae_room_server SFML::Network spdlog::spdlog)
+    ae_network_test(transport_parity TransportParityTests.cpp SOURCES LanTransport.cpp RelayTransport.cpp RoomLink.cpp Compression.cpp LIBS ae_room_server SFML::Network spdlog::spdlog)
+    set_tests_properties(network.relay_transport network.transport_parity PROPERTIES TIMEOUT 300)
+    add_test(NAME network.relay_transport.detects_failure COMMAND ae_network_relay_transport_tests)
+    set_tests_properties(network.relay_transport.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "lan;headless;negative"
+    )
+
     # Una suite que no puede fallar no prueba nada: forzada a fallar, debe fallar.
     add_test(NAME network.compression.detects_failure COMMAND ae_network_compression_tests)
     set_tests_properties(network.compression.detects_failure PROPERTIES

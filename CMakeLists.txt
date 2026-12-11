@@ -40,7 +40,19 @@ add_library(ae_sha256 STATIC Engine/Source/Utils/Sha256.cpp)
 target_include_directories(ae_sha256 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
 target_compile_features(ae_sha256 PUBLIC cxx_std_20)
 
-# Biblioteca del motor: todo Engine/Source salvo el main y su arranque, la fábrica de escenas (los enlaza cada ejecutable), el bloqueo y el SHA-256.
+# Protocolo del punto de encuentro (7C.2): solo la biblioteca estándar; lo comparten el motor con red y ae-rooms, que no enlaza SFML.
+if(AE_ENABLE_LAN)
+  add_library(ae_room_protocol STATIC Engine/Source/Network/RoomProtocol.cpp)
+  target_include_directories(ae_room_protocol PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
+  target_compile_features(ae_room_protocol PUBLIC cxx_std_20)
+  if(MSVC)
+    target_compile_options(ae_room_protocol PRIVATE /W4)
+  else()
+    target_compile_options(ae_room_protocol PRIVATE -Wall -Wextra)
+  endif()
+endif()
+
+# Biblioteca del motor: todo Engine/Source salvo el main y su arranque, la fábrica de escenas (los enlaza cada ejecutable), el bloqueo, el SHA-256 y el protocolo de salas.
 file(GLOB_RECURSE AE_ENGINE_SOURCES CONFIGURE_DEPENDS Engine/Source/*.cpp)
 list(REMOVE_ITEM AE_ENGINE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Main.cpp"
@@ -48,6 +60,7 @@ list(REMOVE_ITEM AE_ENGINE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Scene/ProjectSceneFactory.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/Sha256.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Network/RoomProtocol.cpp"
 )
 if(NOT AE_ENABLE_LAN)
   list(FILTER AE_ENGINE_SOURCES EXCLUDE REGEX "/Engine/Source/Network/") # transporte LAN solo con la opción en ON
@@ -61,7 +74,7 @@ target_link_libraries(awesome_engine PUBLIC
   ae_file_lock ae_sha256 SFML::Graphics SFML::Audio nlohmann_json::nlohmann_json spdlog::spdlog TGUI::TGUI magic_enum::magic_enum)
 # Los juegos preguntan con #if AE_ENABLE_LAN: vale 1 o 0 en todo lo que enlaza el motor, nunca queda sin definir.
 if(AE_ENABLE_LAN)
-  target_link_libraries(awesome_engine PUBLIC SFML::Network)
+  target_link_libraries(awesome_engine PUBLIC SFML::Network ae_room_protocol)
   target_compile_definitions(awesome_engine PUBLIC AE_ENABLE_LAN=1)
   if(WIN32)
     target_link_libraries(awesome_engine PRIVATE ws2_32) # PortMapping elige la tarjeta de la multidifusión con setsockopt
@@ -93,6 +106,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND WIN32)
 endif()
 
 add_subdirectory(Tools/ProjectGenerator)
+# Punto de encuentro de las salas por internet (7C.2): solo con la red, como el transporte que lo usa.
+if(AE_ENABLE_LAN)
+  add_subdirectory(Tools/RoomServer)
+endif()
 include(cmake/AwesomeEngineProject.cmake)
 
 # Con la opción en OFF no se descarga ni se compila nada del editor: los ejecutables de juego nunca lo enlazan.
