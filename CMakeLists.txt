@@ -40,6 +40,18 @@ add_library(ae_sha256 STATIC Engine/Source/Utils/Sha256.cpp)
 target_include_directories(ae_sha256 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
 target_compile_features(ae_sha256 PUBLIC cxx_std_20)
 
+# Protocolo de salas, compartido por el motor y ae-rooms.
+if(AE_ENABLE_LAN)
+  add_library(ae_room_protocol STATIC Engine/Source/Network/RoomProtocol.cpp)
+  target_include_directories(ae_room_protocol PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
+  target_compile_features(ae_room_protocol PUBLIC cxx_std_20)
+  if(MSVC)
+    target_compile_options(ae_room_protocol PRIVATE /W4)
+  else()
+    target_compile_options(ae_room_protocol PRIVATE -Wall -Wextra)
+  endif()
+endif()
+
 # Biblioteca del motor, sin el main ni la fábrica de escenas.
 file(GLOB_RECURSE AE_ENGINE_SOURCES CONFIGURE_DEPENDS Engine/Source/*.cpp)
 list(REMOVE_ITEM AE_ENGINE_SOURCES
@@ -48,6 +60,7 @@ list(REMOVE_ITEM AE_ENGINE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Scene/ProjectSceneFactory.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/FileLock.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Utils/Sha256.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Source/Network/RoomProtocol.cpp"
 )
 if(NOT AE_ENABLE_LAN)
   list(FILTER AE_ENGINE_SOURCES EXCLUDE REGEX "/Engine/Source/Network/") # transporte LAN solo con la opción en ON
@@ -61,7 +74,7 @@ target_link_libraries(awesome_engine PUBLIC
   ae_file_lock ae_sha256 SFML::Graphics SFML::Audio nlohmann_json::nlohmann_json spdlog::spdlog TGUI::TGUI magic_enum::magic_enum)
 # AE_ENABLE_LAN siempre vale 1 o 0.
 if(AE_ENABLE_LAN)
-  target_link_libraries(awesome_engine PUBLIC SFML::Network)
+  target_link_libraries(awesome_engine PUBLIC SFML::Network ae_room_protocol)
   target_compile_definitions(awesome_engine PUBLIC AE_ENABLE_LAN=1)
   if(WIN32)
     target_link_libraries(awesome_engine PRIVATE ws2_32) # PortMapping elige la tarjeta de la multidifusión con setsockopt
@@ -93,6 +106,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND WIN32)
 endif()
 
 add_subdirectory(Tools/ProjectGenerator)
+# Servidor de salas por internet, solo con la red.
+if(AE_ENABLE_LAN)
+  add_subdirectory(Tools/RoomServer)
+endif()
 include(cmake/AwesomeEngineProject.cmake)
 
 # Sin la opción no se compila nada del editor.
