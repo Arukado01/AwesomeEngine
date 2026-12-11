@@ -931,6 +931,43 @@ endif()
 
 ##################################################################################################
 
+# Interfaz extendida (R67): con RenderPolicy::extendInterface, TGUI ocupa el diseño extendido de la escena y la pausa y la pregunta de pantalla se centran en él.
+# Solo Windows: un Engine de verdad y los dos diálogos solos, en ventanas hijas de otra que nunca se muestra; nada aparece ni roba el foco.
+if(WIN32)
+    add_executable(ae_interface_dialogs_tests Core/InterfaceDialogsTests.cpp)
+    target_include_directories(ae_interface_dialogs_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ae_interface_dialogs_tests PRIVATE cxx_std_20)
+    # Las bibliotecas de objetos no se enlazan de forma transitiva: la fábrica se nombra; el registro lo pone la propia prueba.
+    target_link_libraries(ae_interface_dialogs_tests PRIVATE awesome_engine_project_factory awesome_engine)
+
+    if(MSVC)
+        target_compile_options(ae_interface_dialogs_tests PRIVATE /W4)
+    else()
+        target_compile_options(ae_interface_dialogs_tests PRIVATE -Wall -Wextra)
+    endif()
+
+    # El Content/ base del motor y un Config.json de diseño 1600 × 900 cuya escena inicial es la de prueba.
+    set(AE_INTERFACE_RUN "${CMAKE_CURRENT_BINARY_DIR}/InterfaceRun")
+    _ae_copy_content("${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Interface" "${AE_INTERFACE_RUN}")
+    add_test(NAME core.interface_dialogs COMMAND ae_interface_dialogs_tests)
+    set_tests_properties(core.interface_dialogs PROPERTIES
+        WORKING_DIRECTORY "${AE_INTERFACE_RUN}"
+        LABELS "core;integration;display;host"
+        RUN_SERIAL TRUE
+    )
+
+    add_test(NAME core.interface_dialogs.detects_failure COMMAND ae_interface_dialogs_tests)
+    set_tests_properties(core.interface_dialogs.detects_failure PROPERTIES
+        WORKING_DIRECTORY "${AE_INTERFACE_RUN}"
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "core;integration;negative"
+        RUN_SERIAL TRUE
+    )
+endif()
+
+##################################################################################################
+
 # Transporte opcional (7B): solo existe con AE_ENABLE_LAN=ON y cada suite compila lo que prueba.
 # Todo escucha y envía en 127.0.0.1: nada se difunde a la red local ni sale a internet, y el cortafuegos de Windows no pregunta.
 if(AE_ENABLE_LAN)

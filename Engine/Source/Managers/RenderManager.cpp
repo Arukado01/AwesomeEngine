@@ -50,9 +50,9 @@ sf::View RenderManager::GetPresentationView(sf::Vector2u windowSize) const {
   return PlaceInWindow(GetFitView(surface_->size), *surface_, windowSize);
 }
 
-// La interfaz del motor no se extiende: su pausa y sus preguntas están pensadas para el área de diseño.
+// La interfaz del motor solo se extiende si la escena lo pide: sus diálogos centran su contenido, del tamaño de diseño, en lo que mida.
 sf::View RenderManager::GetInterfaceFitView(sf::Vector2u windowSize) const {
-  return FitDesignView(gConfig.windowSize, windowSize, policy_.integerScale);
+  return FitInterfaceView(gConfig.windowSize, windowSize, policy_.integerScale, policy_.extend, policy_.extendInterface);
 }
 
 sf::View RenderManager::GetInterfacePresentationView(sf::Vector2u windowSize) const {

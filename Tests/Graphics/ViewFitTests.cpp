@@ -151,5 +151,27 @@ int main() {
     EXPECT_TRUE(view.getViewport() == sf::FloatRect({0.f, 0.f}, {1.f, 1.f}) && view.getSize() == design);
   }
 
+  // 11. La interfaz del motor (R67): con bandas salvo que la escena extienda su diseño y también su interfaz; entonces, la misma vista que la escena.
+  {
+    const sf::Vector2f base{1600.f, 900.f};
+    for (const sf::Vector2u size : {sf::Vector2u{1600, 900}, {1920, 1080}, {2560, 1080}, {1280, 1024}, {1366, 768}, {800, 600}, {0, 0}}) {
+      for (const bool integer : {false, true}) {
+        // Sin los dos, la de siempre, con bandas, aunque la escena se extienda.
+        EXPECT_TRUE(SameView(FitInterfaceView(base, size, integer, true, false), FitDesignView(base, size, integer)));
+        EXPECT_TRUE(SameView(FitInterfaceView(base, size, integer, false, true), FitDesignView(base, size, integer)));
+        EXPECT_TRUE(SameView(FitInterfaceView(base, size, integer, false, false), FitDesignView(base, size, integer)));
+        // Con los dos, la de la escena: la ventana entera, el mismo diseño y nunca menos que el de base, donde caben los diálogos.
+        const sf::View interface = FitInterfaceView(base, size, integer, true, true);
+        EXPECT_TRUE(SameView(interface, FitDesignView(base, size, integer, true)) && interface.getViewport() == sf::FloatRect({0.f, 0.f}, {1.f, 1.f}));
+        EXPECT_TRUE(interface.getSize().x >= base.x - 0.01f && interface.getSize().y >= base.y - 0.01f);
+      }
+    }
+    // Un píxel cae en el mismo punto de la interfaz que de la escena: el ratón de TGUI y el cursor del motor hablan del mismo sitio (21:9).
+    const sf::View interface = FitInterfaceView(base, {2560, 1080}, false, true, true);
+    EXPECT_TRUE((ToDesign(interface, {2560, 1080}, {1280.f, 540.f}) - sf::Vector2f{1066.667f, 450.f}).length() < 0.01f);
+    EXPECT_TRUE((ToDesign(interface, {2560, 1080}, {2560.f, 0.f}) - sf::Vector2f{2133.333f, 0.f}).length() < 0.01f);
+    EXPECT_TRUE(ToDesign(interface, {2560, 1080}, {0.f, 1080.f}) == ToDesign(FitDesignView(base, {2560, 1080}, false, true), {2560, 1080}, {0.f, 1080.f}));
+  }
+
   return TestSupport::Result();
 }

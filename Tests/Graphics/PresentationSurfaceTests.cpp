@@ -147,5 +147,25 @@ int main() {
     EXPECT_TRUE(viewport.size.x == 0.f && viewport.size.y == 0.f);
   }
 
+  // 5. Interfaz extendida con la escena (R67), también en el panel de un anfitrión: llena la superficie y lleva cada punto al píxel de la escena (el cursor del motor).
+  {
+    const sf::Vector2f base{1600.f, 900.f};
+    for (const Case &test : cases) {
+      const sf::View scene = PlaceInWindow(FitDesignView(base, test.surface.size, false, true), test.surface, test.window);
+      const sf::View interface = PlaceInWindow(FitInterfaceView(base, test.surface.size, false, true, true), test.surface, test.window);
+      const sf::FloatRect content = ContentPixels(interface, test.window);
+      const float filled = std::max(AxisDistance(content.position, sf::Vector2f(test.surface.position)), AxisDistance(content.size, sf::Vector2f(test.surface.size)));
+      Check(filled < 0.01f, test, false, "interfaz extendida frente a la superficie (px)", filled, 0.01);
+      Check(interface.getSize() == scene.getSize() && interface.getViewport() == scene.getViewport(), test, false, "interfaz distinta de la escena", 0, 0);
+      const SizedTarget window(test.window);
+      const sf::Vector2f extent = interface.getSize();
+      for (const sf::Vector2f point : {sf::Vector2f{0.f, 0.f}, extent * 0.5f, extent - sf::Vector2f{1.f, 1.f}, sf::Vector2f{extent.x - 1.f, 1.f}, sf::Vector2f{1.f, extent.y - 1.f}}) {
+        const sf::Vector2i pixel = window.mapCoordsToPixel(point, interface);
+        const float shared = AxisDistance(sf::Vector2f(pixel), sf::Vector2f(window.mapCoordsToPixel(point, scene)));
+        Check(shared == 0.f, test, false, "píxel de la interfaz frente al de la escena", shared, 0);
+      }
+    }
+  }
+
   return TestSupport::Result();
 }

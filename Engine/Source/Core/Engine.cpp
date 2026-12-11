@@ -367,7 +367,7 @@ void Engine::ComposeWindow() {
 
   const sf::View fitView = context_.renderer.GetPresentationView(window_.getSize());
 
-  // La GUI se alinea al área de diseño (mismo viewport y coordenadas que la escena, salvo que esta extienda su diseño)
+  // La GUI se alinea al área de diseño (mismo viewport y coordenadas que la escena, salvo que esta extienda su diseño y no su interfaz)
   context_.gui.UpdateView(context_.renderer.GetInterfacePresentationView(window_.getSize()));
   context_.gui.Render(); // Encima de la escena se dibuja la GUI (TGUI guarda y restaura la vista por su cuenta)
 
