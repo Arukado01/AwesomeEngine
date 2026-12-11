@@ -1,0 +1,14 @@
+{
+    "windowTitle": "Interface probe",
+    "windowSize": [1600, 900],
+    "frameRateLimit": 60,
+    "disableSfmlLogs": true,
+    "maximumDeltaTime": 0.03,
+    "globalVolume": 0,
+    "backgroundColor": [0, 0, 0],
+    "cursorSize": 21,
+    "cursorSpeed": 800,
+    "joystickDeadzone": 0.1,
+    "firstScene": "InterfaceProbe",
+    "games": []
+}

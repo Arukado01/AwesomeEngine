@@ -922,6 +922,42 @@ endif()
 
 ##################################################################################################
 
+# Interfaz extendida con la pausa centrada.
+if(WIN32)
+    add_executable(ae_interface_dialogs_tests Core/InterfaceDialogsTests.cpp)
+    target_include_directories(ae_interface_dialogs_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ae_interface_dialogs_tests PRIVATE cxx_std_20)
+    # La fábrica se enlaza a mano.
+    target_link_libraries(ae_interface_dialogs_tests PRIVATE awesome_engine_project_factory awesome_engine)
+
+    if(MSVC)
+        target_compile_options(ae_interface_dialogs_tests PRIVATE /W4)
+    else()
+        target_compile_options(ae_interface_dialogs_tests PRIVATE -Wall -Wextra)
+    endif()
+
+    # Content/ base y diseño 1600 × 900 con la escena de prueba.
+    set(AE_INTERFACE_RUN "${CMAKE_CURRENT_BINARY_DIR}/InterfaceRun")
+    _ae_copy_content("${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Interface" "${AE_INTERFACE_RUN}")
+    add_test(NAME core.interface_dialogs COMMAND ae_interface_dialogs_tests)
+    set_tests_properties(core.interface_dialogs PROPERTIES
+        WORKING_DIRECTORY "${AE_INTERFACE_RUN}"
+        LABELS "core;integration;display;host"
+        RUN_SERIAL TRUE
+    )
+
+    add_test(NAME core.interface_dialogs.detects_failure COMMAND ae_interface_dialogs_tests)
+    set_tests_properties(core.interface_dialogs.detects_failure PROPERTIES
+        WORKING_DIRECTORY "${AE_INTERFACE_RUN}"
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "core;integration;negative"
+        RUN_SERIAL TRUE
+    )
+endif()
+
+##################################################################################################
+
 # Red opcional con AE_ENABLE_LAN, todo en 127.0.0.1.
 if(AE_ENABLE_LAN)
     set(AE_NETWORK_SOURCE ${PROJECT_SOURCE_DIR}/Engine/Source/Network)

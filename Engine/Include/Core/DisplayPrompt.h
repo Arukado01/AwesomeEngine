@@ -14,7 +14,8 @@ enum class DisplayPromptChoice {
 class DisplayPrompt {
 private:
   std::optional<DisplayPromptChoice> choice_; // botón pulsado, pendiente de que el motor lo lea
-  tgui::Group::Ptr group_; // fondo, tarjeta, textos y botones
+  tgui::Group::Ptr group_; // toda la interfaz, con el fondo oscurecido
+  tgui::Group::Ptr content_; // la tarjeta, centrada en la interfaz
   tgui::Label::Ptr countdown_; // texto con los segundos que faltan
   int shownSeconds_ = -1; // último número mostrado
 

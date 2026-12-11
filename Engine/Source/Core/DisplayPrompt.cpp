@@ -1,5 +1,7 @@
 #include "Core/DisplayPrompt.h"
 
+#include "Core/EngineConfig.h"
+
 #include <cmath>
 #include <string>
 #include <utility>
@@ -10,6 +12,8 @@ DisplayPrompt::DisplayPrompt(GuiManager &gui) {
 
   auto background = tgui::Panel::create();
   background->getRenderer()->setBackgroundColor({0, 0, 0, 200});
+  background->getRenderer()->setRoundedBorderRadius(0); // sin esquinas redondeadas
+  background->getRenderer()->setBorders(0); // sin el borde gris del tema
 
   // La misma tarjeta que el menú de pausa.
   auto card = tgui::Panel::create();
@@ -41,10 +45,12 @@ DisplayPrompt::DisplayPrompt(GuiManager &gui) {
   hint->setSize("60%", "6%");
 
   group_->add(background);
-  group_->add(card);
-  group_->add(title);
-  group_->add(countdown_);
-  group_->add(hint);
+  // La tarjeta queda centrada con su tamaño de diseño.
+  content_ = AddCenteredGroup(group_, sf::Vector2f(gConfig.windowSize));
+  content_->add(card);
+  content_->add(title);
+  content_->add(countdown_);
+  content_->add(hint);
 
   // Un botón por opción.
   const std::pair<const char *, DisplayPromptChoice> options[] = {{"Mantener", DisplayPromptChoice::Keep},
@@ -63,7 +69,7 @@ DisplayPrompt::DisplayPrompt(GuiManager &gui) {
     button->setPosition(tgui::Layout(std::to_string(24 + column++ * 28) + "%"), "58%");
     button->setSize("24%", "9%");
     button->onPress([this, choice] { choice_ = choice; }); // cada botón guarda su propia opción
-    group_->add(button);
+    content_->add(button);
   }
 
   gui.Add(group_);

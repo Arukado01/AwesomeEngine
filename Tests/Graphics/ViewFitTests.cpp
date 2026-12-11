@@ -151,5 +151,27 @@ int main() {
     EXPECT_TRUE(view.getViewport() == sf::FloatRect({0.f, 0.f}, {1.f, 1.f}) && view.getSize() == design);
   }
 
+  // La interfaz tiene bandas salvo que la escena la extienda.
+  {
+    const sf::Vector2f base{1600.f, 900.f};
+    for (const sf::Vector2u size : {sf::Vector2u{1600, 900}, {1920, 1080}, {2560, 1080}, {1280, 1024}, {1366, 768}, {800, 600}, {0, 0}}) {
+      for (const bool integer : {false, true}) {
+        // Sin ambos, la de siempre con bandas.
+        EXPECT_TRUE(SameView(FitInterfaceView(base, size, integer, true, false), FitDesignView(base, size, integer)));
+        EXPECT_TRUE(SameView(FitInterfaceView(base, size, integer, false, true), FitDesignView(base, size, integer)));
+        EXPECT_TRUE(SameView(FitInterfaceView(base, size, integer, false, false), FitDesignView(base, size, integer)));
+        // Con ambos, la de la escena sin bajar de la base.
+        const sf::View interface = FitInterfaceView(base, size, integer, true, true);
+        EXPECT_TRUE(SameView(interface, FitDesignView(base, size, integer, true)) && interface.getViewport() == sf::FloatRect({0.f, 0.f}, {1.f, 1.f}));
+        EXPECT_TRUE(interface.getSize().x >= base.x - 0.01f && interface.getSize().y >= base.y - 0.01f);
+      }
+    }
+    // Interfaz y escena coinciden en cada píxel a 21:9.
+    const sf::View interface = FitInterfaceView(base, {2560, 1080}, false, true, true);
+    EXPECT_TRUE((ToDesign(interface, {2560, 1080}, {1280.f, 540.f}) - sf::Vector2f{1066.667f, 450.f}).length() < 0.01f);
+    EXPECT_TRUE((ToDesign(interface, {2560, 1080}, {2560.f, 0.f}) - sf::Vector2f{2133.333f, 0.f}).length() < 0.01f);
+    EXPECT_TRUE(ToDesign(interface, {2560, 1080}, {0.f, 1080.f}) == ToDesign(FitDesignView(base, {2560, 1080}, false, true), {2560, 1080}, {0.f, 1080.f}));
+  }
+
   return TestSupport::Result();
 }

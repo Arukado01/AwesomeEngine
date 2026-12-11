@@ -35,3 +35,6 @@ private:
   void HandleEvent(const sf::Event::JoystickButtonReleased &);
   void HandleEvent(const auto &) {}
 };
+
+// Añade un grupo centrado del tamaño de diseño.
+tgui::Group::Ptr AddCenteredGroup(const tgui::Group::Ptr &parent, sf::Vector2f size);

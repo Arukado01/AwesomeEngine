@@ -14,6 +14,7 @@ struct RenderPolicy {
   bool smooth = true; // filtro lineal, false para píxeles nítidos
   bool integerScale = false; // escala entera cuando cabe
   bool extend = false; // el diseño ocupa toda la superficie
+  bool extendInterface = false; // la interfaz también se extiende
 
   bool operator==(const RenderPolicy &) const = default;
 };
@@ -40,7 +41,7 @@ public:
       (escala uniforme, centrada, con bandas negras en el sobrante). */
   sf::View GetFitView(sf::Vector2u windowSize) const;
   sf::View GetPresentationView(sf::Vector2u windowSize) const; // vista de encaje para ratón, GUI y cursor
-  // Lo mismo con bandas, para la pausa y preguntas del motor.
+  // Vista de la interfaz, con bandas o extendida.
   sf::View GetInterfaceFitView(sf::Vector2u windowSize) const;
   sf::View GetInterfacePresentationView(sf::Vector2u windowSize) const;
 

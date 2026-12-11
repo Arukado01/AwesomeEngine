@@ -50,9 +50,9 @@ sf::View RenderManager::GetPresentationView(sf::Vector2u windowSize) const {
   return PlaceInWindow(GetFitView(surface_->size), *surface_, windowSize);
 }
 
-// La interfaz del motor no se extiende fuera del diseño.
+// La interfaz solo se extiende si la escena lo pide.
 sf::View RenderManager::GetInterfaceFitView(sf::Vector2u windowSize) const {
-  return FitDesignView(gConfig.windowSize, windowSize, policy_.integerScale);
+  return FitInterfaceView(gConfig.windowSize, windowSize, policy_.integerScale, policy_.extend, policy_.extendInterface);
 }
 
 sf::View RenderManager::GetInterfacePresentationView(sf::Vector2u windowSize) const {
