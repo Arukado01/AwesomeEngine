@@ -1,4 +1,4 @@
-// Plantillas de clip (5E.3, 04 §13.2; FAB-08 en su parte de 5E): la caminata del personaje de prueba, hecha con la línea de tiempo, se guarda
+// Plantillas de clip: la caminata del personaje de prueba, hecha con la línea de tiempo, se guarda
 // como plantilla de clip del catálogo y se deriva en otro personaje compatible, que tiene su propio rig con un socket más. La derivada
 // reproduce la caminata, su cobertura se valida por definición y editarla no toca la plantilla ni el clip del primero.
 #include "CharacterLab/ClipTemplate.h"
@@ -201,7 +201,7 @@ int main() {
   // Una plantilla publicada no cambia: otra con su ID no se publica.
   problems.clear();
   EXPECT_FALSE(bench.PlanClipTemplatePublish("walk", "walk.biped", problems).has_value() || !AnyWith(problems, {"already publishes the clip template 'walk.biped'"}));
-  // Varias acciones a la vez (5E.5, 04 §19): cada una con su plantilla, en una sola versión. Sin acciones, con una que el rig no tiene o
+  // Varias acciones a la vez: cada una con su plantilla, en una sola versión. Sin acciones, con una que el rig no tiene o
   // con dos plantillas del mismo ID, no se prepara. Preparar no escribe nada: las versiones de abajo siguen igual.
   {
     std::vector<ClipTemplateRequest> requests(2);
@@ -237,7 +237,7 @@ int main() {
     EXPECT_TRUE(sourced && (*sourced)["sources"].size() == 1 && (*sourced)["sources"][0]["path"] == "Docs/Resources/pack/Walk.aseprite");
   }
 
-  // 3. Derivarla en el segundo personaje (04 §13.2): en su rig nace la acción con un clip propio, que cita la plantilla y la versión del
+  // 3. Derivarla en el segundo personaje: en su rig nace la acción con un clip propio, que cita la plantilla y la versión del
   // catálogo que la publica. Sus poses son las de la plantilla, y la mano, que la plantilla no coloca, sigue a la pelvis como en reposo.
   EXPECT_TRUE(bench.EditRig("runner.v1", problem) && bench.Rig() != nullptr && bench.Rig()->Rig().id == "runner.v1");
   if (bench.Rig() == nullptr || bench.Rig()->Rig().id != "runner.v1") {
@@ -337,7 +337,7 @@ int main() {
                 RootFixture::Read(content / "Characters/Walker/1.3.1/clips/walk.json") == RootFixture::Read(content / "Characters/Walker/1.1.0/clips/walk.json"));
   }
 
-  // 6. Compatible es la misma revisión de rig, la misma escala y todos sus sockets (04 §13.2). Y derivar no salta los rangos del rig (R46):
+  // 6. Compatible es la misma revisión de rig, la misma escala y todos sus sockets. Y derivar no salta los rangos del rig:
   // si una pose saca una articulación del suyo, no cambia nada.
   {
     const CharacterClipTemplate2D *source = catalog->FindClipTemplate("walk.biped");

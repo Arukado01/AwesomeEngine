@@ -7,7 +7,7 @@
 #include <string>
 
 namespace AeEditor {
-  // Consola: los mensajes del editor y del registro del motor, con filtro por nivel y por texto (Docs 12 §7).
+  // Consola: los mensajes del editor y del registro del motor, con filtro por nivel y por texto.
   class ConsolePanel final : public EditorPanel {
   private:
     ConsoleLog &log_;

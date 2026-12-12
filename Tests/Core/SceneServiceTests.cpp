@@ -1,4 +1,4 @@
-// Gancho de servicio de sesión (7B; Docs 03 «Tiempo y LAN» y 07 «Contrato temporal»): un Engine de verdad llama a OnService en cada Update.
+// Gancho de servicio de sesión: un Engine de verdad llama a OnService en cada Update.
 // Lo hace también sin foco, con la pausa abierta y con la reproducción en pausa o detenida; GetRealDeltaTime da segundos reales.
 // La ventana es hija de otra que nunca se muestra: SFML enseña la ventana que adopta, así no aparece nada ni se roba el foco.
 #include "Core/Engine.h"

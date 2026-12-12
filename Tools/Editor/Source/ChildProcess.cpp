@@ -298,7 +298,7 @@ namespace AeEditor {
 
   ChildProcess::ChildProcess() : native_(std::make_unique<Native>()) {}
   ChildProcess::~ChildProcess() = default;
-  bool ChildProcess::Start(const std::wstring &, const std::filesystem::path &, const std::optional<std::wstring> &) { return false; } // sin validar fuera de Windows (H-08)
+  bool ChildProcess::Start(const std::wstring &, const std::filesystem::path &, const std::optional<std::wstring> &) { return false; } // sin validar fuera de Windows
   bool ChildProcess::StartProgram(const std::filesystem::path &, const std::filesystem::path &, const std::optional<std::wstring> &) { return false; }
   bool ChildProcess::Launch(const std::wstring &, const std::filesystem::path &, const std::optional<std::wstring> &) { return false; }
   std::string ChildProcess::Drain() { return {}; }
@@ -312,7 +312,7 @@ namespace AeEditor {
 
   DetachedProcess::DetachedProcess() : native_(std::make_unique<Native>()) {}
   DetachedProcess::~DetachedProcess() = default;
-  bool DetachedProcess::Start(const std::filesystem::path &, const std::wstring &, const std::filesystem::path &) { return false; } // H-08
+  bool DetachedProcess::Start(const std::filesystem::path &, const std::wstring &, const std::filesystem::path &) { return false; } // fuera de Windows todavía no se lanza nada
   bool DetachedProcess::Running() { return false; }
   std::optional<int> DetachedProcess::ExitCode() { return std::nullopt; }
   unsigned long DetachedProcess::Id() const { return 0; }

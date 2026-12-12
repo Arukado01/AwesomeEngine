@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// Ajustes del proyecto (4C.8, Docs 12 §7): Content/Config.json de una raíz, validado igual que lo leerá el motor al arrancar.
+// Ajustes del proyecto: Content/Config.json de una raíz, validado igual que lo leerá el motor al arrancar.
 namespace AeEditor {
   inline constexpr const char *CONFIG_FILE = "Content/Config.json"; // relativo a la raíz; los diagnósticos del motor lo nombran así
 

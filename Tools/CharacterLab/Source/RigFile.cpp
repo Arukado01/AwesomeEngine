@@ -308,7 +308,7 @@ namespace AeCharacterLab {
             }
           }
           // Lo que el rig dibuja de nuevo, una acción o una vista de una acción: el fragmento sostiene en todos sus cuadros el dibujo de reposo
-          // que ya tiene en esa vista (04 §13.1). Lo que el rig publicado ya dibujaba no se rellena: si falta, es que la pieza no lo cubre.
+          // que ya tiene en esa vista. Lo que el rig publicado ya dibujaba no se rellena: si falta, es que la pieza no lo cubre.
           for (std::size_t v = 0; before && v < CHARACTER_VIEW_COUNT; ++v) {
             const CharacterView view = static_cast<CharacterView>(v);
             const std::string name(CharacterViewName(view));
@@ -384,7 +384,7 @@ namespace AeCharacterLab {
         check.problems.push_back(reference.manifest + ": is not a catalog manifest with a list of rigs2d");
         return check;
       }
-      // Lo mismo que escribiría la publicación: el rig, sus clips en edición y las piezas que siguen a sus cuadros (5E.2).
+      // Lo mismo que escribiría la publicación: el rig, sus clips en edición y las piezas que siguen a sus cuadros.
       const fs::path versionFolder = Under(content, FolderOf(reference.manifest));
       std::string problem;
       const std::optional<RigChanges> changes = PlanRigChanges(versionFolder, manifest, rig, problem);

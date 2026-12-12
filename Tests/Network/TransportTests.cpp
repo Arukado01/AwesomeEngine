@@ -1,4 +1,4 @@
-// Transporte TCP (7B): anfitrión y tres invitados en 127.0.0.1 con puertos efímeros, límites, saludo, cortes y desconexiones.
+// Transporte TCP: anfitrión y tres invitados en 127.0.0.1 con puertos efímeros, límites, saludo, cortes y desconexiones.
 // Todo escucha solo en 127.0.0.1: ni la red local ni el cortafuegos de Windows se enteran.
 #include "Network/Compression.h"
 #include "Network/LanTransport.h"

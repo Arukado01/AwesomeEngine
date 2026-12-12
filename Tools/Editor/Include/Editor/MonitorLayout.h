@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-// Paneles fuera de la ventana principal y sus monitores (fase 4E, Docs 12 §18): en qué monitor estaba cada uno y adónde vuelve.
+// Paneles fuera de la ventana principal y sus monitores: en qué monitor estaba cada uno y adónde vuelve.
 // Trabaja sobre el texto de ajustes de Dear ImGui que guarda una distribución, sin ventana: se prueba sin monitores reales.
 namespace AeEditor {
   // Un rectángulo de la pantalla en píxeles; el origen es la esquina superior izquierda del monitor principal.
@@ -47,7 +47,7 @@ namespace AeEditor {
 
   // Al cargar: cada panel vuelve a su monitor si sigue conectado, al mismo punto, sin perder la franja por la que se agarra.
   // Si su monitor no está pero el panel se ve en otro, se queda donde estaba.
-  // Si no se ve en ninguno, pasa a la ventana principal (main, en coordenadas de pantalla) sin salirse de ella (ED-13).
+  // Si no se ve en ninguno, pasa a la ventana principal (main, en coordenadas de pantalla) sin salirse de ella.
   // Con main vacío (principal minimizada), el perdido va al monitor principal y sigue en su propia ventana.
   PanelPlacement PlacePanels(std::string_view imgui, std::span<const PanelAnchor> anchors, std::span<const MonitorArea> monitors,
                              const ScreenRect &main);

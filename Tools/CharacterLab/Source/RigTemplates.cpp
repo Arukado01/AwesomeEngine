@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cstdio>
 
-// Plantillas de rig en el panel Rig (5D.4, 04 §12.2 y §12.3): guardar el rig abierto como plantilla y la biblioteca de esqueletos del
+// Plantillas de rig en el panel Rig: guardar el rig abierto como plantilla y la biblioteca de esqueletos del
 // proyecto, para derivar de una plantilla un rig nuevo o aplicarla a una definición compatible.
 namespace AeCharacterLab {
   namespace {

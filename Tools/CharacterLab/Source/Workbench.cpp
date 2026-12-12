@@ -590,7 +590,7 @@ namespace AeCharacterLab {
       return;
     }
     if (Dirty() && !document_->InTransaction() && now - changedAt_ >= AUTOSAVE_DELAY && !writing_.valid()) {
-      // Fuera del frame (H-56): se escribe una instantánea. Sus imágenes no se pintan en el sitio mientras las retiene: pintar copia antes.
+      // Fuera del frame: se escribe una instantánea. Sus imágenes no se pintan en el sitio mientras las retiene: pintar copia antes.
       writing_ = std::async(std::launch::async,
                             [file = DrawingPath(), drawing = Snapshot(*document_), serial = serial_, revision, pngs = std::move(pngs_)]() mutable {
                               Written written{serial, revision, {}, std::move(pngs)};
@@ -659,7 +659,7 @@ namespace AeCharacterLab {
     fragment.layer = rig.layers.empty() ? std::string() : rig.layers.front();
     fragment.socket = rig.sockets.empty() ? std::string() : rig.sockets.front().id;
     // Una hoja que se llama como un slot de esa definición («Cabeza» y «cabeza») va a ese slot: su fragmento, a la capa del rig con el mismo
-    // nombre y al socket del fragmento de la pieza de reserva del slot, que ya se une al rig (04 §9.1: sockets propuestos por el rig).
+    // nombre y al socket del fragmento de la pieza de reserva del slot, que ya se une al rig (sockets propuestos por el rig).
     for (const CharacterSlot &slot : used != nullptr ? std::span<const CharacterSlot>(used->slots) : std::span<const CharacterSlot>()) {
       if (!SameName(slot.id, name)) {
         continue;
@@ -1130,7 +1130,7 @@ namespace AeCharacterLab {
     }
     (void)PersistSheet(); // el candidato sale de la hoja en memoria; guardarla es aparte y un fallo ya está en la Consola
     const std::filesystem::path png = ImportsFolder(root_, selected_) / AeProject::Text::PathFromUtf8(sheetName_ + ".png");
-    // Con las piezas del catálogo en los otros slots de la definición activa, para verla ensamblada (FAB-02).
+    // Con las piezas del catálogo en los otros slots de la definición activa, para verla ensamblada.
     const std::vector<CandidateSlot> slots = catalog_.catalog ? AssemblySlots(*catalog_.catalog, sheet_->Part()) : std::vector<CandidateSlot>{};
     check_ = CheckCandidate(root_, entry->catalog, *sheet_, sheetName_, png, PreviewFolder(root_, selected_), slots);
     checkSerial_ = sheetSerial_;
@@ -1494,7 +1494,7 @@ namespace AeCharacterLab {
       problems.push_back("the catalog " + catalog.Identity() + " has no rig '" + std::string(rig) + "'");
       return slots;
     }
-    // Sin conversión entre familias de perspectiva (04 §11.2): solo cuenta el arte que dice que es de la proyección del rig.
+    // Sin conversión entre familias de perspectiva: solo cuenta el arte que dice que es de la proyección del rig.
     for (const CharacterSlot &slot : from->slots) {
       SlotChange change;
       change.slot = slot.id;

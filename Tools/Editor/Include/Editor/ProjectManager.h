@@ -13,7 +13,7 @@
 #include <vector>
 
 namespace AeEditor {
-  // El motor contra el que trabaja el gestor: el que compiló este editor (Docs 12 §8 y §10).
+  // El motor contra el que trabaja el gestor: el que compiló este editor.
   struct EngineInfo {
     std::filesystem::path engineDir; // checkout del motor: el AE_ENGINE_DIR con que se configuran las raíces
     std::filesystem::path catalogDir; // Tools/ProjectGenerator de ese motor: catálogo y plantillas
@@ -44,7 +44,7 @@ namespace AeEditor {
     bool Listed() const { return outcome == AddOutcome::Added || outcome == AddOutcome::AddedWithErrors; }
   };
 
-  std::filesystem::path DefaultProjectsFolder(); // Documentos/AwesomeEngine/Projects (Docs 12 §12)
+  std::filesystem::path DefaultProjectsFolder(); // Documentos/AwesomeEngine/Projects
   std::filesystem::path NormalizeFolder(const std::filesystem::path &folder); // absoluta y sin «..»
 
   // Modelo del gestor de proyectos, sin interfaz: la lista de raíces con su estado, el alta de una raíz existente y la

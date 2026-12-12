@@ -29,7 +29,7 @@ int main() {
   EXPECT_TRUE(empty.centers.empty());
   EXPECT_TRUE(empty.buttonSize == sf::Vector2f() && empty.card.size == sf::Vector2f());
 
-  // Un juego: una sola columna centrada; es el punto que pulsa el arnés de GEN-01.
+  // Un juego: una sola columna centrada; es el punto que pulsa el arnés.
   const Menu::ButtonGrid one = Menu::LayoutButtons(1, WINDOW);
   EXPECT_TRUE(one.centers.size() == 1);
   if (one.centers.size() == 1) {
@@ -38,7 +38,7 @@ int main() {
   }
   EXPECT_TRUE(InsideCard(one));
 
-  // Ocho juegos (menú de la línea base F2B): dos columnas y cuatro filas; Runner, el quinto, en (213.3, 510.2).
+  // Ocho juegos (menú de la línea base): dos columnas y cuatro filas; Runner, el quinto, en (213.3, 510.2).
   const Menu::ButtonGrid eight = Menu::LayoutButtons(8, WINDOW);
   EXPECT_TRUE(eight.centers.size() == 8);
   if (eight.centers.size() == 8) {

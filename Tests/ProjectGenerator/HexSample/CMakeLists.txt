@@ -1,4 +1,4 @@
-# Muestra del perfil tactical-hex@1 (6A): la plantilla hex-demo@1, rellenada como lo hace ae-project, se compila con el build
+# Muestra del perfil tactical-hex@1: la plantilla hex-demo@1, rellenada como lo hace ae-project, se compila con el build
 # del motor y se prueba como un proyecto, con su registro, sus capacidades y su Content/.
 set(ID HexSample)
 set(PROJECT ae_hex_sample)

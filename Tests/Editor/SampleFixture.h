@@ -1,6 +1,6 @@
 #pragma once
 
-// Remotos locales de las pruebas de muestras (4C.5): una raíz publicada en git con su etiqueta y en un .zip, por file://.
+// Remotos locales de las pruebas de muestras: una raíz publicada en git con su etiqueta y en un.zip, por file://.
 #include "ProjectGenerator/Files.h"
 #include "ProjectGenerator/Text.h"
 #include "RootFixture.h"

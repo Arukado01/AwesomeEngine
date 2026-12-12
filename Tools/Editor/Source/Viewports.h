@@ -13,13 +13,13 @@
 #include <functional>
 #include <vector>
 
-// Ventanas del sistema para los paneles que salen de la ventana principal (fase 4E, R27 y R28). Privado del editor.
+// Ventanas del sistema para los paneles que salen de la ventana principal. Privado del editor.
 // La principal sigue con ImGui-SFML; esto crea, mueve, dibuja y sondea las ventanas de los paneles. Solo Windows.
 namespace AeEditor::Viewports {
   struct Options {
-    bool activate = true; // false en las pruebas: ninguna ventana nueva pide el foco (H-12)
-    bool preShow = true; // la ventana se muestra sin activarla antes de que SFML la adopte (H-25); false solo en una prueba negativa
-    bool captureOnPress = true; // el ratón se captura al pulsar sobre un panel (H-25); false solo en una prueba negativa
+    bool activate = true; // false en las pruebas: ninguna ventana nueva pide el foco
+    bool preShow = true; // la ventana se muestra sin activarla antes de que SFML la adopte; false solo en una prueba negativa
+    bool captureOnPress = true; // el ratón se captura al pulsar sobre un panel; false solo en una prueba negativa
     std::function<void(std::uintptr_t window)> onDestroy; // la ventana de un panel desaparece; se avisa antes de destruirla
   };
 
@@ -56,10 +56,10 @@ namespace AeEditor::Viewports {
   void NewFrame(const ImVec2 *testMouse);
   void RenderSecondary(); // después de dibujar la principal: crea, mueve, dibuja y presenta las ventanas de los paneles
 
-  void SetCursor(const sf::Cursor *cursor); // el cursor del motor en las ventanas de los paneles (R29)
-  void SetCursorVisible(std::uintptr_t window, bool visible); // en la ventana de un panel: la vista de juego suelta (4E.4)
+  void SetCursor(const sf::Cursor *cursor); // el cursor del motor en las ventanas de los paneles
+  void SetCursorVisible(std::uintptr_t window, bool visible); // en la ventana de un panel: la vista de juego suelta
   bool AppFocused(); // alguna ventana del editor está en primer plano
-  std::vector<MonitorArea> Monitors(); // los conectados, con su nombre en el sistema; vacío si no está activo (4E.4)
+  std::vector<MonitorArea> Monitors(); // los conectados, con su nombre en el sistema; vacío si no está activo
 
   // Consultas para las pruebas y el diagnóstico.
   const Stats &GetStats();
@@ -67,5 +67,5 @@ namespace AeEditor::Viewports {
   ImGuiViewport *ViewportOf(std::uintptr_t window); // nullptr si no es una ventana del editor
   ImGuiViewport *ViewportAt(ImVec2 screen, bool skipTransparent); // la ventana del editor más arriba en ese punto
   void RequestCapture(ImGuiID viewport, std::function<void(sf::Image)> sink); // imagen del próximo frame de un panel
-  void SetCaptureOnPress(bool enabled); // solo para la prueba negativa de H-25: sin captura al pulsar, el arrastre se pierde
+  void SetCaptureOnPress(bool enabled); // solo para la prueba negativa: sin captura al pulsar, el arrastre se pierde
 } // namespace AeEditor::Viewports

@@ -1,6 +1,6 @@
 # Editor de Awesome Engine: una herramienta separada del runtime. Los ejecutables de juego y ae-project no enlazan nada de esto.
 
-# Marco de ventanas con la versión fijada (Docs 12, D-01). Dear ImGui no trae CMake: sus fuentes las compila ImGui-SFML.
+# Marco de ventanas con la versión fijada (D-01). Dear ImGui no trae CMake: sus fuentes las compila ImGui-SFML.
 ae_declare_dependency(imgui https://github.com/ocornut/imgui.git v1.91.9b-docking 4806a1924ff6181180bf5e4b8b79ab4394118875)
 ae_make_available(imgui)
 set(IMGUI_DIR "${imgui_SOURCE_DIR}" CACHE PATH "Dear ImGui sources compiled by ImGui-SFML" FORCE)
@@ -8,7 +8,7 @@ set(IMGUI_SFML_FIND_SFML OFF CACHE BOOL "SFML is already a target of this build"
 ae_declare_dependency(imgui-sfml https://github.com/SFML/imgui-sfml.git v3.0 5e8f8fb857c8f3cff1096bf3e4402c64e3bcf6af)
 ae_make_available(imgui-sfml)
 
-# Identidad del motor (H-20): el commit de este checkout, leído al configurar. Sin historial de git queda "unknown".
+# Identidad del motor: el commit de este checkout, leído al configurar. Sin historial de git queda "unknown".
 set(AE_ENGINE_COMMIT "unknown")
 find_package(Git QUIET)
 if(Git_FOUND AND EXISTS "${AE_ENGINE_SOURCE_DIR}/.git")
@@ -74,7 +74,7 @@ add_library(awesome_engine_editor STATIC
 )
 add_library(AwesomeEngine::Editor ALIAS awesome_engine_editor)
 
-# Paneles fuera de la ventana principal (fase 4E): un backend propio sobre la API de Windows. En OFF, el editor de la fase 4C.
+# Paneles fuera de la ventana principal: un backend propio sobre la API de Windows. En OFF, el editor de una sola ventana.
 if(WIN32)
   set(AE_EDITOR_MULTIVIEWPORT_DEFAULT ON)
 else()
@@ -106,7 +106,7 @@ target_compile_features(awesome_engine_editor PUBLIC cxx_std_20)
 target_link_libraries(awesome_engine_editor PUBLIC awesome_engine ae_project_core ImGui-SFML::ImGui-SFML)
 
 # El commit y la configuración viven en una sola unidad: cambiar de commit no recompila el resto del editor.
-# El gestor de proyectos configura cada raíz contra este motor y con las mismas opciones que ae-project (4C.2).
+# El gestor de proyectos configura cada raíz contra este motor y con las mismas opciones que ae-project.
 if(AE_ENABLE_LAN)
   set(_ae_editor_lan ON)
 else()
@@ -120,7 +120,7 @@ set_property(SOURCE Source/BuildInfo.cpp APPEND PROPERTY COMPILE_DEFINITIONS
 )
 
 # Runner del editor: su main, compilado una sola vez para AwesomeEditor y para el editor de cada raíz.
-# Registra también los paneles de CharacterLab (R34, Tools/CharacterLab): el espacio de trabajo «Personajes» está en todos.
+# Registra también los paneles de CharacterLab (Tools/CharacterLab): el espacio de trabajo «Personajes» está en todos.
 add_library(awesome_engine_editor_runner OBJECT Source/Main.cpp)
 add_library(AwesomeEngine::EditorRunner ALIAS awesome_engine_editor_runner)
 target_link_libraries(awesome_engine_editor_runner PUBLIC awesome_engine_editor awesome_engine_characterlab)
@@ -145,7 +145,7 @@ endfunction()
 if(PROJECT_IS_TOP_LEVEL)
   # Editor sin escenas de proyecto. Corre desde su directorio, con la base de Content/ copiada: nunca usa el del repositorio.
   set(AE_EDITOR_RUN_DIR "${CMAKE_BINARY_DIR}/Editor" CACHE INTERNAL "Run directory of AwesomeEditor")
-  # Sin proyecto: ningún panel de proyecto que añadir (R31).
+  # Sin proyecto: ningún panel de proyecto que añadir.
   add_executable(AwesomeEditor Source/NoProjectPanels.cpp)
   # El runner es el mismo que el del editor de una raíz y nombra la vista de juego: enlaza el motor con un registro vacío.
   target_link_libraries(AwesomeEditor PRIVATE awesome_engine_editor_runner awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory)

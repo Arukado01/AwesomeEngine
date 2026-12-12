@@ -7,7 +7,7 @@
 #include <string>
 
 namespace AeEditor {
-  // Panel Catálogo (Docs 12 §7 y 4C.2): perfiles y capacidades del generador, como ae-project list --all y describe.
+  // Panel Catálogo: perfiles y capacidades del generador, como ae-project list --all y describe.
   // Solo lee: lo que se puede pedir al crear un juego, con su estado y la fase de lo planificado.
   class CatalogPanel final : public EditorPanel {
   private:

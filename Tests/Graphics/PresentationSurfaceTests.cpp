@@ -147,7 +147,7 @@ int main() {
     EXPECT_TRUE(viewport.size.x == 0.f && viewport.size.y == 0.f);
   }
 
-  // 5. Interfaz extendida con la escena (R67), también en el panel de un anfitrión: llena la superficie y lleva cada punto al píxel de la escena (el cursor del motor).
+  // 5. Interfaz extendida con la escena, también en el panel de un anfitrión: llena la superficie y lleva cada punto al píxel de la escena (el cursor del motor).
   {
     const sf::Vector2f base{1600.f, 900.f};
     for (const Case &test : cases) {

@@ -123,7 +123,7 @@ namespace AeEditor::Platform {
   }
 
   std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start) {
-    // El diálogo moderno de Windows es un objeto COM: vive en un hilo STA propio mientras dura (H-53).
+    // El diálogo moderno de Windows es un objeto COM: vive en un hilo STA propio mientras dura.
     std::optional<std::filesystem::path> chosen;
     RunInStaThread([&] {
       IFileOpenDialog *dialog = nullptr;
@@ -469,7 +469,7 @@ namespace AeEditor::Platform {
     return ec ? std::filesystem::path() : self.parent_path();
   }
 
-  bool OpenFolder(const std::filesystem::path &) { return false; } // sin validar fuera de Windows (H-08)
+  bool OpenFolder(const std::filesystem::path &) { return false; } // sin validar fuera de Windows
 
   bool IsMaximized(void *) { return false; }
 
@@ -492,7 +492,7 @@ namespace AeEditor::Platform {
   }
 
   std::vector<FolderEntry> ListFolder(const std::filesystem::path &folder) {
-    // Sin una enumeración que traiga todo, una consulta por entrada; sin validar fuera de Windows (H-08).
+    // Sin una enumeración que traiga todo, una consulta por entrada; sin validar fuera de Windows.
     std::vector<FolderEntry> entries;
     std::error_code error;
     for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
@@ -510,7 +510,7 @@ namespace AeEditor::Platform {
     return entries;
   }
 
-  bool OpenInEditor(const std::string &, const std::filesystem::path &, int) { return false; } // sin validar fuera de Windows (H-08)
+  bool OpenInEditor(const std::string &, const std::filesystem::path &, int) { return false; } // sin validar fuera de Windows
 
   void RunInStaThread(const std::function<void()> &work) { work(); } // sin COM: se ejecuta aquí
 
@@ -520,7 +520,7 @@ namespace AeEditor::Platform {
 
   bool WaitForPresent() { return false; } // sin compositor conocido: espera la sincronización vertical del controlador
 
-  unsigned long CurrentProcessId() { return 0; } // sin validar fuera de Windows (H-08)
+  unsigned long CurrentProcessId() { return 0; } // sin validar fuera de Windows
 
   bool ProcessRunning(unsigned long) { return false; }
 
@@ -529,7 +529,7 @@ namespace AeEditor::Platform {
     return home != nullptr ? std::filesystem::path(home) : std::filesystem::path();
   }
 
-  bool HasRecycleBin(const std::filesystem::path &) { return false; } // «Eliminar del disco» solo en Windows (Docs 12 §9)
+  bool HasRecycleBin(const std::filesystem::path &) { return false; } // «Eliminar del disco» solo en Windows
 
   std::string SendToRecycleBin(const std::filesystem::path &) { return "the recycle bin is only used on Windows"; }
 

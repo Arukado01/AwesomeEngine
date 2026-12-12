@@ -7,7 +7,7 @@
 
 namespace AeEditor {
   namespace {
-    // Anfitrión del editor (Docs 12 §5): su ventana, destino textura, foco de juego propio y sin cursor del motor (R29).
+    // Anfitrión del editor: su ventana, destino textura, foco de juego propio y sin cursor del motor.
     class EditorHost final : public EngineHost {
     public:
       sf::RenderWindow *window = nullptr;
@@ -18,13 +18,13 @@ namespace AeEditor {
       bool pauseWithoutGameFocus = false;
       bool closeRequested = false;
       bool maximizeRequested = false;
-      bool mouseConfined = false; // el motor pide encerrar el ratón; el editor lo encierra en la imagen de la vista (4E.4)
+      bool mouseConfined = false; // el motor pide encerrar el ratón; el editor lo encierra en la imagen de la vista
 
       sf::RenderWindow *Window() override { return window; }
       std::string FirstScene() const override { return firstScene; }
       PresentTarget Target() const override { return PresentTarget::Texture; }
       std::optional<PresentationSurface> Surface(sf::Vector2u) const override { return surface; }
-      bool GameHasFocus(bool) const override { return gameFocus && appFocus; } // el foco de la ventana no cuenta (H-26)
+      bool GameHasFocus(bool) const override { return gameFocus && appFocus; } // el foco de la ventana no cuenta
       // Sin el foco del sistema se para, como el juego independiente; sin foco de juego, solo si lo pide la preferencia.
       bool PauseWithoutFocus() const override { return !appFocus || pauseWithoutGameFocus; }
       bool DrawEngineCursor() const override { return false; }

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-// Los dos maniquíes de prueba del motor (Docs 04 §19, R47 y CH-08): un guion los dibuja píxel a píxel con las formas del editor de dibujo
+// Los dos maniquíes de prueba del motor: un guion los dibuja píxel a píxel con las formas del editor de dibujo
 // (líneas, elipses y rectángulos), monta sus esqueletos y sus acciones con las operaciones del panel Rig y de la línea de tiempo, guarda sus
 // plantillas y los publica como paquete compartido de la biblioteca. Ejecutarlo dos veces da los mismos bytes.
 namespace AeMannequins {
@@ -58,7 +58,7 @@ namespace AeMannequins {
   std::map<std::string, std::string> ContentFiles(const std::filesystem::path &content);
   // Lo que cambia entre dos juegos de archivos, una línea por archivo; los de texto se comparan sin distinguir CRLF de LF.
   std::vector<std::string> Differences(const std::map<std::string, std::string> &expected, const std::map<std::string, std::string> &found);
-  // Las hojas de contacto de la revisión visual (04 §18) de una raíz ya montada: una por maniquí y vista, con una fila por acción, a la
+  // Las hojas de contacto de la revisión visual de una raíz ya montada: una por maniquí y vista, con una fila por acción, a la
   // escala pedida (de 1 a 8).
   bool ExportSheets(const std::filesystem::path &root, const std::filesystem::path &folder, int scale, std::vector<std::string> &problems);
 } // namespace AeMannequins

@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-// Las piezas sobre un rig (5D.3, Docs 04 §12.1 y §18): cuáles dibujan en él, qué fragmentos cuelgan de cada socket, dónde se abre una unión
+// Las piezas sobre un rig: cuáles dibujan en él, qué fragmentos cuelgan de cada socket, dónde se abre una unión
 // en un cuadro del rig en edición y qué extremo de cada dibujo toca hoy otro socket.
 namespace AeCharacterLab {
   // Las piezas que dibujan sobre un rig publicado: las que admiten las definiciones que lo usan, una vez cada una y en su orden.
@@ -27,7 +27,7 @@ namespace AeCharacterLab {
   };
   std::vector<RigFragment> FragmentsOn(const CharacterCatalog2D &catalog, std::string_view rig); // los de todas sus piezas, en su orden
 
-  // El dibujo de cada cuadro de un fragmento en una acción y una vista del rig en edición (5E.2), como quedará al publicarlo: el elegido en la
+  // El dibujo de cada cuadro de un fragmento en una acción y una vista del rig en edición, como quedará al publicarlo: el elegido en la
   // línea de tiempo; si no, el publicado, siguiendo a los cuadros de su clip si cambiaron; y en una acción o una vista que el rig dibuja de
   // nuevo, su dibujo de reposo sostenido. Vacío si el fragmento no dibuja esa vista.
   std::vector<std::string> PieceFrames(const RigDraft &rig, const CharacterCatalog2D &catalog, std::string_view part, std::string_view fragment,
@@ -54,7 +54,7 @@ namespace AeCharacterLab {
 
   // Une un fragmento a otro socket del rig publicado: para cada dibujo suyo, el punto que cae sobre target con su pivote en el socket del
   // fragmento, medido en todos los cuadros que lo usan. Si un dibujo no puede tocarlo en todos (el hueso cambia de largo más de lo que
-  // admite la tolerancia), lo dice con sus cuadros: ese cuadro necesita su propio dibujo (04 §18).
+  // admite la tolerancia), lo dice con sus cuadros: ese cuadro necesita su propio dibujo.
   std::vector<EndChange> UnionEnds(const CharacterCatalog2D &catalog, const CharacterRig2D &rig, std::string_view part, std::string_view fragment,
                                    std::string_view target, std::vector<std::string> &problems);
   // Quita esa unión de los dibujos del fragmento que la tienen.

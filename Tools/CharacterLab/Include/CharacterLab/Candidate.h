@@ -12,12 +12,12 @@
 #include <string_view>
 #include <vector>
 
-// Catálogo candidato de la mesa (Docs 04 §6.1 y §6.3): el del proyecto con la pieza preparada, su página y una definición de vista previa,
-// escrito fuera de Content/ y validado entero por el Character System. No toca el catálogo activo ni publica nada (eso es 5B.4).
+// Catálogo candidato de la mesa: el del proyecto con la pieza preparada, su página y una definición de vista previa
+// escrito fuera de Content/ y validado entero por el Character System. No toca el catálogo activo ni publica nada: eso lo hace la publicación.
 namespace AeCharacterLab {
   inline constexpr std::string_view PREVIEW_DEFINITION = "characterlab.preview"; // solo existe en el candidato
 
-  // Un slot de la vista ensamblada (FAB-02) y la pieza que lo ocupa.
+  // Un slot de la vista ensamblada y la pieza que lo ocupa.
   struct CandidateSlot {
     std::string slot;
     std::string part;

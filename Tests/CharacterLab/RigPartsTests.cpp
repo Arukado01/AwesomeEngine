@@ -1,4 +1,4 @@
-// Piezas sobre el rig (5D.3, 04 §12.1 y §18): unir cada fragmento a su socket y su capa, lo que tapa, el dibujo de cada cuadro y las uniones,
+// Piezas sobre el rig: unir cada fragmento a su socket y su capa, lo que tapa, el dibujo de cada cuadro y las uniones
 // que la mesa conserva; las uniones que abre el rig en edición, y el adjunto obligatorio u opcional de un slot.
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/Inspection.h"
@@ -198,7 +198,7 @@ int main() {
   problems.clear();
   EXPECT_TRUE(UnionEnds(*catalog, *catalog->FindRig("small.v1"), "lantern01", "lantern", "tail", problems).empty() && AnyContains(problems, "has no socket 'tail'"));
 
-  // 3. Un dibujo por cuadro (04 §18): ese cuadro usa otro dibujo de la pieza en vez de estirar el mismo. Es PATCH.
+  // 3. Un dibujo por cuadro: ese cuadro usa otro dibujo de la pieza en vez de estirar el mismo. Es PATCH.
   {
     PartChange change;
     change.poses.push_back(Pose("lantern", "walk", CharacterView::S, {"lantern.s", "lantern.w", "lantern.s", "lantern.s", "lantern.s", "lantern.s", "lantern.s", "lantern.s"}));
@@ -271,7 +271,7 @@ int main() {
   EXPECT_TRUE(OpenUnions(bench.Rig()->Rig(), *catalog).empty() && bench.CheckRig());
   EXPECT_TRUE(bench.Rig()->Undo());
 
-  // 6. El arte vuelve a la mesa (5C.3) y la pieza se rehace desde la hoja: cada cuadro conserva su unión, a la misma distancia de su pivote.
+  // 6. El arte vuelve a la mesa y la pieza se rehace desde la hoja: cada cuadro conserva su unión, a la misma distancia de su pivote.
   EXPECT_TRUE(bench.SheetFromPart("lantern01", problem) && bench.Sheet() != nullptr);
   if (!problem.empty()) {
     std::fprintf(stderr, "mesa: %s\n", problem.c_str());
@@ -307,7 +307,7 @@ int main() {
               Reach(RegionOf(*art, "lantern", "death", CharacterView::N, 2), "body") == std::optional<CharacterPoint>(CharacterPoint{-7, 0}));
   EXPECT_TRUE(OpenUnions(bench.Rig()->Rig(), *catalog).empty());
 
-  // 7. Un socket de respaldo (04 §12.1): «back» nace en el rig como MINOR, y la linterna pasa a él sin tocar el rig. Con sus uniones al
+  // 7. Un socket de respaldo: «back» nace en el rig como MINOR, y la linterna pasa a él sin tocar el rig. Con sus uniones al
   // cuerpo medidas desde la mano no puede: el Character System lo dice. Sin ellas, es PATCH.
   EXPECT_TRUE(bench.Rig()->AddSocket("back", "body", problem));
   catalog = shop.PublishRig("1.1.0", false);
@@ -363,7 +363,7 @@ int main() {
     EXPECT_TRUE(AnyContains(shop.Refused("lantern01", change), "has no fragment 'farol'"));
   }
 
-  // 8. Su capa y lo que tapa (04 §12.1): la linterna pasa a la capa de la cabeza y tapa el pelo mientras se lleva.
+  // 8. Su capa y lo que tapa: la linterna pasa a la capa de la cabeza y tapa el pelo mientras se lleva.
   {
     PartChange change;
     change.fragmentLayers["lantern"] = "head.top";
@@ -404,7 +404,7 @@ int main() {
     }
   }
 
-  // 10. Adjunto obligatorio u opcional (04 §12.1): el torso del settler pasa a opcional como MINOR y pierde su reserva; al revés es MAJOR.
+  // 10. Adjunto obligatorio u opcional: el torso del settler pasa a opcional como MINOR y pierde su reserva; al revés es MAJOR.
   {
     SlotChange optional;
     optional.slot = "torso";

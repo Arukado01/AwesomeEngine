@@ -12,7 +12,7 @@
 #include <memory>
 #include <string>
 
-// Prueba gráfica del compositor (5A.3): dibuja de verdad en una textura de render, sin ventana, sobre un fondo contrastado.
+// Prueba gráfica del compositor: dibuja de verdad en una textura de render, sin ventana, sobre un fondo contrastado.
 namespace {
   namespace fs = std::filesystem;
 
@@ -112,7 +112,7 @@ namespace {
     sprite.SetFeet({60.f, 100.f});
     scene.animations.AdvanceGroup(GROUP, 0.25f);
 
-    // E, cuadro 2: la linterna con su esquina en pies + (7,-21) - (3,2) = (64,77), delante del torso (04 §4).
+    // E, cuadro 2: la linterna con su esquina en pies + (7,-21) - (3,2) = (64,77), delante del torso.
     sprite.SetView(CharacterView::E);
     const sf::Image east = Render(sprite, "01-este");
     const sf::Color edge(120, 80, 0);
@@ -178,7 +178,7 @@ namespace {
     const sf::Image a = draw(atlasA, CharacterView::S, "07-a");
     const sf::Image b = draw(atlasB, CharacterView::S, "08-b");
     EXPECT_TRUE(Close(At(a, 58, 75), sf::Color(220, 220, 220)) && Close(At(b, 58, 75), sf::Color(150, 150, 150)));
-    // La revisión 1.0.1 recoloca las regiones en otras páginas y se dibuja igual, píxel a píxel (REP-01).
+    // La revisión 1.0.1 recoloca las regiones en otras páginas y se dibuja igual, píxel a píxel.
     for (const CharacterView view : {CharacterView::S, CharacterView::E, CharacterView::W}) {
       const sf::Image before = draw(atlasA, view, "09-1.0.0-" + std::string(CharacterViewName(view)));
       const sf::Image after = draw(atlasPatch, view, "10-1.0.1-" + std::string(CharacterViewName(view)));
@@ -197,7 +197,7 @@ namespace {
     CharacterProblems problems;
     const auto catalog = CharacterCatalog2D::Load(scene.workspace.Content(), A, problems);
     EXPECT_TRUE(catalog != nullptr);
-    // Sin la página, el atlas no se carga; al devolverla, el mismo proceso la lee (ResourceManager no guarda los fallos, 04 §7).
+    // Sin la página, el atlas no se carga; al devolverla, el mismo proceso la lee (ResourceManager no guarda los fallos).
     const fs::path page = scene.workspace.Content() / "Textures/FixtureA/1.0.0/props.png";
     const fs::path aside = scene.workspace.Root() / "props.png";
     fs::rename(page, aside);

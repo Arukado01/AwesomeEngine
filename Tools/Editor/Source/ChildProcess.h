@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-// Proceso hijo del editor (4C.4): su salida llega por otro hilo y cancelarlo termina su árbol entero, nietos incluidos.
+// Proceso hijo del editor: su salida llega por otro hilo y cancelarlo termina su árbol entero, nietos incluidos.
 namespace AeEditor {
   class ChildProcess {
   private:
@@ -33,7 +33,7 @@ namespace AeEditor {
     unsigned long ActiveProcesses() const; // los del árbol que siguen vivos, nietos incluidos
   };
 
-  // Un programa que sobrevive al editor que lo lanza, como el editor de una raíz (4C.7): sin objeto de trabajo ni tuberías.
+  // Un programa que sobrevive al editor que lo lanza, como el editor de una raíz: sin objeto de trabajo ni tuberías.
   class DetachedProcess {
   private:
     struct Native;

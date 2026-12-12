@@ -1,4 +1,4 @@
-// Los once pasos de 04 §6.2 (5C.5, LAB-02 y FAB-12): dos proyectos minimal@1 con A, B y Common, y un juego sin CharacterLab que lo abre.
+// Los once pasos: dos proyectos minimal@1 con A, B y Common, y un juego sin CharacterLab que lo abre.
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/Publish.h"
 #include "CharacterLab/SavedAppearance.h"
@@ -219,7 +219,7 @@ int main() {
   EXPECT_TRUE(hero->Apply(problems) && actor.ApplyAppearance(hero->Applied(), problems) && actor.Frame() == 3);
   hero->SetPart("tool.right", "lantern01");
   EXPECT_TRUE(hero->Apply(problems) && actor.ApplyAppearance(hero->Applied(), problems) && actor.Frame() == 3);
-  // Paso 10: guardarlas en slots de SaveManager de la raíz, por proyecto y nombre (R38).
+  // Paso 10: guardarlas en slots de SaveManager de la raíz, por proyecto y nombre.
   EXPECT_TRUE(bench.SaveAppearance("heroe", hero->Applied(), false).empty() && bench.SaveAppearance("explorador", scout->Applied(), false).empty());
   EXPECT_TRUE(fs::exists(content / "Slots" / "character-alba-heroe.json") && fs::exists(content / "Slots" / "character-alba-explorador.json"));
 
@@ -245,7 +245,7 @@ int main() {
   const PublishResult again = plan ? bench.PublishPartEdit(generator, *plan) : PublishResult{};
   EXPECT_TRUE(plan && again.ok);
   if (plan && !again.ok) {
-    std::fprintf(stderr, "publicar otra vez: %s\n", again.message.c_str()); // el motivo, si vuelve a fallar (H-58)
+    std::fprintf(stderr, "publicar otra vez: %s\n", again.message.c_str()); // el motivo, si vuelve a fallar
   }
   const std::string published = RootFixture::Read(alba);
   EXPECT_TRUE(Contains(published, "Ruta") && Contains(published, "Characters/FixtureA/1.1.0/catalog.json"));
@@ -333,7 +333,7 @@ int main() {
   EXPECT_TRUE(albaLinen.is_object() && brumaLinen.is_object() && albaLinen.value("page", "") == "FixtureA/1.1.0/body.png" &&
               brumaLinen.value("page", "") == "FixtureB/1.0.0/body.png" && albaLinen.value("sha256", "") != brumaLinen.value("sha256", ""));
 
-  // LAB-02: con la guardada y el catálogo de su proyecto, la vista previa de CharacterLab da la misma pose de referencia que el juego.
+  // Con la guardada y el catálogo de su proyecto, la vista previa de CharacterLab da la misma pose de referencia que el juego.
   const auto previewPose = [&](const std::string &project, const std::string &name, const std::string &definition, const std::string &action) {
     if (!bench.Select(project) || !bench.Catalog().catalog) {
       return nlohmann::json();

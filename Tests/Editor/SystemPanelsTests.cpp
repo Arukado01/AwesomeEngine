@@ -1,4 +1,4 @@
-// Paneles de los sistemas del motor (ED-09, 4C.8) con el juego Probe: cada uno lee en vivo y cambia por la API pública.
+// Paneles de los sistemas del motor con el juego Probe: cada uno lee en vivo y cambia por la API pública.
 // También la barra «Vista», Guardado con confirmación y Ajustes del proyecto, que valida Content/Config.json como el motor.
 #include "Core/EngineConfig.h"
 #include "Core/EngineContext.h"
@@ -67,7 +67,7 @@ int main() {
   const TestSupport::TempWorkspace workspace("ae_editor_system_panels");
   const fs::path home = workspace.Root() / "editor-home";
   const fs::path run = AeProject::Text::PathFromUtf8(AE_TEST_EDITOR_RUN_DIR);
-  fs::current_path(run); // el motor lee Content/ del directorio de trabajo, como el juego independiente (H-35)
+  fs::current_path(run); // el motor lee Content/ del directorio de trabajo, como el juego independiente
   // Lo que el juego del editor de la raíz de prueba tiene en su carpeta: la prueba lo deja como estaba.
   const fs::path saveFile = run / "Content" / "Save.json";
   const std::optional<std::string> saveBefore = ReadIfAny(saveFile);
@@ -132,7 +132,7 @@ int main() {
     session.Key(VK_F1, sf::Keyboard::Scan::F1, true); // Mayús+F1 devuelve el foco al editor
     EXPECT_TRUE(!app.GameFocused() && Visible(session, "input.neutral.yes"));
 
-    // 4. Audio: el volumen global y el de la música cambian desde el panel por la API pública (ED-09).
+    // 4. Audio: el volumen global y el de la música cambian desde el panel por la API pública.
     Show(session, "audio");
     EXPECT_NEAR(engine.audio.GetGlobalVolume(), 100.0, 0.5);
     EXPECT_TRUE(session.Click("audio.global")); // el centro de la barra es la mitad
@@ -173,7 +173,7 @@ int main() {
     EXPECT_TRUE(Visible(session, "particles.count.5." + capacity));
     engine.particles.Clear();
 
-    // 6. Guardado: una clave del juego se edita y se borra solo al confirmar; sin confirmar, el archivo no cambia (ED-09).
+    // 6. Guardado: una clave del juego se edita y se borra solo al confirmar; sin confirmar, el archivo no cambia.
     engine.save.Set("Probe:Best", 12); // como lo haría el juego: en memoria hasta Flush o el cierre
     Show(session, "save");
     EXPECT_TRUE(Visible(session, "save.key.Probe:Best") && Visible(session, "save.pending"));
@@ -230,7 +230,7 @@ int main() {
     EXPECT_TRUE(session.Click("performance.reset"));
     EXPECT_TRUE(app.EditorFrames().Count() <= static_cast<std::uint64_t>(CLICK_GAP + 8)); // solo los frames del propio clic
 
-    // 9. Vista: la política de render por la API pública, la captura de la superficie y el diagnóstico (ED-09).
+    // 9. Vista: la política de render por la API pública, la captura de la superficie y el diagnóstico.
     const RenderPolicy policy = engine.renderer.GetPolicy();
     EXPECT_TRUE(session.Click("play.view") && session.Click("play.view.effects"));
     EXPECT_TRUE(engine.renderer.GetPolicy().effects == !policy.effects);
@@ -260,7 +260,7 @@ int main() {
     EXPECT_TRUE(session.Click("play.game") && session.Click("play.game.Probe"));
     EXPECT_TRUE(game->Scene() == "Probe");
 
-    // 11. Ajustes del proyecto: un valor inválido muestra archivo, campo y causa y no se guarda; uno válido, sí (ED-09).
+    // 11. Ajustes del proyecto: un valor inválido muestra archivo, campo y causa y no se guarda; uno válido, sí.
     const std::string configBefore = Read(config);
     EXPECT_TRUE(session.Click("menu.project") && session.Click("menu.project.settings"));
     EXPECT_TRUE(app.IsPanelOpen("project_settings") && Visible(session, "settings.globalVolume"));
@@ -278,7 +278,7 @@ int main() {
     EXPECT_NEAR(gConfig.globalVolume, 100.0, 0.001); // el motor en marcha no lo vuelve a leer: se aplica al volver a arrancar
 
     // 12. Al cerrar, ningún Save.json cambia sin una acción explícita: un cambio sin confirmar y otro a medio escribir.
-    // Detalles mientras add-part escribe la misma raíz, la otra parte de ED-09, está en editor.details.
+    // Detalles mientras add-part escribe la misma raíz, la otra parte, está en editor.details.
     Show(session, "save");
     EXPECT_TRUE(session.Click("save.edit.Probe:Nombre") && session.Click("save.apply") && session.Click("save.cancel"));
     EXPECT_TRUE(session.Click("save.value"));

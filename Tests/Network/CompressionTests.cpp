@@ -1,4 +1,4 @@
-// Códec de los mensajes del transporte (7B): ida y vuelta, tamaños límite y entradas dañadas, sin red.
+// Códec de los mensajes del transporte: ida y vuelta, tamaños límite y entradas dañadas, sin red.
 #include "Network/Compression.h"
 #include "TestSupport.h"
 

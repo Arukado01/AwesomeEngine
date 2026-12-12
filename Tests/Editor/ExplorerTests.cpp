@@ -1,4 +1,4 @@
-// Explorador, Contenido y Detalles con ventana (ED-14, 4C.2B), manejados con mensajes publicados en el editor (EditorSession.h).
+// Explorador, Contenido y Detalles con ventana, manejados con mensajes publicados en el editor (EditorSession.h).
 // Con AE_TEST_DEMOS_ROOT apuntando a AwesomeDemos, recorre además una copia de sus nueve juegos.
 #include "EditorSession.h"
 #include "Editor/Panels/ConsolePanel.h"
@@ -186,7 +186,7 @@ int main() {
   }
   session.Capture("02-vista-previa-de-una-fuente");
 
-  // 4. Asignar a Isla un asset que nadie usaba: queda declarado en su descriptor con el protocolo de 05 §6.
+  // 4. Asignar a Isla un asset que nadie usaba: queda declarado en su descriptor con el protocolo.
   EXPECT_TRUE(Choose(session, "content.game", AeEditor::UNASSIGNED_ASSETS) && Choose(session, "content.type", "Textures"));
   EXPECT_TRUE(session.Click("content.asset.Textures/Otra.png"));
   EXPECT_TRUE(content != nullptr && content->Selected() == "Textures/Otra.png");

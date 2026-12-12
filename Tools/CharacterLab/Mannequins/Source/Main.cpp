@@ -1,4 +1,4 @@
-// ae-mannequins: el guion de los maniquíes de prueba del motor (Docs 04 §19, R47 y CH-08). Los monta desde cero en una raíz de trabajo y,
+// ae-mannequins: el guion de los maniquíes de prueba del motor. Los monta desde cero en una raíz de trabajo y,
 // si se pide, copia su paquete compartido a una carpeta, lo compara con el que ya hay en otra y exporta las hojas de contacto de la revisión.
 #include "Mannequins/Mannequins.h"
 

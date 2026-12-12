@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
-// Lo que está en la caché, para las herramientas (Docs 12 §7); las músicas no se guardan: se abren cada vez.
+// Lo que está en la caché, para las herramientas; las músicas no se guardan: se abren cada vez.
 struct LoadedResources {
   std::vector<std::string> textures; // nombres relativos a Content/Textures/, ordenados
   std::vector<std::string> sounds; // relativos a Content/Sounds/

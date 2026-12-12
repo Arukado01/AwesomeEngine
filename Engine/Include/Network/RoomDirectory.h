@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-// Lista de salas públicas del punto de encuentro (7C.2, AE_ENABLE_LAN): pide páginas sin bloquear y guarda la última que llegó.
+// Lista de salas públicas del punto de encuentro (AE_ENABLE_LAN): pide páginas sin bloquear y guarda la última que llegó.
 namespace Network {
   enum class ListState {
     Idle, // sin pedir nada

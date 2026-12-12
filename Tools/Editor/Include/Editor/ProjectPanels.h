@@ -1,6 +1,6 @@
 #pragma once
 
-// Paneles que un proyecto aporta a su <proyecto>_editor (R31, Docs 12 §5): el contrato es EditorPanel y EditorApp::AddPanel.
+// Paneles que un proyecto aporta a su <proyecto>_editor: el contrato es EditorPanel y EditorApp::AddPanel.
 namespace AeEditor {
   class EditorApp;
 

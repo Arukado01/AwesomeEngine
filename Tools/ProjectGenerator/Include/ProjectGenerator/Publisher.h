@@ -110,7 +110,7 @@ namespace AeProject {
                         std::string_view part, const StepHook &hook = {},
                         std::chrono::milliseconds wait = DEFAULT_LOCK_WAIT);
 
-  // Edición de un descriptor publicado (05 §6), como asignar assets o cambiar el menú desde el editor: se prepara fuera del
+  // Edición de un descriptor publicado, como asignar assets o cambiar el menú desde el editor: se prepara fuera del
   // bloqueo con la huella de lo leído y se publica bajo el bloqueo de autoría solo si nadie lo cambió entre medias.
   struct PreparedEdit {
     std::filesystem::path root; // raíz del proyecto

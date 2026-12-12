@@ -1,6 +1,6 @@
 #pragma once
 
-// El personaje de prueba de la fábrica de animaciones (CH-06, 5E.2 y siguientes): un cuerpo con pelvis, cuello y cabeza y dos piernas con
+// El personaje de prueba de la fábrica de animaciones: un cuerpo con pelvis, cuello y cabeza y dos piernas con
 // rodilla, en ocho vistas, con un dibujo por ángulo de cada hueso y sus uniones. Lo comparten las suites de la línea de tiempo, de las
 // plantillas de clip y de la biblioteca: siembran su raíz y lo animan con las operaciones de CharacterLab.
 #include "CharacterLab/DrawingFile.h"
@@ -59,7 +59,7 @@ namespace WalkerFixture {
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------------------
-  // El personaje de prueba de CH-06: un cuerpo con pelvis, cuello y cabeza y dos piernas con cadera, rodilla y pie.
+  // El personaje de prueba: un cuerpo con pelvis, cuello y cabeza y dos piernas con cadera, rodilla y pie.
 
   inline constexpr CharacterPoint CANVAS{72, 72};
   inline constexpr CharacterPoint FEET{36, 52};
@@ -235,7 +235,7 @@ namespace WalkerFixture {
     return pieces;
   }
 
-  // El dibujo de un hueso que va de su pivote a (dx, dy): uno por ángulo, como pide 04 §18.
+  // El dibujo de un hueso que va de su pivote a (dx, dy): uno por ángulo.
   inline std::string DrawingId(const Piece &piece, CharacterPoint reach) {
     const auto number = [](int value) { return (value < 0 ? "m" : "") + std::to_string(std::abs(value)); };
     return piece.fragment + "." + number(reach.x) + "." + number(reach.y);
@@ -261,7 +261,7 @@ namespace WalkerFixture {
     const std::vector<ActionSpec> actions = Actions();
     const std::vector<Piece> pieces = Pieces();
 
-    // El rig, con su reposo en las ocho vistas, las rodillas con su rango por vista (R46), y sus pies apoyados.
+    // El rig, con su reposo en las ocho vistas, las rodillas con su rango por vista, y sus pies apoyados.
     std::optional<RigDocument> made = RigDocument::Create("walker.v1", CANVAS, FEET, 8, "topdown", problem);
     if (!made) {
       return false;

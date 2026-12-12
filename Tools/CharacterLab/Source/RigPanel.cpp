@@ -19,9 +19,9 @@
 namespace AeCharacterLab {
   namespace {
     constexpr int MAX_STAGE_ZOOM = 16; // «Ajustar» no pasa de aquí: un rig de 16 px se ve a 256
-    // Sockets habituales (04 §12.1): los agarres de las manos, los de respaldo para escudos y armas guardadas y uno de accesorio.
+    // Sockets habituales: los agarres de las manos, los de respaldo para escudos y armas guardadas y uno de accesorio.
     constexpr std::array<const char *, 5> COMMON_SOCKETS = {"hand.left", "hand.right", "back", "belt", "accessory"};
-    constexpr std::array<int, 4> FIXED_ZOOMS = {1, 2, 4, 8}; // los zooms fijos del escenario: la escala del juego y sus ampliaciones (04 §18)
+    constexpr std::array<int, 4> FIXED_ZOOMS = {1, 2, 4, 8}; // los zooms fijos del escenario: la escala del juego y sus ampliaciones
     constexpr std::size_t SHOWN_MARKS = 8; // las últimas marcas emitidas al reproducir que se enseñan
     constexpr float PICK_RADIUS = 8.f; // píxeles de pantalla alrededor de un socket que lo toman
     constexpr std::size_t SHOWN_PROBLEMS = 10; // los primeros problemas; el resto está en la Consola
@@ -292,7 +292,7 @@ namespace AeCharacterLab {
     }
 
     if (creating_) {
-      // Un rig nuevo: su ID, el lienzo común de sus poses con los pies en él, cuatro u ocho direcciones y la proyección (04 §4).
+      // Un rig nuevo: su ID, el lienzo común de sus poses con los pies en él, cuatro u ocho direcciones y la proyección.
       ImGui::SeparatorText(Strings::RIG_NEW_TITLE);
       ImGui::SetNextItemWidth(200.f * context.scale);
       (void)AeEditor::Widgets::InputString(Strings::RIG_ID, newId_, 0, "leg.v1");
@@ -390,7 +390,7 @@ namespace AeCharacterLab {
   void RigPanel::Skeleton(AeEditor::PanelContext &context, RigDocument &document) {
     const RigDraft &rig = document.Rig();
     if (!rig.templateId.empty()) {
-      // Un rig derivado (04 §12.2): su árbol es el de su plantilla; añadir, renombrar, mover de padre o quitar sockets se niega.
+      // Un rig derivado: su árbol es el de su plantilla; añadir, renombrar, mover de padre o quitar sockets se niega.
       char derived[256];
       std::snprintf(derived, sizeof(derived), Strings::RIG_DERIVED_FROM, rig.templateId.c_str());
       AeEditor::Widgets::Hint(derived);
@@ -423,7 +423,7 @@ namespace AeCharacterLab {
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.rig.socket.add");
-    // Los nombres habituales de agarres, respaldo y accesorio (04 §12.1): elegir uno lo escribe en el campo.
+    // Los nombres habituales de agarres, respaldo y accesorio: elegir uno lo escribe en el campo.
     ImGui::SameLine();
     ImGui::SetNextItemWidth(110.f * context.scale);
     if (ImGui::BeginCombo("##rig-common-sockets", Strings::RIG_COMMON_SOCKETS)) {
@@ -445,7 +445,7 @@ namespace AeCharacterLab {
 
     char line[256];
     ImGui::SeparatorText(socket_.c_str());
-    // Los fragmentos de las piezas publicadas que van a este socket (04 §12.1): quitarlo o renombrarlo los dejaría sin sitio.
+    // Los fragmentos de las piezas publicadas que van a este socket: quitarlo o renombrarlo los dejaría sin sitio.
     std::string attached;
     for (const RigFragment &fragment : FragmentsOn(*catalog_, rig.id)) {
       if (fragment.socket == socket_) {
@@ -640,7 +640,7 @@ namespace AeCharacterLab {
     ImGui::SameLine();
     ImGui::SetNextItemWidth(120.f * context.scale);
     if (ImGui::BeginCombo("##rig-clip", freshClip_ ? Strings::RIG_NEW_CLIP : (newClip_.empty() ? Strings::RIG_CLIP : newClip_.c_str()))) {
-      // Un clip nuevo, que nace con la acción (5E.2), o uno que ya existe: publicado o en edición con el rig.
+      // Un clip nuevo, que nace con la acción, o uno que ya existe: publicado o en edición con el rig.
       if (ImGui::Selectable(Strings::RIG_NEW_CLIP, freshClip_)) {
         freshClip_ = true;
         newClip_.clear();
@@ -686,7 +686,7 @@ namespace AeCharacterLab {
     if (ImGui::Button(Strings::RIG_ADD_ACTION)) {
       problem_.clear();
       bool added = false;
-      // El clip nuevo se llama como la acción; si ese ID ya es de otro clip, como el de la misma acción en otra perspectiva (04 §11), lleva
+      // El clip nuevo se llama como la acción; si ese ID ya es de otro clip, como el de la misma acción en otra perspectiva, lleva
       // además el del rig.
       const std::string freshId = bench.Clip(newAction_) == nullptr ? newAction_ : newAction_ + "." + rig.id;
       if (!freshClip_) {
@@ -718,7 +718,7 @@ namespace AeCharacterLab {
     }
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.rig.action.add");
-    // O una acción que deriva de una plantilla de clip del catálogo (5E.3, 04 §13.2): nace con su clip, sus poses y su movimiento.
+    // O una acción que deriva de una plantilla de clip del catálogo: nace con su clip, sus poses y su movimiento.
     if (!catalog_->ClipTemplates().empty()) {
       ImGui::SetNextItemWidth(180.f * context.scale);
       if (ImGui::BeginCombo("##rig-clip-template", deriveTemplate_.empty() ? Strings::RIG_CLIP_DERIVE_PICK : deriveTemplate_.c_str())) {
@@ -795,7 +795,7 @@ namespace AeCharacterLab {
       }
       context.probe.MarkLastItem("characterlab.rig.view.remove");
     }
-    // Alternativas de la vista, para todas las acciones: el espejo de su pareja o usar otra vista (04 §4).
+    // Alternativas de la vista, para todas las acciones: el espejo de su pareja o usar otra vista.
     const CharacterView pair = MirrorCharacterView(view_);
     if (pair != view_) {
       std::snprintf(line, sizeof(line), Strings::RIG_MIRROR_OF, ViewText(pair).c_str());
@@ -934,7 +934,7 @@ namespace AeCharacterLab {
       }
       context.probe.MarkLastItem("characterlab.rig.joint.add");
     }
-    // Los cuadros fuera de rango, como los dirá la validación (R46).
+    // Los cuadros fuera de rango, como los dirá la validación.
     ImGui::SeparatorText(Strings::RIG_OUTSIDE_TITLE);
     if (outside.empty()) {
       AeEditor::Widgets::Hint(Strings::RIG_ALL_INSIDE);
@@ -954,7 +954,7 @@ namespace AeCharacterLab {
     if (outside.size() > SHOWN_PROBLEMS) {
       ImGui::Text(Strings::MORE_PROBLEMS, static_cast<int>(outside.size() - SHOWN_PROBLEMS));
     }
-    // Las uniones que el borrador abre en las piezas publicadas (04 §18, 5D.3): los sockets desalineados, antes de validar.
+    // Las uniones que el borrador abre en las piezas publicadas: los sockets desalineados, antes de validar.
     ImGui::SeparatorText(Strings::RIG_UNIONS_TITLE);
     const std::vector<OpenUnion> &open = Unions(bench, document);
     if (open.empty()) {
@@ -995,7 +995,7 @@ namespace AeCharacterLab {
       AeEditor::Widgets::Hint(Strings::RIG_STALE);
     }
 
-    // Publicar: una versión nueva del catálogo con el rig; un rig publicado se sustituye con el mismo ID (04 §12.2).
+    // Publicar: una versión nueva del catálogo con el rig; un rig publicado se sustituye con el mismo ID.
     ImGui::Separator();
     ImGui::BeginDisabled(plan_.has_value());
     if (ImGui::Button(Strings::RIG_PUBLISH)) {
@@ -1018,7 +1018,7 @@ namespace AeCharacterLab {
         std::snprintf(line, sizeof(line), Strings::RIG_ADDED, Join(plan_->added).c_str());
         WrappedBullet(line);
       }
-      // Los clips y las piezas que cambian con él (5E.2).
+      // Los clips y las piezas que cambian con él.
       for (const std::string &note : plan_->notes) {
         std::snprintf(line, sizeof(line), Strings::RIG_PLAN_NOTE, note.c_str());
         WrappedBullet(line);
@@ -1153,7 +1153,7 @@ namespace AeCharacterLab {
     ImGui::TextUnformatted(line);
     context.probe.MarkLastItem("characterlab.rig.stage.frame");
     context.probe.MarkLastItem("characterlab.rig.stage.frame." + std::to_string(frames > 0 ? frame_ + 1 : 0)); // qué cuadro enseña, para las pruebas
-    // Reproducir con el reloj del runtime (04 §13.1): el animador de un actor del juego, con la frecuencia, el modo y las marcas del clip.
+    // Reproducir con el reloj del runtime: el animador de un actor del juego, con la frecuencia, el modo y las marcas del clip.
     if (playing_ && frames > 1 && !dragging_ && clip != nullptr) {
       if (!player_.Started() || player_.Clip() != *clip || playerFrame_ != frame_) {
         // Desde el cuadro del escenario: el reloj vuelve a empezar y avanza hasta él.
@@ -1188,7 +1188,7 @@ namespace AeCharacterLab {
     ImGui::SameLine();
     ImGui::Checkbox(Strings::RIG_ONION, &onion_);
     context.probe.MarkLastItem("characterlab.rig.stage.onion");
-    // Las piezas publicadas sobre el rig en edición (5D.3, 04 §12.2), compuestas por el motor con el candidato de la última validación.
+    // Las piezas publicadas sobre el rig en edición, compuestas por el motor con el candidato de la última validación.
     ImGui::Checkbox(Strings::RIG_SHOW_PIECES, &pieces_);
     context.probe.MarkLastItem("characterlab.rig.stage.pieces");
     const bool composed = pieces_ && source != nullptr && Pieces(bench, rig);
@@ -1249,7 +1249,7 @@ namespace AeCharacterLab {
     }
     ImGui::EndChild();
 
-    // El lienzo común con los pies en su raíz (04 §4), a un zoom entero que deja ver la línea de estado de debajo.
+    // El lienzo común con los pies en su raíz, a un zoom entero que deja ver la línea de estado de debajo.
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const float below = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
     const int width = std::max(1, rig.canvas.x);
@@ -1313,7 +1313,7 @@ namespace AeCharacterLab {
     if (onion_ && frames > 1) {
       bones(pointsOf(static_cast<std::size_t>((frame_ + frames - 1) % frames)), IM_COL32(170, 170, 255, 70), 1.f, nullptr);
     }
-    // Los huesos de una articulación fuera de su rango en este cuadro, en rojo (R46).
+    // Los huesos de una articulación fuera de su rango en este cuadro, en rojo.
     std::set<std::string> hot;
     if (own != nullptr) {
       for (const RigViolation &violation : RigViolations(rig)) {
@@ -1335,7 +1335,7 @@ namespace AeCharacterLab {
       }
       context.probe.Mark("characterlab.rig.stage.socket." + rig.sockets[s].id, ImVec2(at.x - radius, at.y - radius), ImVec2(at.x + radius, at.y + radius));
     }
-    // Las uniones abiertas de este cuadro (04 §18): del extremo del dibujo al socket que debía tocar, en rojo.
+    // Las uniones abiertas de este cuadro: del extremo del dibujo al socket que debía tocar, en rojo.
     if (own != nullptr) {
       for (const OpenUnion &open : Unions(bench, document)) {
         if (open.action != action_ || open.view != view_ || open.frame != static_cast<std::size_t>(frame_)) {

@@ -147,7 +147,7 @@ namespace AeEditor {
     if (Platform::IsLink(build)) {
       return files;
     }
-    // Dos carpetas de ejecución, cada una con su Content/: la del juego (Build) y la del editor de la raíz (Build/Editor, 4C.7).
+    // Dos carpetas de ejecución, cada una con su Content/: la del juego (Build) y la del editor de la raíz (Build/Editor).
     const std::pair<fs::path, std::string> runs[] = {{build, "Content/"}, {build / "Editor", "Editor/Content/"}};
     for (const auto &[run, prefix] : runs) {
       const fs::path content = run / "Content";

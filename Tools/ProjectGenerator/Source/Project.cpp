@@ -53,7 +53,7 @@ namespace AeProject {
       }
     }
 
-    // Regla genérica de characterCatalog (05 §4): no activa módulos, exige character-2d publicada y resuelta.
+    // Regla genérica de characterCatalog: no activa módulos, exige character-2d publicada y resuelta.
     void CheckCharacterCatalog(const Catalog &catalog, const Descriptor &descriptor, const Resolution &resolution,
                                bool resolved, std::vector<Problem> &problems) {
       const Module *characters = catalog.FindModule("character-2d");
@@ -69,7 +69,7 @@ namespace AeProject {
       }
     }
 
-    // El host solo mira la cabecera del manifiesto y que exista lo que cita (05 §4); su contenido lo valida el Character System.
+    // El host solo mira la cabecera del manifiesto y que exista lo que cita; su contenido lo valida el Character System.
     void CheckCatalogManifest(const std::filesystem::path &root, const CharacterCatalogRef &reference, const std::string &file,
                               std::vector<Problem> &problems) {
       const std::string &manifest = reference.manifest;

@@ -4,7 +4,7 @@
 
 #include <SFML/Window/Event.hpp>
 
-// Qué eventos de las ventanas del editor llegan al juego alojado (Docs 12 §5 y §10, 4C.7). Sin interfaz: se prueba sin ventana.
+// Qué eventos de las ventanas del editor llegan al juego alojado. Sin interfaz: se prueba sin ventana.
 namespace AeEditor {
   // Destino de un evento.
   enum class GameRoute {

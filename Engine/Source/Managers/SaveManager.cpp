@@ -166,7 +166,7 @@ namespace {
       if (!error || attempt == REPLACE_ATTEMPTS || !CanRetryReplace(error, target)) {
         break;
       }
-      std::this_thread::sleep_for(std::chrono::milliseconds(25)); // el guardado no se pierde por un bloqueo pasajero (H-59)
+      std::this_thread::sleep_for(std::chrono::milliseconds(25)); // el guardado no se pierde por un bloqueo pasajero
     }
     if (error) {
       return discard("Cannot replace " + target.string() + ": " + error.message());

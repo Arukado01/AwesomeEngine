@@ -1,5 +1,5 @@
-// Detalles mientras otro escritor cambia la raíz (ED-09, 4C.8): lo escrito sin guardar sobrevive y se guardan los dos cambios.
-// Un choque con otro escritor entre la lectura y la escritura no pisa nada y se puede repetir (05 §6).
+// Detalles mientras otro escritor cambia la raíz: lo escrito sin guardar sobrevive y se guardan los dos cambios.
+// Un choque con otro escritor entre la lectura y la escritura no pisa nada y se puede repetir.
 #include "Editor/Panels/ConsolePanel.h"
 #include "Editor/Panels/RootPanels.h"
 #include "EditorSession.h"

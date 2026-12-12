@@ -37,20 +37,20 @@ namespace AeEditor {
   class ProjectWindow;
 
   struct EditorOptions {
-    std::filesystem::path home; // carpeta del editor (Docs 12 §12); vacía: nada se guarda
+    std::filesystem::path home; // carpeta del editor; vacía: nada se guarda
     std::filesystem::path runDirectory; // donde están Content/ y EditorAssets/; vacía: la carpeta del ejecutable
     sf::Vector2u windowSize{1280, 720}; // tamaño inicial cuando no hay una sesión guardada
     std::optional<sf::Vector2i> windowPosition; // esquina de la ventana; sin valor la coloca el sistema
     bool verticalSync = true; // la ventana principal espera a la pantalla
     bool viewports = true; // los paneles pueden salir de la ventana principal, si el build lo admite (AE_EDITOR_MULTIVIEWPORT)
-    bool showProjects = false; // al arrancar se ve solo el gestor de proyectos, como en AwesomeEditor (Docs 12 §8)
+    bool showProjects = false; // al arrancar se ve solo el gestor de proyectos, como en AwesomeEditor
     std::filesystem::path root; // editor de una raíz (<proyecto>_editor): la abre al arrancar y guarda su sesión aparte
-    GameViewFactory game; // en el editor de una raíz: crea el motor con sus escenas y el panel «Vista de juego» (4C.7)
+    GameViewFactory game; // en el editor de una raíz: crea el motor con sus escenas y el panel «Vista de juego»
     std::string project; // en el editor de una raíz, su proyecto de CMake: «Compilar» solo compila ese target, no el editor
     unsigned long manager = 0; // el proceso del gestor que lanzó a este editor de una raíz; vivo, permite «Compilar y reabrir»
     EngineInfo engine = EngineInfo::FromBuild(); // motor y catálogo contra los que trabaja el gestor
 
-    // Para las pruebas de integración, que no pueden depender del foco ni del ratón de quien usa el equipo (H-12):
+    // Para las pruebas de integración, que no pueden depender del foco ni del ratón de quien usa el equipo:
     std::optional<bool> focus; // fija si la aplicación tiene el foco; sin valor, lo deciden sus ventanas
     float fixedDelta = 0.f; // segundos que avanza Dear ImGui por frame; 0 usa el reloj real
     bool probeWidgets = false; // guarda dónde queda cada control marcado
@@ -99,9 +99,9 @@ namespace AeEditor {
     UiProbe probe_;
 
     ImGuiStyle baseStyle_; // estilo a escala 1: cada cambio de escala parte de él
-    ImFont *contentFont_ = nullptr; // fuente del contenido de los paneles; la de títulos es la predeterminada (R26)
+    ImFont *contentFont_ = nullptr; // fuente del contenido de los paneles; la de títulos es la predeterminada
     float scale_ = 0.f; // escala del texto aplicada; 0 mientras no hay ninguna
-    std::optional<CursorImage> cursorImage_; // la imagen del motor entregada al sistema como cursor (R29)
+    std::optional<CursorImage> cursorImage_; // la imagen del motor entregada al sistema como cursor
     std::optional<sf::Cursor> cursor_;
 
     // Peticiones que solo pueden aplicarse entre dos frames de Dear ImGui.
@@ -119,7 +119,7 @@ namespace AeEditor {
 
     sf::Clock frameClock_;
     float frameMs_ = 0.f; // tiempo de frame suavizado, para la barra de estado
-    FrameStats editorFrames_; // cada frame del editor, para el panel Rendimiento (4C.8)
+    FrameStats editorFrames_; // cada frame del editor, para el panel Rendimiento
     FrameStats gameCost_; // lo que tardan Update y Compose del juego en cada frame
     bool frameMeasured_ = false; // el primer frame incluye el arranque: no cuenta
     sf::Vector2u normalSize_; // último tamaño de la ventana sin maximizar: el que se guarda en la sesión
@@ -128,27 +128,27 @@ namespace AeEditor {
     bool sessionWritable_ = true; // false tras un fallo: no se reintenta ni se repite el aviso
     std::vector<std::function<void()>> deferred_; // tareas para el próximo frame, dentro de él
 
-    // Gestor de proyectos (4C.2): su ventana propia y la raíz abierta en el editor.
+    // Gestor de proyectos: su ventana propia y la raíz abierta en el editor.
     std::unique_ptr<ProjectManager> projects_;
     std::unique_ptr<ProjectWindow> projectWindow_;
     bool projectsOpen_ = false;
     bool mainHidden_ = false; // la ventana principal está oculta mientras solo se ve el gestor
     bool presentPacing_ = false; // la principal espera a la composición del escritorio en lugar de a la sincronización del controlador
     std::optional<RootEntry> currentRoot_;
-    ProjectView view_; // la raíz abierta vista desde sus archivos (4C.2B)
-    std::optional<RootLock> rootLock_; // otro editor sabe que esta raíz está abierta y no deja eliminarla (4C.3)
-    BuildRunner build_; // compilar, probar y jugar sin terminal (4C.4)
+    ProjectView view_; // la raíz abierta vista desde sus archivos
+    std::optional<RootLock> rootLock_; // otro editor sabe que esta raíz está abierta y no deja eliminarla
+    BuildRunner build_; // compilar, probar y jugar sin terminal
     std::string buildConfiguration_ = "Debug"; // la elegida en el panel Compilación; el menú y el gestor usan la misma
     std::vector<std::string> missingTools_; // lo que faltaba en PATH al arrancar
-    std::optional<SamplesManifest> samplesManifest_; // el manifiesto fijado de las muestras (4C.5); vacío si no se pudo leer
+    std::optional<SamplesManifest> samplesManifest_; // el manifiesto fijado de las muestras; vacío si no se pudo leer
     std::string samplesError_; // por qué no se pudo leer
     SampleInstaller samples_; // la descarga de una muestra: nada se lanza hasta que el usuario la pide
     double lastScan_ = 0.0; // tiempo de Dear ImGui de la última vez que se miró si cambiaron sus archivos
     bool openGame_ = false; // Archivo → Abrir juego pidió su ventana
 
-    // El juego de la raíz (4C.7): el motor alojado, a quién van los eventos y dónde se ve.
+    // El juego de la raíz: el motor alojado, a quién van los eventos y dónde se ve.
     std::unique_ptr<GameView> game_; // solo en el editor de una raíz; vacío si no se pudo crear
-    GameInput gameInput_; // foco de juego y destino de cada evento (Docs 12 §10)
+    GameInput gameInput_; // foco de juego y destino de cada evento
     std::vector<sf::Event> gameEvents_; // los de este frame que van al juego, ya en el área cliente de la principal
     std::string savedScene_; // la escena de la sesión guardada: la primera del juego
     struct ViewArea {
@@ -160,11 +160,11 @@ namespace AeEditor {
     ViewArea drawnArea_; // la que el panel anota en este frame
     bool viewMaximized_ = false; // Alt+Enter en el juego: la vista ocupa todo el área de acoplamiento
     std::uintptr_t cursorHiddenIn_ = 0; // ventana donde se ocultó el cursor del sistema porque la escena lo pide; 0 en ninguna
-    std::optional<ScreenRect> confinedTo_; // donde el editor encerró el ratón porque el juego lo pidió (4E.4); vacío si está libre
+    std::optional<ScreenRect> confinedTo_; // donde el editor encerró el ratón porque el juego lo pidió; vacío si está libre
     std::string lastViewGame_; // juego activo de ProjectView en el frame anterior: si cambia, lo eligió la interfaz
     std::string lastScene_; // escena del motor en el frame anterior: si cambia, la cambió el juego
 
-    // Editores de raíz en su propio proceso (4C.7, Docs 12 §4).
+    // Editores de raíz en su propio proceso.
     RootEditors rootEditors_; // en el gestor: los que lanzó, para reabrirlos tras «Compilar y reabrir»
     bool serving_ = false; // el gestor cerró sus ventanas, pero sigue vivo mientras tenga editores de raíz que reabrir
     int exitCode_ = 0; // lo que devuelve Run: REOPEN_EXIT_CODE tras «Compilar y reabrir»
@@ -176,7 +176,7 @@ namespace AeEditor {
     EditorApp(const EditorApp &) = delete; // una sola ventana y un solo contexto de Dear ImGui
     EditorApp &operator=(const EditorApp &) = delete;
 
-    void AddPanel(std::unique_ptr<EditorPanel> panel); // registro explícito, antes de Start (Docs 12 §6)
+    void AddPanel(std::unique_ptr<EditorPanel> panel); // registro explícito, antes de Start
     bool Start(); // crea la ventana y el marco, y recupera la sesión; false si no se pudo
     bool Frame(); // un frame completo: eventos, interfaz y dibujo; false cuando hay que salir
     int Run(); // Start y el bucle hasta que se cierra la ventana; devuelve el código de salida del proceso
@@ -227,7 +227,7 @@ namespace AeEditor {
     // Configurar, compilar, probar o jugar la raíz abierta; false si no empezó (Build().Refusal() dice por qué).
     bool StartBuild(BuildAction action, const std::string &configuration);
     void ShowPanel(const std::string &id); // lo abre y lo pone al frente de su zona
-    // Juego de la raíz (4C.7). Game() es nullptr fuera del editor de una raíz o si el motor no arrancó.
+    // Juego de la raíz. Game es nullptr fuera del editor de una raíz o si el motor no arrancó.
     bool HostsGame() const { return options_.game && IsRootEditor(); } // tiene vista de juego, aunque su motor no arrancara
     GameView *Game() { return game_.get(); }
     bool GameFocused() const { return gameInput_.Focused(); }
@@ -239,7 +239,7 @@ namespace AeEditor {
     std::string Diagnostic() const; // lo que copia «Copiar diagnóstico»: motor, raíz, escena, superficie, render y tiempos
     // El panel dice dónde dibujó la imagen (coordenadas de Dear ImGui) y si tiene el ratón encima; de ahí sale la superficie.
     void ReportViewArea(const ImGuiViewport &viewport, ImVec2 min, ImVec2 size, bool hovered);
-    // Editores de raíz en su propio proceso (4C.7).
+    // Editores de raíz en su propio proceso.
     void OpenRootEditor(const std::filesystem::path &root); // gestor: compila el editor de esa raíz si hace falta y lo abre
     RootEditors &Editors() { return rootEditors_; }
     bool Serving() const { return serving_; } // el gestor sigue vivo sin ventanas por sus editores de raíz
@@ -269,7 +269,7 @@ namespace AeEditor {
     void BuildInterface();
     void DrawMenuBar();
     float DrawPlayBar(); // Jugar, Pausa, Paso, Detener y el selector de juego, bajo la barra de menús; devuelve su alto
-    void DrawViewMenu(); // en la barra de reproducción: política de render, captura y diagnóstico (4C.8)
+    void DrawViewMenu(); // en la barra de reproducción: política de render, captura y diagnóstico
     void CopyText(const std::string &text); // al portapapeles por el motor, o a la prueba si lo sustituye
     void DrawMaximizedView(float top, float statusHeight); // la vista ocupando todo el área de acoplamiento
     void DrawDockSpace(float top, float statusHeight);
@@ -280,9 +280,9 @@ namespace AeEditor {
     bool RouteToGame(std::uintptr_t window, const sf::Event &event); // reparte un evento con GameInput; true si también es del editor
     bool OverView(std::uintptr_t window, const sf::Event &event) const; // el evento cae sobre la imagen visible de la vista
     void SyncGameSelection(); // el selector de juego y la escena del motor se siguen en los dos sentidos
-    void UpdateGameCursor(); // R29: dentro de la vista con foco de juego manda la escena
+    void UpdateGameCursor(); // dentro de la vista con foco de juego manda la escena
     void SetCursorVisible(std::uintptr_t window, bool visible); // en la principal o en la ventana de un panel
-    void UpdateMouseConfinement(); // 4E.4: el ratón que encierra la escena, dentro de la imagen de la vista
+    void UpdateMouseConfinement(); // el ratón que encierra la escena, dentro de la imagen de la vista
     void ConfineCursor(const std::optional<ScreenRect> &area); // el del sistema, o el de la prueba si lo sustituye
     void DrawPanels();
     void DrawStatusBar(float height);

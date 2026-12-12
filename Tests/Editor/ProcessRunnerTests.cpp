@@ -1,4 +1,4 @@
-// Ejecutor de compilación sin ventana (ED-05, 4C.4), con ae_test_child haciendo de CMake, CTest y el juego.
+// Ejecutor de compilación sin ventana, con ae_test_child haciendo de CMake, CTest y el juego.
 #include "ChildProcess.h"
 #include "Editor/BuildRunner.h"
 #include "Editor/RootActions.h"
@@ -49,7 +49,7 @@ namespace {
     return running;
   }
 
-  // El asa de un proceso que vive, para seguirlo cuando muera: Windows puede dar su número a otro proceso en cuanto termina (H-60).
+  // El asa de un proceso que vive, para seguirlo cuando muera: Windows puede dar su número a otro proceso en cuanto termina.
   HANDLE Follow(unsigned long id) { return OpenProcess(SYNCHRONIZE, FALSE, id); }
 
   // El proceso seguido ya terminó; suelta su asa.

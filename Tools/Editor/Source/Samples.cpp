@@ -425,7 +425,7 @@ namespace AeEditor {
       return;
     }
     try {
-      AeProject::Files::MoveFolder(staging_, destination_); // espera a que el antivirus suelte lo recién descargado (H-58)
+      AeProject::Files::MoveFolder(staging_, destination_); // espera a que el antivirus suelte lo recién descargado
     } catch (const AeProject::Failure &failure) {
       Fail(SampleFailure::Register, failure.Problems().empty() ? Utf8(destination_) : AeProject::Format(failure.Problems().front()));
       DropStaging();

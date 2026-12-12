@@ -14,7 +14,7 @@ namespace AeProject {
 }
 
 namespace AeEditor {
-  // Los seis pasos del asistente «Nuevo proyecto» (Docs 12 §8).
+  // Los seis pasos del asistente «Nuevo proyecto».
   enum class WizardStep { Location, Profile, Capabilities, Menu, Parts, Plan };
   inline constexpr int WIZARD_STEPS = 6;
 
@@ -27,7 +27,7 @@ namespace AeEditor {
   };
 
   // Modelo del asistente, sin interfaz: construye la petición, la simula con PlanCreate y la publica con Create.
-  // Así lo que crea es lo mismo que crearía ae-project create con las mismas opciones (ED-03).
+  // Así lo que crea es lo mismo que crearía ae-project create con las mismas opciones.
   class CreateWizard {
   private:
     const AeProject::Catalog &catalog_;

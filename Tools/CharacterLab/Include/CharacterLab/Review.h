@@ -13,8 +13,8 @@
 #include <string_view>
 #include <vector>
 
-// Revisión visual de las animaciones (Docs 04 §18, 5E.2): cada cuadro de una acción compuesto por el motor sin ventana, la hoja de contacto,
-// que los pone en fila, y la secuencia que da el reloj del runtime, que es la que reproduce el editor (04 §13.1).
+// Revisión visual de las animaciones: cada cuadro de una acción compuesto por el motor sin ventana, la hoja de contacto
+// que los pone en fila, y la secuencia que da el reloj del runtime, que es la que reproduce el editor.
 namespace AeCharacterLab {
   inline constexpr int MAX_REVIEW_SCALE = 8; // ampliación máxima de una hoja de contacto
 
@@ -48,7 +48,7 @@ namespace AeCharacterLab {
 
     bool operator==(const SampledStep &) const = default;
   };
-  // El reloj del runtime con un clip (04 §13.1): un animador del AnimationManager con su modo y sus marcas de cruce, como el de un actor del
+  // El reloj del runtime con un clip: un animador del AnimationManager con su modo y sus marcas de cruce, como el de un actor del
   // juego. Lo usan la reproducción del panel Rig y SampleClip, así que lo que se ve en el editor es lo que muestrea el juego.
   class ClipPlayer {
   private:

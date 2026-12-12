@@ -3,7 +3,7 @@
 #include <SFML/System/Vector3.hpp>
 #include <cstddef>
 
-// Lo que suena ahora, contado para las herramientas (Docs 12 §7).
+// Lo que suena ahora, contado para las herramientas.
 struct AudioStats {
   std::size_t groups = 0; // grupos de escenas que siguen vivos
   std::size_t sources = 0; // fuentes registradas en esos grupos

@@ -2,7 +2,7 @@
 
 #include <type_traits>
 
-// Sin AE_EDITOR_MULTIVIEWPORT, o fuera de Windows: los paneles no salen de la ventana principal, como en la fase 4C.
+// Sin AE_EDITOR_MULTIVIEWPORT, o fuera de Windows: los paneles no salen de la ventana principal, como en el editor de una sola ventana.
 namespace AeEditor::Viewports {
   namespace {
     // Plantilla: así la rama que no corresponde al tipo del sistema no se compila.

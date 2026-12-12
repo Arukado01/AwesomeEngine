@@ -1,4 +1,4 @@
-// Vista de juego (ED-08, 4C.7) con el juego Probe: panel, reproducción, foco, cursor (R29), Alt+Enter, selector y sesión.
+// Vista de juego con el juego Probe: panel, reproducción, foco, cursor, Alt+Enter, selector y sesión.
 #include "Editor/ProjectPanels.h"
 #include "Editor/RootEditor.h"
 #include "EditorSession.h"
@@ -33,10 +33,10 @@ namespace {
 
   bool Visible(Session &session, const char *probe) { return session.App().Probe().Find(probe).has_value(); }
 
-  // El cursor que pone la ventana principal está oculto: la escena manda dentro de la vista (R29).
+  // El cursor que pone la ventana principal está oculto: la escena manda dentro de la vista.
   bool CursorHidden(Session &session) { return ProbeCursor(session.Window()).handle == nullptr; }
 
-  // Donde el editor encerraría el ratón (4E.4) es la imagen de la vista, en coordenadas de pantalla.
+  // Donde el editor encerraría el ratón es la imagen de la vista, en coordenadas de pantalla.
   bool ConfinedToView(Session &session) {
     const std::optional<AeEditor::UiRect> view = ViewRect(session);
     const std::optional<AeEditor::ScreenRect> &area = session.Confined();
@@ -83,9 +83,9 @@ int main() {
   options.game = AeEditor::MakeEngineGameView;
   options.panels = [](AeEditor::EditorApp &app) {
     AeEditor::AddBuiltinPanels(app);
-    AeEditor::AddProjectPanels(app); // el que aporta Probe (R31), como en ae_game_root_editor
+    AeEditor::AddProjectPanels(app); // el que aporta Probe, como en ae_game_root_editor
   };
-  std::optional<Placement> floating; // la vista suelta al cerrar la primera sesión (4E.4), si el build admite varias ventanas
+  std::optional<Placement> floating; // la vista suelta al cerrar la primera sesión, si el build admite varias ventanas
   {
     Session session(options);
     EXPECT_TRUE(session.Start());
@@ -104,7 +104,7 @@ int main() {
     EXPECT_TRUE(Visible(session, "game.view") && Visible(session, "play.play") && Visible(session, "play.game"));
     EXPECT_FALSE(Visible(session, "explorer.selector")); // con vista de juego, el selector está en la barra de reproducción
     EXPECT_FALSE(app.GameFocused());
-    // El panel que aporta el proyecto (R31) se registra como los del editor, se abre con la raíz y lee la escena.
+    // El panel que aporta el proyecto se registra como los del editor, se abre con la raíz y lee la escena.
     EXPECT_TRUE(app.IsPanelOpen("probe.counters") && Visible(session, "probe.counters.updates"));
 
     // 2. La textura mide lo mismo que la imagen del panel y está donde se ve: 1:1, sin estirarse.
@@ -118,7 +118,7 @@ int main() {
       EXPECT_TRUE(game->Texture().getSize() == surface->size);
     }
 
-    // 3. Sin foco de juego la escena sigue avanzando: es lo predeterminado (Docs 12 §10).
+    // 3. Sin foco de juego la escena sigue avanzando: es lo predeterminado.
     EXPECT_TRUE(UpdatesIn(session, 10) == 10);
 
     // 4. En pausa no avanza y cada Paso es exactamente un Update; Jugar la reanuda.
@@ -164,7 +164,7 @@ int main() {
       }
     }
 
-    // 8. R29: con foco de juego y el ratón sobre la vista manda la escena. Probe oculta su cursor: no se ve ninguno.
+    // 8. Con foco de juego y el ratón sobre la vista manda la escena. Probe oculta su cursor: no se ve ninguno.
     EXPECT_TRUE(CursorHidden(session));
 
     // 9. Con foco, el teclado va solo al juego y sin las repeticiones que genera la ventana del editor.
@@ -231,7 +231,7 @@ int main() {
     session.Run([&app] { app.PreferencesState().SetPauseWithoutGameFocus(false); }, 2);
     EXPECT_TRUE(UpdatesIn(session, 10) == 10);
 
-    // 15. 4E.4: si la escena encierra el ratón, el editor lo encierra en la imagen de la vista, y solo con foco de juego.
+    // 15. Si la escena encierra el ratón, el editor lo encierra en la imagen de la vista, y solo con foco de juego.
     Probe::control.capture = true;
     session.Frames(4);
     EXPECT_FALSE(session.Confined().has_value()); // sin foco de juego el motor lo suelta
@@ -252,7 +252,7 @@ int main() {
     Probe::control.capture = false;
     session.Frames(2);
 
-    // 16. 4E.4: la vista en un panel fuera de la principal, en su propia ventana: las mismas reglas de imagen, foco, cursor y ratón.
+    // 16. La vista en un panel fuera de la principal, en su propia ventana: las mismas reglas de imagen, foco, cursor y ratón.
     if (app.ViewportsActive()) {
       const Placement docked = session.Where("game");
       const std::optional<ImVec2> spot = OutsideSpot(session.Window(), ImVec2(docked.max.x - docked.min.x, docked.max.y - docked.min.y));
@@ -276,7 +276,7 @@ int main() {
         EXPECT_TRUE(session.Click("game.view"));
         EXPECT_TRUE(app.GameFocused() && Probe::counters.clicks == clicks + 1);
         EXPECT_TRUE(ClickAtCenter(view, now));
-        // R29 en la ventana del panel: sobre la vista no se ve el cursor del sistema; en la principal, sí.
+        // Lo mismo en la ventana del panel: sobre la vista no se ve el cursor del sistema; en la principal, sí.
         EXPECT_TRUE(ProbeCursor(panel).handle == nullptr);
         EXPECT_FALSE(CursorHidden(session));
         const int keys = Probe::counters.keys;
@@ -328,7 +328,7 @@ int main() {
     AeEditor::GameView *game = session.App().Game();
     EXPECT_TRUE(game != nullptr && game->Scene() == "Menu");
     EXPECT_TRUE(session.App().View().CurrentGame() == "Probe");
-    // 4E.4: la vista que quedó suelta vuelve a su monitor, en su propia ventana y en el mismo sitio.
+    // La vista que quedó suelta vuelve a su monitor, en su propia ventana y en el mismo sitio.
     if (floating) {
       session.Frames(4);
       const Placement back = session.Where("game");
@@ -336,7 +336,7 @@ int main() {
     }
   }
 
-  // 20. Con el juego en la vista, la principal espera ella misma a la pantalla, durmiendo: los frames van a su ritmo y gastan poco (H-30).
+  // 20. Con el juego en la vista, la principal espera ella misma a la pantalla, durmiendo: los frames van a su ritmo y gastan poco.
   // La espera del controlador de NVIDIA, que daba vueltas, solo aparece con el foco real, que una prueba no toma: la mide la ficha de coste.
   {
     SessionOptions paced = options;

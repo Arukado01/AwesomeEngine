@@ -4,7 +4,7 @@
 #include <optional>
 #include <string>
 
-// El editor de una raíz (<proyecto>_editor, Docs 12 §4): el mismo runner que AwesomeEditor, con las escenas del proyecto.
+// El editor de una raíz (<proyecto>_editor): el mismo runner que AwesomeEditor, con las escenas del proyecto.
 namespace AeEditor {
   inline constexpr int ROOT_EDITOR_SCHEMA_VERSION = 1;
   inline constexpr const char *ROOT_EDITOR_FILE = "EditorAssets/project.json"; // junto al ejecutable; lo escribe ae_add_project

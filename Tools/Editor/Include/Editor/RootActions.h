@@ -9,7 +9,7 @@
 
 class FileLock;
 
-// Las formas de «eliminar» de Docs 12 §9 que no son del generador, sin interfaz (4C.3): limpiar la compilación de una raíz
+// Las formas de «eliminar» que no son del generador, sin interfaz: limpiar la compilación de una raíz
 // y eliminarla del disco con sus guardas. Quitar de la lista es de ProjectManager y retirar un juego, de ae-project remove.
 namespace AeEditor {
   // Limpiar la compilación: borra <raíz>/Build y conserva los archivos del jugador (Content/Save*.json, Content/Slots/ y
@@ -28,7 +28,7 @@ namespace AeEditor {
   std::vector<std::string> PlayerFiles(const std::filesystem::path &root); // lo que se conservaría, relativo a Build/
   CleanResult CleanBuild(const std::filesystem::path &root);
 
-  // Las siete guardas de «Eliminar del disco» (Docs 12 §9). Cada problema dice qué guarda falla y, si viene al caso, con qué.
+  // Las siete guardas de «Eliminar del disco». Cada problema dice qué guarda falla y, si viene al caso, con qué.
   enum class Guard {
     NotListed, // 1. no está en projects.json
     Missing, // 1. no existe
@@ -42,7 +42,7 @@ namespace AeEditor {
     Link, // 4. es un enlace o un punto de montaje
     LinkInside, // 4. contiene uno: el editor no los sigue ni decide qué hay detrás
     Open, // 5. la tiene abierta un editor
-    Building, // 5. hay una compilación en curso sobre ella (4C.4)
+    Building, // 5. hay una compilación en curso sobre ella
     NoRecycleBin, // 6. su unidad no tiene papelera
   };
   struct GuardProblem {

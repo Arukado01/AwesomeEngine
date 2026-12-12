@@ -1,6 +1,6 @@
 #pragma once
 
-// Raíces de prueba para el Explorador, Contenido y Detalles (4C.2B): se crean con ae-project create (RunCli) y el catálogo
+// Raíces de prueba para el Explorador, Contenido y Detalles: se crean con ae-project create (RunCli) y el catálogo
 // real del motor, con assets de los tres orígenes, archivos comunes, una carpeta de compilación y un enlace hacia fuera.
 #include "ProjectGenerator/Cli.h"
 #include "ProjectGenerator/Text.h"

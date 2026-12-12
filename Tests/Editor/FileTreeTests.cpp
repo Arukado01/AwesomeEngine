@@ -1,4 +1,4 @@
-// Explorador sin ventana (ED-14, 4C.2B): el árbol de una raíz agrupado por juego, sin que falte ni sobre ningún archivo
+// Explorador sin ventana: el árbol de una raíz agrupado por juego, sin que falte ni sobre ningún archivo
 // frente al disco, sin la compilación ni los internos del generador, y sin seguir enlaces.
 #include "Editor/ProjectView.h"
 #include "Platform.h"
@@ -112,7 +112,7 @@ int main() {
   // 4. El enlace se lista y no se sigue: nada de lo que hay detrás aparece.
   EXPECT_TRUE(tree.links == std::vector<std::string>{"Content/Externa"});
   EXPECT_TRUE(std::ranges::none_of(tree.onDisk, [](const std::string &path) { return path.find("secreto.txt") != std::string::npos; }));
-  // La carpeta leída de una vez (4C.9) da lo mismo que std::filesystem: nombres, carpetas, enlaces y tamaños.
+  // La carpeta leída de una vez da lo mismo que std::filesystem: nombres, carpetas, enlaces y tamaños.
   {
     const fs::path folder = layout.root / "Content";
     std::set<std::string> fromPlatform;

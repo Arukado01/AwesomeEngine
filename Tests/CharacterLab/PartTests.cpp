@@ -1,4 +1,4 @@
-// Ficha de pieza (5C.3, 04 §10): identidad, cobertura y dependencias; editar metadatos o arte con el mismo partId, PATCH o MINOR.
+// Ficha de pieza: identidad, cobertura y dependencias; editar metadatos o arte con el mismo partId, PATCH o MINOR.
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/PartCard.h"
@@ -149,7 +149,7 @@ int main() {
     return TestSupport::Result();
   }
 
-  // 1. La ficha (04 §10.2): identidad, rigs para los que está dibujada, fragmentos con sus cuadros y pivotes, y quién la usa.
+  // 1. La ficha: identidad, rigs para los que está dibujada, fragmentos con sus cuadros y pivotes, y quién la usa.
   std::optional<PartCard> card = CardOf(root, "Feria", *fixture, "linen01");
   EXPECT_TRUE(card.has_value());
   if (!card) {
@@ -235,7 +235,7 @@ int main() {
   const SavedAppearance heroe = bench.OpenAppearance("heroe");
   EXPECT_TRUE(heroe.appearance && bench.ProposeMigration(*heroe.appearance, problems).has_value());
 
-  // 3. El arte vuelve a la mesa (04 §9.1): la página de la pieza y una celda por cuadro, con su pivote y su etiqueta.
+  // 3. El arte vuelve a la mesa: la página de la pieza y una celda por cuadro, con su pivote y su etiqueta.
   std::string problem;
   EXPECT_TRUE(!SheetOfPart(content, *widened, "common:hat01", problem) && Contains(problem, "imported"));
   const std::optional<PartSheet> fromFixture = SheetOfPart(content, *widened, "linen01", problem);

@@ -284,7 +284,7 @@ int main() {
     EXPECT_TRUE(read.window.width == 1600 && read.window.height == 900 && read.window.maximized);
   }
 
-  // Escena de la vista de juego (4C.7): vuelve con la sesión del editor de una raíz; vacía no se escribe y otro tipo se ignora.
+  // Escena de la vista de juego: vuelve con la sesión del editor de una raíz; vacía no se escribe y otro tipo se ignora.
   {
     const TestSupport::TempWorkspace workspace("ae_editor_layout");
     const fs::path home = workspace.Root() / "home";
@@ -303,7 +303,7 @@ int main() {
     EXPECT_TRUE(static_cast<bool>(AeEditor::LayoutStore(home).LoadSession(wrong)) && wrong.scene.empty()); // arranca en el juego activo
   }
 
-  // Monitores de los paneles fuera de la principal (4E.4): vuelven con la distribución; sin ellos no se escribe el campo.
+  // Monitores de los paneles fuera de la principal: vuelven con la distribución; sin ellos no se escribe el campo.
   {
     const TestSupport::TempWorkspace workspace("ae_editor_layout");
     const fs::path home = workspace.Root() / "home";
@@ -374,7 +374,7 @@ int main() {
     EXPECT_TRUE(session.window.width == 0 && session.window.height == 0 && !session.window.maximized);
   }
 
-  // Distribución predeterminada (Docs 12 §6): abajo a todo lo ancho; izquierda, centro y derecha encima; el suelto, flotando.
+  // Distribución predeterminada: abajo a todo lo ancho; izquierda, centro y derecha encima; el suelto, flotando.
   std::string savedSettings;
   Placement savedConsole, savedExplorer, savedDetails, savedView;
   {
@@ -494,7 +494,7 @@ int main() {
     EXPECT_TRUE(loose.handleMin.x < 200.f && loose.handleMin.y < 150.f && loose.handleMax.x > 0.f && loose.handleMax.y > 0.f); // su título se puede agarrar
   }
 
-  // Poner un panel al frente de su zona funciona aunque el foco lo tenga otro de la misma zona (4C.8).
+  // Poner un panel al frente de su zona funciona aunque el foco lo tenga otro de la misma zona.
   // Dear ImGui vuelve a elegir la pestaña de la ventana con el foco, así que el foco pasa al panel pedido.
   {
     HeadlessEditor editor;

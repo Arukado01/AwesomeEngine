@@ -13,7 +13,7 @@
 #include <variant>
 #include <vector>
 
-// Documento de escena v1 (Docs 13 §4): lo que guarda el editor de niveles y ejecuta la escena documental.
+// Documento de escena v1: lo que guarda el editor de niveles y ejecuta la escena documental.
 // Es portable, sin SFML ni ventana, y sus tipos viven dentro de SceneDocument para no ocupar más nombres globales.
 struct SceneDocument {
   static constexpr int SCHEMA_VERSION = 1; // versión del formato que lee y escribe este motor

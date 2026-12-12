@@ -141,7 +141,7 @@ namespace AeCharacterLab {
       note_.clear();
       lookRevision_ = ~std::uint64_t{0};
       // La columna de controles, en la que se llama por primera vez, empieza arriba: tras publicar se quedaba en el resultado, y la
-      // hoja nueva se abría con sus pestañas fuera de la vista (recorrido de 5B.5).
+      // hoja nueva se abría con sus pestañas fuera de la vista (recorrido).
       ImGui::SetScrollY(0.f);
     }
     if (selected_.size() != sheet.Cells().size()) {
@@ -456,19 +456,19 @@ namespace AeCharacterLab {
     context.probe.MarkLastItem("characterlab.part.mirror");
 
     // Fragmentos: capa y socket del rig elegido y canal de la pieza. Dos líneas por fragmento: en la columna estrecha de la mesa, cuatro
-    // controles en una sola dejaban el canal fuera de la vista (recorrido de 5B.5).
+    // controles en una sola dejaban el canal fuera de la vista (recorrido).
     ImGui::SeparatorText(Strings::FRAGMENTS);
     const CharacterRig2D *rig = catalog != nullptr ? catalog->FindRig(part.rig) : nullptr;
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
     const float half = std::max(60.f * context.scale, (ImGui::GetContentRegionAvail().x - spacing) / 2.f);
     std::optional<std::size_t> removed;
-    // Cada desplegable dice qué es, «Capa: cabeza» o «Canal: (ninguno)»: solo con el valor, el del canal no se reconocía (recorrido de 5B.5).
+    // Cada desplegable dice qué es, «Capa: cabeza» o «Canal: (ninguno)»: solo con el valor, el del canal no se reconocía (recorrido).
     const auto shown = [](const char *field, const std::string &value) { return std::string(field) + ": " + (value.empty() ? Strings::NO_VALUE : value); };
     for (std::size_t i = 0; i < part.fragments.size(); ++i) {
       FragmentSpec &fragment = part.fragments[i];
       ImGui::PushID(static_cast<int>(i));
       // Cada fragmento con su título: sin él, la segunda línea de uno quedaba pegada a la primera del siguiente y parecía suya
-      // (recorrido de 5B.5: el canal elegido para el pelo acababa en la cara).
+      // (recorrido: el canal elegido para el pelo acababa en la cara).
       char title[48];
       std::snprintf(title, sizeof(title), Strings::FRAGMENT_TITLE, i + 1);
       ImGui::SeparatorText(title);
@@ -750,7 +750,7 @@ namespace AeCharacterLab {
       publishResult_ = {};
     }
     if (ImGui::Button(Strings::VALIDATE)) {
-      // Las celdas con acción y vista pero sin cuadro se numeran solas por pose, en orden de lectura: elegirlas y validar basta (5B.4).
+      // Las celdas con acción y vista pero sin cuadro se numeran solas por pose, en orden de lectura: elegirlas y validar basta.
       if (ImportSheet *editable = bench.Sheet()) {
         (void)editable->NumberUnframed();
       }
@@ -773,7 +773,7 @@ namespace AeCharacterLab {
       }
       context.probe.MarkLastItem("characterlab.publish");
     }
-    // Una hoja con el ID de una pieza publicada la edita (5C.3): se dice antes de publicar.
+    // Una hoja con el ID de una pieza publicada la edita: se dice antes de publicar.
     if (sheet != nullptr && bench.Catalog().catalog && bench.Catalog().catalog->Model().FindPart(sheet->Part().id) != nullptr) {
       char line[256];
       std::snprintf(line, sizeof(line), Strings::PUBLISH_EDITS, sheet->Part().id.c_str());
@@ -830,7 +830,7 @@ namespace AeCharacterLab {
       ImGui::Separator();
       const ProjectEntry *project = bench.Selected();
       if (plan_->edit) {
-        // Edita una pieza publicada con el mismo partId (5C.3): PATCH si conserva su contrato, MINOR si añade.
+        // Edita una pieza publicada con el mismo partId: PATCH si conserva su contrato, MINOR si añade.
         ImGui::TextWrapped(Strings::PUBLISH_PLAN_EDIT, plan_->part.c_str(), plan_->to.catalogId.c_str(), plan_->to.catalogVersion.c_str(), plan_->patch ? "PATCH" : "MINOR",
                            plan_->from.catalogVersion.c_str(), plan_->width, plan_->height, static_cast<int>(plan_->regions), static_cast<int>(plan_->blocks));
       } else {

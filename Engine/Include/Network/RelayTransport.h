@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-// Transporte por el punto de encuentro (7C.2, AE_ENABLE_LAN): el dueño y cada invitado abren una conexión saliente con ae-rooms y él pasa sus tramas.
+// Transporte por el punto de encuentro (AE_ENABLE_LAN): el dueño y cada invitado abren una conexión saliente con ae-rooms y él pasa sus tramas.
 // Nadie abre puertos ni ve la IP de otro; da los eventos, números (2, 3, 4) y motivos de LanTransport, y los mensajes van comprimidos de punta a punta.
 namespace Network {
   // Cómo va la sala en el punto de encuentro, para la interfaz.

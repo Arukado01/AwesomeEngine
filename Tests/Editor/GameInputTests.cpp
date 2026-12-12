@@ -1,4 +1,4 @@
-// Destino de los eventos con un juego alojado (4C.7, Docs 12 §10): foco, teclado, ratón, mando y repeticiones, sin ventana.
+// Destino de los eventos con un juego alojado: foco, teclado, ratón, mando y repeticiones, sin ventana.
 #include "Editor/GameInput.h"
 #include "TestSupport.h"
 
@@ -69,7 +69,7 @@ int main() {
     EXPECT_TRUE(input.Focused());
   }
 
-  // 5. El mando solo vale de la ventana principal: cada ventana de SFML lo sondea y repetiría sus eventos (H-27).
+  // 5. El mando solo vale de la ventana principal: cada ventana de SFML lo sondea y repetiría sus eventos.
   {
     GameInput input;
     input.SetFocus(true);
@@ -78,7 +78,7 @@ int main() {
     EXPECT_TRUE(input.Route(sf::Event::JoystickMoved{0, sf::Joystick::Axis::X, 50.f}, false, true) == GameRoute::Game);
   }
 
-  // 6. Cerrar, cambiar de tamaño o de foco son eventos de la ventana: del editor, también con foco de juego (H-26).
+  // 6. Cerrar, cambiar de tamaño o de foco son eventos de la ventana: del editor, también con foco de juego.
   {
     GameInput input;
     input.SetFocus(true);

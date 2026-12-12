@@ -21,7 +21,7 @@ set(SPDLOG_USE_STD_FORMAT ON)
 set(TGUI_BACKEND SFML_GRAPHICS)
 set(TGUI_BUILD_GUI_BUILDER OFF)
 
-# Todas las dependencias bajan por git, con su etiqueta y el commit al que debe apuntar (R25).
+# Todas las dependencias bajan por git, con su etiqueta y el commit al que debe apuntar.
 include(cmake/AwesomeEngineDependencies.cmake)
 ae_declare_dependency(sfml https://github.com/SFML/SFML.git 3.1.0 8835b6b955c96fa1ad1278a8dae6f05c4143effc)
 ae_declare_dependency(json https://github.com/nlohmann/json.git v3.12.0 55f93686c01528224f448c19128836e7df245f72)
@@ -40,7 +40,7 @@ add_library(ae_sha256 STATIC Engine/Source/Utils/Sha256.cpp)
 target_include_directories(ae_sha256 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
 target_compile_features(ae_sha256 PUBLIC cxx_std_20)
 
-# Protocolo del punto de encuentro (7C.2): solo la biblioteca estándar; lo comparten el motor con red y ae-rooms, que no enlaza SFML.
+# Protocolo del punto de encuentro: solo la biblioteca estándar; lo comparten el motor con red y ae-rooms, que no enlaza SFML.
 if(AE_ENABLE_LAN)
   add_library(ae_room_protocol STATIC Engine/Source/Network/RoomProtocol.cpp)
   target_include_directories(ae_room_protocol PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
@@ -106,7 +106,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND WIN32)
 endif()
 
 add_subdirectory(Tools/ProjectGenerator)
-# Punto de encuentro de las salas por internet (7C.2): solo con la red, como el transporte que lo usa.
+# Punto de encuentro de las salas por internet: solo con la red, como el transporte que lo usa.
 if(AE_ENABLE_LAN)
   add_subdirectory(Tools/RoomServer)
 endif()
@@ -115,13 +115,13 @@ include(cmake/AwesomeEngineProject.cmake)
 # Con la opción en OFF no se descarga ni se compila nada del editor: los ejecutables de juego nunca lo enlazan.
 if(AE_BUILD_EDITOR)
   add_subdirectory(Tools/Editor)
-  # CharacterLab (R34): el espacio de trabajo «Personajes» del editor; existe solo con él.
+  # CharacterLab: el espacio de trabajo «Personajes» del editor; existe solo con él.
   add_subdirectory(Tools/CharacterLab)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)
   # Ejecutable mínimo del motor: solo el menú, que sin proyectos muestra «Sin juegos disponibles».
-  # Corre desde la raíz con el Content/ del motor; las demos viven en su propio proyecto (fase 4B).
+  # Corre desde la raíz con el Content/ del motor; las demos viven en su propio proyecto.
   ae_add_project(AwesomeEngine ROOT "${CMAKE_CURRENT_SOURCE_DIR}" NO_CONTENT)
 
   if(BUILD_TESTING)

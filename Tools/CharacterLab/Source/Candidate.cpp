@@ -104,7 +104,7 @@ namespace AeCharacterLab {
           return AeProject::Text::PathToUtf8(file.lexically_relative(content)) + ": the catalog already has this file; CharacterLab reserves its name";
         }
       }
-      // Una hoja que edita una pieza publicada (5C.3) la sustituye en el candidato: el registro con su partId sale del manifiesto.
+      // Una hoja que edita una pieza publicada la sustituye en el candidato: el registro con su partId sale del manifiesto.
       const PartSpec &spec = sheet.Part();
       OrderedJson parts = OrderedJson::array();
       for (const OrderedJson &entry : manifest["parts"]) {
@@ -210,7 +210,7 @@ namespace AeCharacterLab {
                                 const fs::path &png, const fs::path &folder, const std::vector<CandidateSlot> &slots) {
     CandidateCheck check;
     check.content = folder / "Content";
-    // El manifiesto vive en Characters/<dueño>/<versión>/ y sus páginas en Textures/<dueño>/<versión>/ (03 y 05 §4).
+    // El manifiesto vive en Characters/<dueño>/<versión>/ y sus páginas en Textures/<dueño>/<versión>/.
     const std::vector<std::string> steps = Split(reference.manifest, '/');
     if (steps.size() != 4 || steps[0] != "Characters" || steps[1].empty() || steps[2].empty() || steps[3].empty()) {
       Fail(check, "the catalog manifest '" + reference.manifest + "' is not Characters/<owner>/<version>/<file>.json");
@@ -250,7 +250,7 @@ namespace AeCharacterLab {
       return check;
     }
 
-    // Vista ensamblada (FAB-02): la misma pieza con las otras en los slots de la definición activa, en su orden.
+    // Vista ensamblada: la misma pieza con las otras en los slots de la definición activa, en su orden.
     const fs::path assembly = folder / "assembly" / "Content";
     OrderedJson assembled = OrderedJson::array();
     for (const CandidateSlot &slot : slots) {

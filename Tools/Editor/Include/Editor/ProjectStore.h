@@ -12,12 +12,12 @@
 namespace AeEditor {
   inline constexpr int PROJECTS_SCHEMA_VERSION = 1;
 
-  // Una raíz registrada en el gestor de proyectos (Docs 12 §8). Su estado no se guarda: se calcula al mirarla.
+  // Una raíz registrada en el gestor de proyectos. Su estado no se guarda: se calcula al mirarla.
   struct RootEntry {
     std::filesystem::path path; // carpeta de la raíz, absoluta
     std::string name; // nombre que se muestra; por defecto, el de la carpeta
     std::string lastOpened; // última apertura en UTC con el formato 2026-11-29T23:40:09.123Z; vacía si nunca se abrió
-    bool sample = false; // la instaló el gestor como muestra (4C.5)
+    bool sample = false; // la instaló el gestor como muestra
   };
 
   bool SameRoot(const std::filesystem::path &a, const std::filesystem::path &b); // la misma carpeta; en Windows sin distinguir mayúsculas

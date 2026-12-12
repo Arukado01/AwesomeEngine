@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// Capas de un dibujo (Docs 04 §9.1): orden, visibilidad, bloqueo y opacidad, y su composición en una sola imagen.
+// Capas de un dibujo: orden, visibilidad, bloqueo y opacidad, y su composición en una sola imagen.
 namespace AeCharacterLab {
   using LayerId = std::uint32_t; // estable dentro del dibujo; 0 no es ninguna capa
 
@@ -22,7 +22,7 @@ namespace AeCharacterLab {
     std::shared_ptr<const Bitmap> pixels; // compartida con el historial hasta que alguien pinta en ella
   };
 
-  // De abajo arriba: la capa 0 es el fondo y la última queda delante, como el orden de fragmentos del catálogo (04 §4).
+  // De abajo arriba: la capa 0 es el fondo y la última queda delante, como el orden de fragmentos del catálogo.
   // Copiarla es barato: las imágenes se comparten y solo se duplica la que se pinta.
   class LayerStack {
   private:

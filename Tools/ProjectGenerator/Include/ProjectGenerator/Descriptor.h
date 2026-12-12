@@ -25,14 +25,14 @@ namespace AeProject {
     std::optional<int> order = std::nullopt; // posición del botón (1 = primero); sin valor va detrás de los ordenados, por ID
   };
 
-  // Catálogo de personajes que declara el proyecto; lo abre el Character System desde la fase 5.
+  // Catálogo de personajes que declara el proyecto; lo abre el Character System.
   struct CharacterCatalogRef {
     std::string catalogId; // identidad del catálogo, por ejemplo "plaguefront"
     std::string catalogVersion; // versión exacta del arte, por ejemplo "1.0.0"
     std::string manifest; // ruta relativa a Content/
   };
 
-  // Descriptor v1 (05 §4): la única fuente del menú, el registro y las fuentes que compila CMake.
+  // Descriptor v1: la única fuente del menú, el registro y las fuentes que compila CMake.
   struct Descriptor {
     int schemaVersion = SCHEMA_VERSION; // versión del formato de este archivo
     int catalogVersion = 0; // versión del catálogo de módulos con la que se resolvió
@@ -63,6 +63,6 @@ namespace AeProject {
   std::string AddPartToDescriptor(std::string_view bytes, std::string_view part); // solo toca "parts"
   std::string SetAssetsInDescriptor(std::string_view bytes, const std::vector<std::string> &assets); // solo toca "assets"
   std::string SetMenuInDescriptor(std::string_view bytes, const MenuEntry &menu); // solo toca "menu"
-  // Solo toca "characterCatalog": CharacterLab cambia así la versión del catálogo al publicar (05 §6).
+  // Solo toca "characterCatalog": CharacterLab cambia así la versión del catálogo al publicar.
   std::string SetCharacterCatalogInDescriptor(std::string_view bytes, const CharacterCatalogRef &reference);
 } // namespace AeProject

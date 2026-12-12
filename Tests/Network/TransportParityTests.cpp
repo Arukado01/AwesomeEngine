@@ -1,4 +1,4 @@
-// Paridad de transportes (7C.2): el mismo guion por LanTransport y por RelayTransport, manejados solo como Transport, da los mismos eventos.
+// Paridad de transportes: el mismo guion por LanTransport y por RelayTransport, manejados solo como Transport, da los mismos eventos.
 // Números de participante, mensajes, motivos, resultados y su orden en cada equipo; el relevo pasa por un ae-rooms en el propio proceso, todo en 127.0.0.1.
 #include "Network/LanTransport.h"
 #include "Network/RelayTransport.h"

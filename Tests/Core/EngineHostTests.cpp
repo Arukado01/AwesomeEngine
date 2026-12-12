@@ -50,7 +50,7 @@ int main() {
     EXPECT_FALSE(host.GameHasFocus(false));
     EXPECT_TRUE(host.PauseWithoutFocus());
     EXPECT_TRUE(host.DrawEngineCursor());
-    EXPECT_FALSE(host.ConfineMouse(true)); // el ratón lo encierra la ventana del motor, como siempre (4E.4)
+    EXPECT_FALSE(host.ConfineMouse(true)); // el ratón lo encierra la ventana del motor, como siempre
     EXPECT_FALSE(host.ConfineMouse(false));
   }
 

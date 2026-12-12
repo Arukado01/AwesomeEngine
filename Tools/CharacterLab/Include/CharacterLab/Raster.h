@@ -5,7 +5,7 @@
 #include <compare>
 #include <vector>
 
-// Trazado en píxeles enteros para las herramientas de dibujo (Docs 04 §9.1): sin suavizado, igual en cualquier equipo.
+// Trazado en píxeles enteros para las herramientas de dibujo: sin suavizado, igual en cualquier equipo.
 namespace AeCharacterLab {
   struct Symmetry;
 

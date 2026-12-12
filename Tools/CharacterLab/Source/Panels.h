@@ -134,7 +134,7 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
-  // La mesa de importación (04 §6.1, 5B.3): hojas del proyecto, corte, pivotes, la pieza, sus etiquetas, la distribución y la validación.
+  // La mesa de importación: hojas del proyecto, corte, pivotes, la pieza, sus etiquetas, la distribución y la validación.
   class ImportPanel final : public AeEditor::EditorPanel {
   private:
     // Estado de una celda para dibujarla, recalculado con cada revisión de la hoja.
@@ -191,7 +191,7 @@ namespace AeCharacterLab {
     void Labels(AeEditor::PanelContext &context, Workbench &bench, ImportSheet &sheet);
     void Layout(AeEditor::PanelContext &context, ImportSheet &sheet);
     void Validate(AeEditor::PanelContext &context, Workbench &bench);
-    void Publishing(AeEditor::PanelContext &context, Workbench &bench); // resumen de lo que se publicará, confirmarlo y su resultado (5B.4)
+    void Publishing(AeEditor::PanelContext &context, Workbench &bench); // resumen de lo que se publicará, confirmarlo y su resultado
     void View(AeEditor::PanelContext &context, ImportSheet &sheet);
 
   public:
@@ -225,7 +225,7 @@ namespace AeCharacterLab {
     bool assemble_ = true; // «Con las otras piezas»: quitarla deja ver la pieza sola cuando otra la tapa
     std::uint64_t sheetSerial_ = 0; // hoja de la textura y de los actores
     sf::Texture sheet_;
-    std::map<std::size_t, sf::Texture> pages_; // las de las otras piezas en la vista ensamblada (FAB-02), por índice de página
+    std::map<std::size_t, sf::Texture> pages_; // las de las otras piezas en la vista ensamblada, por índice de página
     std::string slot_; // slot de la pieza de la hoja: la variante y los colores elegidos van solo a ella
     std::string together_; // con qué piezas se ve ensamblada, o por qué se ve sola
     sf::RenderTexture target_;
@@ -252,7 +252,7 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
-  // Una publicación de plantilla, de biblioteca o de una definición nueva pendiente de confirmar (5D.4, 5E.3 y 5E.4): su plan, por qué no se
+  // Una publicación de plantilla, de biblioteca o de una definición nueva pendiente de confirmar: su plan, por qué no se
   // pudo preparar y cómo terminó.
   struct PendingPublish {
     std::optional<PublishPlan> plan;
@@ -263,7 +263,7 @@ namespace AeCharacterLab {
   // Lo común a esas publicaciones: sus archivos y el descriptor que cambia, confirmar o cancelar, y el resultado. Publica Workbench::PublishTemplate.
   void ConfirmPublish(AeEditor::PanelContext &context, Lab &lab, Workbench &bench, PendingPublish &pending, const std::string &probe);
 
-  // Ensamblar un personaje (5C.1, 04 §6.2 pasos 4 a 9) con dos actores sobre el mismo catálogo, y aceptar piezas en su definición.
+  // Ensamblar un personaje (2 pasos 4 a 9) con dos actores sobre el mismo catálogo, y aceptar piezas en su definición.
   class AppearancePanel final : public AeEditor::EditorPanel {
   private:
     // Un actor: su apariencia en edición y la aplicada, y un sprite del motor por vista mostrada, todos con el mismo reloj.
@@ -291,7 +291,7 @@ namespace AeCharacterLab {
     bool allViews_ = false;
     bool sockets_ = false;
     int zoom_ = 0; // 0: ajustar al panel; de 1 a 4, zoom fijo
-    int inspectFeet_[2] = {200, 150}; // dónde caen los pies en el inspector, como en el ejemplo de 04 §4
+    int inspectFeet_[2] = {200, 150}; // dónde caen los pies en el inspector, como en el ejemplo
     std::vector<std::string> problems_; // del último «Aplicar» que no validó, con el slot y la regla
     std::string note_; // qué pasó con los actores al cambiar de versión del catálogo
     std::vector<CoverageRow> coverage_; // la última «Validar la cobertura», del actor coverageActor_
@@ -300,13 +300,13 @@ namespace AeCharacterLab {
     // Aceptar piezas en la definición: lo marcado y la reserva elegida, slot a slot, hasta publicarlo.
     std::map<std::string, std::set<std::string>> accepts_;
     std::map<std::string, std::string> fallbacks_;
-    std::set<std::string> optional_; // slots obligatorios que pasarán a opcionales (5D.3)
+    std::set<std::string> optional_; // slots obligatorios que pasarán a opcionales
     std::optional<PublishPlan> plan_;
     std::vector<std::string> publishProblems_; // por qué no se pudo preparar
     std::string publishMessage_; // cómo terminó la última publicación
     PublishResult publishResult_;
     bool scrollToPublish_ = false; // lleva a la vista el resumen o el resultado que acaba de aparecer
-    // Guardar y abrir apariencias (5C.2): el nombre que se escribe, la lista del proyecto, la abierta y la migración propuesta.
+    // Guardar y abrir apariencias: el nombre que se escribe, la lista del proyecto, la abierta y la migración propuesta.
     std::string saveName_;
     bool confirmReplace_ = false; // ese nombre ya está guardado: se pide sustituirlo
     std::string saveMessage_;
@@ -320,7 +320,7 @@ namespace AeCharacterLab {
     std::vector<std::string> migrationProblems_;
     std::string migrationMessage_;
     bool scrollToMigration_ = false; // lleva a la vista la migración propuesta o por qué no se puede
-    // Variantes de perspectiva (5E.4, 04 §11): otra definición de la familia, con el rig de otra proyección.
+    // Variantes de perspectiva: otra definición de la familia, con el rig de otra proyección.
     std::string variantId_;
     std::string variantRig_;
     PendingPublish variant_;
@@ -350,7 +350,7 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
-  // La ficha de una pieza publicada (5C.3, 04 §10.2): verla, editar sus metadatos o llevar su arte a la mesa, y publicarla con su impacto delante.
+  // La ficha de una pieza publicada: verla, editar sus metadatos o llevar su arte a la mesa, y publicarla con su impacto delante.
   class PartPanel final : public AeEditor::EditorPanel {
   private:
     std::shared_ptr<Lab> lab_;
@@ -369,7 +369,7 @@ namespace AeCharacterLab {
     PublishResult result_;
     std::string sheetProblem_; // por qué su arte no pudo ir a la mesa
     bool scrollToPlan_ = false; // lleva a la vista el resumen o el resultado que acaba de aparecer
-    // La pieza sobre el rig (5D.3): la pose cuyos dibujos se eligen cuadro a cuadro y el socket de la unión nueva.
+    // La pieza sobre el rig: la pose cuyos dibujos se eligen cuadro a cuadro y el socket de la unión nueva.
     std::string poseAction_;
     CharacterView poseView_ = CharacterView::S;
     std::string poseFill_; // el dibujo que «Usar en todos los cuadros» pone en la pose
@@ -377,7 +377,7 @@ namespace AeCharacterLab {
 
     void Choose(Workbench &bench, const std::string &part); // lee su ficha y su cobertura; lo pendiente se descarta
     void Refresh(); // la cobertura con el rig y la variante elegidos
-    // Uniones y dibujo de cada cuadro de un fragmento sobre el rig elegido (04 §18).
+    // Uniones y dibujo de cada cuadro de un fragmento sobre el rig elegido.
     void OnRig(AeEditor::PanelContext &context, const FragmentCard &fragment, const CharacterRig2D &rig, const CharacterPart2D &art);
 
   public:
@@ -387,7 +387,7 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
-  // El panel Rig (5D.2, 04 §12): el esqueleto, las capas, las acciones con sus vistas y poses y los rangos de cada articulación (R46) de un rig,
+  // El panel Rig: el esqueleto, las capas, las acciones con sus vistas y poses y los rangos de cada articulación de un rig
   // con deshacer, su borrador en la raíz, la validación del Character System y la publicación como rigs2d.
   class RigPanel final : public AeEditor::EditorPanel {
   private:
@@ -424,7 +424,7 @@ namespace AeCharacterLab {
     std::string publishMessage_;
     PublishResult publishResult_;
     bool scrollToPlan_ = false;
-    // Piezas sobre el rig (5D.3): las uniones que abre el borrador y la vista con el compositor del motor, desde la última validación.
+    // Piezas sobre el rig: las uniones que abre el borrador y la vista con el compositor del motor, desde la última validación.
     std::vector<OpenUnion> unions_;
     std::uint64_t unionsRevision_ = ~std::uint64_t{0}; // revisión del rig y catálogo de unions_
     std::shared_ptr<const CharacterCatalog2D> unionsCatalog_;
@@ -440,7 +440,7 @@ namespace AeCharacterLab {
     int actorFrame_ = -1;
     std::map<std::size_t, std::unique_ptr<sf::Texture>> pages_; // las páginas del candidato ya leídas; nullptr si no se pudo
     sf::RenderTexture target_;
-    // Plantillas (5D.4): una publicación pendiente, guardar el rig como plantilla o aplicar una a una definición, y cómo terminó.
+    // Plantillas: una publicación pendiente, guardar el rig como plantilla o aplicar una a una definición, y cómo terminó.
     using Pending = PendingPublish;
     std::string templateId_; // el ID de «Guardar como plantilla»
     Pending template_;
@@ -450,7 +450,7 @@ namespace AeCharacterLab {
     std::string libraryDefinition_; // la definición a la que se aplica
     std::string libraryProblem_; // por qué no se pudo derivar
     Pending apply_;
-    // Línea de tiempo (5E.2, 04 §13.1 y §18): la reproducción con el reloj del runtime, la pose copiada y los campos de sus formularios.
+    // Línea de tiempo: la reproducción con el reloj del runtime, la pose copiada y los campos de sus formularios.
     struct CopiedPose {
       std::string action;
       CharacterView view = CharacterView::S;
@@ -469,7 +469,7 @@ namespace AeCharacterLab {
     std::string reviewDefinition_; // la definición de la hoja de contacto, entre las que usan el rig
     int reviewScale_ = 4;
     std::string reviewFile_; // la última hoja exportada
-    // Plantillas de clip (5E.3, 04 §13.2): guardar la acción elegida como plantilla y derivar una del catálogo en una acción nueva.
+    // Plantillas de clip: guardar la acción elegida como plantilla y derivar una del catálogo en una acción nueva.
     std::string clipTemplateId_;
     Pending clipTemplate_;
     std::uint64_t clipTemplateRevision_ = 0; // revisión del rig y acción con las que se preparó clipTemplate_.plan
@@ -500,7 +500,7 @@ namespace AeCharacterLab {
     void Draw(AeEditor::PanelContext &context) override;
   };
 
-  // El panel Biblioteca (5E.3, 04 §14.2): los recursos del catálogo del proyecto y de los paquetes compartidos de la raíz, por tipo y con
+  // El panel Biblioteca: los recursos del catálogo del proyecto y de los paquetes compartidos de la raíz, por tipo y con
   // búsqueda; insertar los de un paquete, por copia o por importación declarada; y publicar un paquete con piezas y plantillas del proyecto.
   class LibraryPanel final : public AeEditor::EditorPanel {
   private:

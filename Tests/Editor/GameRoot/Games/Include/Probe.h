@@ -15,7 +15,7 @@ namespace Probe {
 
   // Lo que la prueba pide a la escena desde fuera.
   struct ProbeControl {
-    bool capture = false; // encerrar el ratón, como haría un juego de puntería (4E.4)
+    bool capture = false; // encerrar el ratón, como haría un juego de puntería
   };
   inline ProbeControl control;
 

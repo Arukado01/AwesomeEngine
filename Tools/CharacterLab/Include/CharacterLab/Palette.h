@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-// Paletas de color de un proyecto (Docs 04 §9.1): se crean, se clonan, se importan y se exportan; los dibujos las comparten.
+// Paletas de color de un proyecto: se crean, se clonan, se importan y se exportan; los dibujos las comparten.
 namespace AeCharacterLab {
   inline constexpr std::string_view PALETTE_FORMAT = "awesome-characterlab-palette";
   inline constexpr int PALETTE_SCHEMA = 1;

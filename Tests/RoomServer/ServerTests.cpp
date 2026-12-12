@@ -1,4 +1,4 @@
-// El punto de encuentro (7C.2) en el propio proceso: relojes inyectados, clientes TCP a mano por 127.0.0.1 y cada límite.
+// El punto de encuentro en el propio proceso: relojes inyectados, clientes TCP a mano por 127.0.0.1 y cada límite.
 // Todo escucha y conecta en 127.0.0.1 (y 127.0.0.2 para otra IPv4): nada sale a la red ni despierta al cortafuegos.
 #include "Network/RoomProtocol.h"
 #include "RoomServer/Server.h"

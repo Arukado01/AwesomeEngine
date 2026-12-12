@@ -1,4 +1,4 @@
-# CharacterLab (Docs 04 §9 y §15, R34): la herramienta de autoría de personajes, dentro del editor del motor.
+# CharacterLab: la herramienta de autoría de personajes, dentro del editor del motor.
 # Solo existe con AE_BUILD_EDITOR. Los juegos y ae-project no la enlazan y Engine/ no incluye sus cabeceras (engine.boundary).
 
 # Núcleo sin ventana: dibujo, paletas, borradores, mesa de importación, publicación, ensamblaje de apariencias y la sesión con la raíz.
@@ -69,5 +69,5 @@ foreach(target awesome_engine_characterlab_core awesome_engine_characterlab)
   endif()
 endforeach()
 
-# Los maniquíes de prueba del motor (Docs 04 §19, R47): el guion que los hace con el núcleo de CharacterLab y su paquete compartido.
+# Los maniquíes de prueba del motor: el guion que los hace con el núcleo de CharacterLab y su paquete compartido.
 add_subdirectory(Mannequins)

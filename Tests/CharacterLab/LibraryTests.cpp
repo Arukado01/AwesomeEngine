@@ -1,4 +1,4 @@
-// Biblioteca de recursos (5E.3, 04 §14.2 y la fila «Biblioteca» de 04 §7): un juego publica un paquete compartido con una pieza, una plantilla
+// Biblioteca de recursos: un juego publica un paquete compartido con una pieza, una plantilla
 // de rig y una de clip; otros dos juegos de la raíz insertan de él la pieza, por importación declarada, las plantillas, por copia con su
 // procedencia, y una paleta. El paquete se actualiza y cada consumidor decide cuándo pasa a la versión nueva; los originales siguen legibles.
 #include "CharacterLab/Library.h"
@@ -152,7 +152,7 @@ int main() {
   skin.colors = {Rgba{240, 200, 160, 255}, Rgba{200, 150, 110, 255}, Rgba{120, 80, 60, 255}};
   EXPECT_TRUE(bench.StorePalette(skin, problem));
 
-  // 2. Publicar un paquete compartido con la cabeza y las dos plantillas (04 §14.2). Nace en su carpeta, valida solo y no cambia el juego.
+  // 2. Publicar un paquete compartido con la cabeza y las dos plantillas. Nace en su carpeta, valida solo y no cambia el juego.
   const fs::path pista = root / AeProject::Text::PathFromUtf8(AeProject::DescriptorPath("Pista"));
   const std::string pistaBefore = RootFixture::Read(pista);
   const std::vector<std::string> head = {"head"};
@@ -218,7 +218,7 @@ int main() {
     EXPECT_TRUE(FilterLibrary(items, LibraryKind::Clip, "").size() == 2 && FilterLibrary(items, std::nullopt, "BIPED").size() == 7 &&
                 FilterLibrary(items, LibraryKind::Anatomy, "kit").size() == 1 && FilterLibrary(items, std::nullopt, "legs").size() == 1 &&
                 FilterLibrary(items, LibraryKind::Weapon, "").empty() && FilterLibrary(items, std::nullopt, "").size() == 12 && FilterLibrary(items, std::nullopt, "zzz").empty());
-    // Cada pieza va a su tipo por su slot (04 §10.1).
+    // Cada pieza va a su tipo por su slot.
     EXPECT_TRUE(PartKind("head") == LibraryKind::Anatomy && PartKind("legs") == LibraryKind::Anatomy && PartKind("armor") == LibraryKind::Clothing &&
                 PartKind("helmet") == LibraryKind::Clothing && PartKind("weapon.right") == LibraryKind::Weapon && PartKind("shield.back") == LibraryKind::Weapon &&
                 PartKind("tool.right") == LibraryKind::Weapon && PartKind("hat") == LibraryKind::Accessory && PartKind("backpack") == LibraryKind::Accessory);
@@ -326,7 +326,7 @@ int main() {
   EXPECT_FALSE(bench.PlanPartImport("biped-kit", "kit", "head", problems).has_value() || !AnyWith(problems, {"already imports 'kit:head'"}));
   problems.clear();
   EXPECT_FALSE(bench.PlanPartImport("biped-kit", "other", "head", problems).has_value() || !AnyWith(problems, {"already imports biped-kit@1.0.0 with the alias 'kit'"}));
-  // Admitirla en el slot es cosa de la definición, como cualquier pieza (5C.1); después un actor del juego la lleva.
+  // Admitirla en el slot es cosa de la definición, como cualquier pieza; después un actor del juego la lleva.
   {
     SlotChange accept;
     accept.slot = "head";
@@ -401,7 +401,7 @@ int main() {
     }
   }
 
-  // 6. Actualizar el paquete (04 §14.2): Pista publica su versión siguiente, ahora también con el torso. La anterior sigue en su sitio, byte a
+  // 6. Actualizar el paquete: Pista publica su versión siguiente, ahora también con el torso. La anterior sigue en su sitio, byte a
   // byte, y los consumidores siguen con ella hasta que cada uno decide.
   if (!open("Pista", "walker-test@1.3.0")) {
     return TestSupport::Result();
@@ -443,7 +443,7 @@ int main() {
   }
   EXPECT_TRUE(catalog->Model().FindPart("kit:torso") != nullptr && ManifestOf(content, *catalog)["imports"][0]["exports"] == OrderedJson::array({"head", "torso"}));
 
-  // 7. Una dependencia ausente bloquea al consumidor (04 §14.2): la versión siguiente del paquete ya no lleva la cabeza y Monte, que la
+  // 7. Una dependencia ausente bloquea al consumidor: la versión siguiente del paquete ya no lleva la cabeza y Monte, que la
   // importa, no puede pasar a ella. Sigue cargando con la que declara.
   if (!open("Pista", "walker-test@1.3.0")) {
     return TestSupport::Result();

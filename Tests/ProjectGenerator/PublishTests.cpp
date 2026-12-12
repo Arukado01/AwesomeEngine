@@ -71,7 +71,7 @@ namespace {
 
     const PublishReport created = Create(catalog, IslaRequest(root, catalog));
     EXPECT_TRUE(created.outcome == Outcome::Created && created.published.size() == 9);
-    EXPECT_TRUE(ReadText(root / "Games/Projects/IslaDemo.json") == ISLA_DESCRIPTOR); // bytes del ejemplo de 05 §4
+    EXPECT_TRUE(ReadText(root / "Games/Projects/IslaDemo.json") == ISLA_DESCRIPTOR); // bytes del ejemplo
     EXPECT_TRUE(Clean(root) && LockIsFree(root));
     EXPECT_TRUE(CompleteProjects(catalog, root) == 1);
 
@@ -225,7 +225,7 @@ namespace {
     EXPECT_TRUE(HasProblem(ProblemsOf([&] { Create(catalog, other); }), {".ae-journal", "with different options"}));
   }
 
-  // 4D.2 (05 §4): scene-doc@1 publica además el nivel inicial, que va en el diario y nunca sobrescribe uno que ya esté.
+  // Scene-doc@1 publica además el nivel inicial, que va en el diario y nunca sobrescribe uno que ya esté.
   void TestTemplateContent() {
     TestSupport::TempWorkspace workspace("ae_publish_content");
     const Catalog catalog = LoadCatalog(CATALOG);
@@ -381,7 +381,7 @@ namespace {
     EXPECT_TRUE(AuthorHashes(root) == authored && CompleteProjects(catalog, root) == 1);
   }
 
-  // Editar un campo del descriptor (05 §6; lo usa el editor desde 4C.2B): solo cambia ese campo, no deja la raíz con un
+  // Editar un campo del descriptor (lo usa el editor): solo cambia ese campo, no deja la raíz con un
   // problema nuevo y no pisa a otro escritor.
   void TestDescriptorEdit() {
     TestSupport::TempWorkspace workspace("ae_publish_edit");
@@ -459,7 +459,7 @@ namespace {
     EXPECT_TRUE(CommitDescriptorEdit(PrepareDescriptorEdit(catalog, root, "IslaDemo", setAssets({}))).outcome == Outcome::Created);
     EXPECT_TRUE(!readDescriptor().contains("assets"));
 
-    // characterCatalog (CharacterLab al publicar, 5B.4): sin él entra el último, como en create; con él conserva su sitio. Nada más cambia.
+    // characterCatalog (CharacterLab al publicar): sin él entra el último, como en create; con él conserva su sitio. Nada más cambia.
     const std::string plain = ReadText(file);
     const std::string first = SetCharacterCatalogInDescriptor(plain, {"tiles", "1.0.0", "Characters/Tiles/1.0.0/catalog.json"});
     nlohmann::ordered_json withCatalog = nlohmann::ordered_json::parse(first);
@@ -551,7 +551,7 @@ namespace {
     EXPECT_TRUE(WriteRegistry(catalog, {root, out, OFF}).written.empty() && Snapshot(out) == regenerated);
     EXPECT_TRUE(AuthorHashes(root) == authored);
 
-    // Un módulo que exige una opción apagada (la LAN de 7B en este build OFF) o un descriptor duplicado: falla antes de publicar; los derivados anteriores quedan y la marca se invalida.
+    // Un módulo que exige una opción apagada (la LAN en este build OFF) o un descriptor duplicado: falla antes de publicar; los derivados anteriores quedan y la marca se invalida.
     const fs::path secret = root / "Games/Projects/IslaOculta.json";
     const std::string secretText = ReadText(secret);
     std::string broken = secretText;
@@ -588,7 +588,7 @@ namespace {
     EXPECT_TRUE(ReadText(out / "ProjectRegistry.cpp").find("games.push_back({\"IslaDemo\"") != std::string::npos);
   }
 
-  // Un proyecto ajeno a ambos juegos elige perfil, añade Rules y después declara su catálogo de personajes (F5A: character-2d publicada).
+  // Un proyecto ajeno a ambos juegos elige perfil, añade Rules y después declara su catálogo de personajes (character-2d publicada).
   void TestCharacterCatalogRule() {
     TestSupport::TempWorkspace workspace("ae_publish_characters");
     const Catalog catalog = LoadCatalog(CATALOG);
@@ -631,7 +631,7 @@ namespace {
     WriteText(root / "Content/Characters/Atlas/1.0.0/parts/hero.json", "{}\n");
     WriteText(root / "Content/Textures/Atlas/1.0.0/body.png", "png");
     manifest({{"parts", {"parts/hero.json"}}, {"pages", {{{"pageId", "body"}, {"texture", "Atlas/1.0.0/body.png"}}}}});
-    // Con el catálogo real, character-2d está disponible: validate y registry aceptan el manifiesto y emiten la fila (05 §4).
+    // Con el catálogo real, character-2d está disponible: validate y registry aceptan el manifiesto y emiten la fila.
     auto [set, problems] = load();
     EXPECT_TRUE(problems.empty() && set.projects.size() == 2);
     const std::vector<RegistryFile> files = RenderRegistry(catalog, set.projects);
@@ -663,10 +663,10 @@ namespace {
     EXPECT_TRUE(rejects([&] { manifest({{"schemaVersion", 2}}); }, {"characterCatalog.manifest", "schemaVersion 1"}));
     EXPECT_TRUE(rejects([&] { WriteText(manifestPath, "{ not json"); }, {"characterCatalog.manifest", "not a readable JSON object"}));
     EXPECT_TRUE(rejects([&] { manifest({{"parts", {"parts/missing.json"}}}); }, {"characterCatalog.manifest", "Characters/Atlas/1.0.0/parts/missing.json"}));
-    // Las plantillas de rig (5D.1) se citan igual que los rigs: una que falta se diagnostica antes de compilar.
+    // Las plantillas de rig se citan igual que los rigs: una que falta se diagnostica antes de compilar.
     EXPECT_TRUE(rejects([&] { manifest({{"rigTemplates", {"rigs/missing.template.json"}}}); },
                         {"characterCatalog.manifest", "Characters/Atlas/1.0.0/rigs/missing.template.json"}));
-    // Y las plantillas de clip (5E.1).
+    // Y las plantillas de clip.
     EXPECT_TRUE(rejects([&] { manifest({{"clipTemplates", {"clips/missing.template.json"}}}); },
                         {"characterCatalog.manifest", "Characters/Atlas/1.0.0/clips/missing.template.json"}));
     EXPECT_TRUE(rejects([&] { manifest({{"pages", {{{"texture", "Atlas/1.0.0/missing.png"}}}}}); }, {"characterCatalog.manifest", "Textures/Atlas/1.0.0/missing.png"}));

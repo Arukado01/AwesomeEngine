@@ -1,5 +1,5 @@
-// Mesa de importación (5B.3, 04 §6.1): corte, retoques, pivotes con recorte, etiquetas, distribución, borradores, catálogo candidato
-// y la forma de la hoja de unidades de Plaguefront (LAB-01) con una hoja sintética: su arte no entra en el repositorio.
+// Mesa de importación: corte, retoques, pivotes con recorte, etiquetas, distribución, borradores, catálogo candidato
+// y la forma de la hoja de unidades de Plaguefront con una hoja sintética: su arte no entra en el repositorio.
 #include "CharacterLab/Candidate.h"
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportFile.h"
@@ -192,7 +192,7 @@ namespace {
     EXPECT_TRUE(sheet && sheet->Cells().size() == 1 && sheet->Cells()[0].rect == (CellRect{0, 0, 100, 70}) && sheet->DefaultPivot() == (Point{50, 69}));
     EXPECT_TRUE(sheet->CutGrid(GridSpec{2, 3, 32, 32, 1, 1, 4, 3}, problem) && sheet->Cells().size() == 6 && sheet->Mode() == CutMode::Grid);
     EXPECT_TRUE(sheet->Cells()[4].rect == (CellRect{35, 36, 32, 32}) && sheet->Cells()[4].column == 1 && sheet->Cells()[4].row == 1);
-    // El pivote de la imagen entera cae fuera de una celda de 32: pasa a abajo en el centro de la celda (recorrido de 5B.4). Uno que ya
+    // El pivote de la imagen entera cae fuera de una celda de 32: pasa a abajo en el centro de la celda (recorrido). Uno que ya
     // cae dentro, puesto a mano, se respeta al volver a cortar.
     EXPECT_TRUE(sheet->DefaultPivot() == (Point{16, 31}));
     EXPECT_TRUE(sheet->SetDefaultPivot(Point{4, 30}) && sheet->CutGrid(GridSpec{2, 3, 32, 32, 1, 1, 3, 2}, problem) && sheet->DefaultPivot() == (Point{4, 30}));
@@ -274,7 +274,7 @@ namespace {
     part.rig = "unit.v1";
     part.fragments.push_back({"body", "body", "base", ""});
     EXPECT_TRUE(sheet->SetPart(part) && !sheet->SetPart(part));
-    // Con acción y vista pero sin cuadro, el problema dice que falta el cuadro, no las tres etiquetas (recorrido de 5B.4).
+    // Con acción y vista pero sin cuadro, el problema dice que falta el cuadro, no las tres etiquetas (recorrido).
     EXPECT_TRUE(sheet->SetAction({0, 1, 2, 3}, "idle") && sheet->SetView({3, 2, 1, 0}, CharacterView::SE));
     problems.clear();
     EXPECT_FALSE(sheet->BuildPart("hoja", problems));
@@ -569,7 +569,7 @@ namespace {
       EXPECT_TRUE(Contains(problem, "units-2.json") && Contains(problem, "the image next to the draft changed") && bench.Sheet() == nullptr);
     }
   }
-  // 7. Ensayo opcional con la hoja real de unidades de Plaguefront (LAB-01), solo si AE_TEST_PLAGUEFRONT_UNITS da una copia de units.png:
+  // 7. Ensayo opcional con la hoja real de unidades de Plaguefront, solo si AE_TEST_PLAGUEFRONT_UNITS da una copia de units.png:
   // las siete clases, cada una como pieza validada por el Character System y con los pies en el ancla en cada cuadro después del recorte.
   void TestRealUnits(const fs::path &root, const fs::path &png) {
     const std::array<std::string, 7> classes = {"saber", "archer", "lancer", "rider", "caster", "assassin", "berserker"};

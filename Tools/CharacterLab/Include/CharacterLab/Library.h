@@ -11,10 +11,10 @@
 #include <string_view>
 #include <vector>
 
-// La biblioteca de recursos (5E.3, Docs 04 §14.2): lo que ofrecen el catálogo del proyecto, los paquetes compartidos de la raíz y las paletas
+// La biblioteca de recursos: lo que ofrecen el catálogo del proyecto, los paquetes compartidos de la raíz y las paletas
 // de sus proyectos, por tipo y con búsqueda. Es una vista sobre los mismos catálogos: insertar y publicar pasan por las publicaciones de siempre.
 namespace AeCharacterLab {
-  // Los nueve tipos de recursos de la fábrica (04 §14.2).
+  // Los nueve tipos de recursos de la fábrica.
   enum class LibraryKind { Anatomy, Clothing, Weapon, Accessory, Rig, Clip, Palette, Family, Perspective };
   inline constexpr std::size_t LIBRARY_KINDS = 9;
 
@@ -28,7 +28,7 @@ namespace AeCharacterLab {
     bool operator==(const LibraryItem &) const = default;
   };
 
-  // De qué tipo es una pieza, por su slot (04 §10.1): anatomía, ropa y armaduras, armas y lo que se agarra, o accesorios.
+  // De qué tipo es una pieza, por su slot: anatomía, ropa y armaduras, armas y lo que se agarra, o accesorios.
   LibraryKind PartKind(std::string_view slot);
 
   // Los recursos del catálogo del proyecto y de cada paquete compartido que valida, y las paletas de los proyectos de la raíz; palettes son

@@ -1,6 +1,6 @@
 #pragma once
 
-// La familia de prueba de los perfiles de perspectiva (5E.4, 04 §11): el personaje de WalkerFixture con una mano derecha y dos piezas de
+// La familia de prueba de los perfiles de perspectiva: el personaje de WalkerFixture con una mano derecha y dos piezas de
 // equipo, una espada y un casco, y el arte de sus tres variantes. La cenital es la de partida; la isométrica y la lateral traen sus
 // piezas, dibujadas para su proyección, y lo demás (su rig, su definición y sus clips) se hace con las operaciones de CharacterLab.
 #include "WalkerFixture.h"

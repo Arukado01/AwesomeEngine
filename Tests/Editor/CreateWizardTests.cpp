@@ -1,4 +1,4 @@
-// Asistente «Nuevo proyecto» sin ventana (ED-03, 4C.2). Lo que crea es idéntico byte a byte a lo que crea ae-project create
+// Asistente «Nuevo proyecto» sin ventana. Lo que crea es idéntico byte a byte a lo que crea ae-project create
 // con las mismas opciones; su plan es el de ae-project plan; y cada conflicto se ve con archivo y campo antes de escribir.
 #include "Editor/CreateWizard.h"
 #include "ProjectGenerator/Catalog.h"
@@ -113,9 +113,9 @@ int main() {
   EXPECT_TRUE(wizard.Next() && wizard.Step() == AeEditor::WizardStep::Capabilities);
   const std::vector<AeEditor::CapabilityChoice> choices = AeEditor::CapabilityChoices(catalog, "minimal@1");
   EXPECT_TRUE(std::ranges::any_of(choices, [](const AeEditor::CapabilityChoice &c) { return c.id == "save-json" && c.available && !c.defaultOn; }));
-  // character-2d está publicada desde F5A: se ofrece apagada y disponible.
+  // character-2d está publicada: se ofrece apagada y disponible.
   EXPECT_TRUE(std::ranges::any_of(choices, [](const AeEditor::CapabilityChoice &c) { return c.id == "character-2d" && c.available && !c.defaultOn; }));
-  // La LAN del perfil táctico de sigilo está publicada desde 7B: se ofrece apagada y disponible, ya sin fase pendiente.
+  // La LAN del perfil táctico de sigilo está publicada: se ofrece apagada y disponible, ya sin nada pendiente.
   const std::vector<AeEditor::CapabilityChoice> stealth = AeEditor::CapabilityChoices(catalog, "tactical-stealth@1");
   EXPECT_TRUE(std::ranges::any_of(stealth, [](const AeEditor::CapabilityChoice &c) { return c.id == "lan" && c.available && c.phase.empty() && !c.defaultOn; }));
   wizard.Edit().request.enable = {"save-json"};
@@ -186,7 +186,7 @@ int main() {
   EXPECT_TRUE(Tree(wizardRoot) == Tree(cliRoot));
   EXPECT_TRUE(ReadBytes(wizardRoot / "Games" / "Projects" / "Faro.json").find("\"visible\": false") != std::string::npos);
 
-  // 5. Tres conflictos (ED-03). Cada uno aparece con archivo y campo antes de escribir, y no deja archivos.
+  // 5. Tres conflictos. Cada uno aparece con archivo y campo antes de escribir, y no deja archivos.
   // ID repetido: otro juego «Isla» en la misma raíz, con otro título.
   {
     AeEditor::WizardInput repeated;
@@ -206,7 +206,7 @@ int main() {
   }
   // Perfil planificado: no se puede elegir y el plan lo dice con su campo.
   {
-    // Los perfiles del catálogo ya están todos publicados: se prueba con una copia en la que el de sigilo vuelve a esperar su fase.
+    // Los perfiles del catálogo ya están todos publicados: se prueba con una copia en la que el de sigilo vuelve a estar planificado.
     const fs::path later = workspace.Root() / "catalogo-futuro";
     fs::create_directories(later);
     fs::copy(CATALOG / "Catalog", later / "Catalog", fs::copy_options::recursive);

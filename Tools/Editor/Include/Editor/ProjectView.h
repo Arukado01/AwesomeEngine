@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-// La raíz abierta en el editor, vista desde sus archivos (Docs 12 §7 y ED-14, 4C.2B): el árbol por juego del Explorador,
+// La raíz abierta en el editor, vista desde sus archivos: el árbol por juego del Explorador
 // los assets del panel Contenido con su origen y lo que muestra Detalles. Todo sin motor en marcha y sin seguir enlaces.
 namespace AeEditor {
   enum class FileKind {
@@ -31,7 +31,7 @@ namespace AeEditor {
   };
 
   enum class AssetType { Texture, Sound, Music, Font, Data, Other };
-  enum class AssetOrigin { Declared, Folder, Detected }; // de más a menos fiable (Docs 12 §7)
+  enum class AssetOrigin { Declared, Folder, Detected }; // de más a menos fiable
 
   struct TreeFile {
     std::string path; // relativa a la raíz, con '/'
@@ -83,7 +83,7 @@ namespace AeEditor {
   std::vector<const AssetEntry *> FilterAssets(const std::vector<AssetEntry> &assets, const AssetFilter &filter);
   const AssetUse *UseBy(const AssetEntry &asset, std::string_view game); // nullptr si ese juego no lo usa
 
-  // Lo que se sabe de un asset al previsualizarlo, leído del archivo (ED-14: la vista previa coincide con su archivo).
+  // Lo que se sabe de un asset al previsualizarlo, leído del archivo (la vista previa coincide con su archivo).
   struct AssetPreview {
     bool ok = false; // se pudo leer
     std::string error; // por qué no
@@ -100,14 +100,14 @@ namespace AeEditor {
     bool ok = false;
     std::string asset; // con Import: la ruta del asset nuevo, relativa a Content/
     std::string message; // la causa si no salió bien, con archivo y campo
-    bool retry = false; // conflicto de 05 §6: otro escritor tenía el descriptor o lo cambió; no se escribió nada y repetir puede funcionar
+    bool retry = false; // conflicto: otro escritor tenía el descriptor o lo cambió; no se escribió nada y repetir puede funcionar
   };
   // Copia un archivo de fuera al Content/ de la raíz; con game, a la carpeta de ese juego. Nunca sustituye un archivo ni
   // escribe fuera de la raíz o a través de un enlace. El audio va a Sounds/ salvo que as diga Music: el motor solo abre
   // las músicas desde Content/Musics/.
   EditResult ImportAsset(const std::filesystem::path &root, const std::filesystem::path &file, const std::string &game,
                          std::optional<AssetType> as = std::nullopt);
-  // Declara assets en el descriptor de un juego con el protocolo de 05 §6: solo cambia el campo «assets».
+  // Declara assets en el descriptor de un juego con el protocolo: solo cambia el campo «assets».
   EditResult AssignAssets(const AeProject::Catalog &catalog, const std::filesystem::path &root, const std::string &game,
                           const std::vector<std::string> &assets);
   // Cambia el menú de un juego con el mismo protocolo: solo cambia el campo «menu».
@@ -125,7 +125,7 @@ namespace AeEditor {
     std::string problem_; // por qué no se pudieron leer los descriptores
     RootTree tree_;
     std::vector<AssetEntry> assets_;
-    std::vector<AeProject::TrashEntry> trash_; // juegos retirados en Games/Projects/.ae-trash (4C.3)
+    std::vector<AeProject::TrashEntry> trash_; // juegos retirados en Games/Projects/.ae-trash
     std::string fingerprint_; // rutas, tamaños y fechas: si cambia, hay que volver a mirar
     std::string game_; // juego elegido (selector y ventana «Abrir juego»)
     std::string file_; // archivo elegido, relativo a la raíz

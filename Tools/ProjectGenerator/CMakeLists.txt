@@ -52,5 +52,5 @@ else()
     target_compile_options(ae-project PRIVATE -Wall -Wextra)
 endif()
 
-# Junto a los ejecutables del build, como en la receta de 05 §5.
+# Junto a los ejecutables del build, como en la receta.
 set_target_properties(ae-project PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")

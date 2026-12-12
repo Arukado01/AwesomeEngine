@@ -1,4 +1,4 @@
-// Plantillas de rig y biblioteca de esqueletos (5D.4, 04 §12.2 y §12.3, FAB-06 y FAB-08): un rig humano pequeño hecho con las operaciones del
+// Plantillas de rig y biblioteca de esqueletos: un rig humano pequeño hecho con las operaciones del
 // panel se publica como plantilla y se aplica a dos definiciones; cada una resuelve su cobertura con su rig derivado, y editarlo no toca la plantilla.
 #include "CharacterLab/Publish.h"
 #include "CharacterLab/RigDocument.h"
@@ -63,7 +63,7 @@ namespace {
     return frames != nullptr && index && frame < frames->size() ? (*frames)[frame][*index] : CharacterPoint{-9999, -9999};
   }
 
-  // Un rig humano pequeño hecho con las operaciones del panel (04 §12.3): el cuerpo sobre los pies, la cabeza y las dos manos; las capas
+  // Un rig humano pequeño hecho con las operaciones del panel: el cuerpo sobre los pies, la cabeza y las dos manos; las capas
   // de las piezas del settler; reposo, andar, atacar y morir de frente, de lado y de espaldas, y W por espejo de E.
   void BuildHuman(RigDocument &document, const CharacterCatalog2D &catalog) {
     std::string problem;
@@ -139,7 +139,7 @@ int main() {
   std::vector<std::string> problems;
 
   // 1. El rig, desde cero, con las operaciones del panel. Una plantilla se escribe como el rig, con templateId, y se lee igual; con sus
-  // archivos de origen, también (R37).
+  // archivos de origen, también.
   EXPECT_TRUE(bench.CreateRig("human.v1", {48, 64}, {24, 58}, 4, "topdown", problem) && bench.Rig() != nullptr);
   if (bench.Rig() == nullptr) {
     return TestSupport::Result();
@@ -198,7 +198,7 @@ int main() {
   problems.clear();
   EXPECT_FALSE(bench.PlanTemplatePublish("human.small", problems).has_value() || !AnyContains(problems, "already publishes the rig template 'human.small'"));
 
-  // 3. Aplicarla a dos definiciones compatibles (04 §12.3): cada una pasa a un rig derivado que nace con todo lo de la plantilla, y el
+  // 3. Aplicarla a dos definiciones compatibles: cada una pasa a un rig derivado que nace con todo lo de la plantilla, y el
   // Character System valida su cobertura. El settler usaba small.v1, y el scout, small8.v1, de ocho direcciones: misma revisión y escala.
   problems.clear();
   plan = bench.PlanTemplateApply("human.small", "settler", "settler.human", problems);
@@ -275,7 +275,7 @@ int main() {
     EXPECT_TRUE(AnyContains(problems, "incompatible-template") || AnyContains(problems, "MAJOR"));
   }
 
-  // 5. Otra revisión no es compatible (04 §12.2): una plantilla de revisión 2 no se aplica a una definición cuyo rig es de revisión 1.
+  // 5. Otra revisión no es compatible: una plantilla de revisión 2 no se aplica a una definición cuyo rig es de revisión 1.
   {
     RigDraft second = human;
     second.revision = 2;

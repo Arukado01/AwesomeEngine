@@ -1,4 +1,4 @@
-// Núcleo de CharacterLab sin ventana (5B.1, Docs 04 §9): imagen, capas, composición, historial, Base64 y textos.
+// Núcleo de CharacterLab sin ventana: imagen, capas, composición, historial, Base64 y textos.
 #include "CharacterLab/Base64.h"
 #include "CharacterLab/Bitmap.h"
 #include "CharacterLab/DrawingDocument.h"

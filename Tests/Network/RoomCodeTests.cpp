@@ -1,4 +1,4 @@
-// Código de sala (7B): ida y vuelta, lecturas tolerantes, comprobación y la forma IPv4 sin codificar.
+// Código de sala: ida y vuelta, lecturas tolerantes, comprobación y la forma IPv4 sin codificar.
 #include "Network/LanTransport.h"
 #include "Network/RoomCode.h"
 #include "TestSupport.h"

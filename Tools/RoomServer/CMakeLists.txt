@@ -1,4 +1,4 @@
-# ae-rooms, el punto de encuentro de las salas por internet (7C.2): C++20 y los sockets del sistema, sin SFML ni el motor.
+# ae-rooms, el punto de encuentro de las salas por internet: C++20 y los sockets del sistema, sin SFML ni el motor.
 # Dos formas: dentro del build del motor con AE_ENABLE_LAN=ON, o suelto para un servidor (cmake -S Tools/RoomServer -B build).
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   cmake_minimum_required(VERSION 3.25)

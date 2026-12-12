@@ -65,7 +65,7 @@ int main() {
     EXPECT_TRUE(At(100.f, 50.f));
   }
 
-  // R27: con los paneles fuera de la principal las coordenadas son de pantalla; cada ventana suma la esquina de su área cliente.
+  // Con los paneles fuera de la principal las coordenadas son de pantalla; cada ventana suma la esquina de su área cliente.
   {
     Context context;
     ImGuiIO &io = ImGui::GetIO();

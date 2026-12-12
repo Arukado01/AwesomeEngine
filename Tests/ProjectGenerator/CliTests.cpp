@@ -70,7 +70,7 @@ int main() {
                              " --id IslaDemo --profile minimal@1 --enable save-json --part Rules --title \"Isla de prueba\"";
 
   EXPECT_TRUE(Run(log, "list --all") == EXIT_OK);
-  // character-2d se publicó en F5A y la LAN en 7B: ya no queda nada planificado.
+  // character-2d y la LAN ya están publicadas: no queda nada planificado.
   EXPECT_TRUE(Contains(log, "minimal@1") && Contains(log, "lan               v1  available") && !Contains(log, "planned (phase"));
   EXPECT_TRUE(Run(log, "describe --profile minimal@1") == EXIT_OK && Contains(log, "scene-basic@1"));
   EXPECT_TRUE(Run(log, "plan --root " + Quote(root) + " --id IslaDemo --profile minimal@1") == EXIT_OK);
@@ -111,7 +111,7 @@ int main() {
   EXPECT_TRUE(Contains(log, "conflict:") && Snapshot(root) == before);
   EXPECT_TRUE(Run(log, "create --root " + Quote(root) + " --id Menu --profile minimal@1") == EXIT_INVALID);
   EXPECT_TRUE(Contains(log, "'Menu' collides with the engine name"));
-  // 7B: la LAN solo con AE_ENABLE_LAN=ON; con OFF, create la rechaza sin escribir nada y registry falla, y con ON sus capacidades incluyen el transporte.
+  // La LAN solo con AE_ENABLE_LAN=ON; con OFF, create la rechaza sin escribir nada y registry falla, y con ON sus capacidades incluyen el transporte.
   const fs::path red = workspace.Root() / "red";
   const std::string createRed = "create --root " + Quote(red) + " --id EnRed --profile tactical-stealth@1 --enable lan --option AE_ENABLE_LAN=";
   EXPECT_TRUE(Run(log, createRed + "OFF") == EXIT_INVALID);
@@ -138,7 +138,7 @@ int main() {
     EXPECT_TRUE(registryRed("OFF") == EXIT_OK);
     EXPECT_TRUE(capabilitiesRed("OFF").find("HAS_LAN = false") != std::string::npos && capabilitiesRed("OFF").find("LanTransport") == std::string::npos);
   }
-  // 7A.1: tactical-stealth@1 ya se puede elegir; crea su muestra stealth-demo@1 y valida con la vista con altura.
+  // Tactical-stealth@1 ya se puede elegir; crea su muestra stealth-demo@1 y valida con la vista con altura.
   const fs::path stealth = workspace.Root() / "sigilo";
   EXPECT_TRUE(Run(log, "describe --profile tactical-stealth@1") == EXIT_OK && Contains(log, "stealth-demo@1"));
   EXPECT_TRUE(Run(log, "create --root " + Quote(stealth) + " --id IslaSigilo --profile tactical-stealth@1 --enable character-2d") == EXIT_OK);
@@ -158,7 +158,7 @@ int main() {
     const std::string created = AeProject::Text::NormalizeNewlines(AeProject::Files::Read(sample / "Games/Projects/StealthSample.json").value_or(""));
     EXPECT_TRUE(!created.empty() && created == AeProject::Text::NormalizeNewlines(AeProject::Files::Read(fixture).value_or("")));
   }
-  // 6A: tactical-hex@1 ya se puede elegir; crea su muestra hex-demo@1 y valida con sus tres capacidades de tablero.
+  // Tactical-hex@1 ya se puede elegir; crea su muestra hex-demo@1 y valida con sus tres capacidades de tablero.
   const fs::path hex = workspace.Root() / "hex";
   EXPECT_TRUE(Run(log, "describe --profile tactical-hex@1") == EXIT_OK && Contains(log, "hex-demo@1"));
   EXPECT_TRUE(Run(log, "create --root " + Quote(hex) + " --id IslaHex --profile tactical-hex@1 --enable character-2d") == EXIT_OK);
@@ -195,7 +195,7 @@ int main() {
   EXPECT_TRUE(logs.find("IslaDemo done") != std::string::npos && logs.find("already published") != std::string::npos);
   EXPECT_TRUE(fs::exists(race / "Games/Projects/IslaDemo.json") && LockIsFree(race));
 
-  // remove y restore (ED-04): el proceso muere tras mover el descriptor (paso 1); repetir remove termina la retirada.
+  // remove y restore: el proceso muere tras mover el descriptor (paso 1); repetir remove termina la retirada.
   const std::string remove = "remove --root " + Quote(root) + " --id IslaDemo";
   const auto published = Snapshot(root);
   EXPECT_TRUE(Run(log, remove, "1") == 99 && LockIsFree(root));

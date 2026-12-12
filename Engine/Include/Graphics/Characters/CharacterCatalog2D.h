@@ -14,13 +14,13 @@
 #include <utility>
 #include <vector>
 
-// Adaptador 2D del Character System (Docs 04 §3 y §4): rigs, clips, páginas y el arte 2D de las piezas de un catálogo.
+// Adaptador 2D del Character System: rigs, clips, páginas y el arte 2D de las piezas de un catálogo.
 
 // Las ocho vistas de arte en el orden del selector: desde N en el sentido de las agujas del reloj.
 enum class CharacterView : std::uint8_t { N, NE, E, SE, S, SW, W, NW };
 inline constexpr std::size_t CHARACTER_VIEW_COUNT = 8;
 
-// Regiones de una pieza: un cuerpo de noTrace con tres capas de 4544 cuadros (13632) cabe con margen (04 §17).
+// Regiones de una pieza: un cuerpo de noTrace con tres capas de 4544 cuadros (13632) cabe con margen.
 inline constexpr std::size_t CHARACTER_MAX_REGIONS = 16384;
 inline constexpr std::size_t CHARACTER_MAX_TRACKS = 8; // pistas de un rig
 
@@ -59,10 +59,10 @@ struct CharacterRegion2D {
   std::size_t page = 0; // índice en CharacterCatalog2D::Pages
   CharacterRect rect;
   CharacterPoint pivot;
-  std::vector<std::pair<std::string, CharacterPoint>> ends; // uniones (04 §18): socket del rig y punto de la región que debe caer sobre él
+  std::vector<std::pair<std::string, CharacterPoint>> ends; // uniones: socket del rig y punto de la región que debe caer sobre él
 };
 
-inline constexpr int CHARACTER_UNION_TOLERANCE = 1; // píxeles que una unión puede separarse en cada eje (04 §18)
+inline constexpr int CHARACTER_UNION_TOLERANCE = 1; // píxeles que una unión puede separarse en cada eje
 
 // Un trozo de una pieza: su pivote se une a un socket del rig y se dibuja en una capa.
 struct CharacterFragment2D {
@@ -83,7 +83,7 @@ struct CharacterPart2D {
   std::vector<std::string> hides; // capas que tapa mientras se ve, como el pelo bajo un sombrero
   std::vector<CharacterRegion2D> regions;
   std::vector<CharacterFragment2D> fragments;
-  std::string projection; // proyección para la que está dibujada, como la de un rig (04 §11.2); vacío: no lo dice y vale para cualquiera
+  std::string projection; // proyección para la que está dibujada, como la de un rig; vacío: no lo dice y vale para cualquiera
 };
 
 // Socket del rig y su padre; una raíz no tiene.
@@ -102,9 +102,9 @@ struct CharacterFallback2D {
 
 using CharacterPoseFrames2D = std::vector<std::vector<CharacterPoint>>; // cuadro -> posición de cada socket, en el orden del rig
 
-// Una pista del rig (04 §17): sus capas llevan su propia acción, su reloj y sus marcas, como las piernas y el torso de noTrace.
+// Una pista del rig: sus capas llevan su propia acción, su reloj y sus marcas, como las piernas y el torso de noTrace.
 struct CharacterTrack2D {
-  std::string id; // trackId; vacío en la pista única de un rig que no declara pistas, como los de 5A
+  std::string id; // trackId; vacío en la pista única de un rig que no declara pistas, como los primeros rigs
   std::vector<std::string> layers; // capas que dibuja; cada capa del rig está en una sola pista
   std::vector<std::string> actions; // acciones que admite; vacío: todas las del rig
   std::string anchorTrack; // pista a la que se une en su cuadro actual; vacío: va a los pies del actor
@@ -114,7 +114,7 @@ struct CharacterTrack2D {
   bool Draws(std::string_view layer) const;
 };
 
-// Orden de capas de una postura (04 §17): mientras la acción de su pista es una de las suyas, sustituye al de la vista.
+// Orden de capas de una postura: mientras la acción de su pista es una de las suyas, sustituye al de la vista.
 struct CharacterPosture2D {
   std::string track; // pista cuya acción decide
   std::vector<std::string> actions; // acciones de esa pista que lo activan, como tumbarse
@@ -123,7 +123,7 @@ struct CharacterPosture2D {
   const std::vector<std::string> *Order(CharacterView requested, CharacterView from) const; // como CharacterRig2D::Order; nullptr si no tiene
 };
 
-// Una articulación con su rango (R46): el ángulo entre el hueso que llega desde su padre y el que sale hacia un hijo.
+// Una articulación con su rango: el ángulo entre el hueso que llega desde su padre y el que sale hacia un hijo.
 struct CharacterJoint2D {
   std::string socket; // la articulación, como "knee.left"
   std::string from; // su padre: el hueso que llega
@@ -137,7 +137,7 @@ struct CharacterJoint2D {
 // Cuánto se dobla una articulación, en grados de -180 a 180: 0 es recto y positivo gira como las agujas del reloj en pantalla; vacío si un hueso no tiene largo.
 std::optional<double> CharacterJointBend(CharacterPoint from, CharacterPoint joint, CharacterPoint to);
 
-// El largo de un hueso (04 §18): la distancia de un socket a su padre, con su rango por vista.
+// El largo de un hueso: la distancia de un socket a su padre, con su rango por vista.
 struct CharacterBone2D {
   std::string socket; // el extremo del hueso, como "knee.left"; el otro extremo es su padre
   std::string track; // pista cuyas acciones lo comprueban; vacío: todas las acciones del rig
@@ -146,9 +146,9 @@ struct CharacterBone2D {
   const std::array<double, 2> *Range(CharacterView view) const; // nullptr si esa vista no tiene rango
 };
 
-inline constexpr int CHARACTER_SUPPORT_TOLERANCE = 1; // píxeles que un apoyo puede moverse en cada eje mientras dura (04 §18)
+inline constexpr int CHARACTER_SUPPORT_TOLERANCE = 1; // píxeles que un apoyo puede moverse en cada eje mientras dura
 
-// Un apoyo (04 §18): el socket que sostiene al personaje durante unos cuadros, como un pie en el suelo.
+// Un apoyo: el socket que sostiene al personaje durante unos cuadros, como un pie en el suelo.
 struct CharacterSupport2D {
   std::string socket;
   int from = 0; // primer cuadro del apoyo
@@ -157,7 +157,7 @@ struct CharacterSupport2D {
   bool operator==(const CharacterSupport2D &) const = default;
 };
 
-// El movimiento de una acción (04 §18): cuánto avanza el personaje en un ciclo, qué lo apoya y cuánto puede cambiar su silueta.
+// El movimiento de una acción: cuánto avanza el personaje en un ciclo, qué lo apoya y cuánto puede cambiar su silueta.
 struct CharacterMotion2D {
   std::array<std::optional<std::array<double, 2>>, CHARACTER_VIEW_COUNT> advance; // píxeles del lienzo por ciclo en cada vista dibujada; sin dato, no avanza
   std::vector<CharacterSupport2D> support; // en el orden declarado
@@ -166,7 +166,7 @@ struct CharacterMotion2D {
   bool operator==(const CharacterMotion2D &) const = default;
 };
 
-// El esqueleto 2D de autoría de una familia: lienzo, sockets por pose, capas, vistas y acciones (04 §4).
+// El esqueleto 2D de autoría de una familia: lienzo, sockets por pose, capas, vistas y acciones.
 struct CharacterRig2D {
   std::string id; // rigId
   int revision = 1;
@@ -184,10 +184,10 @@ struct CharacterRig2D {
   std::vector<CharacterFallback2D> fallbacks; // en el orden declarado
   std::vector<CharacterTrack2D> tracks; // al menos una; la primera no se une a otra y da la acción, el cuadro y los sockets por defecto
   std::vector<CharacterPosture2D> postures; // en el orden declarado: manda la primera cuya pista hace una de sus acciones
-  std::vector<CharacterJoint2D> joints; // articulaciones con su rango por vista (R46), comprobadas en cada cuadro
-  std::vector<CharacterBone2D> bones; // largo de cada hueso por vista (04 §18), comprobado en cada cuadro
+  std::vector<CharacterJoint2D> joints; // articulaciones con su rango por vista, comprobadas en cada cuadro
+  std::vector<CharacterBone2D> bones; // largo de cada hueso por vista, comprobado en cada cuadro
   std::map<std::string, CharacterMotion2D, std::less<>> motion; // acción -> su avance, sus apoyos y su silueta; una acción sin él no se comprueba
-  std::string templateId; // plantilla de la que deriva (04 §12.2); vacío si no deriva de ninguna
+  std::string templateId; // plantilla de la que deriva; vacío si no deriva de ninguna
 
   std::optional<std::size_t> SocketIndex(std::string_view socket) const;
   std::optional<std::size_t> TrackIndex(std::string_view track) const;
@@ -200,13 +200,13 @@ struct CharacterRig2D {
   std::array<double, 2> Advance(std::string_view action, CharacterView from, bool mirror) const;
 };
 
-// Un archivo del que sale una plantilla, con su huella (R37).
+// Un archivo del que sale una plantilla, con su huella.
 struct CharacterSource2D {
   std::string path; // ruta tal como la anotó quien hizo la plantilla
   std::string sha256; // huella de sus bytes en 64 dígitos hexadecimales en minúsculas
 };
 
-// Plantilla de rig reutilizable (04 §3 y §12.2): un rig completo que las definiciones compatibles derivan sin cambiarlo.
+// Plantilla de rig reutilizable: un rig completo que las definiciones compatibles derivan sin cambiarlo.
 struct CharacterRigTemplate2D {
   CharacterRig2D rig; // su rigId es el templateId
   std::vector<CharacterSource2D> sources; // de dónde sale; vacío si se hizo en CharacterLab
@@ -220,7 +220,7 @@ struct CharacterMark2D {
   bool operator==(const CharacterMark2D &) const = default;
 };
 
-// Un clip de frecuencia uniforme con sus marcas (04 §5).
+// Un clip de frecuencia uniforme con sus marcas.
 struct CharacterClip2D {
   std::string id; // clipId
   int frames = 1;
@@ -229,13 +229,13 @@ struct CharacterClip2D {
   bool mirror = true; // admite vistas reflejadas
   std::vector<std::string> entryMarks; // al empezar la acción, una vez
   std::vector<CharacterMark2D> marks; // al cruzar su cuadro
-  std::string templateId; // plantilla de clip de la que deriva (04 §13.2); vacío si de ninguna
+  std::string templateId; // plantilla de clip de la que deriva; vacío si de ninguna
   std::string templateVersion; // "catalogId@versión" del catálogo que la publicaba cuando se derivó
 
   bool operator==(const CharacterClip2D &) const = default;
 };
 
-// Plantilla de movimiento (04 §13.2): un clip con las poses de los sockets que exige, para derivarlo en otro personaje compatible.
+// Plantilla de movimiento: un clip con las poses de los sockets que exige, para derivarlo en otro personaje compatible.
 struct CharacterClipTemplate2D {
   CharacterClip2D clip; // su clipId es el templateId
   int rigRevision = 1; // revisión de rig de los personajes que pueden derivarla
@@ -248,7 +248,7 @@ struct CharacterClipTemplate2D {
   std::vector<CharacterSource2D> sources; // de dónde sale; vacío si se hizo en CharacterLab
 };
 
-// Referencia exacta a un catálogo, la que da el registro generado (05 §4) o una prueba.
+// Referencia exacta a un catálogo, la que da el registro generado o una prueba.
 struct CharacterCatalogReference {
   std::string catalogId;
   std::string catalogVersion;
@@ -295,8 +295,8 @@ public:
   const CharacterPart2D *FindArt(std::string_view part) const; // por la referencia de la pieza, también "alias:id"
   const std::vector<CharacterMigrationStep> &Migrations() const { return migrations_; }
 
-  // La autorada si todo el conjunto la cubre; si no, la primera alternativa apta, para que todo comparta geometría (04 §4).
-  // Con una pista, solo cuentan los fragmentos de sus capas: cada pista resuelve su vista con su propia acción (04 §17).
+  // La autorada si todo el conjunto la cubre; si no, la primera alternativa apta, para que todo comparta geometría.
+  // Con una pista, solo cuentan los fragmentos de sus capas: cada pista resuelve su vista con su propia acción.
   std::optional<CharacterViewSource> ResolveView(const CharacterRig2D &rig, std::string_view action, CharacterView requested,
                                                  std::span<const CharacterEquipped2D> equipped, const CharacterTrack2D *track = nullptr) const;
 

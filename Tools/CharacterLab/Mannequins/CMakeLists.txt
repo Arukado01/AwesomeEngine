@@ -1,4 +1,4 @@
-# Los maniquíes de prueba del motor (Docs 04 §19, R47 y CH-08): el guion que los dibuja y los monta con las operaciones de CharacterLab, y
+# Los maniquíes de prueba del motor: el guion que los dibuja y los monta con las operaciones de CharacterLab, y
 # la herramienta que lo ejecuta. Su paquete compartido, ya generado, viaja en Content/ junto al guion: ae-mannequins --check lo compara.
 add_library(awesome_engine_mannequins STATIC
     Source/Mannequins.cpp

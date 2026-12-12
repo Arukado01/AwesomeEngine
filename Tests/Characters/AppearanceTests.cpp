@@ -9,11 +9,11 @@
 #include <string>
 #include <vector>
 
-// Núcleo lógico del Character System (5A.1): sin ventana, sin SFML y sin renderer (REP-01).
+// Núcleo lógico del Character System: sin ventana, sin SFML y sin renderer.
 namespace {
   using Json = nlohmann::json;
 
-  // La definición del ejemplo de taller de 04 §3.2 y §4, con dos slots más para probar exclusiones y visibilidad.
+  // La definición del ejemplo de taller, con dos slots más para probar exclusiones y visibilidad.
   const char *const SETTLER = R"({
     "definitionId": "settler",
     "familyId": "human.small",
@@ -39,7 +39,7 @@ namespace {
           "visibilityEditable": true, "representations": {"2d": {}}})",
   };
 
-  // El documento de apariencia del ejemplo de 04 §3.2, byte a byte.
+  // El documento de apariencia del ejemplo, byte a byte.
   const char *const EXAMPLE = R"({
     "schemaVersion": 1,
     "catalogId": "characterlab",
@@ -113,7 +113,7 @@ namespace {
     return step.value_or(CharacterMigrationStep{});
   }
 
-  // Un adaptador de representación de mentira, sin SFML: traduce IDs lógicos a «modelos 3D» (04 §8).
+  // Un adaptador de representación de mentira, sin SFML: traduce IDs lógicos a «modelos 3D».
   struct SyntheticPose {
     std::vector<std::string> meshes; // un nombre por slot visible, en el orden de la definición
     std::string action;
@@ -235,7 +235,7 @@ namespace {
   }
 
   void TestAppearanceDocument() {
-    // El ejemplo de 04 §3.2 se lee, se escribe con sus cinco campos y vuelve igual; dos escrituras dan los mismos bytes.
+    // El ejemplo se lee, se escribe con sus cinco campos y vuelve igual; dos escrituras dan los mismos bytes.
     const CharacterAppearance example = Example();
     EXPECT_TRUE(example.catalogId == "characterlab" && example.catalogVersion == "1.0.0" && example.definition == "settler");
     EXPECT_TRUE(example.slots.size() == 3 && example.slots.at("torso").colors.at("cloth") == (CharacterColor{0x33, 0x66, 0xCC, 0xFF}));
@@ -356,7 +356,7 @@ namespace {
   }
 
   void TestSaveAndLoad() {
-    // Guardar y cargar por SaveManager conserva las selecciones lógicas (CH-01), en un slot del proyecto.
+    // Guardar y cargar por SaveManager conserva las selecciones lógicas, en un slot del proyecto.
     TestSupport::TempWorkspace workspace("ae_characters_appearance");
     const std::optional<CharacterModel> model = Model();
     CharacterProblems problems;
@@ -389,7 +389,7 @@ namespace {
       EXPECT_TRUE(false);
       return;
     }
-    // REP-01: una revisión compatible (por ejemplo, regiones del atlas recolocadas) con un paso identidad; solo cambia la versión.
+    // Una revisión compatible (por ejemplo, regiones del atlas recolocadas) con un paso identidad; solo cambia la versión.
     const CharacterMigrationStep identity = Step(R"({"schemaVersion": 1, "catalogId": "characterlab", "from": "1.0.0", "to": "1.0.1",
                                                      "parts": {}, "reasons": {}})");
     CharacterMigrationReport report;
@@ -481,7 +481,7 @@ namespace {
       EXPECT_TRUE(false);
       return;
     }
-    // El archivo lógico solo lleva los cinco campos de 04 §3.2: ni coordenadas, ni capas, ni acción, ni handles.
+    // El archivo lógico solo lleva los cinco campos: ni coordenadas, ni capas, ni acción, ni handles.
     const CharacterAppearance example = Example();
     const Json json = example.ToJson();
     std::vector<std::string> keys;

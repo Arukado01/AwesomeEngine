@@ -1,4 +1,4 @@
-// El protocolo del punto de encuentro (7C.2) sin sockets: tramas, cada mensaje de ida y vuelta, textos de sala, códigos y bytes al azar.
+// El protocolo del punto de encuentro sin sockets: tramas, cada mensaje de ida y vuelta, textos de sala, códigos y bytes al azar.
 #include "Network/RoomProtocol.h"
 #include "TestSupport.h"
 

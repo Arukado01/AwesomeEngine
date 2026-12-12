@@ -1,4 +1,4 @@
-// Gestor de proyectos sin ventana (ED-03, 4C.2): projects.json, estado de cada raíz y alta de una raíz existente.
+// Gestor de proyectos sin ventana: projects.json, estado de cada raíz y alta de una raíz existente.
 // Las raíces se crean con ae-project create (RunCli) dentro de un TempWorkspace y con el catálogo real del motor.
 #include "Editor/ProjectManager.h"
 #include "Editor/ProjectStore.h"

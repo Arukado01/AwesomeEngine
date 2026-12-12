@@ -39,7 +39,7 @@ namespace AeEditor {
     }
   } // namespace
 
-  // La causa con lo que falta o la carpeta ocupada; también la usa la ventana del gestor (4C.7).
+  // La causa con lo que falta o la carpeta ocupada; también la usa la ventana del gestor.
   std::string BuildRefusalText(const BuildRunner &runner) {
     switch (runner.Refusal()) {
     case BuildRefusal::None:

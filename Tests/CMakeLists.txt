@@ -563,7 +563,7 @@ set_tests_properties(graphics.axonometric2d PROPERTIES
 
 ##################################################################################################
 
-# Núcleo lógico del Character System (5A.1): sin SFML, así que una cabecera gráfica no compilaría aquí (REP-01).
+# Núcleo lógico del Character System: sin SFML, así que una cabecera gráfica no compilaría aquí.
 add_executable(ae_characters_appearance_tests
     Characters/AppearanceTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterAppearance.cpp
@@ -595,7 +595,7 @@ set_tests_properties(characters.appearance PROPERTIES
 
 ##################################################################################################
 
-# Catálogo 2D (5A.2): tampoco usa SFML; lee los catálogos de prueba de Fixtures/Characters (A, B y el paquete Common).
+# Catálogo 2D: tampoco usa SFML; lee los catálogos de prueba de Fixtures/Characters (A, B y el paquete Common).
 add_executable(ae_characters_catalog_tests
     Characters/CatalogTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterAppearance.cpp
@@ -629,10 +629,10 @@ set_tests_properties(characters.catalog PROPERTIES
 
 ##################################################################################################
 
-# Compositor y reloj (5A.3): el consumidor técnico sin ventana y la prueba que dibuja en una textura de render.
-# Pistas (5B.2B, 04 §17): piernas y torso con acciones distintas unidos por la pelvis, posturas y límites a la medida de noTrace.
-# Rigs (5D.1, R46): el rango de cada articulación por vista, las uniones entre piezas y las plantillas de rig con sus derivadas.
-# Movimiento (5E.1, 04 §18 y §13.3): el largo de cada hueso, los apoyos y el avance de cada acción, la silueta, las plantillas de clip y la
+# Compositor y reloj: el consumidor técnico sin ventana y la prueba que dibuja en una textura de render.
+# Pistas: piernas y torso con acciones distintas unidos por la pelvis, posturas y límites a la medida de noTrace.
+# Rigs: el rango de cada articulación por vista, las uniones entre piezas y las plantillas de rig con sus derivadas.
+# Movimiento: el largo de cada hueso, los apoyos y el avance de cada acción, la silueta, las plantillas de clip y la
 # proyección del arte de una pieza.
 foreach(suite IN ITEMS sprite render tracks rigs motion)
     if(suite STREQUAL "sprite")
@@ -689,7 +689,7 @@ endforeach()
 
 ##################################################################################################
 
-# Consumidor técnico de character-2d (5A.4): enlaza el motor entero como un juego y abre su catálogo por la tabla del registro.
+# Consumidor técnico de character-2d: enlaza el motor entero como un juego y abre su catálogo por la tabla del registro.
 # El doble de ProjectRegistryStub.cpp da el menú que gConfig pide al construirse; la tabla de catálogos la define la prueba.
 add_executable(ae_characters_consumer_tests
     Characters/ConsumerTests.cpp
@@ -716,7 +716,7 @@ set_tests_properties(characters.consumer PROPERTIES
 
 ##################################################################################################
 
-# Documento de escena (4D.1, LVL-01): sin ventana ni SFML; enlaza solo nlohmann JSON, así que una cabecera gráfica no compilaría aquí.
+# Documento de escena: sin ventana ni SFML; enlaza solo nlohmann JSON, así que una cabecera gráfica no compilaría aquí.
 add_executable(ae_scene_document_tests
     Core/SceneDocumentTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Scene/Document/SceneDocument.cpp
@@ -753,7 +753,7 @@ set_tests_properties(core.scene_document.detects_failure PROPERTIES
 
 ##################################################################################################
 
-# Nivel en ejecución (4D.2): instancias, orden de actualización, disparadores y cambios diferidos, sin ventana ni recursos.
+# Nivel en ejecución: instancias, orden de actualización, disparadores y cambios diferidos, sin ventana ni recursos.
 add_executable(ae_document_world_tests
     Core/DocumentWorldTests.cpp
     ${PROJECT_SOURCE_DIR}/Engine/Source/Scene/Document/DocumentWorld.cpp
@@ -790,7 +790,7 @@ set_tests_properties(core.document_world.detects_failure PROPERTIES
 
 ##################################################################################################
 
-# Escena documental (4D.2): con ventana, texturas y audio, como un juego. Su TempWorkspace copia la base de Content/
+# Escena documental: con ventana, texturas y audio, como un juego. Su TempWorkspace copia la base de Content/
 # del motor que el contexto lee al construirse, nunca Save.json; el doble del registro da el menú que pide gConfig.
 add_executable(ae_document_scene_tests
     Core/DocumentSceneTests.cpp
@@ -871,7 +871,7 @@ set_tests_properties(core.project_registry PROPERTIES
 
 ##################################################################################################
 
-# Consultas de solo lectura que los paneles del editor leen de los gestores (4C.8): tiempo, audio, animación y partículas.
+# Consultas de solo lectura que los paneles del editor leen de los gestores: tiempo, audio, animación y partículas.
 # Enlaza la biblioteca del motor; el doble sustituye al registro que genera ae-project, que gConfig usa al construirse.
 add_executable(ae_manager_queries_tests
     Core/ManagerQueriesTests.cpp
@@ -903,7 +903,7 @@ set_tests_properties(core.manager_queries.detects_failure PROPERTIES
 
 ##################################################################################################
 
-# Gancho de servicio de sesión (7B): un Engine de verdad llama a OnService una vez por Update también sin foco, con la pausa abierta y en pausa o detenido.
+# Gancho de servicio de sesión: un Engine de verdad llama a OnService una vez por Update también sin foco, con la pausa abierta y en pausa o detenido.
 # Solo Windows: la ventana es hija de otra que nunca se muestra, así no aparece nada ni se roba el foco.
 if(WIN32)
     add_executable(ae_scene_service_tests Core/SceneServiceTests.cpp)
@@ -931,7 +931,7 @@ endif()
 
 ##################################################################################################
 
-# Interfaz extendida (R67): con RenderPolicy::extendInterface, TGUI ocupa el diseño extendido de la escena y la pausa y la pregunta de pantalla se centran en él.
+# Interfaz extendida: con RenderPolicy::extendInterface, TGUI ocupa el diseño extendido de la escena y la pausa y la pregunta de pantalla se centran en él.
 # Solo Windows: un Engine de verdad y los dos diálogos solos, en ventanas hijas de otra que nunca se muestra; nada aparece ni roba el foco.
 if(WIN32)
     add_executable(ae_interface_dialogs_tests Core/InterfaceDialogsTests.cpp)
@@ -968,7 +968,7 @@ endif()
 
 ##################################################################################################
 
-# Transporte opcional (7B): solo existe con AE_ENABLE_LAN=ON y cada suite compila lo que prueba.
+# Transporte opcional: solo existe con AE_ENABLE_LAN=ON y cada suite compila lo que prueba.
 # Todo escucha y envía en 127.0.0.1: nada se difunde a la red local ni sale a internet, y el cortafuegos de Windows no pregunta.
 if(AE_ENABLE_LAN)
     set(AE_NETWORK_SOURCE ${PROJECT_SOURCE_DIR}/Engine/Source/Network)
@@ -1004,7 +1004,7 @@ if(AE_ENABLE_LAN)
         target_link_libraries(ae_network_port_mapping_tests PRIVATE ws2_32)
     endif()
 
-    # Punto de encuentro (7C.2): el protocolo es lógica pura; el servidor, en el proceso, con relojes inyectados y clientes TCP a mano.
+    # Punto de encuentro: el protocolo es lógica pura; el servidor, en el proceso, con relojes inyectados y clientes TCP a mano.
     ae_network_test(room_protocol RoomProtocolTests.cpp LIBS ae_room_protocol)
     foreach(suite IN ITEMS server cli)
         if(suite STREQUAL "server")
@@ -1034,7 +1034,7 @@ if(AE_ENABLE_LAN)
         LABELS "lan;headless;negative"
     )
 
-    # Transporte por el punto de encuentro (7C.2): un ae-rooms de verdad en el proceso, por 127.0.0.1; la paridad pasa el mismo guion por los dos caminos.
+    # Transporte por el punto de encuentro: un ae-rooms de verdad en el proceso, por 127.0.0.1; la paridad pasa el mismo guion por los dos caminos.
     ae_network_test(relay_transport RelayTransportTests.cpp SOURCES RelayTransport.cpp RoomDirectory.cpp RoomLink.cpp Compression.cpp LIBS ae_room_server SFML::Network spdlog::spdlog)
     ae_network_test(transport_parity TransportParityTests.cpp SOURCES LanTransport.cpp RelayTransport.cpp RoomLink.cpp Compression.cpp LIBS ae_room_server SFML::Network spdlog::spdlog)
     set_tests_properties(network.relay_transport network.transport_parity PROPERTIES TIMEOUT 300)
@@ -1056,7 +1056,7 @@ endif()
 
 ##################################################################################################
 
-# Frontera R15: el árbol del motor no vuelve a contener fuentes de juego ni assets de proyectos.
+# Frontera: el árbol del motor no vuelve a contener fuentes de juego ni assets de proyectos.
 add_test(NAME engine.boundary
     COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
 )
@@ -1082,7 +1082,7 @@ set_tests_properties(engine.boundary.detects_editor_header PROPERTIES
     LABELS "engine;headless;boundary;negative"
 )
 
-# R34: una fuente del motor que incluye CharacterLab debe fallar, y por ese motivo.
+# Una fuente del motor que incluye CharacterLab debe fallar, y por ese motivo.
 add_test(NAME engine.boundary.detects_characterlab
     COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryCharacterLab -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
 )
@@ -1091,7 +1091,7 @@ set_tests_properties(engine.boundary.detects_characterlab PROPERTIES
     LABELS "engine;headless;boundary;negative"
 )
 
-# R34: un archivo de CharacterLab fuera de Tools/CharacterLab (aquí, entre las fuentes del editor) también.
+# Un archivo de CharacterLab fuera de Tools/CharacterLab (aquí, entre las fuentes del editor) también.
 add_test(NAME engine.boundary.detects_characterlab_path
     COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryCharacterLabPath -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
 )
@@ -1100,7 +1100,7 @@ set_tests_properties(engine.boundary.detects_characterlab_path PROPERTIES
     LABELS "engine;headless;boundary;negative"
 )
 
-# Docs 03: un Character System que incluye el generador, o un núcleo lógico que incluye SFML, debe fallar por ese motivo.
+# Un Character System que incluye el generador, o un núcleo lógico que incluye SFML, debe fallar por ese motivo.
 add_test(NAME engine.boundary.detects_character_dependency
     COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/BoundaryCharacters -P ${CMAKE_CURRENT_SOURCE_DIR}/Boundary/CheckEngineBoundary.cmake
 )
@@ -1150,7 +1150,7 @@ set_tests_properties(tools.project_publish PROPERTIES
     LABELS "tools;headless;generator;persistence"
 )
 
-# Retirar y devolver un juego (ED-04): nada se borra, todo va a .ae-trash, y cada corte se completa o se deshace.
+# Retirar y devolver un juego: nada se borra, todo va a.ae-trash, y cada corte se completa o se deshace.
 add_test(NAME tools.project_remove COMMAND ae_project_remove_tests)
 set_tests_properties(tools.project_remove PROPERTIES
     LABELS "tools;headless;generator;persistence"
@@ -1163,25 +1163,25 @@ set_tests_properties(tools.project_cli PROPERTIES
 
 ##################################################################################################
 
-# Muestra de tactical-hex@1 (6A): la plantilla hex-demo@1 rellenada para un juego de prueba, compilada con el build del
+# Muestra de tactical-hex@1: la plantilla hex-demo@1 rellenada para un juego de prueba, compilada con el build del
 # motor y probada como un proyecto: cada casilla se selecciona con cualquier zoom y la ficha sigue la ruta más barata.
 add_subdirectory(ProjectGenerator/HexSample)
 
-# Muestra de tactical-stealth@1 (7A.1): la plantilla stealth-demo@1, compilada y probada igual.
+# Muestra de tactical-stealth@1: la plantilla stealth-demo@1, compilada y probada igual.
 # El escenario se proyecta en dos alturas y anular el obstáculo cambia lo que ve el observador sin mover al actor.
 add_subdirectory(ProjectGenerator/StealthSample)
 
 ##################################################################################################
 
-# Editor (fase 4C): sus suites solo existen con AE_BUILD_EDITOR. Cada una compila los módulos que prueba, sin ventana.
+# Editor: sus suites solo existen con AE_BUILD_EDITOR. Cada una compila los módulos que prueba, sin ventana.
 if(AE_BUILD_EDITOR)
     set(AE_EDITOR_DIR ${PROJECT_SOURCE_DIR}/Tools/Editor)
 
-    # Raíz de prueba con un juego mínimo (4C.7): da ae_game_root, sus escenas y ae_game_root_editor, el editor de esa raíz.
+    # Raíz de prueba con un juego mínimo: da ae_game_root, sus escenas y ae_game_root_editor, el editor de esa raíz.
     add_subdirectory(Editor/GameRoot)
 
     # ae_editor_test(<tema> <Archivo>Tests.cpp [SOURCES <cpp del editor>...] [LIBS <bibliotecas>...] [LABELS <etiquetas>...])
-    # Las de ventana sin juego propio enlazan, como AwesomeEditor, el registro vacío del motor: el editor lee gConfig (4C.8).
+    # Las de ventana sin juego propio enlazan, como AwesomeEditor, el registro vacío del motor: el editor lee gConfig.
     function(ae_editor_test topic file)
         cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "SOURCES;LIBS;LABELS")
         list(TRANSFORM AE_SOURCES PREPEND ${AE_EDITOR_DIR}/Source/)
@@ -1229,7 +1229,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Paneles fuera de la principal y sus monitores (ED-13, 4E.4): qué monitor se anota y adónde vuelve cada panel, sin ventana.
+    # Paneles fuera de la principal y sus monitores: qué monitor se anota y adónde vuelve cada panel, sin ventana.
     ae_editor_test(monitor_layout MonitorLayoutTests.cpp
         SOURCES MonitorLayout.cpp
         LABELS headless
@@ -1237,7 +1237,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Imagen del cursor del motor (R29): geometría y dibujo en CPU, con el icono real del motor leído en solo lectura.
+    # Imagen del cursor del motor: geometría y dibujo en CPU, con el icono real del motor leído en solo lectura.
     ae_editor_test(cursor CursorTests.cpp
         SOURCES CursorImage.cpp
         LIBS SFML::Graphics
@@ -1249,7 +1249,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Traducción del ratón y del foco a Dear ImGui (R27), sin ventana: los eventos de SFML se construyen a mano.
+    # Traducción del ratón y del foco a Dear ImGui, sin ventana: los eventos de SFML se construyen a mano.
     ae_editor_test(input InputTests.cpp
         SOURCES EditorInput.cpp
         LIBS ImGui-SFML::ImGui-SFML
@@ -1258,7 +1258,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Destino de los eventos con un juego alojado (4C.7): foco de juego, teclado, ratón, mando y repeticiones, sin ventana.
+    # Destino de los eventos con un juego alojado: foco de juego, teclado, ratón, mando y repeticiones, sin ventana.
     ae_editor_test(game_input GameInputTests.cpp
         SOURCES GameInput.cpp
         LIBS awesome_engine
@@ -1267,7 +1267,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Paneles de los sistemas y Ajustes del proyecto (ED-09, 4C.8), sin ventana.
+    # Paneles de los sistemas y Ajustes del proyecto, sin ventana.
     # Percentiles de frame, controles en palabras, cargas fallidas, cambios de Save.json y el borrador de Content/Config.json.
     # El doble del registro generado completa gConfig y EngineConfig::Parse, como en core.engine_config.
     ae_editor_test(system_views SystemViewsTests.cpp
@@ -1295,7 +1295,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Las dos fuentes del editor (R26) cubren todos los textos de su interfaz. El atlas se construye en CPU.
+    # Las dos fuentes del editor cubren todos los textos de su interfaz. El atlas se construye en CPU.
     ae_editor_test(fonts FontsTests.cpp
         LIBS ImGui-SFML::ImGui-SFML
         LABELS headless
@@ -1307,7 +1307,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Gestor de proyectos sin ventana (ED-03): projects.json, estado de cada raíz y alta de una existente, con el catálogo real.
+    # Gestor de proyectos sin ventana: projects.json, estado de cada raíz y alta de una existente, con el catálogo real.
     ae_editor_test(project_store ProjectStoreTests.cpp
         LIBS awesome_engine_editor
         LABELS headless persistence
@@ -1319,7 +1319,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Asistente «Nuevo proyecto» (ED-03): mismos bytes y mismo plan que ae-project, y los conflictos antes de escribir.
+    # Asistente «Nuevo proyecto»: mismos bytes y mismo plan que ae-project, y los conflictos antes de escribir.
     ae_editor_test(create_wizard CreateWizardTests.cpp
         LIBS awesome_engine_editor
         LABELS headless persistence
@@ -1330,7 +1330,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Explorador sin ventana (ED-14): el árbol de una raíz por juego, completo frente al disco y sin seguir enlaces.
+    # Explorador sin ventana: el árbol de una raíz por juego, completo frente al disco y sin seguir enlaces.
     ae_editor_test(file_tree FileTreeTests.cpp
         LIBS awesome_engine_editor
         LABELS headless
@@ -1342,7 +1342,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Contenido y Detalles sin ventana (ED-14): origen de los assets, filtros, vista previa, importar, asignar y menú.
+    # Contenido y Detalles sin ventana: origen de los assets, filtros, vista previa, importar, asignar y menú.
     ae_editor_test(asset_index AssetIndexTests.cpp
         LIBS awesome_engine_editor
         LABELS headless persistence
@@ -1354,7 +1354,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Eliminar sin perder nada (ED-04): las guardas de «Eliminar del disco», limpiar la compilación conservando lo del
+    # Eliminar sin perder nada: las guardas de «Eliminar del disco», limpiar la compilación conservando lo del
     # jugador, quitar de la lista y la raíz abierta en un editor. Con AE_TEST_RECYCLE_BIN=1, también la papelera de Windows.
     ae_editor_test(delete_guards DeleteGuardsTests.cpp
         LIBS awesome_engine_editor
@@ -1366,7 +1366,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Proceso hijo de las pruebas de compilación (ED-05): imprime, duerme, lanza un nieto y hace de CMake, CTest y del juego.
+    # Proceso hijo de las pruebas de compilación: imprime, duerme, lanza un nieto y hace de CMake, CTest y del juego.
     # Solo en Windows, como los objetos de trabajo con los que el editor termina el árbol entero.
     if(WIN32)
         add_executable(ae_test_child Editor/ChildHelper.cpp)
@@ -1375,7 +1375,7 @@ if(AE_BUILD_EDITOR)
             target_compile_options(ae_test_child PRIVATE -Wall -Wextra)
         endif()
 
-        # Ejecutor de compilación sin ventana (ED-05): salida, cancelar el árbol entero, errores por archivo y línea,
+        # Ejecutor de compilación sin ventana: salida, cancelar el árbol entero, errores por archivo y línea
         # herramientas que faltan y una sola compilación por carpeta. Con el simulador: nada se compila de verdad.
         ae_editor_test(process_runner ProcessRunnerTests.cpp
             LIBS awesome_engine_editor
@@ -1384,13 +1384,13 @@ if(AE_BUILD_EDITOR)
         target_compile_definitions(ae_editor_process_runner_tests PRIVATE AE_TEST_CHILD_EXE="$<TARGET_FILE:ae_test_child>")
         add_dependencies(ae_editor_process_runner_tests ae_test_child)
 
-        # Diálogos del sistema con el hilo del editor en MTA (H-53): el trabajo va a un hilo STA y la dueña contesta mientras espera.
+        # Diálogos del sistema con el hilo del editor en MTA: el trabajo va a un hilo STA y la dueña contesta mientras espera.
         ae_editor_test(dialog_thread DialogThreadTests.cpp
             LIBS awesome_engine_editor
             LABELS headless
         )
 
-        # Muestras opcionales sin ventana (ED-06): el manifiesto fijado y la descarga verificada con remotos locales (file://).
+        # Muestras opcionales sin ventana: el manifiesto fijado y la descarga verificada con remotos locales (file://).
         # Con AE_TEST_NETWORK=1, además las demos de verdad desde GitHub.
         ae_editor_test(samples SamplesTests.cpp
             LIBS awesome_engine_editor
@@ -1405,7 +1405,7 @@ if(AE_BUILD_EDITOR)
         add_dependencies(ae_editor_samples_tests ae_test_child)
         set_tests_properties(editor.samples PROPERTIES TIMEOUT 300)
 
-        # Editores de raíz desde el gestor (ED-08): compilar solo <proyecto>_editor, abrirlo en su propio proceso, traerlo al
+        # Editores de raíz desde el gestor: compilar solo <proyecto>_editor, abrirlo en su propio proceso, traerlo al
         # frente y reabrirlo tras «Compilar y reabrir». El simulador hace de CMake y del editor de la raíz.
         ae_editor_test(root_editors RootEditorsTests.cpp
             LIBS awesome_engine_editor ae_file_lock
@@ -1418,8 +1418,8 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # Marco de ventanas completo (ED-02). Abre la ventana del editor y la maneja con mensajes publicados en ella:
-    # no necesita el foco ni mueve el ratón de quien usa el equipo (H-12). Solo en Windows, que es donde existe esa vía.
+    # Marco de ventanas completo. Abre la ventana del editor y la maneja con mensajes publicados en ella:
+    # no necesita el foco ni mueve el ratón de quien usa el equipo. Solo en Windows, que es donde existe esa vía.
     if(WIN32)
         ae_editor_test(frame FrameTests.cpp
             LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
@@ -1433,7 +1433,7 @@ if(AE_BUILD_EDITOR)
             RUN_SERIAL TRUE
         )
 
-        # ED-02 otra vez con los paneles limitados a la ventana principal: el editor de la fase 4C (ED-12).
+        # editor.frame otra vez, con los paneles limitados a la ventana principal: el editor de una sola ventana.
         if(AE_EDITOR_MULTIVIEWPORT)
             add_test(NAME editor.frame.single_window COMMAND ae_editor_frame_tests --single-window)
             set_tests_properties(editor.frame.single_window PROPERTIES
@@ -1445,7 +1445,7 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Paneles fuera de la ventana principal (ED-12): desacoplar, responder, acoplar dentro, devolver, minimizar
+        # Paneles fuera de la ventana principal: desacoplar, responder, acoplar dentro, devolver, minimizar
         # y cincuenta ciclos sin crecer. Con AE_EDITOR_MULTIVIEWPORT en OFF comprueba que los paneles no salen.
         ae_editor_test(viewports ViewportsTests.cpp
             LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
@@ -1461,8 +1461,8 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Distribuciones con paneles fuera de la principal (ED-13, 4E.4): vuelven a su monitor, y a la principal si este no está.
-        # Con un solo monitor, la sesión guardada simula el que falta o el que cambió de sitio (H-29).
+        # Distribuciones con paneles fuera de la principal: vuelven a su monitor, y a la principal si este no está.
+        # Con un solo monitor, la sesión guardada simula el que falta o el que cambió de sitio.
         ae_editor_test(monitors MonitorsTests.cpp
             LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
@@ -1477,8 +1477,8 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Gestor de proyectos con ventana (ED-03): arranca solo con el gestor, añade raíces, crea con el asistente y abre
-        # el editor de la raíz creada (4C.7), con el simulador como CMake y como ese editor.
+        # Gestor de proyectos con ventana: arranca solo con el gestor, añade raíces, crea con el asistente y abre
+        # el editor de la raíz creada, con el simulador como CMake y como ese editor.
         ae_editor_test(projects ProjectsTests.cpp
             LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
@@ -1496,7 +1496,7 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Explorador, Contenido y Detalles con ventana (ED-14). Con AE_TEST_DEMOS_ROOT recorre también AwesomeDemos.
+        # Explorador, Contenido y Detalles con ventana. Con AE_TEST_DEMOS_ROOT recorre también AwesomeDemos.
         ae_editor_test(explorer ExplorerTests.cpp
             LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
@@ -1513,8 +1513,8 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Detalles mientras otro escritor cambia la raíz (ED-09, 4C.8): lo escrito sin guardar sobrevive y se guardan los dos cambios.
-        # El conflicto de 05 §6 se provoca con add-part en otro hilo, parado con el bloqueo de autoría tomado.
+        # Detalles mientras otro escritor cambia la raíz: lo escrito sin guardar sobrevive y se guardan los dos cambios.
+        # El conflicto se provoca con add-part en otro hilo, parado con el bloqueo de autoría tomado.
         ae_editor_test(details DetailsTests.cpp
             LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
             LABELS integration graphics
@@ -1530,7 +1530,7 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Eliminar sin perder nada con ventana (ED-04): limpiar, eliminar con sus guardas, quitar de la lista, y retirar y
+        # Eliminar sin perder nada con ventana: limpiar, eliminar con sus guardas, quitar de la lista, y retirar y
         # restaurar un juego desde Detalles y el Explorador. Con AE_TEST_RECYCLE_BIN=1, también la papelera de Windows.
         ae_editor_test(root_actions RootActionsTests.cpp
             LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
@@ -1547,7 +1547,7 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Compilar y ejecutar con ventana (ED-05), con el simulador de CMake. Con AE_TEST_REAL_BUILD=1 y AE_TEST_DEPS_DIR,
+        # Compilar y ejecutar con ventana, con el simulador de CMake. Con AE_TEST_REAL_BUILD=1 y AE_TEST_DEPS_DIR
         # repite el recorrido con las herramientas de verdad sobre una raíz recién creada: son minutos, así que en la QA se
         # lanza el ejecutable directamente y no pasa por el límite de CTest.
         ae_editor_test(build BuildTests.cpp
@@ -1567,7 +1567,7 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Muestras opcionales con ventana (ED-06): la tarjeta de bienvenida, la pestaña Muestras, descargar de un remoto
+        # Muestras opcionales con ventana: la tarjeta de bienvenida, la pestaña Muestras, descargar de un remoto
         # local, compilar y jugar la muestra con el simulador y quitarla. Con AE_TEST_NETWORK=1, AE_TEST_REAL_BUILD=1 y
         # AE_TEST_DEPS_DIR, las demos de verdad desde GitHub hasta su menú: en la QA, lanzando el ejecutable directamente.
         ae_editor_test(samples_ui SamplesUiTests.cpp
@@ -1587,7 +1587,7 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Editor de una raíz (ED-08): el archivo que ae_add_project deja junto a <proyecto>_editor, su sesión aparte y el
+        # Editor de una raíz: el archivo que ae_add_project deja junto a <proyecto>_editor, su sesión aparte y el
         # arranque con la raíz abierta y sin el gestor, sobre la raíz de prueba Editor/GameRoot y su ae_game_root_editor.
         ae_editor_test(root_editor RootEditorTests.cpp
             LIBS awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi
@@ -1609,7 +1609,7 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Vista de juego (ED-08): el motor en un panel con las escenas de la raíz de prueba, la barra de reproducción, el foco
+        # Vista de juego: el motor en un panel con las escenas de la raíz de prueba, la barra de reproducción, el foco
         # de juego, el cursor, Alt+Enter, el selector y la escena de la sesión. Corre en la carpeta de ae_game_root_editor,
         # con su Content/: el motor lee Content/Config.json del directorio de trabajo antes de main.
         ae_editor_test(game_view GameViewTests.cpp
@@ -1629,7 +1629,7 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
-        # Paneles de los sistemas (ED-09, 4C.8) con el juego Probe: lectura en vivo y cambios por la API pública.
+        # Paneles de los sistemas con el juego Probe: lectura en vivo y cambios por la API pública.
         # También Guardado con confirmación, la barra «Vista» y Ajustes del proyecto.
         # Corre en la carpeta de ae_game_root_editor, como editor.game_view, y deja su Content/ como estaba.
         ae_editor_test(system_panels SystemPanelsTests.cpp
@@ -1650,7 +1650,7 @@ if(AE_BUILD_EDITOR)
 
     ##################################################################################################
 
-    # CharacterLab (fase 5B, R34): vive en Tools/CharacterLab y solo existe con el editor, como sus pruebas.
+    # CharacterLab: vive en Tools/CharacterLab y solo existe con el editor, como sus pruebas.
     # ae_characterlab_test(<tema> <Archivo>Tests.cpp [LIBS <bibliotecas>...] [LABELS <etiquetas>...])
     function(ae_characterlab_test topic file)
         cmake_parse_arguments(PARSE_ARGV 2 AE "" "" "LIBS;LABELS")
@@ -1670,13 +1670,13 @@ if(AE_BUILD_EDITOR)
         set_tests_properties(characterlab.${topic} PROPERTIES LABELS "characterlab;${AE_LABELS}")
     endfunction()
 
-    # Imagen RGBA, capas y su composición, documento con historial acotado y transacciones, Base64 y textos (04 §9).
+    # Imagen RGBA, capas y su composición, documento con historial acotado y transacciones, Base64 y textos.
     ae_characterlab_test(document DocumentTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless
     )
 
-    # Borradores: bytes canónicos, lectura estricta con un diagnóstico por causa, nombres y guardado atómico (04 §9.2).
+    # Borradores: bytes canónicos, lectura estricta con un diagnóstico por causa, nombres y guardado atómico.
     ae_characterlab_test(drafts DraftTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence
@@ -1688,33 +1688,33 @@ if(AE_BUILD_EDITOR)
         LABELS headless persistence characters
     )
 
-    # Trazado y selección del editor de dibujo (5B.2): líneas, formas, pincel, relleno, espejo y transformaciones.
+    # Trazado y selección del editor de dibujo: líneas, formas, pincel, relleno, espejo y transformaciones.
     ae_characterlab_test(raster RasterTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless
     )
 
-    # Herramientas sobre un documento (5B.2): trazos, formas, relleno, espejo, selección, flotante y portapapeles.
+    # Herramientas sobre un documento: trazos, formas, relleno, espejo, selección, flotante y portapapeles.
     ae_characterlab_test(painter PainterTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless
     )
 
-    # Paletas (propias, GIMP y .hex) e imágenes PNG de ida y vuelta, también desde la sesión (5B.2).
+    # Paletas (propias, GIMP y.hex) e imágenes PNG de ida y vuelta, también desde la sesión.
     ae_characterlab_test(palettes PaletteTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence
     )
 
-    # Mesa de importación (5B.3): corte, pivotes con recorte, etiquetas, distribución, borradores, catálogo candidato validado por el
-    # Character System y la forma de la hoja de unidades de Plaguefront hasta la composición del motor (LAB-01).
+    # Mesa de importación: corte, pivotes con recorte, etiquetas, distribución, borradores, catálogo candidato validado por el
+    # Character System y la forma de la hoja de unidades de Plaguefront hasta la composición del motor.
     ae_characterlab_test(import ImportTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence characters
     )
 
-    # Publicar piezas (5B.4): versión nueva e inmutable del catálogo, validada por el Character System, y el descriptor cambiado con
-    # el protocolo de escritores (05 §6), con sus conflictos; también la pieza que nace del lienzo. Raíces creadas con ae-project.
+    # Publicar piezas: versión nueva e inmutable del catálogo, validada por el Character System, y el descriptor cambiado con
+    # el protocolo de escritores, con sus conflictos; también la pieza que nace del lienzo. Raíces creadas con ae-project.
     ae_characterlab_test(publish PublishTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence characters
@@ -1722,7 +1722,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_publish_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_publish_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Fábrica de piezas (5B.5, FAB-02 a FAB-04): la pieza por capas con su orden, la vista ensamblada con la definición activa, con
+    # Fábrica de piezas: la pieza por capas con su orden, la vista ensamblada con la definición activa, con
     # variante y canal, y lo hecho reabierto en otra sesión con los mismos bytes.
     ae_characterlab_test(assembly AssemblyTests.cpp
         LIBS awesome_engine_characterlab_core
@@ -1731,7 +1731,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_assembly_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_assembly_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Ensamblaje de personajes (5C.1, FAB-05): apariencia y rechazos, dos actores, cobertura y piezas aceptadas en una definición (MINOR).
+    # Ensamblaje de personajes: apariencia y rechazos, dos actores, cobertura y piezas aceptadas en una definición (MINOR).
     ae_characterlab_test(appearance AppearanceTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence characters
@@ -1739,7 +1739,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_appearance_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_appearance_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Apariencias guardadas (5C.2, R38, FAB-04): slot de SaveManager por proyecto y nombre, reabrir con los mismos bytes y migración explícita.
+    # Apariencias guardadas: slot de SaveManager por proyecto y nombre, reabrir con los mismos bytes y migración explícita.
     ae_characterlab_test(saved SavedTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence characters
@@ -1747,7 +1747,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_saved_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_saved_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Ficha de pieza (5C.3, 04 §10): identidad, cobertura y dependencias; editar metadatos o arte con el mismo partId, PATCH o MINOR.
+    # Ficha de pieza: identidad, cobertura y dependencias; editar metadatos o arte con el mismo partId, PATCH o MINOR.
     ae_characterlab_test(parts PartTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless persistence characters
@@ -1755,7 +1755,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_parts_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_parts_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Rig en edición (5D.2, 04 §12 y R46, FAB-06): esqueleto, poses y rangos con historial, su borrador en la raíz, la comprobación con el
+    # Rig en edición: esqueleto, poses y rangos con historial, su borrador en la raíz, la comprobación con el
     # Character System y la publicación como rigs2d, nueva (MINOR) o con el mismo rigId (PATCH o MINOR; quitar es MAJOR).
     ae_characterlab_test(rigs RigTests.cpp
         LIBS awesome_engine_characterlab_core
@@ -1764,7 +1764,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_rigs_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_rigs_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Piezas sobre el rig (5D.3, 04 §12.1 y §18): socket y capa de cada fragmento, lo que tapa, el dibujo de cada cuadro y las uniones, que la
+    # Piezas sobre el rig: socket y capa de cada fragmento, lo que tapa, el dibujo de cada cuadro y las uniones, que la
     # mesa conserva; las uniones que abre el rig en edición y el adjunto obligatorio u opcional de un slot.
     ae_characterlab_test(rigparts RigPartsTests.cpp
         LIBS awesome_engine_characterlab_core
@@ -1773,7 +1773,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_rigparts_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_rigparts_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Plantillas de rig (5D.4, 04 §12.2 y §12.3, FAB-06 y FAB-08): un rig hecho con las operaciones del panel, publicado como plantilla y aplicado
+    # Plantillas de rig: un rig hecho con las operaciones del panel, publicado como plantilla y aplicado
     # a dos definiciones con su cobertura; editar un derivado no toca la plantilla, y otra revisión no es compatible.
     ae_characterlab_test(rigtemplates RigTemplateTests.cpp
         LIBS awesome_engine_characterlab_core
@@ -1782,7 +1782,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_rigtemplates_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_rigtemplates_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Plantilla de rig a partir de piezas separadas (5D.5, 04 §19, CH-07): un dibujo por cuadro, sockets donde se tocan las piezas, capas de
+    # Plantilla de rig a partir de piezas separadas: un dibujo por cuadro, sockets donde se tocan las piezas, capas de
     # cruce donde una pasa por delante de otra y la huella de cada archivo de origen; el motor reproduce cada cuadro píxel a píxel, y su espejo.
     # Con AE_TEST_PIECES_RECIPE lee además una receta de fuera del repositorio.
     ae_characterlab_test(pieces PiecesTests.cpp
@@ -1791,7 +1791,7 @@ if(AE_BUILD_EDITOR)
     )
     target_include_directories(ae_characterlab_pieces_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_pieces_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
-    # Línea de tiempo (5E.2, 04 §13.1 y §18, FAB-07 y CH-06): clips en el borrador del rig, cuadros, marcas, movimiento y pistas por pieza; un
+    # Línea de tiempo: clips en el borrador del rig, cuadros, marcas, movimiento y pistas por pieza; un
     # personaje de prueba con cinco acciones en ocho vistas, el muestreo del actor frente al de la vista previa, la hoja de contacto y los
     # sabotajes de una rodilla al revés, una unión abierta y un pie que resbala.
     ae_characterlab_test(timeline TimelineTests.cpp
@@ -1801,7 +1801,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_timeline_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_timeline_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Plantillas de clip (5E.3, 04 §13.2, FAB-08): la caminata del personaje de prueba, guardada como plantilla y derivada en otro personaje
+    # Plantillas de clip: la caminata del personaje de prueba, guardada como plantilla y derivada en otro personaje
     # compatible; la derivada la reproduce, su cobertura se valida por definición y editarla no toca la plantilla.
     ae_characterlab_test(cliptemplates ClipTemplateTests.cpp
         LIBS awesome_engine_characterlab_core
@@ -1810,7 +1810,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_cliptemplates_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_cliptemplates_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Biblioteca de recursos (5E.3, 04 §14.2): un juego publica un paquete compartido con una pieza y sus plantillas; otros dos insertan la
+    # Biblioteca de recursos: un juego publica un paquete compartido con una pieza y sus plantillas; otros dos insertan la
     # pieza por importación declarada, las plantillas por copia con su procedencia, y una paleta; el paquete se actualiza y cada uno decide.
     ae_characterlab_test(library LibraryTests.cpp
         LIBS awesome_engine_characterlab_core
@@ -1819,7 +1819,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_library_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_library_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Equipamiento (5C.4, FAB-10): la linterna de 04 §4 montada desde CharacterLab, equipo a mitad de Attack, y arma, escudo, armadura y casco.
+    # Equipamiento: la linterna montada desde CharacterLab, equipo a mitad de Attack, y arma, escudo, armadura y casco.
     ae_characterlab_test(equipment EquipmentTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS headless characters
@@ -1827,7 +1827,7 @@ if(AE_BUILD_EDITOR)
     target_include_directories(ae_characterlab_equipment_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Editor)
     target_compile_definitions(ae_characterlab_equipment_tests PRIVATE AE_TEST_CATALOG_DIR="${PROJECT_SOURCE_DIR}/Tools/ProjectGenerator")
 
-    # Los once pasos de 04 §6.2 (5C.5, LAB-02 y FAB-12): dos juegos minimal@1 con A, B y Common, una versión publicada mientras corre
+    # Los once pasos: dos juegos minimal@1 con A, B y Common, una versión publicada mientras corre
     # add-part, el registro regenerado y la escena de cada juego en su propio proceso, que solo enlaza el motor (sin CharacterLab).
     add_executable(ae_characters_journey_consumer
         Characters/JourneyConsumer.cpp
@@ -1852,9 +1852,9 @@ if(AE_BUILD_EDITOR)
         AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
     )
 
-    # Perfiles de perspectiva (5E.4, 04 §11; FAB-09 a FAB-12): las variantes cenital, isométrica y lateral de una familia, hechas con
+    # Perfiles de perspectiva: las variantes cenital, isométrica y lateral de una familia, hechas con
     # CharacterLab. Cada una con su rig, su definición y su clip; el arte de una no vale en otra; su equipo en cada vista; y la misma escena
-    # de juego de 5C.5, que solo enlaza el motor, carga las tres.
+    # de juego, que solo enlaza el motor, carga las tres.
     ae_characterlab_test(perspectives PerspectiveTests.cpp
         LIBS awesome_engine_characterlab_core
         LABELS integration persistence characters
@@ -1866,8 +1866,8 @@ if(AE_BUILD_EDITOR)
         AE_TEST_JOURNEY_CONSUMER="$<TARGET_FILE:ae_characters_journey_consumer>"
     )
 
-    # Los maniquíes de prueba del motor (5E.6, 04 §19, R47; CH-08): el guion los monta desde cero y el Character System valida sus piezas y
-    # sus acciones con las comprobaciones de 04 §18; el lateral con espejo, el de ocho direcciones con sus dos mitades, cada cuadro
+    # Los maniquíes de prueba del motor: el guion los monta desde cero y el Character System valida sus piezas y
+    # sus acciones con las comprobaciones; el lateral con espejo, el de ocho direcciones con sus dos mitades, cada cuadro
     # compuesto, las plantillas del paquete derivadas, los mismos bytes al repetirlo y los del paquete que viaja con el motor.
     ae_characterlab_test(mannequins MannequinTests.cpp
         LIBS awesome_engine_mannequins
@@ -1879,7 +1879,7 @@ if(AE_BUILD_EDITOR)
         AE_TEST_MANNEQUINS_DIR="${PROJECT_SOURCE_DIR}/Tools/CharacterLab/Mannequins"
     )
 
-    # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana (H-12). Solo en Windows.
+    # El espacio de trabajo «Personajes» en el editor, con clics publicados en su ventana. Solo en Windows.
     if(WIN32)
         ae_characterlab_test(workspace WorkspaceTests.cpp
             LIBS awesome_engine_characterlab awesome_engine_editor AwesomeEngine_scenes awesome_engine_project_factory psapi

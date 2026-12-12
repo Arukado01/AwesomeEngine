@@ -11,13 +11,13 @@
 #include <string_view>
 #include <vector>
 
-// Borradores de dibujo en disco (Docs 04 §9.2): un JSON por dibujo con cada capa como PNG en Base64, dentro de la raíz.
+// Borradores de dibujo en disco: un JSON por dibujo con cada capa como PNG en Base64, dentro de la raíz.
 namespace AeCharacterLab {
   inline constexpr std::string_view DRAWING_FORMAT = "awesome-characterlab-drawing";
   inline constexpr int DRAWING_SCHEMA = 1;
   inline constexpr std::size_t MAX_DRAWING_NAME = 48;
 
-  // Lo que se escribe de un dibujo, sin su historial (H-56): copiarlo es barato, porque las imágenes de las capas se comparten.
+  // Lo que se escribe de un dibujo, sin su historial: copiarlo es barato, porque las imágenes de las capas se comparten.
   struct DrawingSnapshot {
     int width = 0;
     int height = 0;
@@ -27,7 +27,7 @@ namespace AeCharacterLab {
   };
   DrawingSnapshot Snapshot(const DrawingDocument &document);
 
-  // El PNG en Base64 de cada capa ya codificada (H-56). Retiene la imagen: si la capa sigue con el mismo puntero, no cambió.
+  // El PNG en Base64 de cada capa ya codificada. Retiene la imagen: si la capa sigue con el mismo puntero, no cambió.
   class LayerPngCache {
   private:
     struct Entry {
@@ -62,7 +62,7 @@ namespace AeCharacterLab {
   std::string SaveDrawing(const std::filesystem::path &file, const DrawingSnapshot &drawing, LayerPngCache *cache = nullptr); // vale en otro hilo
   std::optional<DrawingDocument> LoadDrawing(const std::filesystem::path &file, std::string &problem);
 
-  // Imágenes sueltas: importar y exportar PNG RGBA (04 §9.1). Escribir da los mismos bytes para la misma imagen.
+  // Imágenes sueltas: importar y exportar PNG RGBA. Escribir da los mismos bytes para la misma imagen.
   inline constexpr int MAX_IMPORT_SIDE = 8192; // una imagen mayor no se importa: el tope de una página de catálogo
   std::optional<Bitmap> ReadPng(const std::filesystem::path &file, std::string &problem);
   std::optional<Bitmap> ReadPngBytes(std::string_view bytes, std::string &problem); // lo mismo, con los bytes ya leídos y sin el nombre

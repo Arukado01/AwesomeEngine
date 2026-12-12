@@ -1,4 +1,4 @@
-// Proceso hijo de las pruebas de compilación (4C.4 y 4C.7): hace de CMake, de CTest, del juego y del editor de una raíz.
+// Proceso hijo de las pruebas de compilación: hace de CMake, de CTest, del juego y del editor de una raíz.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -212,7 +212,7 @@ namespace {
     return 0;
   }
 
-  // Una descarga de muestra (4C.5): «corte» deja archivos a medias y falla como git sin red; «lento» los deja y espera.
+  // Una descarga de muestra: «corte» deja archivos a medias y falla como git sin red; «lento» los deja y espera.
   int Sample(const std::vector<std::string> &arguments) {
     std::string url;
     std::string destination;

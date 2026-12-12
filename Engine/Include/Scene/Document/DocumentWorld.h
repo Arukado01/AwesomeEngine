@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-// Un nivel en ejecución (Docs 13 §5): las instancias de un documento, sus comportamientos, disparadores y cambios diferidos.
+// Un nivel en ejecución: las instancias de un documento, sus comportamientos, disparadores y cambios diferidos.
 // No usa ventana ni recursos: la escena documental pone texturas, sonidos y dibujo, y core.document_world lo prueba sin ellos.
 class DocumentWorld {
 public:
@@ -77,7 +77,7 @@ public:
   DocumentWorld(const DocumentWorld &) = delete; // los comportamientos guardan referencias a este mundo
   DocumentWorld &operator=(const DocumentWorld &) = delete;
 
-  // Registro explícito (L-07): el juego registra cada comportamiento con su nombre en su constructor.
+  // Registro explícito: el juego registra cada comportamiento con su nombre en su constructor.
   void Register(std::string name, std::vector<Parameter> parameters, Factory factory);
   const std::vector<Parameter> *Declaration(std::string_view name) const; // nullptr si no está registrado
   std::vector<std::string> Registered() const; // nombres en orden alfabético
@@ -90,7 +90,7 @@ public:
   void Clear(); // quita las instancias y sus animadores; el registro sigue
   bool Loaded() const { return loaded_; }
 
-  // Una actualización en el orden de 13 §5; rules son las reglas del juego, entre los disparadores y lo diferido.
+  // Una actualización en su orden fijo; rules son las reglas del juego, entre los disparadores y lo diferido.
   void Update(float deltaTime, const std::function<void()> &rules = {});
 
   Instance *Find(int id); // nullptr si no existe o ya se quitó

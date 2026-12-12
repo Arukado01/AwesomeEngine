@@ -317,7 +317,7 @@ int main() {
     EXPECT_TRUE(ReadJson(file)["score"].get<int>() == 2);
   }
 
-  // 15b. Windows: otro programa tiene abierto Save.json solo un instante, como el antivirus que analiza lo recién escrito (H-59).
+  // 15b. Windows: otro programa tiene abierto Save.json solo un instante, como el antivirus que analiza lo recién escrito.
   // Guardar espera a que lo suelte en vez de perder la partida.
   {
     TestSupport::TempWorkspace workspace("ae_save_tests");
@@ -475,7 +475,7 @@ int main() {
     EXPECT_FALSE(fs::exists(workspace.Content() / "Slots"));
   }
 
-  // 24. Consultas de las herramientas (4C.8): las claves en memoria, lo pendiente de escribir y los slots, sin tocar el disco.
+  // 24. Consultas de las herramientas: las claves en memoria, lo pendiente de escribir y los slots, sin tocar el disco.
   {
     TestSupport::TempWorkspace workspace("ae_save_tests");
     WriteText(workspace.Content() / "Save.json", R"({"Runner:High Distance":164})");

@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-// El rig en edición del panel Rig (Docs 04 §12, 5D.2): esqueleto, capas, poses por acción, vista y cuadro y límites (R46), con historial.
+// El rig en edición del panel Rig: esqueleto, capas, poses por acción, vista y cuadro y límites, con historial.
 namespace AeCharacterLab {
   inline constexpr int MAX_RIG_CANVAS = 512; // lado máximo del lienzo de un rig creado en CharacterLab, como el de un dibujo
   inline constexpr std::size_t RIG_HISTORY_DEPTH = 128; // pasos que se pueden deshacer
@@ -31,7 +31,7 @@ namespace AeCharacterLab {
     bool operator==(const RigSocket &) const = default;
   };
 
-  // Alternativa de una vista sin pose propia: otra vista autorada, o su espejo (04 §4).
+  // Alternativa de una vista sin pose propia: otra vista autorada, o su espejo.
   struct RigFallback {
     CharacterView view = CharacterView::W;
     CharacterView from = CharacterView::E;
@@ -41,7 +41,7 @@ namespace AeCharacterLab {
     bool operator==(const RigFallback &) const = default;
   };
 
-  // Una articulación con su rango por vista (R46): entre el hueso que llega desde su padre y el que sale hacia to.
+  // Una articulación con su rango por vista: entre el hueso que llega desde su padre y el que sale hacia to.
   struct RigJoint {
     std::string socket;
     std::string from; // su padre
@@ -52,7 +52,7 @@ namespace AeCharacterLab {
     bool operator==(const RigJoint &) const = default;
   };
 
-  // El largo de un hueso, del padre de su socket a él, con su rango por vista (04 §18).
+  // El largo de un hueso, del padre de su socket a él, con su rango por vista.
   struct RigBone {
     std::string socket; // el extremo del hueso
     std::string track; // pista cuyas acciones lo comprueban; vacío: todas
@@ -81,13 +81,13 @@ namespace AeCharacterLab {
     std::map<std::string, std::array<RigFrames, CHARACTER_VIEW_COUNT>> poses; // acción y vista -> cuadros; vacío: sin pose
     std::vector<RigFallback> fallbacks;
     std::vector<RigJoint> joints;
-    std::vector<RigBone> bones; // el largo de cada hueso por vista (04 §18)
-    std::map<std::string, CharacterMotion2D> motion; // acción -> su avance por vista, sus apoyos y su silueta (04 §18)
-    // Línea de tiempo (5E.2, 04 §13.1): solo en el borrador. Un clip nuevo o cambiado espera aquí a que se publique el rig, y de cada clip cuyos
+    std::vector<RigBone> bones; // el largo de cada hueso por vista
+    std::map<std::string, CharacterMotion2D> motion; // acción -> su avance por vista, sus apoyos y su silueta
+    // Línea de tiempo: solo en el borrador. Un clip nuevo o cambiado espera aquí a que se publique el rig, y de cada clip cuyos
     // cuadros cambian se anota de qué cuadro publicado sale cada uno, para que los dibujos de las piezas los sigan al publicar.
     std::map<std::string, CharacterClip2D> clips; // por clipId
     std::map<std::string, std::vector<int>> frameSources; // por clipId; sin entrada, los mismos cuadros
-    // Pistas por pieza (04 §13.1): el dibujo que usa cada cuadro de un fragmento en una acción y una vista, cuando se elige en la línea de
+    // Pistas por pieza: el dibujo que usa cada cuadro de un fragmento en una acción y una vista, cuando se elige en la línea de
     // tiempo. También es solo del borrador: se publica en la pieza, junto con el rig, para que sus uniones se validen con las poses nuevas.
     std::map<std::string, std::vector<std::string>> pieces; // PieceKey -> regionId de cada cuadro
     nlohmann::ordered_json tracks; // null si no tiene: el panel no edita pistas ni posturas
@@ -106,7 +106,7 @@ namespace AeCharacterLab {
   nlohmann::ordered_json RigJson(const RigDraft &rig); // claves en orden fijo; lo que se publica en rigs2d, sin lo que solo es del borrador
   std::string RigBytes(const RigDraft &rig); // los mismos datos dan los mismos bytes
   std::string DraftBytes(const RigDraft &rig); // el borrador entero: el rig más sus clips en edición
-  // Un clip como lo publica clips2d (5E.2), y su lectura con las mismas reglas de forma que el Character System.
+  // Un clip como lo publica clips2d, y su lectura con las mismas reglas de forma que el Character System.
   nlohmann::ordered_json ClipJson(const CharacterClip2D &clip);
   std::string ClipBytes(const CharacterClip2D &clip);
   std::optional<CharacterClip2D> ReadClip(const nlohmann::ordered_json &json, std::string &problem);
@@ -115,7 +115,7 @@ namespace AeCharacterLab {
   // La clave de una pista de pieza en RigDraft::pieces: «pieza/fragmento/acción/VISTA».
   std::string PieceKey(std::string_view part, std::string_view fragment, std::string_view action, CharacterView view);
 
-  // Una plantilla de rig (04 §12.2, 5D.4): un rig completo con templateId en vez de rigId y, si los declara, sus archivos de origen (R37).
+  // Una plantilla de rig: un rig completo con templateId en vez de rigId y, si los declara, sus archivos de origen.
   std::optional<RigDraft> ReadTemplate(const nlohmann::ordered_json &json, std::string &problem); // su templateId queda en RigDraft::id
   nlohmann::ordered_json TemplateJson(const RigDraft &rig, std::string_view templateId, const std::vector<CharacterSource2D> &sources = {});
   std::string TemplateBytes(const RigDraft &rig, std::string_view templateId, const std::vector<CharacterSource2D> &sources = {});
@@ -123,7 +123,7 @@ namespace AeCharacterLab {
   // Cuánto se dobla una articulación en un cuadro (CharacterJointBend); vacío si falta un socket o un hueso no tiene largo.
   std::optional<double> JointBend(const RigDraft &rig, const RigJoint &joint, const std::vector<CharacterPoint> &frame);
 
-  // Un cuadro donde una articulación sale de su rango o tiene un hueso sin largo, como lo diría la validación (R46).
+  // Un cuadro donde una articulación sale de su rango o tiene un hueso sin largo, como lo diría la validación.
   struct RigViolation {
     std::string action;
     CharacterView view = CharacterView::S;
@@ -159,7 +159,7 @@ namespace AeCharacterLab {
                                              std::string &problem);
     // Un rig leído (un borrador o uno publicado): comprueba su forma.
     static std::optional<RigDocument> FromDraft(RigDraft draft, std::string &problem);
-    // Un rig nuevo que deriva de una plantilla (04 §12.2, 5D.4): nace con todo lo suyo. Sus poses, capas, acciones y rangos se editan; su
+    // Un rig nuevo que deriva de una plantilla: nace con todo lo suyo. Sus poses, capas, acciones y rangos se editan; su
     // cabecera y su árbol de sockets son los de la plantilla, y las operaciones del esqueleto se niegan.
     static std::optional<RigDocument> Derive(const RigDraft &base, std::string id, std::string templateId, std::string &problem);
 
@@ -191,19 +191,19 @@ namespace AeCharacterLab {
                     std::string *problem = nullptr);
     bool CopyFrame(std::string_view action, CharacterView view, std::size_t from, std::size_t to);
 
-    // Articulaciones con su rango (R46).
+    // Articulaciones con su rango.
     bool AddJoint(std::string socket, std::string to, std::string &problem); // from es su padre
     bool RemoveJoint(std::size_t index);
     bool SetLimits(std::size_t index, CharacterView view, std::optional<std::array<double, 2>> limits, std::string &problem);
 
-    // Línea de tiempo (5E.2, 04 §13.1). Un clip nuevo o cambiado vive en el borrador hasta publicar el rig; los que no cambian siguen en el catálogo.
+    // Línea de tiempo. Un clip nuevo o cambiado vive en el borrador hasta publicar el rig; los que no cambian siguen en el catálogo.
     bool SetClip(CharacterClip2D clip, std::string &problem); // lo crea o lo cambia; las poses de las acciones del rig que lo usan pasan a tener sus cuadros
     // Duplica o quita un cuadro del clip en todas las acciones del rig que lo usan, con sus marcas y sus apoyos. clip es el vigente: el del
     // borrador o, si no ha cambiado, el del catálogo.
     bool InsertFrame(const CharacterClip2D &clip, std::size_t at, std::string &problem); // el nuevo va detrás de at, con su misma pose
     bool RemoveFrame(const CharacterClip2D &clip, std::size_t at, std::string &problem); // nunca el único
     // Copia la pose de un cuadro a otro, de la misma acción o de otra, y de la misma vista o de otra. Como el arrastre, se niega si deja una
-    // articulación fuera de su rango en la vista de destino (R46).
+    // articulación fuera de su rango en la vista de destino.
     bool PasteFrame(std::string_view fromAction, CharacterView fromView, std::size_t fromFrame, std::string_view toAction, CharacterView toView, std::size_t toFrame,
                     std::string *problem = nullptr);
     // Pone la pose entera de un cuadro: la posición de cada socket, en su orden. Es lo que hace pegar, con una pose que viene de fuera.
@@ -211,7 +211,7 @@ namespace AeCharacterLab {
     // El dibujo de cada cuadro de un fragmento de una pieza en una acción y una vista dibujada; una lista vacía vuelve a lo publicado.
     bool SetPieceFrames(std::string_view part, std::string_view fragment, std::string_view action, CharacterView view, std::vector<std::string> regions,
                         std::string &problem);
-    // El movimiento de una acción (04 §18): avance por vista dibujada, apoyos dentro de los cuadros de su clip y silueta. Vacío lo quita.
+    // El movimiento de una acción: avance por vista dibujada, apoyos dentro de los cuadros de su clip y silueta. Vacío lo quita.
     bool SetMotion(std::string_view action, CharacterMotion2D motion, int frames, std::string &problem);
     // Mide los huesos: uno por socket con padre, con lo que mide en las poses de cada vista dibujada y un margen en píxeles.
     bool MeasureBones(double margin);

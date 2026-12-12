@@ -2,7 +2,7 @@
 
 namespace AeEditor {
   namespace {
-    // Eventos de la ventana: cerrarla, su tamaño y su foco son del editor; el foco de juego lo decide él (H-26).
+    // Eventos de la ventana: cerrarla, su tamaño y su foco son del editor; el foco de juego lo decide él.
     bool IsWindowEvent(const sf::Event &event) {
       return event.is<sf::Event::Closed>() || event.is<sf::Event::Resized>() || event.is<sf::Event::FocusLost>() ||
              event.is<sf::Event::FocusGained>() || event.is<sf::Event::MouseEntered>() || event.is<sf::Event::MouseLeft>();
@@ -55,7 +55,7 @@ namespace AeEditor {
       return repeats_.Accept(event) ? GameRoute::Game : GameRoute::Dropped;
     }
     if (IsJoystick(event)) {
-      return mainWindow ? GameRoute::Game : GameRoute::Dropped; // cada ventana de SFML sondea el mando: solo vale una (H-27)
+      return mainWindow ? GameRoute::Game : GameRoute::Dropped; // cada ventana de SFML sondea el mando: solo vale una
     }
     if (event.is<sf::Event::MouseButtonReleased>()) {
       return GameRoute::Both; // la suelta de lo que se pulsó en la vista llega aunque el puntero ya esté fuera

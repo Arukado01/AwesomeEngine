@@ -394,7 +394,7 @@ std::optional<CharacterModel> CharacterModel::Create(std::string catalogId, std:
       if (!slotIds.insert(slot.id).second) {
         Report(problems, "duplicate-id", identity, "", prefix + ".slots", slot.id, "two slots use the same ID");
       }
-      // La lista de aceptación del slot y lo que declara cada pieza deben coincidir (04 §3.2).
+      // La lista de aceptación del slot y lo que declara cada pieza deben coincidir.
       for (const std::string &accepted : slot.accepts) {
         const CharacterPart *part = findPart(accepted);
         if (!part) {
@@ -470,7 +470,7 @@ std::optional<CharacterAppearance> CharacterModel::DefaultAppearance(std::string
 std::optional<CharacterAppearance> CharacterModel::Validate(const CharacterAppearance &appearance, CharacterProblems &problems) const {
   const std::size_t before = problems.size();
   const std::string identity = Identity();
-  // Una apariencia de otro catálogo se rechaza aunque sus IDs locales existan en este (04 §6.2).
+  // Una apariencia de otro catálogo se rechaza aunque sus IDs locales existan en este.
   if (appearance.catalogId != catalogId_ || appearance.catalogVersion != catalogVersion_) {
     Report(problems, "foreign-catalog", identity, "", "catalogId", appearance.catalogId + "@" + appearance.catalogVersion,
            "the appearance belongs to " + appearance.catalogId + "@" + appearance.catalogVersion + ", not to the active catalog " + identity);

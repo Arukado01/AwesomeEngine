@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-// Imagen RGBA de 8 bits por canal, sin ventana ni OpenGL: la materia de cada capa de un dibujo (Docs 04 §9.2).
+// Imagen RGBA de 8 bits por canal, sin ventana ni OpenGL: la materia de cada capa de un dibujo.
 namespace AeCharacterLab {
   // Un píxel con alfa directo (sin premultiplicar), como lo guarda un PNG.
   struct Rgba {

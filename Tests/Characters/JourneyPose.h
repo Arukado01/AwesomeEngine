@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-// La pose de referencia de 5C.5 (LAB-02): lo que dibuja un actor en una acción, una vista y un cuadro, con los pies en el origen.
+// La pose de referencia: lo que dibuja un actor en una acción, una vista y un cuadro, con los pies en el origen.
 // La escena del juego y la vista previa de CharacterLab la escriben igual, para compararlas.
 inline nlohmann::json ReferencePose(CharacterSprite2D &sprite, AnimationManager &animations, AnimationGroup group, std::string_view action, CharacterView view,
                                     int frame) {

@@ -1,6 +1,6 @@
 #pragma once
 
-// Textos de la interfaz del editor, en español y en UTF-8 (Docs 12, D-10). Un solo lugar: traducir es cambiar esta tabla.
+// Textos de la interfaz del editor, en español y en UTF-8. Un solo lugar: traducir es cambiar esta tabla.
 // Solo caracteres de Latin-1: son los que cargan las dos fuentes del editor; la prueba editor.fonts lo comprueba.
 #define AE_EDITOR_STRINGS(X)                                                                          \
   X(WINDOW_TITLE, "Awesome Engine · Editor")                                                          \

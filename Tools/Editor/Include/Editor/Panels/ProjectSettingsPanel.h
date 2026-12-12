@@ -11,7 +11,7 @@ namespace AeEditor {
 
   inline constexpr const char *PROJECT_SETTINGS_PANEL = "project_settings"; // identidad estable del panel en las distribuciones
 
-  // Ajustes del proyecto (4C.8, Docs 12 §7): Content/Config.json de la raíz abierta, con los diagnósticos del motor al editar.
+  // Ajustes del proyecto: Content/Config.json de la raíz abierta, con los diagnósticos del motor al editar.
   // Trabaja sobre el archivo: lo cambiado se aplica cuando el juego vuelve a arrancar.
   class ProjectSettingsPanel final : public EditorPanel {
   private:

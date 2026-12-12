@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <optional>
 
-// Muestra de tactical-stealth@1 (7A.1): la plantilla stealth-demo@1 rellenada para el juego StealthSample, con su registro y sus capacidades.
+// Muestra de tactical-stealth@1: la plantilla stealth-demo@1 rellenada para el juego StealthSample, con su registro y sus capacidades.
 // Comprueba lo que publica el perfil: dos alturas en pantalla, un observador que ve al actor o lo pierde tras el obstáculo, y anularlo sin mover a nadie.
 namespace {
   using StealthSample::Game;

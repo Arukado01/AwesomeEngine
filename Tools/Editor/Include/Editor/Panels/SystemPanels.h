@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-// Paneles de los sistemas del motor (4C.8, Docs 12 §7): leen en vivo el juego de la raíz y cambian solo por su API pública.
+// Paneles de los sistemas del motor: leen en vivo el juego de la raíz y cambian solo por su API pública.
 // Se registran en el editor de una raíz, que es el que tiene juego, y se abren con el espacio de trabajo Depuración.
 namespace AeEditor {
   class EditorApp;

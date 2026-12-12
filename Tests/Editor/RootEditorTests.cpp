@@ -1,4 +1,4 @@
-// Editor de una raíz (ED-08, 4C.7): su archivo junto a <proyecto>_editor, su sesión aparte y el arranque sin el gestor.
+// Editor de una raíz: su archivo junto a <proyecto>_editor, su sesión aparte y el arranque sin el gestor.
 #include "Editor/BuildRunner.h"
 #include "Editor/RootActions.h"
 #include "Editor/RootEditor.h"

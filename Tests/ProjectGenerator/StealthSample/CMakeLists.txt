@@ -1,4 +1,4 @@
-# Muestra del perfil tactical-stealth@1 (7A.1): la plantilla stealth-demo@1, rellenada como lo hace ae-project.
+# Muestra del perfil tactical-stealth@1: la plantilla stealth-demo@1, rellenada como lo hace ae-project.
 # Se compila con el build del motor y se prueba como un proyecto, con su registro, sus capacidades y su Content/.
 set(ID StealthSample)
 set(PROJECT ae_stealth_sample)

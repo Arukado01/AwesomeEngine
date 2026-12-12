@@ -1,4 +1,4 @@
-// Compilar y ejecutar con ventana (ED-05, 4C.4): con el simulador y, con AE_TEST_REAL_BUILD=1, con las herramientas reales.
+// Compilar y ejecutar con ventana: con el simulador y, con AE_TEST_REAL_BUILD=1, con las herramientas reales.
 #include "EditorSession.h"
 #include "Editor/BuildRunner.h"
 #include "Editor/Panels/BuildPanel.h"
@@ -108,7 +108,7 @@ namespace {
     bool simulated = true; // el juego es ae_test_child, que dice su carpeta de trabajo
   };
 
-  // El recorrido de ED-05 sobre la raíz abierta, paso a paso.
+  // El recorrido sobre la raíz abierta, paso a paso.
   void Run(Session &session, const Walk &walk, std::vector<std::pair<fs::path, int>> &opened, bool &withoutNinja, const std::function<void()> &makeSlow,
            const std::function<void()> &makeFast, const std::string &prefix) {
     AeEditor::EditorApp &app = session.App();
@@ -246,7 +246,7 @@ int main() {
   EXPECT_TRUE(app.Projects()->AddExisting(root).Listed());
   session.Frames(3);
 
-  // Desde el gestor: «Compilar» abre la raíz y su panel enseña la compilación, en marcha o ya bien terminada (la simulada dura 200 ms, H-57).
+  // Desde el gestor: «Compilar» abre la raíz y su panel enseña la compilación, en marcha o ya bien terminada (la simulada dura 200 ms).
   EXPECT_TRUE(session.Click("projects.root.0") && session.Click("projects.build"));
   EXPECT_TRUE(app.CurrentRoot().has_value() && app.IsPanelOpen("build") && (app.Build().Busy() || app.Build().State() == BuildState::Succeeded));
   EXPECT_TRUE(WaitBuild(session, 60) && app.Build().State() == BuildState::Succeeded);
@@ -295,7 +295,7 @@ int main() {
     real = true;
     const fs::path realRoot = projects / "Faro";
     EXPECT_TRUE(RootFixture::Cli({"create", "--root", AeProject::Text::PathToUtf8(realRoot), "--id", "Faro", "--profile", "minimal@1"}) == 0);
-    // Las dependencias van donde las pondría FetchContent: SFML aparta archivos de FreeType de su unity por esa ruta (H-01).
+    // Las dependencias van donde las pondría FetchContent: SFML aparta archivos de FreeType de su unity por esa ruta.
     const fs::path depsCopy = realRoot / "Build" / "_deps";
     const auto copyDeps = [&] {
       const bool first = depsArguments.empty();

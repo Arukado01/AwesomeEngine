@@ -68,7 +68,7 @@ namespace AeEditor {
       return std::nullopt;
     }
 
-    // Las órdenes de la guía de ae-project (Docs 12 §10), con las rutas en el formato que CMake no reinterpreta.
+    // Las órdenes de la guía de ae-project, con las rutas en el formato que CMake no reinterpreta.
     std::wstring ConfigureCommand(const fs::path &root, const BuildSettings &settings) {
       std::wstring command = settings.cmake + L" -S " + Quoted(root.generic_wstring()) + L" -B " + Quoted((root / "Build").generic_wstring()) +
                              L" -G Ninja -DCMAKE_BUILD_TYPE=" + Wide(settings.configuration) + L" " +
@@ -217,7 +217,7 @@ namespace AeEditor {
   }
 
   std::filesystem::path EditorExecutable(const std::filesystem::path &root) {
-    // ae_add_project lo deja en su propia carpeta de ejecución, junto a su Content/ y sus EditorAssets/ (Docs 12 §4).
+    // ae_add_project lo deja en su propia carpeta de ejecución, junto a su Content/ y sus EditorAssets/.
     const fs::path game = GameExecutable(root);
     return game.empty() ? fs::path() : game.parent_path() / "Editor" / (game.stem().wstring() + L"_editor" + game.extension().wstring());
   }
@@ -309,7 +309,7 @@ namespace AeEditor {
     const bool builds = action == BuildAction::Build || action == BuildAction::Editor;
     configureFirst_ = builds && (!cache || type.value_or(std::string()) != settings.configuration);
     if (action == BuildAction::Editor) {
-      // El editor de la raíz solo existe con AE_BUILD_EDITOR: el gestor lo activa al configurar la raíz que abre (Docs 12 §4).
+      // El editor de la raíz solo existe con AE_BUILD_EDITOR: el gestor lo activa al configurar la raíz que abre.
       settings_.configureArguments.push_back("-DAE_BUILD_EDITOR=ON");
       configureFirst_ = configureFirst_ || !CacheOn(cache ? CacheValue(*cache, "AE_BUILD_EDITOR") : std::nullopt) || EditorExecutable(root).empty();
     }

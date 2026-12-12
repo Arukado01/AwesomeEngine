@@ -1,6 +1,6 @@
-// Marco de ventanas del editor de punta a punta (ED-02), con la ventana real y mensajes publicados en ella (EditorSession.h).
+// Marco de ventanas del editor de punta a punta, con la ventana real y mensajes publicados en ella (EditorSession.h).
 // Sin argumentos usa el editor tal como arranca: los paneles pueden salir de la principal si el build lo admite.
-// Con --single-window repite todo con los paneles limitados a la principal, como en la fase 4C (ED-12, apagado).
+// Con --single-window repite todo con los paneles limitados a la principal (apagado).
 #include "EditorSession.h"
 #include "Editor/Strings.h"
 #include "TempWorkspace.h"
@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
     EXPECT_TRUE(central.exists && central.empty && central.min.x >= alpha.max.x - 1.5f && central.max.x <= beta.min.x + 1.5f);
     session.Capture("01-primer-arranque");
 
-    // El cursor que pone la ventana no es la flecha de Windows: es la imagen del motor, con su tamaño y su punta (R29).
+    // El cursor que pone la ventana no es la flecha de Windows: es la imagen del motor, con su tamaño y su punta.
     const AeEditor::CursorImage *image = session.App().Cursor();
     EXPECT_TRUE(image != nullptr);
     const CursorProbe own = ProbeCursor(session.Window());
@@ -81,7 +81,7 @@ int main(int argc, char **argv) {
     }
     EXPECT_FALSE(ImGui::GetIO().MouseDrawCursor); // el editor no dibuja ninguno más
 
-    // El ratón por un panel, por un divisor y por el borde: llega traducido y el cursor no cambia de forma (R22).
+    // El ratón por un panel, por un divisor y por el borde: llega traducido y el cursor no cambia de forma.
     const ImVec2 divider(alpha.max.x + 1.f, (alpha.min.y + alpha.max.y) * 0.5f);
     for (const ImVec2 point : {Center(console), divider, ImVec2(origin.x, origin.y + display.y * 0.5f), ImVec2(origin.x + display.x - 1.f, origin.y + display.y - 1.f)}) {
       session.Move(point, 3);
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
     session.Move(divider, 10); // Dear ImGui resalta un divisor tras unas centésimas con el ratón encima
     EXPECT_TRUE(ImGui::GetMouseCursor() == ImGuiMouseCursor_ResizeEW); // pediría la flecha de redimensionar: el editor no la pone
     EXPECT_TRUE(ProbeCursor(session.Window()).handle == own.handle);
-    // Fuera del área cliente manda Windows (R30): en el marco de la ventana pone su propia flecha de redimensionar.
+    // Fuera del área cliente manda Windows: en el marco de la ventana pone su propia flecha de redimensionar.
     EXPECT_TRUE(ProbeCursor(session.Window(), HTLEFT).handle != own.handle);
     EXPECT_TRUE(ProbeCursor(session.Window()).handle == own.handle);
 
@@ -286,7 +286,7 @@ int main(int argc, char **argv) {
     EXPECT_NEAR(session.App().Scale(), 1.f, 0.0001);
     EXPECT_TRUE(session.App().Cursor() != nullptr && session.App().Cursor()->size == cursorBefore);
 
-    // Acerca de: nombra las dos fuentes y la licencia de la de interfaz (R26).
+    // Acerca de: nombra las dos fuentes y la licencia de la de interfaz.
     EXPECT_TRUE(session.Click("menu.help") && session.Click("menu.help.about"));
     session.Capture("13-acerca-de");
     EXPECT_TRUE(session.Click("about.close"));

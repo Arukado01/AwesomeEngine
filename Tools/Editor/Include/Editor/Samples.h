@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-// Muestras opcionales (4C.5, Docs 12 §11): el manifiesto fijado y la descarga verificada, sin interfaz.
+// Muestras opcionales: el manifiesto fijado y la descarga verificada, sin interfaz.
 namespace AeEditor {
   class ChildProcess;
   class ProjectManager;

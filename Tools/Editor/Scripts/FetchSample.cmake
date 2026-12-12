@@ -1,4 +1,4 @@
-# Baja una muestra del manifiesto (Docs 12 §11) a una carpeta de preparación y comprueba su huella. Lo lanza el editor:
+# Baja una muestra del manifiesto a una carpeta de preparación y comprueba su huella. Lo lanza el editor:
 #   cmake -DAE_SAMPLE_TYPE=git -DAE_SAMPLE_URL=<url> -DAE_SAMPLE_REF=<etiqueta> -DAE_SAMPLE_COMMIT=<commit>
 #         -DAE_SAMPLE_DESTINATION=<carpeta> -P FetchSample.cmake
 #   cmake -DAE_SAMPLE_TYPE=archive -DAE_SAMPLE_URL=<url> -DAE_SAMPLE_SHA256=<huella> -DAE_SAMPLE_DESTINATION=<carpeta>
@@ -35,7 +35,7 @@ get_filename_component(parent "${AE_SAMPLE_DESTINATION}" DIRECTORY)
 file(MAKE_DIRECTORY "${parent}")
 
 if(AE_SAMPLE_TYPE STREQUAL "git")
-    # Nunca una rama: una etiqueta, y el commit que debe dar (la regla de 05 §8.2 para el motor).
+    # Nunca una rama: una etiqueta, y el commit que debe dar (la regla para el motor).
     if(NOT AE_SAMPLE_REF)
         message(FATAL_ERROR "AE_SAMPLE_ERROR: usage: a git sample needs AE_SAMPLE_REF")
     endif()
@@ -71,7 +71,7 @@ if(AE_SAMPLE_TYPE STREQUAL "git")
 elseif(AE_SAMPLE_TYPE STREQUAL "archive")
     ae_sample_require_hex(AE_SAMPLE_SHA256 64)
     set(archive "${AE_SAMPLE_DESTINATION}.download")
-    # La verificación de certificados nunca se apaga (H-21): con un paquete explícito si el CMake no trae el suyo.
+    # La verificación de certificados nunca se apaga: con un paquete explícito si el CMake no trae el suyo.
     set(tls TLS_VERIFY ON)
     if(AE_SAMPLE_CAINFO)
         list(APPEND tls TLS_CAINFO "${AE_SAMPLE_CAINFO}")

@@ -1,4 +1,4 @@
-// Muestras opcionales sin ventana (ED-06, 4C.5): el manifiesto fijado y la descarga verificada, con remotos locales.
+// Muestras opcionales sin ventana: el manifiesto fijado y la descarga verificada, con remotos locales.
 #include "Editor/ProjectManager.h"
 #include "Editor/RootStatus.h"
 #include "Editor/Samples.h"
@@ -18,7 +18,7 @@ namespace {
   using AeEditor::SampleFailure;
   using AeEditor::SampleState;
 
-  // Un archivo abierto ya al volver, como lo abre el antivirus para analizarlo, que se cierra solo pasado ese tiempo (H-58).
+  // Un archivo abierto ya al volver, como lo abre el antivirus para analizarlo, que se cierra solo pasado ese tiempo.
   std::thread HoldFor(const fs::path &file, std::chrono::milliseconds time) {
     auto stream = std::make_shared<std::ifstream>(file, std::ios::binary);
     return std::thread([stream, time] {
@@ -69,7 +69,7 @@ int main() {
   AeEditor::ProjectManager manager(base / "editor-home", AeEditor::EngineInfo::FromBuild());
   EXPECT_TRUE(manager.Ready());
 
-  // 1. El manifiesto del motor: las demos publicadas, por git, fijadas por etiqueta y commit (R32).
+  // 1. El manifiesto del motor: las demos publicadas, por git, fijadas por etiqueta y commit.
   {
     std::vector<std::string> problems;
     std::string error;
@@ -137,7 +137,7 @@ int main() {
   }
 
   // 6. Por archivo: la huella del .zip; con otra huella, nada. Con un archivo de lo extraído abierto un instante, como lo deja el
-  // antivirus, la carpeta espera a poder pasar a su sitio en vez de fallar (H-58).
+  // antivirus, la carpeta espera a poder pasar a su sitio en vez de fallar.
   {
     const std::string source = R"({"type": "archive", "url": ")" + remote.archiveUrl + R"(", "sha256": ")" + remote.sha256 + R"("})";
     AeEditor::SampleHooks hooks = AeEditor::HooksFor(manager);

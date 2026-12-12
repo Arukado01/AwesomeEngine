@@ -1,4 +1,4 @@
-// Panel que el proyecto Probe aporta a su editor (R31): lo que ha recibido la escena, con la API pública del editor.
+// Panel que el proyecto Probe aporta a su editor: lo que ha recibido la escena, con la API pública del editor.
 #include "Editor/EditorApp.h"
 #include "Editor/EditorPanel.h"
 #include "Editor/UiProbe.h"

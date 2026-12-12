@@ -42,7 +42,7 @@ namespace AeEditor {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
-    // Editor de código (4C.2B): se aplica al terminar de escribir, como la escala al soltar.
+    // Editor de código: se aplica al terminar de escribir, como la escala al soltar.
     if (!ImGui::IsWindowFocused() || !editingCode_) {
       codeEditor_ = model_.Value().codeEditor;
     }
@@ -61,7 +61,7 @@ namespace AeEditor {
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
-    // Vista de juego (4C.7, Docs 12 §10): sin foco de juego la escena sigue avanzando, salvo que aquí se pida pausarla.
+    // Vista de juego: sin foco de juego la escena sigue avanzando, salvo que aquí se pida pausarla.
     bool pause = model_.Value().pauseWithoutGameFocus;
     if (ImGui::Checkbox(Strings::PREFERENCES_PAUSE_GAME, &pause)) {
       model_.SetPauseWithoutGameFocus(pause);

@@ -1,4 +1,4 @@
-// Ensamblaje de personajes (5C.1, FAB-05): apariencia, rechazos, dos actores, cuadro al equipar, cobertura y piezas aceptadas en una definición.
+// Ensamblaje de personajes: apariencia, rechazos, dos actores, cuadro al equipar, cobertura y piezas aceptadas en una definición.
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/Publish.h"
 #include "CharacterLab/Workbench.h"
@@ -207,7 +207,7 @@ int main() {
   Print(problems, "apply");
   problems.clear();
 
-  // 5. Dos actores sobre el mismo catálogo, cada uno con su apariencia: aplicar a uno no cambia el otro (FAB-05).
+  // 5. Dos actores sobre el mismo catálogo, cada uno con su apariencia: aplicar a uno no cambia el otro.
   std::optional<AppearanceDraft> second = AppearanceDraft::Start(catalog, "settler", problems);
   EXPECT_TRUE(second.has_value());
   if (!second) {
@@ -252,7 +252,7 @@ int main() {
     EXPECT_TRUE(west != nullptr && west->source && west->source->mirror && west->source->from == CharacterView::E);
   }
 
-  // 8. Aceptar piezas en la definición (04 §6.3): el plan se valida entero antes de confirmar y solo amplía; nada llega a Content/.
+  // 8. Aceptar piezas en la definición: el plan se valida entero antes de confirmar y solo amplía; nada llega a Content/.
   const std::map<std::string, std::string> before = RootFixture::Snapshot(content);
   const std::string descriptorBefore = RootFixture::Read(descriptor);
   std::vector<std::string> planProblems;

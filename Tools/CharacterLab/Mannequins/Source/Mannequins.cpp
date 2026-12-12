@@ -75,7 +75,7 @@ namespace AeMannequins {
     constexpr int SHOULDER_DROP = 2; // lo que bajan los hombros desde el cuello
     constexpr int ANKLE = 2; // altura del tobillo con el pie apoyado: su zapato llega al suelo
 
-    // Cuánto se doblan rodillas y codos en las vistas que enseñan un costado (R46): la rodilla hacia atrás y el codo hacia delante, con un
+    // Cuánto se doblan rodillas y codos en las vistas que enseñan un costado: la rodilla hacia atrás y el codo hacia delante, con un
     // margen para los escorzos. Mirando a la derecha, positivo gira como las agujas del reloj.
     constexpr std::array<double, 2> KNEE_RANGE = {-30.0, 170.0};
     constexpr std::array<double, 2> ELBOW_RANGE = {-170.0, 30.0};
@@ -352,7 +352,7 @@ namespace AeMannequins {
         add("side.arm.right", "fore", "arm.right", ELBOW_RIGHT, HAND_RIGHT, Shape::Limb, false);
         return pieces;
       }
-      // Dos mitades (04 §17): las piernas, y el torso con la cabeza y los brazos.
+      // Dos mitades: las piernas, y el torso con la cabeza y los brazos.
       add("iso.legs", "thigh.left", "leg.left", HIP_LEFT, KNEE_LEFT, Shape::Limb, true);
       add("iso.legs", "shin.left", "leg.left", KNEE_LEFT, FOOT_LEFT, Shape::Shin, true);
       add("iso.legs", "thigh.right", "leg.right", HIP_RIGHT, KNEE_RIGHT, Shape::Limb, false);
@@ -610,7 +610,7 @@ namespace AeMannequins {
       return sheet;
     }
 
-    // Cuánto cambian el ancho y el alto de lo dibujado a lo largo de una acción, en la vista en que más cambian (04 §18).
+    // Cuánto cambian el ancho y el alto de lo dibujado a lo largo de una acción, en la vista en que más cambian.
     std::array<int, 2> Variation(const Kind &kind, const Sheet &sheet, const ActionSpec &action) {
       std::array<int, 2> most = {0, 0};
       const std::vector<Piece> pieces = Pieces(kind);
@@ -647,7 +647,7 @@ namespace AeMannequins {
     }
 
     // -------------------------------------------------------------------------------------------------------------------------------------
-    // El movimiento de cada acción (04 §18): qué pies apoyan y en qué cuadros, cuánto avanza y cuánto puede cambiar su silueta.
+    // El movimiento de cada acción: qué pies apoyan y en qué cuadros, cuánto avanza y cuánto puede cambiar su silueta.
 
     CharacterSupport2D Support(const char *socket, int from, int to) {
       CharacterSupport2D support;
@@ -752,7 +752,7 @@ namespace AeMannequins {
       }
       RigDraft draft = document.Rig();
       if (!kind.lateral) {
-        // Dos pistas (04 §17): las piernas llevan al actor, y el torso se une a ellas por la pelvis con su propia acción.
+        // Dos pistas: las piernas llevan al actor, y el torso se une a ellas por la pelvis con su propia acción.
         OrderedJson lower;
         lower["trackId"] = "lower";
         lower["layers"] = OrderedJson::array({"leg.left", "leg.right"});
@@ -1006,7 +1006,7 @@ namespace AeMannequins {
   } // namespace
 
   const std::vector<ActionSpec> &Actions() {
-    // Los cuadros y el ritmo de cada acción, que es lo único que se consulta de los paquetes base (04 §19): son datos sin dueño.
+    // Los cuadros y el ritmo de cada acción, que es lo único que se consulta de los paquetes base: son datos sin dueño.
     static const std::vector<ActionSpec> actions = [] {
       std::vector<ActionSpec> made;
       const auto add = [&made](const char *id, int frames, int milliseconds, bool loop, int stride) {

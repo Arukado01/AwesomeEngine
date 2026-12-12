@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-// Borradores de la mesa de importación (Docs 04 §6.1): un JSON por hoja y, al lado, el PNG importado tal cual, dentro de la raíz.
+// Borradores de la mesa de importación: un JSON por hoja y, al lado, el PNG importado tal cual, dentro de la raíz.
 namespace AeCharacterLab {
   inline constexpr std::string_view IMPORT_FORMAT = "awesome-characterlab-import";
   inline constexpr int IMPORT_SCHEMA = 1;

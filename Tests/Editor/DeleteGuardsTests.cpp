@@ -1,4 +1,4 @@
-// Eliminar sin perder nada (ED-04, 4C.3), sin ventana: las siete guardas de «Eliminar del disco», «Limpiar la compilación»
+// Eliminar sin perder nada, sin ventana: las siete guardas de «Eliminar del disco», «Limpiar la compilación»
 // con los archivos del jugador, «Quitar de la lista» y el bloqueo de una raíz abierta en un editor. Con AE_TEST_RECYCLE_BIN=1
 // envía además una raíz de prueba a la papelera de Windows y la restaura desde ella.
 #include "Editor/ProjectManager.h"
@@ -124,7 +124,7 @@ int main() {
   // 1. Una raíz normal pasa todas las guardas.
   EXPECT_TRUE(AeEditor::CheckDelete(good, context).Allowed());
 
-  // 2. Los siete intentos prohibidos de ED-04, cada uno con su causa.
+  // 2. Los siete intentos prohibidos, cada uno con su causa.
   EXPECT_TRUE(Has(AeEditor::CheckDelete(engine, context), Guard::Engine)); // la raíz del motor
   EXPECT_TRUE(Has(AeEditor::CheckDelete(engine / "Games", context), Guard::Engine)); // y lo que hay dentro
   EXPECT_TRUE(Has(AeEditor::CheckDelete(home, context), Guard::EditorHome)); // la carpeta del editor
@@ -160,7 +160,7 @@ int main() {
     EXPECT_TRUE(unrelated.Held() && foreign.Held() && !Has(AeEditor::CheckDelete(good, context), Guard::Open));
   }
   {
-    const FileLock legacy(home / "locks" / (AeEditor::RootFileStem(good) + ".lock")); // el de un editor anterior a 4C.9
+    const FileLock legacy(home / "locks" / (AeEditor::RootFileStem(good) + ".lock")); // el de un editor anterior
     EXPECT_TRUE(legacy.Held() && Has(AeEditor::CheckDelete(good, context), Guard::Open));
     const AeEditor::RootLock mine(home, good);
     EXPECT_TRUE(mine.Held()); // otro editor la tiene con el nombre de siempre, y este también deja constancia con el suyo

@@ -192,7 +192,7 @@ namespace AeProject::Files {
         return;
       }
       const DWORD code = GetLastError();
-      // Una carpeta no se deja renombrar mientras otro proceso tenga abierto cualquier archivo suyo, como el antivirus que analiza los recién escritos (H-58).
+      // Una carpeta no se deja renombrar mientras otro proceso tenga abierto cualquier archivo suyo, como el antivirus que analiza los recién escritos.
       if (!IsTransient(code) || attempt == FOLDER_ATTEMPTS) {
         ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (Windows error " + std::to_string(code) + ")");
       }
@@ -239,7 +239,7 @@ namespace AeProject::Files {
       if (RemoveExtended(extended)) {
         return true;
       }
-      // Un archivo que otro proceso tiene abierto un instante, como el antivirus, deja la carpeta a medias: se reintenta (H-58).
+      // Un archivo que otro proceso tiene abierto un instante, como el antivirus, deja la carpeta a medias: se reintenta.
       if (attempt == REMOVE_ATTEMPTS) {
         return false;
       }

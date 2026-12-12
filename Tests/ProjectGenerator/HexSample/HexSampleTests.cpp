@@ -9,7 +9,7 @@
 #include <optional>
 #include <vector>
 
-// Muestra de tactical-hex@1 (6A): la plantilla hex-demo@1 rellenada para el juego HexSample, con su registro y sus capacidades.
+// Muestra de tactical-hex@1: la plantilla hex-demo@1 rellenada para el juego HexSample, con su registro y sus capacidades.
 // Comprueba lo que publica el perfil: cada casilla se selecciona con cualquier zoom y la ficha sigue la ruta más barata.
 namespace {
   using HexGrid::Hex;

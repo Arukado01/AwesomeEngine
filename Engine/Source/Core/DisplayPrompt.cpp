@@ -45,7 +45,7 @@ DisplayPrompt::DisplayPrompt(GuiManager &gui) {
   hint->setSize("60%", "6%");
 
   group_->add(background);
-  // Los porcentajes de la tarjeta son del diseño: si la escena extiende la interfaz, queda en su centro, con su tamaño (R67).
+  // Los porcentajes de la tarjeta son del diseño: si la escena extiende la interfaz, queda en su centro, con su tamaño.
   content_ = AddCenteredGroup(group_, sf::Vector2f(gConfig.windowSize));
   content_->add(card);
   content_->add(title);

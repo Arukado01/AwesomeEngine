@@ -5,7 +5,7 @@
 namespace AeEditor {
   class UiProbe;
 
-  // Espacios de trabajo: cada uno abre por defecto los paneles de una tarea. Personajes es el de CharacterLab (R34).
+  // Espacios de trabajo: cada uno abre por defecto los paneles de una tarea. Personajes es el de CharacterLab.
   enum class Workspace { General, Debug, Characters };
 
   // Zona de la distribución predeterminada donde nace un panel.
@@ -23,8 +23,8 @@ namespace AeEditor {
     DockSlot slot; // zona de la distribución predeterminada
     unsigned workspaces; // espacios de trabajo que lo abren por defecto (máscara de WorkspaceBit)
     ImVec2 minimumSize; // tamaño mínimo cuando flota, antes de aplicar la escala del texto
-    bool needsRoot = false; // solo se abre con una raíz abierta: Explorador, Contenido y Detalles (4C.2B)
-    bool fill = false; // el contenido ocupa el panel entero, sin márgenes ni desplazamiento: la vista de juego (4C.7)
+    bool needsRoot = false; // solo se abre con una raíz abierta: Explorador, Contenido y Detalles
+    bool fill = false; // el contenido ocupa el panel entero, sin márgenes ni desplazamiento: la vista de juego
   };
 
   // Lo que el marco presta a un panel mientras se dibuja.

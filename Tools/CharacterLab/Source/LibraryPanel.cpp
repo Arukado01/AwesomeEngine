@@ -19,7 +19,7 @@
 #include <cmath>
 #include <cstdio>
 
-// El panel Biblioteca (5E.3, 04 §14.2): los recursos del catálogo del proyecto y de los paquetes compartidos de la raíz, por tipo y con
+// El panel Biblioteca: los recursos del catálogo del proyecto y de los paquetes compartidos de la raíz, por tipo y con
 // búsqueda; insertar los de un paquete, por copia o por importación declarada, y publicar un paquete con lo del proyecto. Es una vista: lo
 // que cambia el catálogo pasa por las publicaciones de siempre, con su resumen y su confirmación.
 namespace AeCharacterLab {
@@ -346,7 +346,7 @@ namespace AeCharacterLab {
       context.probe.MarkLastItem("characterlab.library.detail");
     }
 
-    // Actualizar el paquete (04 §14.2): el proyecto decide cuándo pasa a su versión nueva, con otra publicación de su catálogo.
+    // Actualizar el paquete: el proyecto decide cuándo pasa a su versión nueva, con otra publicación de su catálogo.
     if (outdated) {
       std::snprintf(line, sizeof(line), Strings::LIBRARY_UPDATE_HINT, item.package.c_str(), declared->version.c_str(), declared->alias.c_str(),
                     package->reference.catalogVersion.c_str());

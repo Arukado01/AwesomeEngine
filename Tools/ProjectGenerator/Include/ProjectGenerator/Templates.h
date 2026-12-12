@@ -12,7 +12,7 @@
 namespace AeProject {
   struct Descriptor;
 
-  // Rutas canónicas que el ID fija para las cuatro fuentes del autor (05 §2).
+  // Rutas canónicas que el ID fija para las cuatro fuentes del autor.
   struct SourcePaths {
     std::string config; // Games/Include/Config/<ID>Config.h
     std::string types; // Games/Include/Types/<ID>Types.h
@@ -29,7 +29,7 @@ namespace AeProject {
     Root, // CMakeLists.txt o Content/Config.json de una raíz nueva: si ya existe se conserva
     Header, // se publica antes que cualquier fuente
     Source, // .cpp que CMake compilará en cuanto exista el descriptor
-    Content, // archivo de Content/ que trae la plantilla, como el nivel inicial: si ya existe se respeta (05 §4)
+    Content, // archivo de Content/ que trae la plantilla, como el nivel inicial: si ya existe se respeta
     Descriptor, // marca final de proyecto completo
   };
 

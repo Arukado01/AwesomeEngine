@@ -11,7 +11,7 @@
 #include <cmath>
 #include <cstdio>
 
-// La línea de tiempo del panel Rig (5E.2, 04 §13.1 y §18): el clip de la acción elegida con sus cuadros, su frecuencia, su modo y sus marcas;
+// La línea de tiempo del panel Rig: el clip de la acción elegida con sus cuadros, su frecuencia, su modo y sus marcas
 // el movimiento que declara la acción, los huesos medidos y la hoja de contacto de la revisión visual.
 namespace AeCharacterLab {
   namespace {
@@ -142,7 +142,7 @@ namespace AeCharacterLab {
       context.probe.MarkLastItem("characterlab.rig.timeline.copied");
     }
 
-    // Frecuencia y modo: el runtime los aplica tal cual (04 §13.1).
+    // Frecuencia y modo: el runtime los aplica tal cual.
     float fps = clip.fps;
     ImGui::SetNextItemWidth(90.f * context.scale);
     const bool fpsChanged = ImGui::InputFloat(Strings::RIG_CLIP_FPS, &fps, 0.f, 0.f, "%.4g");
@@ -167,7 +167,7 @@ namespace AeCharacterLab {
     }
     context.probe.MarkLastItem("characterlab.rig.timeline.loop");
 
-    // Marcas de entrada y de cruce, las que el runtime ya emite (04 §5).
+    // Marcas de entrada y de cruce, las que el runtime ya emite.
     ImGui::SeparatorText(Strings::RIG_MARKS_TITLE);
     AeEditor::Widgets::Hint(Strings::RIG_MARKS_HINT);
     if (clip.entryMarks.empty() && clip.marks.empty()) {
@@ -233,7 +233,7 @@ namespace AeCharacterLab {
       context.probe.MarkLastItem("characterlab.rig.timeline.emitted");
     }
 
-    // Pistas por pieza (04 §13.1): el dibujo de cada fragmento en el cuadro del escenario. Se publica en la pieza junto con el rig.
+    // Pistas por pieza: el dibujo de cada fragmento en el cuadro del escenario. Se publica en la pieza junto con el rig.
     ImGui::SeparatorText(Strings::RIG_PIECE_TRACKS_TITLE);
     AeEditor::Widgets::Hint(Strings::RIG_PIECE_TRACKS_HINT);
     bool anyPiece = false;
@@ -277,7 +277,7 @@ namespace AeCharacterLab {
       context.probe.MarkLastItem("characterlab.rig.timeline.piece.none");
     }
 
-    // El movimiento que declara la acción (04 §18): su avance en la vista del escenario, sus apoyos y su silueta.
+    // El movimiento que declara la acción: su avance en la vista del escenario, sus apoyos y su silueta.
     ImGui::SeparatorText(Strings::RIG_MOTION_TITLE);
     AeEditor::Widgets::Hint(Strings::RIG_MOTION_HINT);
     const CharacterMotion2D motion = rig.motion.contains(action_) ? rig.motion.at(action_) : CharacterMotion2D{};
@@ -395,7 +395,7 @@ namespace AeCharacterLab {
       }
     }
 
-    // Huesos (04 §18): lo que mide cada uno en lo ya dibujado pasa a ser su rango.
+    // Huesos: lo que mide cada uno en lo ya dibujado pasa a ser su rango.
     ImGui::SeparatorText(Strings::RIG_BONES_TITLE);
     AeEditor::Widgets::Hint(Strings::RIG_BONES_HINT);
     ImGui::Text(Strings::RIG_BONES_COUNT, static_cast<int>(rig.bones.size()));
@@ -416,7 +416,7 @@ namespace AeCharacterLab {
     ImGui::EndDisabled();
     context.probe.MarkLastItem("characterlab.rig.timeline.bones.clear");
 
-    // Guardar la acción como plantilla de clip (5E.3, 04 §13.2): una MINOR del catálogo. Un plan preparado con otra revisión del rig o con
+    // Guardar la acción como plantilla de clip: una MINOR del catálogo. Un plan preparado con otra revisión del rig o con
     // otra acción llevaría otros bytes: se descarta.
     if (clipTemplate_.plan && (document.Revision() != clipTemplateRevision_ || clipTemplateAction_ != action_)) {
       clipTemplate_.plan.reset();
@@ -446,7 +446,7 @@ namespace AeCharacterLab {
     }
     Confirm(context, bench, clipTemplate_, "characterlab.rig.timeline.template");
 
-    // Revisión visual (04 §18): la hoja de contacto de la acción en la vista del escenario, con lo publicado encima si hay con qué comparar.
+    // Revisión visual: la hoja de contacto de la acción en la vista del escenario, con lo publicado encima si hay con qué comparar.
     ImGui::SeparatorText(Strings::RIG_REVIEW_TITLE);
     AeEditor::Widgets::Hint(Strings::RIG_REVIEW_HINT);
     const std::shared_ptr<const CharacterCatalog2D> source = bench.RigCheckCurrent() && bench.RigChecked().catalog ? bench.RigChecked().catalog : catalog_;

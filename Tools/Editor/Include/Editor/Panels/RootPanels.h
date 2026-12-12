@@ -16,12 +16,12 @@
 namespace AeEditor {
   class EditorApp;
 
-  // Explorador (Docs 12 §7): el árbol de archivos de la raíz agrupado por juego, los comunes, la base del motor en solo
+  // Explorador: el árbol de archivos de la raíz agrupado por juego, los comunes, la base del motor en solo
   // lectura y los enlaces, que no se siguen. Doble clic abre el archivo en el editor de código.
   class ExplorerPanel final : public EditorPanel {
   private:
     EditorApp &app_;
-    std::string message_; // resultado de restaurar o terminar una retirada (4C.3)
+    std::string message_; // resultado de restaurar o terminar una retirada
     bool messageIsError_ = false;
 
   public:
@@ -62,7 +62,7 @@ namespace AeEditor {
     bool HasFontSample() const { return fontSample_.has_value(); } // el texto de muestra se dibujó con la fuente elegida
   };
 
-  // Detalles: del juego elegido, su menú (se guarda con el protocolo de 05 §6), capacidades, partes y assets; del archivo
+  // Detalles: del juego elegido, su menú (se guarda con el protocolo), capacidades, partes y assets; del archivo
   // elegido, ruta, tipo, tamaño y, si es una imagen, sus dimensiones.
   class DetailsPanel final : public EditorPanel {
   private:
@@ -82,10 +82,10 @@ namespace AeEditor {
     MenuDraft draft_; // lo que hay en los campos
     MenuDraft base_; // el menú del descriptor en la última lectura: un campo igual a él no lo cambió el usuario
     bool changedOnDisk_ = false; // otro escritor cambió un campo que el usuario también cambió y aún no guardó
-    bool retry_ = false; // el último guardado chocó con otro escritor (05 §6): repetirlo puede funcionar
+    bool retry_ = false; // el último guardado chocó con otro escritor: repetirlo puede funcionar
     std::string message_;
     bool messageIsError_ = false;
-    std::string removeId_; // juego que se va a retirar (4C.3)
+    std::string removeId_; // juego que se va a retirar
     std::vector<std::string> removeFiles_; // lo que se moverá a .ae-trash, para confirmarlo antes
 
   public:

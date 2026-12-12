@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
   try {
     AeEditor::EditorOptions options;
     options.home = AeEditor::ResolveEditorHome();
-    // Junto a <proyecto>_editor está la raíz que abre (Docs 12 §4); sin ese archivo, este ejecutable es AwesomeEditor.
+    // Junto a <proyecto>_editor está la raíz que abre; sin ese archivo, este ejecutable es AwesomeEditor.
     std::string problem;
     const auto project = AeEditor::ReadRootEditorInfo(AeEditor::Platform::ExecutableDirectory() / AeEditor::ROOT_EDITOR_FILE, problem);
     if (!problem.empty()) {
@@ -32,14 +32,14 @@ int main(int argc, char **argv) {
       options.game = AeEditor::MakeEngineGameView; // el motor con las escenas de la raíz, enlazadas en este ejecutable
       options.manager = AeEditor::ManagerFromArguments(argc, argv); // lo lanzó un gestor: «Compilar y reabrir» pasa por él
     } else {
-      options.showProjects = true; // se abre con el gestor de proyectos, en su propia ventana (Docs 12 §8)
+      options.showProjects = true; // se abre con el gestor de proyectos, en su propia ventana
     }
     const bool root = !options.root.empty();
     AeEditor::EditorApp app(std::move(options));
     AeEditor::AddBuiltinPanels(app);
-    (void)AeCharacterLab::AddPanels(app); // espacio de trabajo «Personajes» (R34), con raíz o sin ella
+    (void)AeCharacterLab::AddPanels(app); // espacio de trabajo «Personajes», con raíz o sin ella
     if (root) {
-      AeEditor::AddProjectPanels(app); // los que aporta el proyecto (R31), registrados como los del editor antes de arrancar
+      AeEditor::AddProjectPanels(app); // los que aporta el proyecto, registrados como los del editor antes de arrancar
     }
     return app.Run();
   } catch (const std::exception &cause) {

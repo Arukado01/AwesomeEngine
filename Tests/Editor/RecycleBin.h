@@ -1,6 +1,6 @@
 #pragma once
 
-// La papelera de Windows en las pruebas de ED-04 (4C.3): encuentra una carpeta que la prueba envió y la devuelve a su sitio,
+// La papelera de Windows en las pruebas: encuentra una carpeta que la prueba envió y la devuelve a su sitio
 // como «Restaurar» en el Explorador de Windows. Solo mira los elementos de la prueba; el resto de la papelera no se toca.
 #include "Editor/ProjectStore.h"
 #include "ProjectGenerator/Text.h"

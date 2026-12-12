@@ -4,7 +4,7 @@
 #include <initializer_list>
 
 namespace {
-  // Copia literal del encaje anterior a F3B.2: el modo por defecto debe dar exactamente lo mismo.
+  // Copia literal del encaje anterior: el modo por defecto debe dar exactamente lo mismo.
   sf::View LegacyFit(sf::Vector2f design, sf::Vector2u windowSize) {
     sf::View view(sf::FloatRect({0.f, 0.f}, design));
     const sf::Vector2f size(windowSize);
@@ -151,7 +151,7 @@ int main() {
     EXPECT_TRUE(view.getViewport() == sf::FloatRect({0.f, 0.f}, {1.f, 1.f}) && view.getSize() == design);
   }
 
-  // 11. La interfaz del motor (R67): con bandas salvo que la escena extienda su diseño y también su interfaz; entonces, la misma vista que la escena.
+  // 11. La interfaz del motor: con bandas salvo que la escena extienda su diseño y también su interfaz; entonces, la misma vista que la escena.
   {
     const sf::Vector2f base{1600.f, 900.f};
     for (const sf::Vector2u size : {sf::Vector2u{1600, 900}, {1920, 1080}, {2560, 1080}, {1280, 1024}, {1366, 768}, {800, 600}, {0, 0}}) {

@@ -2,7 +2,7 @@
 
 using namespace Menu;
 
-// Sin el archivo de música, FetchMusic devuelve vacío: antes se desreferenciaba igualmente (H-09).
+// Sin el archivo de música, FetchMusic devuelve vacío: antes se desreferenciaba igualmente.
 Game::Game(EngineContext &context) : Scene(context),
                                      music(ctx.resources.FetchMusic(MUSIC_FILENAME)) {
   InitButtons();

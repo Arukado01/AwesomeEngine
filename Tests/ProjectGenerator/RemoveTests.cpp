@@ -1,6 +1,6 @@
-// Retirar un juego de una raíz y devolverlo (ED-04, 4C.3): ae-project remove y restore, con diario y bajo el bloqueo de
+// Retirar un juego de una raíz y devolverlo: ae-project remove y restore, con diario y bajo el bloqueo de
 // autoría. Nada se borra: los archivos van a Games/Projects/.ae-trash/ y un corte se completa o se deshace al repetir.
-// También mover y borrar carpetas con un archivo que otro proceso tiene abierto un instante (H-58).
+// También mover y borrar carpetas con un archivo que otro proceso tiene abierto un instante.
 #include "GeneratorSupport.h"
 #include "ProjectGenerator/Project.h"
 #include "ProjectGenerator/Trash.h"
@@ -230,7 +230,7 @@ namespace {
     });
   }
 
-  // H-58: mientras otro proceso tiene abierto un archivo, Windows no deja renombrar su carpeta ni borrarlo del todo; mover y borrar
+  // Mientras otro proceso tiene abierto un archivo, Windows no deja renombrar su carpeta ni borrarlo del todo; mover y borrar
   // carpetas esperan a que lo suelte en vez de fallar. Un destino que ya existe sigue sin pisarse.
   void TestBriefLocks() {
     using namespace std::chrono_literals;

@@ -10,11 +10,11 @@
 
 class FileLock;
 
-// Compilar, probar y jugar una raíz sin terminal (4C.4, Docs 12 §10) con las órdenes de la guía de ae-project.
+// Compilar, probar y jugar una raíz sin terminal con las órdenes de la guía de ae-project.
 namespace AeEditor {
   class ChildProcess;
 
-  // Editor: el ejecutable <proyecto>_editor, configurando antes con AE_BUILD_EDITOR si la caché no lo tiene (4C.7).
+  // Editor: el ejecutable <proyecto>_editor, configurando antes con AE_BUILD_EDITOR si la caché no lo tiene.
   enum class BuildAction { Configure, Build, Test, Play, Editor };
   enum class BuildState { Idle, Running, Succeeded, Failed, Cancelled };
   enum class BuildRefusal {

@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-// Selección y contenido flotante del editor de dibujo (Docs 04 §9.1): se elige, se levanta, se mueve, se transforma y se asienta.
+// Selección y contenido flotante del editor de dibujo: se elige, se levanta, se mueve, se transforma y se asienta.
 namespace AeCharacterLab {
   struct Area {
     int x = 0;

@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// Catálogo 2D del Character System (5A.2): dos juegos con los mismos IDs locales y un paquete compartido, sin ventana.
+// Catálogo 2D del Character System: dos juegos con los mismos IDs locales y un paquete compartido, sin ventana.
 namespace {
   namespace fs = std::filesystem;
   using Json = nlohmann::json;
@@ -84,7 +84,7 @@ namespace {
     const fs::path contentA = Mount(workspace, {"A", "Common"}, "ContentA");
     const fs::path contentB = Mount(workspace, {"B", "Common"}, "ContentB");
     CharacterProblems problems;
-    // A -> B -> A en el mismo proceso: cada juego con su Content, sin los archivos del otro (CH-02).
+    // A -> B -> A en el mismo proceso: cada juego con su Content, sin los archivos del otro.
     const auto a = Load(contentA, A, problems);
     const auto b = Load(contentB, B, problems);
     const auto again = Load(contentA, A, problems);
@@ -112,7 +112,7 @@ namespace {
     const CharacterPart2D *hatB = b->FindArt("common:hat01");
     EXPECT_TRUE(hatA && hatB && a->Pages()[hatA->regions.front().page].texture == "Common/1.0.0/hats.png");
     EXPECT_TRUE(hatB && b->Pages()[hatB->regions.front().page].catalog == "fixture-common@1.0.0");
-    // Rig, clip y la geometría del ejemplo de 04 §4: walk, cuadro 2, vista E, la mano derecha en (31,37).
+    // Rig, clip y la geometría del ejemplo: walk, cuadro 2, vista E, la mano derecha en (31,37).
     const CharacterRig2D *rig = a->RigOf("settler");
     EXPECT_TRUE(rig && rig->id == "small.v1" && rig->canvas == (CharacterPoint{48, 64}) && rig->root == (CharacterPoint{24, 58}));
     const CharacterClip2D *walk = rig ? a->ClipOf(*rig, "walk") : nullptr;
@@ -217,7 +217,7 @@ namespace {
     CharacterProblems problems;
     const auto active = Load(content, A, problems);
     EXPECT_TRUE(active && problems.empty());
-    // Sin la página, el catálogo no carga; al devolverla, el mismo proceso lo vuelve a cargar (04 §7).
+    // Sin la página, el catálogo no carga; al devolverla, el mismo proceso lo vuelve a cargar.
     fs::rename(props, saved);
     EXPECT_TRUE(Rejects(content, A, "missing-page", "pages[1].texture", "FixtureA/1.0.0/props.png"));
     fs::rename(saved, props);
@@ -320,7 +320,7 @@ namespace {
     }
     EXPECT_TRUE(before && after && !(before->regions[0].rect == after->regions[0].rect));
     EXPECT_TRUE(patch->Pages()[0].texture == "FixtureA/1.0.1/body.png" && first->Pages()[0].texture == "FixtureA/1.0.0/body.png");
-    // La nueva publica el paso desde 1.0.0: una apariencia de 1.0.0 migra y solo cambia su versión (REP-01).
+    // La nueva publica el paso desde 1.0.0: una apariencia de 1.0.0 migra y solo cambia su versión.
     EXPECT_TRUE(patch->Migrations().size() == 1 && patch->Migrations()[0].from == "1.0.0" && patch->Migrations()[0].to == "1.0.1");
     const std::optional<CharacterAppearance> initial = first->Model().DefaultAppearance("settler", problems);
     CharacterMigrationReport report;

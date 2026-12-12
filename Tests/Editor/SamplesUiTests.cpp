@@ -1,4 +1,4 @@
-// Muestras con ventana (ED-06, 4C.5): tarjeta, pestaña, descargar, compilar, jugar y quitar; con red, las demos de verdad.
+// Muestras con ventana: tarjeta, pestaña, descargar, compilar, jugar y quitar; con red, las demos de verdad.
 #include "EditorSession.h"
 #include "Editor/BuildRunner.h"
 #include "Editor/Panels/BuildPanel.h"
@@ -40,7 +40,7 @@ namespace {
     return names;
   }
 
-  // Las fuentes de las dependencias, donde FetchContent las pondría (H-01); devuelve las opciones de CMake que las usan.
+  // Las fuentes de las dependencias, donde FetchContent las pondría; devuelve las opciones de CMake que las usan.
   std::vector<std::string> CopyDeps(const fs::path &deps, const fs::path &buildDeps) {
     std::vector<std::string> arguments;
     std::error_code ec;
@@ -242,7 +242,7 @@ int main() {
     EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("e1371e5081fd950fe493603b5a2a8fb26296c05f"));
     session.Frames(3);
     depsArguments = CopyDeps(AeProject::Text::PathFromUtf8(deps), demos / "Build" / "_deps");
-    // «Compilar» del gestor: la abre en su ventana y compila el juego; el editor de las demos se prueba en ED-08 con su copia QA.
+    // «Compilar» del gestor: la abre en su ventana y compila el juego; el editor de las demos se prueba con su copia QA.
     EXPECT_TRUE(session.Click("projects.tab.recent") && session.Click("projects.root.0") && session.Click("projects.build"));
     EXPECT_TRUE(app.CurrentRoot().has_value());
     EXPECT_TRUE(WaitFor(session, [&app] { return !app.Build().Busy(); }, 1800) && app.Build().State() == AeEditor::BuildState::Succeeded);

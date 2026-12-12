@@ -1,4 +1,4 @@
-// Transporte por el punto de encuentro (7C.2): dueño e invitados con RelayTransport contra un ae-rooms de verdad en el propio proceso, por 127.0.0.1.
+// Transporte por el punto de encuentro: dueño e invitados con RelayTransport contra un ae-rooms de verdad en el propio proceso, por 127.0.0.1.
 // Los mismos eventos y motivos que LanTransport, los rechazos del punto de encuentro, los topes y la lista con RoomDirectory.
 #include "Network/Compression.h"
 #include "Network/RelayTransport.h"

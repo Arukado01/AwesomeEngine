@@ -103,7 +103,7 @@ endfunction()
 
 # ae_add_project(<target> [ROOT <dir>] [SOURCES <cpp>...] [NO_CONTENT] [EDITOR_SOURCES <cpp>... EDITOR_REGISTER <función>])
 # Crea el ejecutable de un proyecto: runner del motor + registro generado + fuentes publicadas en sus descriptores.
-# EDITOR_SOURCES son paneles que el proyecto aporta a su <target>_editor (R31); EDITOR_REGISTER, la función que los añade.
+# EDITOR_SOURCES son paneles que el proyecto aporta a su <target>_editor; EDITOR_REGISTER, la función que los añade.
 function(ae_add_project target)
   cmake_parse_arguments(PARSE_ARGV 1 AE "NO_CONTENT" "ROOT;EDITOR_REGISTER" "SOURCES;EDITOR_SOURCES")
   if(AE_UNPARSED_ARGUMENTS)
@@ -186,9 +186,9 @@ function(ae_add_project target)
     _ae_copy_content("${engine}" "${root}" "${CMAKE_CURRENT_BINARY_DIR}")
   endif()
 
-  # Editor de la raíz (Docs 12 §4): solo si el motor se configuró con AE_BUILD_EDITOR, que el gestor activa al abrirla.
+  # Editor de la raíz: solo si el motor se configuró con AE_BUILD_EDITOR, que el gestor activa al abrirla.
   if(NOT AE_NO_CONTENT AND TARGET awesome_engine_editor_runner)
-    # Paneles del proyecto (R31): sus fuentes y la función que los añade, aparte del juego, que nunca enlaza el editor.
+    # Paneles del proyecto: sus fuentes y la función que los añade, aparte del juego, que nunca enlaza el editor.
     set(declare "")
     set(call "")
     if(AE_EDITOR_REGISTER)

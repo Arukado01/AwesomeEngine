@@ -365,7 +365,7 @@ namespace AeCharacterLab {
       return false;
     }
     // Un pivote que no cae dentro de la celda, como el de la imagen entera al importarla, pasa a abajo en el centro de la celda: si no,
-    // el motor dibujaría cada cuadro lejos de sus pies (recorrido de 5B.4). Uno que ya cae dentro, puesto a mano, se respeta.
+    // el motor dibujaría cada cuadro lejos de sus pies (recorrido). Uno que ya cae dentro, puesto a mano, se respeta.
     const bool outside = pivot_.x < 0 || pivot_.y < 0 || pivot_.x >= spec.cellWidth || pivot_.y >= spec.cellHeight;
     const Point pivot = outside ? Point{spec.cellWidth / 2, spec.cellHeight - 1} : pivot_;
     const bool changed = cells != cells_ || mode_ != CutMode::Grid || grid_ != spec || pivot != pivot_;

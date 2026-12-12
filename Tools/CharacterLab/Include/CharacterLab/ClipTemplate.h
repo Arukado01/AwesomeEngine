@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-// Plantillas de clip (5E.3, Docs 04 §13.2): una acción de un rig, con su clip, las poses de sus sockets y su movimiento, guardada para
+// Plantillas de clip: una acción de un rig, con su clip, las poses de sus sockets y su movimiento, guardada para
 // derivarla en otro personaje compatible; y lo que hay que hacer en un rig para derivarla.
 namespace AeCharacterLab {
   // La plantilla de una acción del rig en edición, como la publica clipTemplates: coloca todos los sockets del rig en cada vista que la acción
@@ -21,7 +21,7 @@ namespace AeCharacterLab {
   std::optional<std::string> ClipTemplateBytes(const RigDraft &rig, const CharacterClip2D &clip, std::string_view action, std::string_view templateId,
                                                const std::vector<CharacterSource2D> &sources, std::string &problem);
 
-  // Si un rig puede derivar una plantilla (04 §13.2): la misma revisión de rig, la misma escala y todos los sockets que la plantilla coloca.
+  // Si un rig puede derivar una plantilla: la misma revisión de rig, la misma escala y todos los sockets que la plantilla coloca.
   bool CanDeriveClip(const RigDraft &rig, const CharacterClipTemplate2D &source, std::string &problem);
 
   // Deriva la plantilla en el rig: nace el clip clipId, que la cita con el catálogo que la publica («catalogId@versión»), y la acción action

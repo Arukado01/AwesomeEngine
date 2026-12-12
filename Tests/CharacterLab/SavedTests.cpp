@@ -1,4 +1,4 @@
-// Apariencias guardadas (5C.2, R38, FAB-04): slot de SaveManager por proyecto y nombre, reabrir con los mismos bytes y migración explícita.
+// Apariencias guardadas: slot de SaveManager por proyecto y nombre, reabrir con los mismos bytes y migración explícita.
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/SavedAppearance.h"
 #include "CharacterLab/Workbench.h"
@@ -110,7 +110,7 @@ int main() {
     return TestSupport::Result();
   }
 
-  // 1. La clave (R38): character-<proyecto en minúsculas>-<nombre>, con las reglas de nombre de SaveManager y su largo máximo.
+  // 1. La clave: character-<proyecto en minúsculas>-<nombre>, con las reglas de nombre de SaveManager y su largo máximo.
   std::string problem;
   EXPECT_TRUE(AppearanceSlot("Feria", "heroe", problem) == "character-feria-heroe" && AppearanceSlot("Feria", "mi_heroe-2", problem) == "character-feria-mi_heroe-2");
   EXPECT_TRUE(AppearanceSlot("Feria", "Heroe", problem).empty() && Contains(problem, "lowercase"));
@@ -144,7 +144,7 @@ int main() {
   EXPECT_TRUE(bench.SavedAppearances() == (std::vector<std::string>{"aldeana", "heroe"}) && SavedAppearances(root, "Granja").empty());
   EXPECT_TRUE(Contains(bench.SaveAppearance("Mala", heroe, false), "lowercase"));
 
-  // 3. Reabrirla en otra sesión de autoría (FAB-04): el mismo documento y, guardada otra vez, los mismos bytes.
+  // 3. Reabrirla en otra sesión de autoría: el mismo documento y, guardada otra vez, los mismos bytes.
   {
     Workbench other;
     other.Sync(root, Games(generator, root), 1);
@@ -164,7 +164,7 @@ int main() {
   extra["skin"] = "#FFFFFFFF";
   WriteSlot(root, "character-feria-extra", extra);
   EXPECT_TRUE(!bench.OpenAppearance("extra").appearance && !bench.OpenAppearance("extra").problems.empty());
-  // Una de otro catálogo no se migra aunque sus IDs existan en este (04 §6.2).
+  // Una de otro catálogo no se migra aunque sus IDs existan en este.
   nlohmann::json foreign = heroe.ToJson();
   foreign["catalogId"] = "fixture-b";
   WriteSlot(root, "character-feria-ajena", foreign);

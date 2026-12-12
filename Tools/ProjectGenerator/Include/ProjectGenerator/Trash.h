@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-// Retirar un juego de una raíz y devolverlo (Docs 12 §9 y 05 §5). Bajo el bloqueo de autoría y con diario, como create:
+// Retirar un juego de una raíz y devolverlo. Bajo el bloqueo de autoría y con diario, como create:
 // los archivos del juego se mueven, sin borrarse, a Games/Projects/.ae-trash/<ID>-<marca>/ con sus rutas relativas.
 // Un corte se arregla volviendo a ejecutar: remove completa la retirada y restore la deshace.
 namespace AeProject {

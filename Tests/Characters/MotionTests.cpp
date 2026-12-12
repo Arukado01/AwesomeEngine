@@ -23,8 +23,8 @@
 #include <utility>
 #include <vector>
 
-// Movimiento (5E.1, 04 §18 y §13.3): el largo de cada hueso por vista, los apoyos y el avance de cada acción, la silueta, las plantillas de
-// clip con sus derivados y la proyección del arte de una pieza (04 §11.2).
+// Movimiento: el largo de cada hueso por vista, los apoyos y el avance de cada acción, la silueta, las plantillas de
+// clip con sus derivados y la proyección del arte de una pieza.
 namespace {
   namespace fs = std::filesystem;
   using Json = nlohmann::json;
@@ -327,7 +327,7 @@ namespace {
     EXPECT_TRUE(walk && idle && walk->templateId == "walk.leg" && walk->templateVersion == "walker@1.0.0" && idle->templateId.empty() && idle->templateVersion.empty());
     EXPECT_TRUE(catalog->FindArt("leg01") != nullptr && catalog->FindArt("leg01")->projection == "side-scroller");
 
-    // Un catálogo de 5A a 5D no declara nada de esto y se lee igual.
+    // Un catálogo que no declara nada de esto se lee igual.
     const TestSupport::TempWorkspace before("ae_characters_motion_before");
     for (const char *root : {"A", "Common"}) {
       fs::copy(FIXTURES / root, before.Content(), fs::copy_options::recursive | fs::copy_options::overwrite_existing);
@@ -492,7 +492,7 @@ namespace {
     EXPECT_TRUE(first && last && actor.Frame() == 4 && std::abs(last->x - first->x) > 3.f);
   }
 
-  // Plantillas de clip (04 §13.2) y la referencia de un clip derivado.
+  // Plantillas de clip y la referencia de un clip derivado.
   void TestTemplates() {
     EXPECT_TRUE(Has(Broken(TEMPLATE, [](Json &pattern) { pattern["poses"]["E"].erase(7); }), "frame-count-mismatch", "poses.E", "has 7 frames and the template has 8"));
     EXPECT_TRUE(Has(Broken(TEMPLATE, [](Json &pattern) { pattern["poses"]["E"][3].erase("foot"); }), "missing-socket", "poses.E[3]", "view E, frame 3"));
@@ -542,7 +542,7 @@ namespace {
     }
   }
 
-  // Arte por perspectiva (04 §11.2): una pieza dibujada para una proyección no vale en un rig de otra.
+  // Arte por perspectiva: una pieza dibujada para una proyección no vale en un rig de otra.
   void TestProjection() {
     EXPECT_TRUE(Has(Broken(PART, [](Json &part) { part["representations"]["2d"]["projection"] = "topdown"; }), "foreign-projection", "parts.leg01.representations.2d.projection",
                     "the part 'leg01' is drawn for the topdown projection and the definition 'walker' uses the rig 'walker.v1', which is side-scroller"));

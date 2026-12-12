@@ -306,7 +306,7 @@ namespace AeCharacterLab {
       return false;
     }
     (void)Commit(document);
-    floating_ = clipboard_; // en el sitio de donde salió, como pide 04 §9.1; se mueve con la herramienta Mover
+    floating_ = clipboard_; // en el sitio de donde salió; se mueve con la herramienta Mover
     lifted_ = false;
     stampLabel_ = Strings::STEP_PASTE;
     tool_ = Tool::Move;

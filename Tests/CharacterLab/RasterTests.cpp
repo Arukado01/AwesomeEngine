@@ -1,4 +1,4 @@
-// Trazado y selección del editor de dibujo (5B.2, Docs 04 §9.1): líneas, formas, pincel, relleno, espejo y transformaciones.
+// Trazado y selección del editor de dibujo: líneas, formas, pincel, relleno, espejo y transformaciones.
 #include "CharacterLab/DrawingDocument.h"
 #include "CharacterLab/Raster.h"
 #include "CharacterLab/Selection.h"

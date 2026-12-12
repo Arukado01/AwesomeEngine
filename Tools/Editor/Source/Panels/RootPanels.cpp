@@ -114,7 +114,7 @@ namespace AeEditor {
     if (!view.Problem().empty()) {
       Widgets::Error(view.Problem());
     }
-    // Selector del juego activo, el que siguen Contenido y Detalles. Con vista de juego está en la barra de reproducción (4C.7).
+    // Selector del juego activo, el que siguen Contenido y Detalles. Con vista de juego está en la barra de reproducción.
     if (app_.Game() == nullptr) {
       const AeProject::Descriptor *current = view.Game(view.CurrentGame());
       ImGui::SetNextItemWidth(std::max(120.f * context.scale, ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(Strings::FILE_OPEN_GAME).x -
@@ -177,7 +177,7 @@ namespace AeEditor {
       }
       ImGui::TreePop();
     }
-    // Juegos retirados (4C.3): siguen en Games/Projects/.ae-trash y vuelven con «Restaurar». Una retirada cortada se termina
+    // Juegos retirados: siguen en Games/Projects/.ae-trash y vuelven con «Restaurar». Una retirada cortada se termina
     // o se deshace aquí mismo, como con ae-project remove y restore.
     const std::vector<AeProject::TrashEntry> &trash = view.Trash();
     if (!trash.empty() && ImGui::TreeNodeEx("##trash", ImGuiTreeNodeFlags_DefaultOpen, "%s (%d)", Strings::EXPLORER_TRASH, static_cast<int>(trash.size()))) {
@@ -419,7 +419,7 @@ namespace AeEditor {
     ImGui::TextWrapped("%s", asset.path.c_str());
     ImGui::TextDisabled("%s · %s", TypeText(asset.type), Size(asset.size).c_str());
     ImGui::TextWrapped("%s", Uses(asset).c_str());
-    // Asignar al juego activo lo que todavía no declara: se escribe «assets» en su descriptor (05 §6). Arriba: siempre se ve.
+    // Asignar al juego activo lo que todavía no declara: se escribe «assets» en su descriptor. Arriba: siempre se ve.
     const std::string game = view.CurrentGame();
     const AssetUse *use = UseBy(asset, game);
     if (!game.empty() && (use == nullptr || use->origin != AssetOrigin::Declared) && view.Catalog() != nullptr) {
@@ -584,7 +584,7 @@ namespace AeEditor {
       menu.controls = draft_.controls;
       menu.order = draft_.order > 0 ? std::optional<int>(draft_.order) : std::nullopt;
       menu.visible = draft_.visible;
-      // El protocolo de 05 §6 aplica el menú sobre el descriptor que hay ahora en el disco: lo que otro escribió se conserva.
+      // El protocolo aplica el menú sobre el descriptor que hay ahora en el disco: lo que otro escribió se conserva.
       const EditResult saved = SaveMenu(*view.Catalog(), view.Root(), game->id, menu);
       if (saved.ok) {
         message_ = Strings::DETAILS_SAVED;
@@ -617,7 +617,7 @@ namespace AeEditor {
     list(Strings::DETAILS_PARTS, game->parts);
     list(Strings::DETAILS_ASSETS, game->assets);
 
-    // Retirar el juego de la raíz (4C.3): antes se ve la lista de archivos que irán a .ae-trash; nada se borra.
+    // Retirar el juego de la raíz: antes se ve la lista de archivos que irán a.ae-trash; nada se borra.
     ImGui::Separator();
     if (ImGui::Button(Strings::DETAILS_REMOVE)) {
       try {

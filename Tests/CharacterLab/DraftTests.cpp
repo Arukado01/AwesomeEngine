@@ -1,4 +1,4 @@
-// Borradores de CharacterLab (5B.1, Docs 04 §9.2): bytes canónicos, lectura estricta, nombres y guardado atómico.
+// Borradores de CharacterLab: bytes canónicos, lectura estricta, nombres y guardado atómico.
 #include "CharacterLab/Base64.h"
 #include "CharacterLab/DrawingFile.h"
 #include "TempWorkspace.h"
@@ -190,7 +190,7 @@ namespace {
     EXPECT_TRUE(!failure.empty() && Read(folder / "Cabeza.json") == Write(small));
   }
 
-  // H-56: con la caché de PNG por capa, los mismos bytes; solo se vuelve a codificar la capa que cambió y se olvida la que ya no está.
+  // Con la caché de PNG por capa, los mismos bytes; solo se vuelve a codificar la capa que cambió y se olvida la que ya no está.
   void TestPngCache() {
     DrawingDocument document = Sample();
     (void)document.SetLayerLocked(document.Active(), false);

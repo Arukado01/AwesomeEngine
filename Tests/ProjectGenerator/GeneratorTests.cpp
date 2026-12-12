@@ -118,7 +118,7 @@ namespace {
     EXPECT_FALSE(Text::RelativePathProblem("").empty());
   }
 
-  // El catálogo publicado: minimal@1 desde la fase 4, tactical-hex@1 desde 6A y tactical-stealth@1 desde 7A.1.
+  // El catálogo publicado: minimal@1, tactical-hex@1 y tactical-stealth@1.
   void TestPublishedCatalog() {
     const Catalog catalog = LoadCatalog(CATALOG);
     const Profile *minimal = catalog.FindProfile("minimal@1");
@@ -126,7 +126,7 @@ namespace {
     if (minimal) {
       EXPECT_TRUE(minimal->required == std::vector<std::string>({"scene", "input", "render-2d"}));
     }
-    // 6A publica tactical-hex@1 con su muestra hex-demo@1, y 7A.1, tactical-stealth@1 con stealth-demo@1.
+    // Se publican tactical-hex@1, con su muestra hex-demo@1, y tactical-stealth@1, con stealth-demo@1.
     const Profile *hex = catalog.FindProfile("tactical-hex@1");
     EXPECT_TRUE(hex && hex->available && hex->phase.empty() && hex->templateId == "hex-demo@1");
     if (hex) {
@@ -180,15 +180,15 @@ namespace {
         EXPECT_TRUE(std::ranges::find(tactical->defaults, "character-2d") == tactical->defaults.end());
       }
     }
-    // F5A publica character-2d: disponible, con la cabecera del compositor como integración y su prueba técnica.
+    // character-2d está publicada: disponible, con la cabecera del compositor como integración y su prueba técnica.
     const Module *characters = catalog.FindModule("character-2d");
     EXPECT_TRUE(characters && characters->available && characters->phase.empty() && characters->binding == "Graphics/Characters");
     const Binding *binding = characters ? FindBinding(characters->binding) : nullptr;
     EXPECT_TRUE(binding && binding->available && binding->header == "Graphics/Characters/CharacterSprite2D.h");
     EXPECT_FALSE(catalog.ReservedReason("CharacterSprite2D").empty() || catalog.ReservedReason("Sha256").empty());
-    // 4D.1: el documento de escena es un tipo global del motor; ningún proyecto puede llamarse así.
+    // El documento de escena es un tipo global del motor; ningún proyecto puede llamarse así.
     EXPECT_FALSE(catalog.ReservedReason("SceneDocument").empty());
-    // 4D.2: perfil level-2d@1 y módulo scene-doc, con la escena documental como integración y el nivel inicial en su plantilla.
+    // Perfil level-2d@1 y módulo scene-doc, con la escena documental como integración y el nivel inicial en su plantilla.
     const Profile *level = catalog.FindProfile("level-2d@1");
     EXPECT_TRUE(level && level->available && level->templateId == "scene-doc@1" && level->context == "general");
     const Module *documents = catalog.FindModule("scene-doc");
@@ -199,7 +199,7 @@ namespace {
     const Template documentTemplate = LoadTemplate(catalog.root, "scene-doc@1");
     EXPECT_TRUE(documentTemplate.content.size() == 1 && documentTemplate.content[0].first == "Scenes/@ID@/Main.json");
     EXPECT_TRUE(LoadTemplate(catalog.root, "scene-basic@1").content.empty()); // las demás plantillas no cambian
-    // 7B publica la LAN: disponible, con su cabecera como integración, la opción de build que exige y sus pruebas; ya no queda nada planificado.
+    // La LAN está publicada: disponible, con su cabecera como integración, la opción de build que exige y sus pruebas; ya no queda nada planificado.
     const Module *lan = catalog.FindModule("lan");
     EXPECT_TRUE(lan && lan->available && lan->phase.empty() && lan->buildOptions == std::vector<std::string>({"AE_ENABLE_LAN"}));
     const Binding *network = lan ? FindBinding(lan->binding) : nullptr;
@@ -231,7 +231,7 @@ namespace {
     }
     EXPECT_TRUE(catalog.fingerprint.size() == 64);
     EXPECT_TRUE(LoadCatalog(CATALOG).fingerprint == catalog.fingerprint); // misma fuente, misma huella
-    // F4B: las demos viven en su propio proyecto; el motor ya no registra escenas heredadas que proteger.
+    // Las demos viven en su propio proyecto; el motor ya no registra escenas heredadas que proteger.
     EXPECT_TRUE(catalog.legacyScenes.empty());
     EXPECT_TRUE(catalog.ReservedReason("Bounce").empty());
     EXPECT_FALSE(catalog.ReservedReason("Menu").empty());
@@ -256,7 +256,7 @@ namespace {
                            {"Catalog/Modules/x.json", "requires", "planned", "x -> p"}));
     EXPECT_TRUE(HasProblem(problemsFor("binding", {{"x", ModuleJson("x", "available", {}, {}, {}, "ctx.teleport")}}, {}),
                            {"Catalog/Modules/x.json", "binding", "ctx.teleport"}));
-    // 7B: la integración de red ya existe, así que una ficha disponible puede usarla (antes era el ejemplo de integración planificada).
+    // La integración de red ya existe, así que una ficha disponible puede usarla (antes era el ejemplo de integración planificada).
     EXPECT_TRUE(problemsFor("network-binding", {{"x", ModuleJson("x", "available", {}, {}, {"AE_ENABLE_LAN"}, "Network/LanTransport")}}, {}).empty());
     EXPECT_TRUE(HasProblem(problemsFor("option", {{"x", ModuleJson("x", "available", {}, {}, {"AE_ENABLE_WARP"})}}, {}),
                            {"buildOptions[0]", "AE_ENABLE_WARP"}));
@@ -267,7 +267,7 @@ namespace {
                            {"Catalog/Profiles/fixture@1.json", "template", "nope@1"}));
     EXPECT_TRUE(HasProblem(problemsFor("overlap", {{"a", ModuleJson("a")}}, {{"fixture@1", ProfileJson("fixture", 1, {"a"}, {"a"})}}),
                            {"defaults[0]", "already listed in 'required'"}));
-    // 4D.2: el contenido de una plantilla vive en la carpeta del proyecto (<tipo>/@ID@/) y no puede salir de Content/.
+    // El contenido de una plantilla vive en la carpeta del proyecto (<tipo>/@ID@/) y no puede salir de Content/.
     const auto contentProblems = [&](const std::string &name, const std::string &path) {
       const fs::path root = FixtureCatalog(workspace.Root() / name, {{"a", ModuleJson("a")}},
                                            {{"fixture@1", ProfileJson("fixture", 1, {"a"}, {}, {}, "available", "scene-doc@1")}});
@@ -418,7 +418,7 @@ namespace {
       return json.dump(2);
     };
 
-    // El ejemplo de 05 §4 es válido y se vuelve a escribir con los mismos bytes.
+    // El ejemplo es válido y se vuelve a escribir con los mismos bytes.
     std::vector<Problem> problems;
     const auto example = ParseDescriptor(ISLA_DESCRIPTOR, "Games/Projects/IslaDemo.json", problems);
     EXPECT_TRUE(example.has_value() && problems.empty());

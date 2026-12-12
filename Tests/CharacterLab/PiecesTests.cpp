@@ -1,8 +1,8 @@
-// Una plantilla de rig lateral a partir de piezas separadas sobre un lienzo común (5D.5, 04 §19, CH-07). Cada cuadro de cada acción viene en
-// una imagen por pieza y otra del cuadro entero. Las piezas se recortan a un atlas, un dibujo por cuadro (04 §18). Los sockets se miden donde
+// Una plantilla de rig lateral a partir de piezas separadas sobre un lienzo común. Cada cuadro de cada acción viene en
+// una imagen por pieza y otra del cuadro entero. Las piezas se recortan a un atlas, un dibujo por cuadro. Los sockets se miden donde
 // cada pieza toca a la que la sujeta. La profundidad de cada cuadro sale de qué pieza se ve donde dos se pisan: la que en un cuadro cruza por
 // delante o por detrás de otra pasa en él a una capa de cruce, entera o, si las dos se tapan la una a la otra, solo con lo que asoma. El rig
-// se arma con las operaciones del panel Rig y se publica como plantilla con la ruta y la huella de cada archivo de origen (R37). Aplicada a
+// se arma con las operaciones del panel Rig y se publica como plantilla con la ruta y la huella de cada archivo de origen. Aplicada a
 // su definición, el compositor del motor reproduce cada cuadro de origen píxel a píxel, y su espejo.
 //
 // Sin AE_TEST_PIECES_RECIPE usa un muñeco que dibuja la propia prueba. Con ella, una receta JSON de fuera del repositorio dice dónde están las
@@ -13,7 +13,7 @@
 //    "actions": [{"action": "...", "source": "...", "folder": "...", "frames": n, "fps": f, "durations": [ms, ...]}],
 //    "clipTemplates": true, "heir": {"definition": "...", "rig": "...", "family": "...", "prefix": "...", "tint": [r, g, b], "actions": ["..."]}}
 //
-// La biblioteca de clips (5E.5, 04 §19): con "durations", una por cuadro de origen como las da Aseprite, el clip de la acción tiene frecuencia
+// La biblioteca de clips: con "durations", una por cuadro de origen como las da Aseprite, el clip de la acción tiene frecuencia
 // uniforme. Su paso es el máximo común divisor de las duraciones, y cada cuadro repite su pose y su dibujo los pasos que dura: la acción dura
 // lo mismo. Con "clipTemplates", cada acción queda además como plantilla de clip del catálogo, en una sola versión. Con "heir", un personaje
 // nuevo con piezas propias, las de la receta con otro color, hace su rig desde cero con los mismos sockets, deriva esas plantillas y se
@@ -82,7 +82,7 @@ namespace {
     std::vector<int> durations; // milisegundos de cada cuadro de origen; vacío: todos duran lo mismo, 1 / fps
   };
 
-  // El ritmo de una acción como clip de frecuencia uniforme (04 §19): de qué cuadro de origen sale cada cuadro del clip, y su frecuencia.
+  // El ritmo de una acción como clip de frecuencia uniforme: de qué cuadro de origen sale cada cuadro del clip, y su frecuencia.
   struct Timing {
     double fps = 10;
     std::vector<int> source;
@@ -109,7 +109,7 @@ namespace {
     return timing;
   }
 
-  // Un personaje nuevo con piezas propias que deriva las plantillas de clip (5E.5): su definición, su rig, su familia, el prefijo de sus
+  // Un personaje nuevo con piezas propias que deriva las plantillas de clip: su definición, su rig, su familia, el prefijo de sus
   // piezas y de sus clips, el color que distingue su arte y las acciones que deriva.
   struct Heir {
     std::string definition;
@@ -1028,8 +1028,8 @@ namespace {
       return built;
     }
 
-    // 9. La biblioteca de clips (5E.5, 04 §19): cada acción del rig, como plantilla de clip del catálogo, todas en una versión. Cada una cita
-    // la lista de archivos de origen (R37) y lleva los cuadros y la frecuencia de su clip.
+    // 9. La biblioteca de clips: cada acción del rig, como plantilla de clip del catálogo, todas en una versión. Cada una cita
+    // la lista de archivos de origen y lleva los cuadros y la frecuencia de su clip.
     if (!bench.EditRig(recipe.derived, problem) || bench.Rig() == nullptr) {
       built.problem = "the derived rig could not be opened: " + problem;
       return built;
@@ -1429,7 +1429,7 @@ int main() {
   missing.pieces.push_back(tail);
   EXPECT_TRUE(Build(missing, workspace.Root() / "Incompleto", generator).problem == "parts/Idle/Tail/Idle01.png: does not exist");
 
-  // 3b. La biblioteca de clips (5E.5, 04 §19): el segundo cuadro de andar dura el doble, como una duración de Aseprite. El clip pasa a
+  // 3b. La biblioteca de clips: el segundo cuadro de andar dura el doble, como una duración de Aseprite. El clip pasa a
   // frecuencia uniforme con ese cuadro sostenido, y dura lo mismo. Cada acción queda como plantilla de clip, y un personaje nuevo, con
   // piezas de otro color y su propio rig, las deriva y se compone como el de origen.
   {

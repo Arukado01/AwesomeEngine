@@ -1,4 +1,4 @@
-// Lo que calculan sin ventana los paneles de los sistemas y Ajustes del proyecto (4C.8, ED-09).
+// Lo que calculan sin ventana los paneles de los sistemas y Ajustes del proyecto.
 // Percentiles de frame, controles en palabras, cargas fallidas, cambios de Save.json y el borrador de Content/Config.json.
 #include "Core/EngineConfig.h"
 #include "Editor/ProjectSettings.h"
@@ -201,7 +201,7 @@ int main() {
     }
   }
 
-  // 7. Un valor inválido (ED-09): el motor lo diría con archivo, campo y causa, y no se guarda; uno válido cambia solo su línea.
+  // 7. Un valor inválido: el motor lo diría con archivo, campo y causa, y no se guarda; uno válido cambia solo su línea.
   {
     TestSupport::TempWorkspace workspace("ae_editor_system_views");
     const fs::path root = workspace.Root() / "raiz";

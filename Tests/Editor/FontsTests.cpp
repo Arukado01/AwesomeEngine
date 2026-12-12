@@ -58,7 +58,7 @@ int main() {
     EXPECT_TRUE(false);
   }
 
-  // Las dos fuentes del editor (R26) se cargan como lo hace EditorApp y cubren todos los textos de su interfaz.
+  // Las dos fuentes del editor se cargan como lo hace EditorApp y cubren todos los textos de su interfaz.
   {
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();

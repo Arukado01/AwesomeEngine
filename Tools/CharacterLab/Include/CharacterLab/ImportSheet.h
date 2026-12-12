@@ -12,9 +12,9 @@
 #include <string_view>
 #include <vector>
 
-// Mesa de importación y preparación (Docs 04 §6.1, 5B.3): una imagen u hoja de sprites cortada en celdas y etiquetada como el arte de una pieza.
+// Mesa de importación y preparación: una imagen u hoja de sprites cortada en celdas y etiquetada como el arte de una pieza.
 namespace AeCharacterLab {
-  inline constexpr std::size_t MAX_CELLS = CHARACTER_MAX_REGIONS; // las regiones que admite una pieza (04 §17)
+  inline constexpr std::size_t MAX_CELLS = CHARACTER_MAX_REGIONS; // las regiones que admite una pieza
   inline constexpr std::size_t MAX_LAYOUT_FIELDS = 6; // campos de una distribución en cada eje
   inline constexpr std::size_t MAX_PART_FRAGMENTS = 64; // fragmentos de una pieza, como en el Character System
   inline constexpr std::size_t MAX_LABEL_BYTES = 64; // un ID del catálogo
@@ -30,7 +30,7 @@ namespace AeCharacterLab {
     bool operator==(const CellRect &) const = default;
   };
 
-  // Hoja regular (04 §6.1): origen, celda, separación entre celdas y cuántas columnas y filas.
+  // Hoja regular: origen, celda, separación entre celdas y cuántas columnas y filas.
   struct GridSpec {
     int originX = 0;
     int originY = 0;
@@ -104,7 +104,7 @@ namespace AeCharacterLab {
     bool operator==(const PartSpec &) const = default;
   };
 
-  // Distribución de una hoja con contrato (LAB-01): el índice de columna y el de fila se descomponen en campos.
+  // Distribución de una hoja con contrato: el índice de columna y el de fila se descomponen en campos.
   enum class FieldRole : std::uint8_t { Frame, Action, View, Variant, Fragment, Pick, Ignore };
   std::string_view FieldRoleName(FieldRole role); // "frame", "action", "view", "variant", "fragment", "pick" o "ignore"
   std::optional<FieldRole> ParseFieldRole(std::string_view name);
@@ -201,7 +201,7 @@ namespace AeCharacterLab {
     bool SetBlank(std::vector<std::size_t> indices, bool blank);
     std::size_t DiscardEmpty(); // descarta las celdas sin ningún píxel visible que no son vacías a propósito; devuelve cuántas
 
-    // Pivote y recorte (04 §6.1): recortar en (dx, dy) lleva el pivote local de (px, py) a (px − dx, py − dy).
+    // Pivote y recorte: recortar en (dx, dy) lleva el pivote local de (px, py) a (px − dx, py − dy).
     bool SetDefaultPivot(Point pivot);
     bool SetPivot(std::vector<std::size_t> indices, std::optional<Point> pivot); // vacío: vuelven al de la hoja
     bool SetTrim(bool trim);

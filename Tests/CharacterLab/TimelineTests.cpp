@@ -1,7 +1,7 @@
-// Línea de tiempo de CharacterLab (5E.2, 04 §13.1 y §18; FAB-07 y CH-06). Primero el modelo: un clip en el borrador del rig, cuadros duplicados
+// Línea de tiempo de CharacterLab. Primero el modelo: un clip en el borrador del rig, cuadros duplicados
 // y quitados con sus marcas, sus apoyos y sus pistas de pieza, poses pegadas, movimiento, huesos medidos y el muestreo con el reloj del runtime.
 // Después un personaje de prueba con rodillas, hecho con esas operaciones: reposo, caminar, correr, agacharse y tumbarse en las ocho vistas,
-// publicado con sus clips y con el dibujo de cada pieza en cada cuadro. El Character System lo valida entero (04 §18), el actor del juego
+// publicado con sus clips y con el dibujo de cada pieza en cada cuadro. El Character System lo valida entero, el actor del juego
 // muestrea lo mismo que la vista previa, la hoja de contacto lo enseña, y tres sabotajes se detectan con su acción, su vista y su cuadro: una
 // rodilla doblada al revés, una unión abierta y un pie que resbala.
 #include "CharacterLab/DrawingFile.h"
@@ -181,7 +181,7 @@ namespace {
       EXPECT_TRUE(document.SetClip(longer, problem) && document.Rig().Pose("wave", east)->size() == 3 && (*document.Rig().Pose("wave", east))[2] == (*document.Rig().Pose("wave", east))[0]);
       EXPECT_TRUE(document.Rig().pieces.at(PieceKey("body", "leg", "wave", east)).size() == 3);
     }
-    // 7. Pegar una pose: de un cuadro a otro, y a otra acción. Con un rango en la articulación, una pose que la saca de él no entra (R46).
+    // 7. Pegar una pose: de un cuadro a otro, y a otra acción. Con un rango en la articulación, una pose que la saca de él no entra.
     EXPECT_TRUE((*document.Rig().Pose("wave", east))[1] == posed(2) && document.SetPose("wave", east, 1, posed(0)));
     EXPECT_TRUE(document.PasteFrame("wave", east, 1, "wave", east, 2) && (*document.Rig().Pose("wave", east))[2] == posed(0));
     EXPECT_TRUE(document.AddAction("nod", "wave", problem) && document.AuthorView("nod", east, 3, std::nullopt, problem));
@@ -423,7 +423,7 @@ int main() {
     EXPECT_TRUE(catalog->Model().Covers("walker", "2d", coverage) && coverage.empty());
   }
 
-  // 3. FAB-07: el actor del juego muestrea el clip con la misma secuencia que la vista previa del editor, cuadro a cuadro y marca a marca,
+  // 3. El actor del juego muestrea el clip con la misma secuencia que la vista previa del editor, cuadro a cuadro y marca a marca
   // con pasos de tiempo irregulares; también el clip de una sola vez.
   for (const char *action : {"walk", "crouch"}) {
     const CharacterClip2D *clip = catalog->FindClip(action);
@@ -493,7 +493,7 @@ int main() {
     }
   }
 
-  // 5. Revisión visual (04 §18): la hoja de contacto pone en fila los cuadros de una acción en una vista, compuestos por el motor.
+  // 5. Revisión visual: la hoja de contacto pone en fila los cuadros de una acción en una vista, compuestos por el motor.
   {
     const std::optional<Bitmap> sheet = ContactSheet(catalog, content, "walker", "walk", east, 1, problem);
     EXPECT_TRUE(sheet && sheet->Width() == CANVAS.x * 8 + 7 && sheet->Height() == CANVAS.y);
@@ -647,7 +647,7 @@ int main() {
     }
   }
 
-  // 7b. Una acción nueva sin elegir dibujos: cada pieza sostiene en todos sus cuadros su dibujo de reposo (04 §13.1). Lo que se ve antes de
+  // 7b. Una acción nueva sin elegir dibujos: cada pieza sostiene en todos sus cuadros su dibujo de reposo. Lo que se ve antes de
   // validar es lo que se publica.
   {
     CharacterClip2D wait;
@@ -688,8 +688,8 @@ int main() {
                 head->regions[(*drawn)[1]].id == held[0]);
   }
 
-  // 8. CH-06: los tres sabotajes, cada uno en un cuadro de un rig que por lo demás es el bueno. El panel no deja doblar la rodilla al revés
-  // (R46); escrita sin el panel, la validación la dice con su acción, su vista y su cuadro, como la unión abierta y el pie que resbala.
+  // 8. Los tres sabotajes, cada uno en un cuadro de un rig que por lo demás es el bueno. El panel no deja doblar la rodilla al revés
+  // ; escrita sin el panel, la validación la dice con su acción, su vista y su cuadro, como la unión abierta y el pie que resbala.
   const AeProject::CharacterCatalogRef reference = bench.Selected()->catalog;
   const fs::path preview = RigPreviewFolder(root, "Pista");
   const RigDraft good = bench.Rig()->Rig();

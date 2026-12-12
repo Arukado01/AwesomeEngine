@@ -51,7 +51,7 @@ void Overlay::InitBackground() {
   title->setSize("40%", "8%");
 
   group_->add(background);
-  // Los porcentajes de la tarjeta son del diseño: si la escena extiende la interfaz, queda en su centro, con su tamaño (R67).
+  // Los porcentajes de la tarjeta son del diseño: si la escena extiende la interfaz, queda en su centro, con su tamaño.
   content_ = AddCenteredGroup(group_, sf::Vector2f(gConfig.windowSize));
   content_->add(card);
   content_->add(title);

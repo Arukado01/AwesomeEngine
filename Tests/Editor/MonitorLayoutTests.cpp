@@ -1,4 +1,4 @@
-// Paneles fuera de la ventana principal y sus monitores (ED-13, 4E.4), sin ventana: los monitores se describen a mano.
+// Paneles fuera de la ventana principal y sus monitores, sin ventana: los monitores se describen a mano.
 #include "Editor/MonitorLayout.h"
 #include "TestSupport.h"
 
@@ -207,7 +207,7 @@ int main() {
     EXPECT_TRUE(Field(NodeLine(tight.imgui, "ID=0x0000000A"), "Size=") == std::pair(420, 220));
   }
 
-  // 7. Distribuciones de antes de 4E.4 (sin monitores anotados): solo se mueve lo que quedó fuera de todo monitor.
+  // 7. Distribuciones de antes (sin monitores anotados): solo se mueve lo que quedó fuera de todo monitor.
   {
     const PanelPlacement old = PlacePanels(SETTINGS, {}, ONE, MAIN);
     EXPECT_TRUE(old.returned.size() == 2);

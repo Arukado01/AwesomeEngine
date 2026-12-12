@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// Un nivel en ejecución sin ventana (4D.2, core.document_world): orden de actualización, disparadores y cambios diferidos.
+// Un nivel en ejecución sin ventana (core.document_world): orden de actualización, disparadores y cambios diferidos.
 namespace {
   using Doc = SceneDocument;
   using World = DocumentWorld;
@@ -140,7 +140,7 @@ namespace {
         {"type": "behavior", "id": "Recorder"}]}
     ]})";
 
-  // 13 §5: comportamientos en orden de documento, un único avance de animación, disparadores, reglas y lo diferido.
+  // Comportamientos en orden de documento, un único avance de animación, disparadores, reglas y lo diferido.
   void TestUpdateOrder() {
     std::printf("update order\n");
     AnimationManager animations;

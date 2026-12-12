@@ -1,4 +1,4 @@
-// Gestor de proyectos con ventana (ED-03, 4C.2), manejado con mensajes publicados en las ventanas del editor (EditorSession.h).
+// Gestor de proyectos con ventana, manejado con mensajes publicados en las ventanas del editor (EditorSession.h).
 // Arranca como AwesomeEditor: solo con el gestor. Se añaden raíces existentes, se crea un juego con el asistente y se abre.
 #include "EditorSession.h"
 #include "ProjectGenerator/Cli.h"
@@ -165,7 +165,7 @@ int main() {
     EXPECT_TRUE(!Tree(created).empty() && Tree(created) == Tree(cli));
     EXPECT_TRUE(app.Projects()->Find(created) != nullptr && app.Projects()->Roots().size() == 3);
 
-    // 3. Abrir la raíz creada: el gestor compila su editor (aquí, el simulador) y lo abre en su propio proceso (Docs 12 §8).
+    // 3. Abrir la raíz creada: el gestor compila su editor (aquí, el simulador) y lo abre en su propio proceso.
     EXPECT_TRUE(session.Click("wizard.open_created"));
     EXPECT_TRUE(WaitFor(session, [&app] { return app.Editors().State() != AeEditor::LaunchState::Building; }, 60));
     EXPECT_TRUE(app.Editors().State() == AeEditor::LaunchState::Launched && app.Editors().IsOpen(created));
@@ -197,7 +197,7 @@ int main() {
                 app.Probe().Find("catalog.module.save-json").has_value());
     session.Capture("05-panel-catalogo");
 
-    // 4b. Una raíz abierta en la ventana del gestor, como con su «Compilar», no tiene su juego (4C.9, recorrido de ED-10).
+    // 4b. Una raíz abierta en la ventana del gestor, como con su «Compilar», no tiene su juego (recorrido).
     // El centro dice dónde se juega, y su botón enseña el gestor y abre el editor de la raíz, como «Abrir».
     if (!own) {
       EXPECT_TRUE(session.Click("projects.open_empty")); // sin varias ventanas, el gestor está dentro de la principal y tapa su centro

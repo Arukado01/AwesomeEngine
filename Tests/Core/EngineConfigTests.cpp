@@ -96,7 +96,7 @@ int main() {
       EXPECT_TRUE(gConfig.games[1].controls == "B controls");
     }
 
-    // Parse (4C.8): el mismo archivo da lo mismo que leyó el motor, sin los juegos generados y sin tocar gConfig.
+    // Parse: el mismo archivo da lo mismo que leyó el motor, sin los juegos generados y sin tocar gConfig.
     const EngineConfig same = EngineConfig::Parse(ReadText("Content/Config.json"));
     EXPECT_TRUE(same.issues.empty());
     EXPECT_TRUE(same.windowTitle == gConfig.windowTitle && same.windowSize == gConfig.windowSize);

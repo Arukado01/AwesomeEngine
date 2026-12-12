@@ -9,7 +9,7 @@
 
 // Puente entre el motor y el registro que ae-project genera para cada ejecutable.
 namespace GeneratedProjects {
-  // Catálogo de personajes de un proyecto (se rellena desde la fase 5); sin catálogo no hay fila.
+  // Catálogo de personajes de un proyecto; sin catálogo no hay fila.
   struct CatalogReference {
     std::string_view projectId; // escena dueña del catálogo
     std::string_view catalogId; // identidad del catálogo, por ejemplo "plaguefront"

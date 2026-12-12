@@ -165,7 +165,7 @@ namespace AeCharacterLab {
       context.probe.MarkLastItem(probe + ".union.drop." + socket);
     }
 
-    // El dibujo de cada cuadro (04 §18): en una acción y una vista, cada cuadro elige una región de la pieza en vez de girar una sola.
+    // El dibujo de cada cuadro: en una acción y una vista, cada cuadro elige una región de la pieza en vez de girar una sola.
     ImGui::SeparatorText(Strings::PART_DRAWINGS);
     if (poseAction_.empty() || !rig.actions.contains(poseAction_)) {
       poseAction_ = rig.actions.empty() ? std::string() : rig.actions.begin()->first;
@@ -327,7 +327,7 @@ namespace AeCharacterLab {
     char line[512];
     const PartCard &card = *card_;
 
-    // Identidad (04 §10.2): estable tras publicar; cambiar su significado pide otro ID.
+    // Identidad: estable tras publicar; cambiar su significado pide otro ID.
     ImGui::SeparatorText(Strings::PART_IDENTITY);
     std::snprintf(line, sizeof(line), Strings::PART_IDENTITY_LINE, card.id.c_str(), card.slot.c_str(), Join(card.families, Strings::NO_VALUE).c_str());
     ImGui::TextWrapped("%s", line);
@@ -387,7 +387,7 @@ namespace AeCharacterLab {
         plan_.reset();
       }
       context.probe.MarkLastItem("characterlab.part.hideable");
-      // Para qué proyección está dibujada (5E.4, 04 §11.2): el arte de una perspectiva no vale en un rig de otra.
+      // Para qué proyección está dibujada: el arte de una perspectiva no vale en un rig de otra.
       const CharacterPart2D *drawn = catalog_->FindArt(card.id);
       const std::string published = drawn != nullptr ? drawn->projection : std::string();
       const std::string projection = change_.projection.value_or(published);
@@ -409,7 +409,7 @@ namespace AeCharacterLab {
       }
     }
 
-    // Sobre el rig (5D.3, 04 §12.1): lo que tapa de otras piezas mientras se ve, como el pelo bajo un casco. Lo publicado conserva su orden.
+    // Sobre el rig: lo que tapa de otras piezas mientras se ve, como el pelo bajo un casco. Lo publicado conserva su orden.
     const CharacterRig2D *onRig = rig_.empty() ? nullptr : catalog_->FindRig(rig_);
     const CharacterPart2D *art = catalog_->FindArt(card.id);
     if (card.local && onRig != nullptr && art != nullptr) {
@@ -476,7 +476,7 @@ namespace AeCharacterLab {
         ImGui::TextWrapped("%s %s", Strings::FRAGMENT_CHANNEL, channel.empty() ? Strings::FRAGMENT_NO_CHANNEL : channel.c_str());
       }
       if (card.local && onRig != nullptr && art != nullptr) {
-        // Su socket y su capa en el rig (5D.3): reasignar la pieza no toca el rig, y lo comprueba la validación.
+        // Su socket y su capa en el rig: reasignar la pieza no toca el rig, y lo comprueba la validación.
         const auto binding = [&](const char *label, const std::string &published, std::map<std::string, std::string> &pending, const std::vector<std::string> &options,
                                  const std::string &probe) {
           const auto changed = pending.find(fragment.id);

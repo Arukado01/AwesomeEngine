@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-// Lo que los paneles de los sistemas del motor (4C.8, Docs 12 §7) calculan sin dibujar: se prueba sin ventana.
+// Lo que los paneles de los sistemas del motor calculan sin dibujar: se prueba sin ventana.
 namespace AeEditor {
   // Tiempos de frame de una sesión: p50 y p95 sin guardar cada muestra, con un histograma de casillas fijas.
   class FrameStats {

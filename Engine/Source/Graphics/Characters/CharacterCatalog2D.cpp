@@ -51,7 +51,7 @@ namespace {
 
   bool ValidProjection(std::string_view projection) { return projection == "topdown" || projection == "isometric" || projection == "side-scroller"; }
 
-  // Ruta relativa con '/', sin "..", sin raíz ni unidad: queda dentro de su carpeta (04 §3.2).
+  // Ruta relativa con '/', sin "..", sin raíz ni unidad: queda dentro de su carpeta.
   std::string RelativePathProblem(std::string_view path) {
     if (path.empty() || path.size() > 240) {
       return "must be a relative path of 1 to 240 characters";
@@ -408,7 +408,7 @@ std::optional<CharacterViewSource> CharacterCatalog2D::ResolveView(const Charact
   return std::nullopt;
 }
 
-// Lee un catálogo y sus importaciones; cada uno se valida entero antes de devolverlo (04 §3.2).
+// Lee un catálogo y sus importaciones; cada uno se valida entero antes de devolverlo.
 class CharacterCatalogLoader {
 public:
   CharacterCatalogLoader(fs::path content, CharacterProblems &problems) : content_(std::move(content)), problems_(problems) {}
@@ -432,15 +432,15 @@ private:
   std::optional<CharacterRig2D> ReadRig(const Json &json, const std::string &file, const Context &context, const CharacterCatalog2D &catalog,
                                         bool asTemplate = false);
   std::optional<CharacterRigTemplate2D> ReadRigTemplate(const Json &json, const std::string &file, const Context &context, const CharacterCatalog2D &catalog);
-  void ReadTracks(const Json &json, const std::string &file, CharacterRig2D &rig); // pistas y uniones (04 §17)
-  void ReadJoints(const Json &json, const std::string &file, CharacterRig2D &rig); // articulaciones con su rango, comprobadas en cada cuadro (R46)
-  void ReadBones(const Json &json, const std::string &file, CharacterRig2D &rig); // el largo de cada hueso por vista, comprobado en cada cuadro (04 §18)
+  void ReadTracks(const Json &json, const std::string &file, CharacterRig2D &rig); // pistas y uniones
+  void ReadJoints(const Json &json, const std::string &file, CharacterRig2D &rig); // articulaciones con su rango, comprobadas en cada cuadro
+  void ReadBones(const Json &json, const std::string &file, CharacterRig2D &rig); // el largo de cada hueso por vista, comprobado en cada cuadro
   void ReadRigMotion(const Json &json, const std::string &file, CharacterRig2D &rig, const CharacterCatalog2D &catalog); // avance, apoyos y silueta por acción
   CharacterMotion2D ReadMotion(const Json &json, const std::string &file, const std::string &field, int frames, const std::array<bool, CHARACTER_VIEW_COUNT> &authored,
                                const std::function<bool(std::string_view)> &hasSocket);
   void CheckSupport(const CharacterMotion2D &motion, const CharacterPoseFrames2D &frames, CharacterView view,
                     const std::function<std::optional<std::size_t>(std::string_view)> &indexOf, const std::string &what, const std::string &file, const std::string &field);
-  void ReadSources(const Json &json, const std::string &file, std::vector<CharacterSource2D> &into); // los archivos de los que sale una plantilla (R37)
+  void ReadSources(const Json &json, const std::string &file, std::vector<CharacterSource2D> &into); // los archivos de los que sale una plantilla
   void CheckTemplate(const CharacterRig2D &rig, const std::string &file, const Context &context, const CharacterCatalog2D &catalog);
   void CheckUnions(const CharacterRig2D &rig, const std::string &part, const CharacterPart2D &art, const std::string &partField, const Context &context);
   void ReadClipFields(const Json &json, const std::string &file, CharacterClip2D &clip); // lo que comparten un clip y una plantilla de clip
@@ -499,7 +499,7 @@ bool CharacterCatalogLoader::ReadPages(const Json &manifest, const std::string &
       if (!IsSha256Hex(page.sha256)) {
         Report(problems_, "invalid-hash", "", file, Join(prefix, "sha256"), page.id, "must be the SHA-256 of the file in 64 lowercase hexadecimal digits");
       }
-      // La clave pertenece al catálogo: su carpeta lleva la versión, así dos revisiones nunca comparten textura (04 §3.2).
+      // La clave pertenece al catálogo: su carpeta lleva la versión, así dos revisiones nunca comparten textura.
       if (const std::string cause = RelativePathProblem(page.texture); !cause.empty()) {
         Report(problems_, "invalid-path", "", file, Join(prefix, "texture"), page.texture, cause);
       } else if (!page.texture.starts_with(context.owner + "/")) {
@@ -546,14 +546,14 @@ std::optional<CharacterPart2D> CharacterCatalogLoader::ReadArt(const Json &json,
   const Json &block = representations->at("2d");
   const std::string prefix = "representations.2d";
   RejectUnknown(block, {"projection", "mirror", "hides", "regions", "fragments"}, file, prefix, problems_);
-  // La proyección para la que está dibujada (04 §11.2): si la dice, solo vale en rigs de esa proyección.
+  // La proyección para la que está dibujada: si la dice, solo vale en rigs de esa proyección.
   art.projection = ReadString(block, "projection", false, file, prefix, problems_).value_or("");
   if (!art.projection.empty() && !ValidProjection(art.projection)) {
     Report(problems_, "invalid-projection", "", file, Join(prefix, "projection"), art.projection, "must be topdown, isometric or side-scroller");
   }
   art.mirror = ReadBool(block, "mirror", false, file, prefix, problems_).value_or(false);
   art.hides = ReadIds(block, "hides", false, false, MAX_LAYERS, file, prefix, problems_).value_or(std::vector<std::string>{});
-  // Regiones con ID estable: reordenar el atlas cambia sus rectángulos, no los IDs que citan los cuadros (04 §6.3).
+  // Regiones con ID estable: reordenar el atlas cambia sus rectángulos, no los IDs que citan los cuadros.
   std::map<std::string, std::size_t, std::less<>> regionIndex;
   if (const Json *regions = Field(block, "regions", true, file, prefix, problems_)) {
     if (!regions->is_object() || regions->size() > CHARACTER_MAX_REGIONS) {
@@ -594,7 +594,7 @@ std::optional<CharacterPart2D> CharacterCatalogLoader::ReadArt(const Json &json,
         if (pivot) {
           region.pivot = ReadPoint(*pivot, -MAX_COORDINATE, MAX_COORDINATE, file, Join(field, "pivot"), problems_).value_or(CharacterPoint{});
         }
-        // Uniones (04 §18): el punto de la región que debe caer sobre otro socket del rig, como el extremo de un muslo en la rodilla.
+        // Uniones: el punto de la región que debe caer sobre otro socket del rig, como el extremo de un muslo en la rodilla.
         if (const Json *ends = Field(value, "ends", false, file, field, problems_)) {
           if (!ends->is_object() || ends->size() > MAX_SOCKETS) {
             Report(problems_, "invalid-type", "", file, Join(field, "ends"), "", "must map at most 64 rig sockets to the point of the region that touches them");
@@ -729,7 +729,7 @@ std::optional<CharacterRig2D> CharacterCatalogLoader::ReadRig(const Json &json, 
   if (const Json *root = Field(json, "root", true, file, "", problems_)) {
     rig.root = ReadPoint(*root, -MAX_COORDINATE, MAX_COORDINATE, file, "root", problems_).value_or(CharacterPoint{});
   }
-  // La histéresis va de 0 a menos de medio paso: en el límite el selector ya no cuantiza (04 §4).
+  // La histéresis va de 0 a menos de medio paso: en el límite el selector ya no cuantiza.
   if (const Json *hysteresis = Field(json, "hysteresis", false, file, "", problems_)) {
     const double halfStep = 180.0 / rig.directions;
     if (const auto value = ReadNumber(*hysteresis, 0, halfStep, file, "hysteresis", problems_)) {
@@ -985,7 +985,7 @@ std::optional<CharacterRigTemplate2D> CharacterCatalogLoader::ReadRigTemplate(co
   return result;
 }
 
-// Los archivos de los que sale, con su huella: una plantilla de los paquetes base dice de qué cuadros salió (R37).
+// Los archivos de los que sale, con su huella: una plantilla de los paquetes base dice de qué cuadros salió.
 void CharacterCatalogLoader::ReadSources(const Json &json, const std::string &file, std::vector<CharacterSource2D> &into) {
   const Json *sources = json.is_object() ? Field(json, "sources", false, file, "", problems_) : nullptr;
   if (!sources) {
@@ -1102,7 +1102,7 @@ void CharacterCatalogLoader::ReadJoints(const Json &json, const std::string &fil
         }
       }
     }
-    // Cada cuadro de las acciones que la comprueban, en cada vista con rango (R46).
+    // Cada cuadro de las acciones que la comprueban, en cada vista con rango.
     for (const auto &[action, views] : rig.poses) {
       if (!bones || (track && !rig.tracks[*track].Admits(action))) {
         continue;
@@ -1313,7 +1313,7 @@ CharacterMotion2D CharacterCatalogLoader::ReadMotion(const Json &json, const std
   return motion;
 }
 
-// Mientras dura un apoyo, su socket no se mueve del sitio una vez descontado lo que avanza el personaje (04 §18): si se mueve, el pie patina.
+// Mientras dura un apoyo, su socket no se mueve del sitio una vez descontado lo que avanza el personaje: si se mueve, el pie patina.
 void CharacterCatalogLoader::CheckSupport(const CharacterMotion2D &motion, const CharacterPoseFrames2D &frames, CharacterView view,
                                           const std::function<std::optional<std::size_t>(std::string_view)> &indexOf, const std::string &what, const std::string &file,
                                           const std::string &field) {
@@ -1387,7 +1387,7 @@ void CharacterCatalogLoader::CheckTemplate(const CharacterRig2D &rig, const std:
     Report(problems_, "unknown-template", context.identity, file, "template", rig.templateId, "names a rig template this catalog does not publish");
     return;
   }
-  // Compatibles (04 §12.2): la misma revisión y escala, el mismo árbol de sockets, y el mismo lienzo, raíz, proyección y direcciones.
+  // Compatibles: la misma revisión y escala, el mismo árbol de sockets, y el mismo lienzo, raíz, proyección y direcciones.
   const CharacterRig2D &base = found->rig;
   const auto differs = [&](const std::string &field, const std::string &mine, const std::string &theirs) {
     Report(problems_, "incompatible-template", context.identity, file, field, rig.templateId,
@@ -1569,7 +1569,7 @@ std::optional<CharacterClip2D> CharacterCatalogLoader::ReadClip(const Json &json
   CharacterClip2D clip;
   clip.id = ReadId(json, "clipId", true, false, file, "", problems_).value_or("");
   ReadClipFields(json, file, clip);
-  // Un clip derivado dice de qué plantilla sale y con qué versión del catálogo (04 §13.2). Es su procedencia: se muestrea como cualquier clip.
+  // Un clip derivado dice de qué plantilla sale y con qué versión del catálogo. Es su procedencia: se muestrea como cualquier clip.
   clip.templateId = ReadId(json, "template", false, false, file, "", problems_).value_or("");
   clip.templateVersion = ReadString(json, "templateVersion", false, file, "", problems_).value_or("");
   if (clip.templateId.empty() != clip.templateVersion.empty()) {
@@ -1847,7 +1847,7 @@ void CharacterCatalogLoader::CheckDefinitions(const Context &context, const Char
         }
         accepted.emplace_back(part, art);
         const std::string partField = "parts." + reference + ".representations.2d";
-        // Arte por familia de perspectiva (04 §11.2): una pieza dibujada para una proyección no vale en un rig de otra.
+        // Arte por familia de perspectiva: una pieza dibujada para una proyección no vale en un rig de otra.
         if (!art->projection.empty() && art->projection != rig->projection) {
           Report(problems_, "foreign-projection", context.identity, "", partField + ".projection", reference,
                  "the part '" + reference + "' is drawn for the " + art->projection + " projection and the definition '" + definition.id + "' uses the rig '" + rig->id +
@@ -1878,7 +1878,7 @@ void CharacterCatalogLoader::CheckDefinitions(const Context &context, const Char
             }
           }
         }
-        // Uniones (04 §18): el punto de cada región que debe tocar otro socket cae a CHARACTER_UNION_TOLERANCE píxeles de él en cada cuadro.
+        // Uniones: el punto de cada región que debe tocar otro socket cae a CHARACTER_UNION_TOLERANCE píxeles de él en cada cuadro.
         if (unions.emplace(rig->id, reference).second) {
           CheckUnions(*rig, reference, *art, partField, context);
         }
@@ -1904,7 +1904,7 @@ void CharacterCatalogLoader::CheckDefinitions(const Context &context, const Char
     if (problems_.size() != start) {
       continue;
     }
-    // La silueta (04 §18): lo que dibujan las piezas de reserva no cambia de ancho ni de alto más de lo que declara la acción.
+    // La silueta: lo que dibujan las piezas de reserva no cambia de ancho ni de alto más de lo que declara la acción.
     for (const auto &[action, motion] : rig->motion) {
       const auto posed = rig->poses.find(action);
       if (!motion.silhouette || posed == rig->poses.end()) {
@@ -1985,7 +1985,7 @@ void CharacterCatalogLoader::CheckDefinitions(const Context &context, const Char
     if (problems_.size() != start) {
       continue;
     }
-    // Cobertura (04 §4): cada acción y salida del selector se resuelve con cualquier combinación; cada opción se resume en las alternativas que cubre.
+    // Cobertura: cada acción y salida del selector se resuelve con cualquier combinación; cada opción se resume en las alternativas que cubre.
     for (const auto &[action, clipId] : rig->actions) {
       const CharacterClip2D *clip = catalog.FindClip(clipId);
       for (const CharacterView requested : rig->Outputs()) {
@@ -2016,7 +2016,7 @@ void CharacterCatalogLoader::CheckDefinitions(const Context &context, const Char
           continue;
         }
         const std::uint32_t all = (1u << candidates.size()) - 1;
-        // Cada pista que hace la acción la cubre con los fragmentos de sus capas: piernas y torso se resuelven por separado (04 §17).
+        // Cada pista que hace la acción la cubre con los fragmentos de sus capas: piernas y torso se resuelven por separado.
         for (const CharacterTrack2D &track : rig->tracks) {
           if (!track.Admits(action)) {
             continue;
@@ -2115,7 +2115,7 @@ std::shared_ptr<CharacterCatalog2D> CharacterCatalogLoader::Load(const Character
                 {"schemaVersion", "catalogId", "catalogVersion", "shared", "imports", "definitions", "parts", "rigs2d", "rigTemplates", "clips2d", "clipTemplates", "pages",
                  "migrations"},
                 file, "", problems_);
-  // El manifiesto tiene la identidad y la versión exactas de la referencia (03 y 05 §4).
+  // El manifiesto tiene la identidad y la versión exactas de la referencia.
   const std::string catalogId = ReadString(*manifest, "catalogId", true, file, "", problems_).value_or("");
   const std::string catalogVersion = ReadString(*manifest, "catalogVersion", true, file, "", problems_).value_or("");
   if (catalogId != reference.catalogId || catalogVersion != reference.catalogVersion) {
@@ -2150,7 +2150,7 @@ std::shared_ptr<CharacterCatalog2D> CharacterCatalogLoader::Load(const Character
     }
     return paths;
   };
-  // Las plantillas de clip (04 §13.2) van antes que los clips: un clip derivado nombra la suya. La lista es opcional, como en los catálogos de 5A a 5D.
+  // Las plantillas de clip van antes que los clips: un clip derivado nombra la suya. La lista es opcional, como en los catálogos anteriores a las plantillas.
   for (const std::string &path : files("clipTemplates", false)) {
     if (const std::optional<Json> json = ReadJson(path, context)) {
       if (std::optional<CharacterClipTemplate2D> found = ReadClipTemplate(*json, path, context)) {
@@ -2175,7 +2175,7 @@ std::shared_ptr<CharacterCatalog2D> CharacterCatalogLoader::Load(const Character
       Stamp(problems_, start, context.identity, path);
     }
   }
-  // Las plantillas de rig (04 §12.2) van antes que los rigs: un rig derivado se compara con la suya. La lista es opcional, como en los catálogos de 5A a 5C.
+  // Las plantillas de rig van antes que los rigs: un rig derivado se compara con la suya. La lista es opcional, como en los catálogos anteriores a las plantillas.
   for (const std::string &path : files("rigTemplates", false)) {
     if (const std::optional<Json> json = ReadJson(path, context)) {
       if (std::optional<CharacterRigTemplate2D> found = ReadRigTemplate(*json, path, context, *catalog)) {

@@ -8,7 +8,7 @@
 #include <optional>
 #include <vector>
 
-// Herramientas del editor de dibujo (Docs 04 §9.1) sin interfaz: pulsar, arrastrar y soltar en píxeles del lienzo.
+// Herramientas del editor de dibujo sin interfaz: pulsar, arrastrar y soltar en píxeles del lienzo.
 // Cada trazo, forma, relleno o movimiento asentado es un paso del historial del documento.
 namespace AeCharacterLab {
   enum class Tool { Pencil, Eraser, Fill, Line, Rectangle, Ellipse, Picker, SelectRectangle, SelectLasso, Move };

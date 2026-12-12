@@ -6,7 +6,7 @@
 
 namespace AeEditor::DockLayout {
   namespace {
-    // Proporciones de la distribución predeterminada (Docs 12 §6), sobre lo que queda tras cada corte.
+    // Proporciones de la distribución predeterminada, sobre lo que queda tras cada corte.
     constexpr float BOTTOM_RATIO = 0.28f;
     constexpr float LEFT_RATIO = 0.20f;
     constexpr float RIGHT_RATIO = 0.26f;

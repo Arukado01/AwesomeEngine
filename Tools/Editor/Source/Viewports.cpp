@@ -481,7 +481,7 @@ namespace AeEditor::Viewports {
       case WM_MBUTTONDOWN:
       case WM_XBUTTONDOWN:
         // SFML captura el ratón en el primer movimiento con un botón pulsado, pero un panel que se empieza a arrastrar
-        // deja pasar el ratón a la ventana de debajo y ese movimiento ya no le llegaría (H-25): se captura al pulsar.
+        // deja pasar el ratón a la ventana de debajo y ese movimiento ya no le llegaría: se captura al pulsar.
         if (backend != nullptr && backend->options.captureOnPress && GetCapture() == nullptr) {
           SetCapture(hwnd);
           if (GetCapture() == hwnd) {

@@ -180,7 +180,7 @@ namespace AeCharacterLab {
       if (!exported_.empty()) {
         ImGui::TextWrapped(Strings::EXPORTED, exported_.c_str());
       }
-      // Pieza desde el lienzo (04 §9.1): el dibujo pasa a la mesa como una hoja, por la misma puerta que una imagen importada.
+      // Pieza desde el lienzo: el dibujo pasa a la mesa como una hoja, por la misma puerta que una imagen importada.
       if (ImGui::Button(Strings::PART_FROM_CANVAS)) {
         problem_.clear();
         lab_->Settle();
@@ -189,7 +189,7 @@ namespace AeCharacterLab {
         }
       }
       context.probe.MarkLastItem("characterlab.part_from_canvas");
-      // Por capas (FAB-03): cada capa visible es un fragmento, en el orden del dibujo. En su línea: el panel suele ser estrecho.
+      // Por capas: cada capa visible es un fragmento, en el orden del dibujo. En su línea: el panel suele ser estrecho.
       if (ImGui::Button(Strings::PART_FROM_LAYERS)) {
         problem_.clear();
         lab_->Settle();

@@ -22,7 +22,7 @@
 #include <string_view>
 #include <vector>
 
-// La sesión de CharacterLab sin interfaz (R34), compartida por los paneles de «Personajes»: raíz, proyecto, catálogo y dibujo.
+// La sesión de CharacterLab sin interfaz, compartida por los paneles de «Personajes»: raíz, proyecto, catálogo y dibujo.
 namespace AeCharacterLab {
   // Un proyecto de la raíz que declara catálogo de personajes en su descriptor.
   struct ProjectEntry {
@@ -58,7 +58,7 @@ namespace AeCharacterLab {
     std::uint64_t seenRevision_ = 0; // última revisión observada por Tick
     double changedAt_ = 0.0; // cuándo vio Tick esa revisión, en el reloj de quien llama
     std::string saveProblem_; // último fallo al guardar; vacío si el último guardado salió bien
-    // Un autoguardado escrito fuera del frame (H-56): qué dibujo y qué revisión llevaba, y por qué falló, si falló.
+    // Un autoguardado escrito fuera del frame: qué dibujo y qué revisión llevaba, y por qué falló, si falló.
     struct Written {
       std::uint64_t serial = 0;
       std::uint64_t revision = 0;
@@ -79,7 +79,7 @@ namespace AeCharacterLab {
     CandidateCheck check_; // la última comprobación del candidato
     std::uint64_t checkSerial_ = 0; // hoja (SheetSerial) y revisión que comprobó; 0: ninguna
     std::uint64_t checkRevision_ = 0;
-    // El rig en edición (5D.2): su borrador en .ae-characterlab/<ID>/rigs/, su autoguardado y su última comprobación.
+    // El rig en edición: su borrador en.ae-characterlab/<ID>/rigs/, su autoguardado y su última comprobación.
     std::vector<std::string> rigDrafts_;
     std::optional<RigDocument> rig_;
     std::uint64_t rigSerial_ = 0; // sube cada vez que se abre, se crea o se cierra un rig
@@ -153,12 +153,12 @@ namespace AeCharacterLab {
     bool ImportPalette(const std::filesystem::path &file, std::string &problem); // .gpl, .hex o una paleta de CharacterLab
     std::optional<std::filesystem::path> ExportPalette(const Palette &palette, std::string &problem); // <nombre>.gpl y .hex en exports/
 
-    // Imágenes PNG (04 §9.1): las hojas de sprites llegan por la mesa de importación (5B.3).
+    // Imágenes PNG: las hojas de sprites llegan por la mesa de importación.
     bool CreateFromImage(const std::filesystem::path &file, std::string &problem); // dibujo nuevo con el tamaño y el nombre de la imagen
     bool ImportLayer(const std::filesystem::path &file, std::string &problem); // capa nueva en el dibujo abierto, recortada al lienzo
     std::optional<std::filesystem::path> ExportImage(bool activeLayer, std::string &problem); // compuesto o capa activa, en exports/
 
-    // Mesa de importación (04 §6.1, 5B.3): hojas del proyecto en .ae-characterlab/<ID>/imports/, cada una con su PNG intacto al lado.
+    // Mesa de importación: hojas del proyecto en.ae-characterlab/<ID>/imports/, cada una con su PNG intacto al lado.
     const std::vector<std::string> &Imports() const { return imports_; }
     void RefreshImports();
     bool CreateImport(const std::filesystem::path &file, std::string &problem); // copia el PNG, propone la pieza y abre la hoja entera
@@ -177,25 +177,25 @@ namespace AeCharacterLab {
     bool Checked() const { return sheet_ && checkSerial_ == sheetSerial_; } // hay una comprobación de la hoja abierta
     bool CheckCurrent() const { return Checked() && checkRevision_ == sheet_->Revision(); } // y es de su revisión actual
 
-    // Pieza desde el lienzo (04 §9.1, 5B.4): el dibujo abierto, con sus capas visibles compuestas, como una hoja nueva de la mesa.
+    // Pieza desde el lienzo: el dibujo abierto, con sus capas visibles compuestas, como una hoja nueva de la mesa.
     bool SheetFromDrawing(std::string &problem);
-    // Pieza por capas (04 §9.1 y FAB-03, 5B.5): cada capa visible con arte es una celda y un fragmento, en el orden del dibujo y con
+    // Pieza por capas: cada capa visible con arte es una celda y un fragmento, en el orden del dibujo y con
     // su opacidad aplicada. Una capa que se llama como una capa del rig va a esa capa; las demás, a la que propone la pieza.
     bool SheetFromLayers(std::string &problem);
-    // Publicar (04 §6.3, 5B.4): pide una validación vigente de la hoja; el plan dice qué versión nace y qué archivos lleva.
+    // Publicar: pide una validación vigente de la hoja; el plan dice qué versión nace y qué archivos lleva.
     std::optional<PublishPlan> PlanSheetPublish(std::vector<std::string> &problems) const;
     // generator es el catálogo de ae-project, con el que se valida el descriptor editado. Escribe en Content/ y en el descriptor.
     PublishResult PublishSheet(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
-    // Aceptar piezas en una definición (5C.1): prepara y publica su versión nueva con el mismo protocolo que una hoja.
+    // Aceptar piezas en una definición: prepara y publica su versión nueva con el mismo protocolo que una hoja.
     std::optional<PublishPlan> PlanDefinitionPublish(std::string_view definition, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) const;
     PublishResult PublishDefinition(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
 
-    // Ficha de pieza (5C.3): su arte publicado, como hoja nueva de la mesa que al publicarse la sustituye, y sus metadatos como versión nueva.
+    // Ficha de pieza: su arte publicado, como hoja nueva de la mesa que al publicarse la sustituye, y sus metadatos como versión nueva.
     bool SheetFromPart(std::string_view part, std::string &problem);
     std::optional<PublishPlan> PlanPartEdit(std::string_view part, const PartChange &change, std::vector<std::string> &problems) const;
     PublishResult PublishPartEdit(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
 
-    // Rigs en edición del proyecto elegido (5D.2): un borrador por rigId en .ae-characterlab/<ID>/rigs/, fuera de Content/.
+    // Rigs en edición del proyecto elegido: un borrador por rigId en.ae-characterlab/<ID>/rigs/, fuera de Content/.
     const std::vector<std::string> &RigDrafts() const { return rigDrafts_; }
     void RefreshRigs();
     bool CreateRig(std::string_view id, CharacterPoint canvas, CharacterPoint root, int directions, std::string_view projection, std::string &problem);
@@ -215,26 +215,26 @@ namespace AeCharacterLab {
     std::optional<PublishPlan> PlanRigPublish(std::vector<std::string> &problems) const;
     PublishResult PublishRig(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
 
-    // Plantillas de rig (5D.4, 04 §12.2): guardar el rig abierto como plantilla, derivar de una un rig nuevo y aplicarla a una definición.
+    // Plantillas de rig: guardar el rig abierto como plantilla, derivar de una un rig nuevo y aplicarla a una definición.
     std::optional<PublishPlan> PlanTemplatePublish(std::string_view templateId, std::vector<std::string> &problems,
-                                                   const std::vector<CharacterSource2D> &sources = {}) const; // sources: los archivos de los que salió (R37)
+                                                   const std::vector<CharacterSource2D> &sources = {}) const; // sources: los archivos de los que salió
     bool DeriveRig(std::string_view templateId, std::string_view id, std::string &problem); // un borrador nuevo con todo lo de la plantilla publicada
     std::optional<PublishPlan> PlanTemplateApply(std::string_view templateId, std::string_view definition, std::string_view rigId,
                                                  std::vector<std::string> &problems) const;
-    // Publica un plan de plantilla: guardar una de rig, aplicarla, guardar una de clip, lo que llega de un paquete compartido (5E.3) o una
-    // definición nueva (5E.4).
+    // Publica un plan de plantilla: guardar una de rig, aplicarla, guardar una de clip, lo que llega de un paquete compartido o una
+    // definición nueva.
     PublishResult PublishTemplate(const AeProject::Catalog &generator, const PublishPlan &plan, const PublishHook &hook = {});
 
-    // Plantillas de clip (5E.3, 04 §13.2): la acción del rig abierto, guardada como plantilla del catálogo, y una plantilla del catálogo
+    // Plantillas de clip: la acción del rig abierto, guardada como plantilla del catálogo, y una plantilla del catálogo
     // derivada en el rig abierto como una acción nueva con su clip, que la cita.
     std::optional<PublishPlan> PlanClipTemplatePublish(std::string_view action, std::string_view templateId, std::vector<std::string> &problems,
                                                        const std::vector<CharacterSource2D> &sources = {}) const;
     bool DeriveClip(std::string_view templateId, std::string_view action, std::string_view clipId, std::string &problem);
-    // Varias acciones del rig abierto, cada una como plantilla de clip, en una sola versión (5E.5): la biblioteca de clips de un personaje.
+    // Varias acciones del rig abierto, cada una como plantilla de clip, en una sola versión: la biblioteca de clips de un personaje.
     std::optional<PublishPlan> PlanClipTemplatesPublish(const std::vector<ClipTemplateRequest> &requests, std::vector<std::string> &problems,
                                                         const std::vector<CharacterSource2D> &sources = {}) const;
 
-    // Biblioteca de recursos (5E.3, 04 §14.2): los paquetes compartidos de la raíz, lo que se trae de ellos y publicar uno con lo del proyecto.
+    // Biblioteca de recursos: los paquetes compartidos de la raíz, lo que se trae de ellos y publicar uno con lo del proyecto.
     const std::vector<SharedPackage> &Packages();
     const SharedPackage *Package(std::string_view catalogId); // nullptr si la raíz no lo tiene
     std::optional<PublishPlan> PlanTemplateCopy(std::string_view package, TemplateKind kind, std::string_view templateId, std::vector<std::string> &problems);
@@ -245,7 +245,7 @@ namespace AeCharacterLab {
                                            std::vector<std::string> &problems) const;
     PublishResult PublishPackage(const PackagePlan &plan);
 
-    // Perfiles de perspectiva (5E.4, 04 §11): otra variante de una familia es otra definición, con el rig de su proyección. VariantSlots dice
+    // Perfiles de perspectiva: otra variante de una familia es otra definición, con el rig de su proyección. VariantSlots dice
     // qué admitiría cada slot de source con ese rig: las piezas de su familia dibujadas para esa proyección, con la primera de reserva en
     // los obligatorios. PlanVariant la publica con esos slots; PlanDefinitionCreate, con los que se le den. Se publica con PublishTemplate.
     std::vector<SlotChange> VariantSlots(std::string_view source, std::string_view rig, std::vector<std::string> &problems) const;
@@ -253,13 +253,13 @@ namespace AeCharacterLab {
     std::optional<PublishPlan> PlanDefinitionCreate(std::string_view definition, std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots,
                                                     std::vector<std::string> &problems) const;
 
-    // Línea de tiempo y revisión visual (5E.2, 04 §13.1 y §18).
+    // Línea de tiempo y revisión visual.
     const CharacterClip2D *Clip(std::string_view id) const; // el clip vigente: el que edita el rig abierto o, si no lo ha tocado, el del catálogo
     // La hoja de contacto de una acción en una vista, en exports/review/. Sale del candidato de la última validación si es del rig tal como
     // está y, si no, del catálogo publicado. Cuando los dos tienen la acción, la publicada va arriba y la nueva debajo, para compararlas.
     std::optional<std::filesystem::path> ExportContactSheet(std::string_view definition, std::string_view action, CharacterView view, int scale, std::string &problem);
 
-    // Apariencias guardadas del proyecto elegido (5C.2, R38), en slots de SaveManager de Content/Slots/; lo hecho se dice en la Consola.
+    // Apariencias guardadas del proyecto elegido, en slots de SaveManager de Content/Slots/; lo hecho se dice en la Consola.
     std::vector<std::string> SavedAppearances() const;
     std::string SaveAppearance(std::string_view name, const CharacterAppearance &validated, bool replace); // vacío si se guardó
     SavedAppearance OpenAppearance(std::string_view name) const;

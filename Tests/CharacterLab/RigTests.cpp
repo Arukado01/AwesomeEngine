@@ -1,4 +1,4 @@
-// Rig en edición (5D.2, 04 §12 y R46): esqueleto, poses y rangos con historial, su borrador, su comprobación y su publicación como rigs2d.
+// Rig en edición: esqueleto, poses y rangos con historial, su borrador, su comprobación y su publicación como rigs2d.
 #include "CharacterLab/Publish.h"
 #include "CharacterLab/RigDocument.h"
 #include "CharacterLab/RigFile.h"
@@ -139,7 +139,7 @@ namespace {
     EXPECT_FALSE(document.SetLimits(0, CharacterView::W, std::array<double, 2>{0.0, 10.0}, problem) || !Contains(problem, "mirrored"));
     EXPECT_FALSE(document.SetLimits(0, CharacterView::E, std::array<double, 2>{90.0, 10.0}, problem));
     EXPECT_FALSE(document.SetLimits(0, CharacterView::E, std::array<double, 2>{-200.0, 10.0}, problem));
-    // R46: llevar el pie hacia atrás dobla la rodilla como debe; hacia delante la doblaría al revés y el arrastre se niega.
+    // Llevar el pie hacia atrás dobla la rodilla como debe; hacia delante la doblaría al revés y el arrastre se niega.
     EXPECT_TRUE(document.MoveSocket("walk", CharacterView::E, 2, "foot", CharacterPoint{28, 56}, false));
     EXPECT_TRUE(document.UndoLabel() == Strings::STEP_MOVE_SOCKET);
     problem.clear();
@@ -224,7 +224,7 @@ namespace {
     missing["poses"]["walk"]["S"][0].erase("hand");
     EXPECT_FALSE(ReadRig(missing, problem).has_value() || !Contains(problem, "place every socket"));
 
-    // Con pistas (04 §17): una capa nueva va a la primera; renombrar la pelvis renombra la unión; quitar una acción no deja listas vacías.
+    // Con pistas: una capa nueva va a la primera; renombrar la pelvis renombra la unión; quitar una acción no deja listas vacías.
     std::optional<RigDraft> draft = ReadRig(halves, problem);
     std::optional<RigDocument> document = draft ? RigDocument::FromDraft(*draft, problem) : std::nullopt;
     EXPECT_TRUE(document.has_value());
@@ -284,7 +284,7 @@ namespace {
     if (bench.Rig() == nullptr) {
       return;
     }
-    // FAB-06: el esqueleto se arma desde la interfaz; aquí, con las mismas operaciones que llama el panel.
+    // El esqueleto se arma desde la interfaz; aquí, con las mismas operaciones que llama el panel.
     BuildLeg(*bench.Rig());
     EXPECT_TRUE(bench.RigDirty());
     bench.Tick(10.0);
@@ -327,7 +327,7 @@ namespace {
     EXPECT_TRUE(RootFixture::Read(content / "Characters/FixtureA/1.1.0/rigs/leg.v1.json") == RigBytes(bench.Rig()->Rig()));
     EXPECT_FALSE(fs::exists(content / "Characters/FixtureA/1.0.0/rigs/leg.v1.json"));
 
-    // FAB-04: otra sesión reabre el borrador con los mismos datos y los mismos bytes que lo publicado.
+    // Otra sesión reabre el borrador con los mismos datos y los mismos bytes que lo publicado.
     {
       Workbench other;
       other.Sync(root, Games(generator, root), 1);
@@ -339,7 +339,7 @@ namespace {
       fs::remove(RigsFolder(root, "Feria") / "other.v1.json");
     }
 
-    // Editar un rig publicado (04 §12.2): con el mismo rigId, PATCH si solo cambian poses y MINOR si añade; quitar es MAJOR.
+    // Editar un rig publicado: con el mismo rigId, PATCH si solo cambian poses y MINOR si añade; quitar es MAJOR.
     EXPECT_TRUE(bench.EditRig("small.v1", problem) && bench.Rig() && bench.Rig()->Rig().id == "small.v1" && fs::exists(RigsFolder(root, "Feria") / "small.v1.json"));
     problems.clear();
     EXPECT_FALSE(bench.PlanRigPublish(problems).has_value() || !AnyContains(problems, "nothing changes in the rig 'small.v1'"));
@@ -371,7 +371,7 @@ namespace {
   }
 } // namespace
 
-  // Huesos y movimiento (5E.1, 04 §18): se leen y se escriben como los lee el Character System, y siguen a los sockets, las acciones y las
+  // Huesos y movimiento: se leen y se escriben como los lee el Character System, y siguen a los sockets, las acciones y las
   // vistas cuando el rig cambia.
   void TestMotion() {
     std::string problem;

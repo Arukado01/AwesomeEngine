@@ -114,7 +114,7 @@ namespace AeCharacterLab {
     if (!replace && fs::exists(AppearanceFile(root, slot), error)) {
       return "there is already a saved appearance '" + std::string(name) + "' in " + std::string(project);
     }
-    // Solo IDs lógicos (04 §3.2), en un slot de SaveManager: escritura atómica que nunca pisa un slot dañado o de una versión más nueva.
+    // Solo IDs lógicos, en un slot de SaveManager: escritura atómica que nunca pisa un slot dañado o de una versión más nueva.
     SaveManager saves(root / "Content");
     const SaveResult result = saves.WriteSlot(slot, APPEARANCE_SLOT_VERSION, validated.ToJson());
     return result ? std::string() : result.message;
@@ -189,7 +189,7 @@ namespace AeCharacterLab {
       return "open a saved appearance first";
     }
     try {
-      // La fuente tiene que seguir en la revisión que se leyó (04 §6.3): si otro escritor la cambió, se vuelve a abrir.
+      // La fuente tiene que seguir en la revisión que se leyó: si otro escritor la cambió, se vuelve a abrir.
       const std::optional<std::string> now = AeProject::Files::Read(AppearanceFile(root, source.slot));
       if (!now || *now != source.bytes) {
         return "the saved appearance '" + source.name + "' changed since it was opened; open it again";

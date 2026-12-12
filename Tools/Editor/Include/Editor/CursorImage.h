@@ -18,7 +18,7 @@ namespace AeEditor {
     sf::Vector2f drawn; // tamaño del logo ya reducido, antes de girarlo
   };
 
-  // Imagen del cursor del motor lista para entregarla al sistema (R29).
+  // Imagen del cursor del motor lista para entregarla al sistema.
   struct CursorImage {
     sf::Vector2u size;
     sf::Vector2u hotspot;

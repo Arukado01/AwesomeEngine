@@ -1,6 +1,6 @@
-// Paneles fuera de la ventana principal (ED-12), con las ventanas reales y mensajes publicados en ellas (EditorSession.h).
-// Con AE_EDITOR_MULTIVIEWPORT en OFF comprueba que los paneles no salen, como en la fase 4C.
-// Lo que exige un segundo monitor se informa como pendiente si no lo hay (H-29): no se da por probado.
+// Paneles fuera de la ventana principal, con las ventanas reales y mensajes publicados en ellas (EditorSession.h).
+// Con AE_EDITOR_MULTIVIEWPORT en OFF comprueba que los paneles no salen, como en el editor de una sola ventana.
+// Lo que exige un segundo monitor se informa como pendiente si no lo hay: no se da por probado.
 #include "EditorSession.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
@@ -104,7 +104,7 @@ int main() {
   }
   const ImVec2 outside = *spot;
 
-  // 0. El ratón real de quien usa el equipo no se cuela en la prueba (H-33).
+  // 0. El ratón real de quien usa el equipo no se cuela en la prueba.
   // Con un arrastre a medias, un movimiento sin la marca de la prueba ni botón, como los suyos, no quita la captura a la principal.
   {
     const ImVec2 grip = Handle(start);
@@ -150,7 +150,7 @@ int main() {
   }
   session.Capture("03-texto-en-el-panel");
 
-  // Un solo cursor, el del motor, también en la ventana del panel (R29); el editor no dibuja otro.
+  // Un solo cursor, el del motor, también en la ventana del panel; el editor no dibuja otro.
   const CursorProbe mainCursor = ProbeCursor(main), panelCursor = ProbeCursor(panel);
   EXPECT_TRUE(panelCursor.handle != nullptr && !panelCursor.arrow && panelCursor.handle == mainCursor.handle);
   EXPECT_FALSE(ImGui::GetIO().MouseDrawCursor);
@@ -233,7 +233,7 @@ int main() {
   EXPECT_TRUE(IsIconic(main) == 0 && IsWindowVisible(again) != 0 && EqualRect(&where, &restored) != 0);
   EXPECT_TRUE(session.WindowOf(session.Where("probe")) == again);
 
-  // Escala de cada monitor: sin un segundo monitor queda pendiente (H-29).
+  // Escala de cada monitor: sin un segundo monitor queda pendiente.
   const ImGuiPlatformIO &platform = ImGui::GetPlatformIO();
   if (platform.Monitors.Size >= 2) {
     const ImGuiPlatformMonitor &other = platform.Monitors[1];
@@ -270,7 +270,7 @@ int main() {
   // Tras cinco ciclos, lo que Dear ImGui y el controlador de vídeo reservan una sola vez ya está reservado.
   const Resources &warm = samples[4], &last = samples.back();
   // Objetos USER, GDI y handles suben y bajan con lo que el sistema hace por su cuenta, como cursores o hilos ajenos al editor.
-  // El mínimo de cinco ciclos, al principio, en medio y al final, quita los picos de un momento (H-33).
+  // El mínimo de cinco ciclos, al principio, en medio y al final, quita los picos de un momento.
   const auto lowest = [&samples](std::size_t from, DWORD Resources::*field) {
     DWORD value = samples[from].*field;
     for (std::size_t i = from; i < from + 5; ++i) {
@@ -279,7 +279,7 @@ int main() {
     return value;
   };
   const std::size_t middle = static_cast<std::size_t>(CYCLES) / 2 - 2, end = static_cast<std::size_t>(CYCLES) - 5;
-  // Una fuga crece en las dos mitades; un salto del sistema que se reserva una vez (4C.5 y 4C.7, H-33), solo en una.
+  // Una fuga crece en las dos mitades; un salto del sistema que se reserva una vez, solo en una.
   const auto leaks = [&](const char *name, DWORD Resources::*field, DWORD perHalf, DWORD total) {
     const DWORD early = lowest(4, field), mid = lowest(middle, field), late = lowest(end, field);
     std::printf("%s, mínimo de cinco ciclos al principio, en medio y al final: %lu, %lu y %lu\n", name, static_cast<unsigned long>(early),
@@ -302,7 +302,7 @@ int main() {
   EXPECT_TRUE(user == main || AeEditor::Viewports::ViewportOf(Id(GetForegroundWindow())) == nullptr);
   session.Capture("06-tras-cincuenta-ciclos");
 
-  // 7. Prueba negativa de la captura al pulsar (H-25): sin ella, el panel fuera no se puede mover por su título.
+  // 7. Prueba negativa de la captura al pulsar: sin ella, el panel fuera no se puede mover por su título.
   session.Drag(Handle(session.Where("probe")), [outside] { return outside; });
   const Placement free = session.Where("probe");
   EXPECT_FALSE(free.inMainViewport);

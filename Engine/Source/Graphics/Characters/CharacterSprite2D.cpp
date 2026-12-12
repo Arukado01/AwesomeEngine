@@ -175,7 +175,7 @@ bool CharacterSprite2D::Play(std::size_t index, const CharacterClip2D &clip, con
   if (!configured) {
     return false;
   }
-  // Una interrupción descarta las marcas pendientes de la reproducción anterior de esa pista, no las de las demás (04 §5).
+  // Una interrupción descarta las marcas pendientes de la reproducción anterior de esa pista, no las de las demás.
   shared_->generations[index] = generation;
   std::erase_if(shared_->marks, [&](const CharacterMarkEvent &mark) { return mark.track == trackId; });
   for (const std::string &mark : clip.entryMarks) {
@@ -371,7 +371,7 @@ std::optional<CharacterSprite2D::Placement> CharacterSprite2D::Place(std::size_t
   if (source->mirror) {
     placement.root.x = rig_->canvas.x - placement.root.x;
   }
-  // Unida a otra pista: su origen se desplaza para que el socket de la unión caiga donde cae en esa pista, en su cuadro actual (04 §17).
+  // Unida a otra pista: su origen se desplaza para que el socket de la unión caiga donde cae en esa pista, en su cuadro actual.
   const CharacterTrack2D &own = rig_->tracks[track];
   if (!own.anchorTrack.empty()) {
     const std::optional<std::size_t> target = rig_->TrackIndex(own.anchorTrack);
@@ -463,7 +463,7 @@ const std::vector<CharacterDrawFragment> &CharacterSprite2D::Fragments() const {
       }
       const CharacterRegion2D &region = equipped.art->regions[(*frames)[placement.frame]];
       const int pivotX = flipped ? region.rect.width - region.pivot.x : region.pivot.x;
-      // Origen de la pista + socket - raíz - pivote, con la escala visual aplicada una vez (04 §4).
+      // Origen de la pista + socket - raíz - pivote, con la escala visual aplicada una vez.
       const sf::Vector2f grip = World(placement, PointOf(placement, *socket));
       CharacterColor color;
       if (!fragment.channel.empty()) {

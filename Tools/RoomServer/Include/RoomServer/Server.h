@@ -12,10 +12,10 @@
 #include <string_view>
 #include <vector>
 
-// ae-rooms, el punto de encuentro (7C.2): guarda las salas por internet de cada juego y versión y pasa las tramas entre el dueño y sus invitados.
+// ae-rooms, el punto de encuentro: guarda las salas por internet de cada juego y versión y pasa las tramas entre el dueño y sus invitados.
 // Un hilo y los sockets del sistema (poll; WSAPoll en Windows), sin SFML ni el motor: nunca ejecuta código de un juego ni abre lo que reenvía.
 namespace AeRooms {
-  // Topes y plazos; los valores por defecto caben en una VM de 1 GB y 50 Mbit/s (evidencia de 7C.2: diseño, §4, y la medida de carga).
+  // Topes y plazos; los valores por defecto caben en una VM de 1 GB y 50 Mbit/s, según la medida de carga.
   struct Options {
     std::string bindAddress = "0.0.0.0"; // IPv4 en la que escucha; las pruebas y el uso local, "127.0.0.1"
     std::uint16_t port = Network::RoomServerPort; // 0: uno libre (Port)

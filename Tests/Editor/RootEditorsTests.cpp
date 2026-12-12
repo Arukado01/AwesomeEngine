@@ -1,4 +1,4 @@
-// Editores de raíz desde el gestor (ED-08, 4C.7): compilar su editor, abrirlo aparte, traerlo al frente y reabrirlo.
+// Editores de raíz desde el gestor: compilar su editor, abrirlo aparte, traerlo al frente y reabrirlo.
 #include "Editor/BuildRunner.h"
 #include "Editor/RootEditor.h"
 #include "Editor/RootEditors.h"

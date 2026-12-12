@@ -1,4 +1,4 @@
-// Apertura del puerto en el router (7B) contra un router UPnP de mentira en este proceso: SSDP, descripción y SOAP, todo en 127.0.0.1.
+// Apertura del puerto en el router contra un router UPnP de mentira en este proceso: SSDP, descripción y SOAP, todo en 127.0.0.1.
 // También un router que rechaza, uno sin servicio de conexión y ningún router.
 #include "Network/PortMapping.h"
 #include "TestSupport.h"

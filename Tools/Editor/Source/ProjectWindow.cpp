@@ -385,7 +385,7 @@ namespace AeEditor {
   }
 
   void ProjectWindow::DrawFolderChoice(UiProbe &probe, const std::filesystem::path &proposed, bool, ProjectWindowResult &result) {
-    // Primer arranque (Docs 12 §12): se propone Documentos/AwesomeEngine/Projects y el usuario la confirma o elige otra.
+    // Primer arranque: se propone Documentos/AwesomeEngine/Projects y el usuario la confirma o elige otra.
     if (folderText_.empty()) {
       folderText_ = Utf8(proposed);
     }
@@ -537,7 +537,7 @@ namespace AeEditor {
     ImGui::EndDisabled();
     probe.MarkLastItem("projects.open");
     ImGui::SameLine();
-    // Compilar y jugar sin terminal (4C.4): la raíz se abre y el panel Compilación enseña su salida.
+    // Compilar y jugar sin terminal: la raíz se abre y el panel Compilación enseña su salida.
     ImGui::BeginDisabled(!CanOpen(root.report.state));
     if (ImGui::Button(Strings::PROJECTS_BUILD)) {
       result.build = root.entry.path;
@@ -568,7 +568,7 @@ namespace AeEditor {
   }
 
   void ProjectWindow::DrawRootActions(UiProbe &probe, const ManagedRoot &root, const DeleteContext &deleteContext) {
-    // Las tres formas de «eliminar» del gestor, con nombres distintos porque hacen cosas distintas (Docs 12 §9).
+    // Las tres formas de «eliminar» del gestor, con nombres distintos porque hacen cosas distintas.
     const auto choose = [this, &root] {
       actionRoot_ = root.entry.path;
       actionName_ = root.entry.name;
@@ -1018,7 +1018,7 @@ namespace AeEditor {
   }
 
   void ProjectWindow::DrawSamplesOffer(UiProbe &probe, const SamplesView &samples, ProjectWindowResult &result) {
-    // Docs 12 §11: hasta pulsar «Descargar» no se abre ninguna conexión, no se lanza nada y no se escribe más que la preferencia.
+    // Hasta pulsar «Descargar» no se abre ninguna conexión, no se lanza nada y no se escribe más que la preferencia.
     const SampleInfo &sample = samples.manifest->samples.front();
     ImGui::SeparatorText(sample.title.c_str());
     ImGui::PushTextWrapPos(0.f);

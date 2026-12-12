@@ -1,5 +1,5 @@
-// Distribuciones con paneles fuera de la principal y sus monitores (ED-13, 4E.4), con las ventanas reales del editor.
-// Con un solo monitor (H-29), la sesión se reescribe para decir que el panel estaba en un monitor que no está o que cambió de sitio.
+// Distribuciones con paneles fuera de la principal y sus monitores, con las ventanas reales del editor.
+// Con un solo monitor, la sesión se reescribe para decir que el panel estaba en un monitor que no está o que cambió de sitio.
 #include "EditorSession.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
@@ -156,7 +156,7 @@ int main() {
     EXPECT_TRUE(session.Close());
   }
 
-  // 5. Una sesión de antes de 4E.4, sin monitores anotados y con el panel fuera de todos: también vuelve a la principal.
+  // 5. Una sesión de antes, sin monitores anotados y con el panel fuera de todos: también vuelve a la principal.
   {
     AeEditor::Session old = first;
     old.layout.monitors.clear();
@@ -170,7 +170,7 @@ int main() {
     EXPECT_TRUE(session.Close());
   }
 
-  // Pendiente con un solo monitor (H-29): pasar el panel a un segundo monitor real y desconectarlo.
+  // Pendiente con un solo monitor: pasar el panel a un segundo monitor real y desconectarlo.
   if (monitors.size() < 2) {
     std::printf("pendiente (H-29): un solo monitor; el segundo se simula en la sesión guardada\n");
   }

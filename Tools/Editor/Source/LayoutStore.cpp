@@ -73,7 +73,7 @@ namespace AeEditor {
         return "field 'imgui': expected text";
       }
       read.imgui = imgui->get<std::string>();
-      // Opcional: las distribuciones anteriores a 4E.4 no lo traen y sus paneles se recolocan solo si quedan fuera de todo monitor.
+      // Opcional: las distribuciones antiguas no lo traen y sus paneles se recolocan solo si quedan fuera de todo monitor.
       if (const auto monitors = data.find("monitors"); monitors != data.end()) {
         if (!monitors->is_array()) {
           return "field 'monitors': expected a list of panels and their monitor";

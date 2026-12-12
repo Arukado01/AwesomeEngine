@@ -20,7 +20,7 @@ namespace sf {
   class Texture;
 } // namespace sf
 
-// Selector determinista de la vista (04 §4): sectores iguales desde N en el sentido de las agujas del reloj, con histéresis.
+// Selector determinista de la vista: sectores iguales desde N en el sentido de las agujas del reloj, con histéresis.
 class CharacterDirectionSelector {
 public:
   // directions es 4 u 8; la histéresis, en grados, de 0 a menos de medio sector.
@@ -55,7 +55,7 @@ private:
   std::vector<const sf::Texture *> textures_; // una por página; viven lo que el ResourceManager
 };
 
-// Una marca emitida por el reloj de una pista del actor, con la acción y la reproducción que la emitieron (04 §5 y §17).
+// Una marca emitida por el reloj de una pista del actor, con la acción y la reproducción que la emitieron.
 struct CharacterMarkEvent {
   std::string action;
   std::string mark;
@@ -84,7 +84,7 @@ struct CharacterDrawFragment {
   bool operator==(const CharacterDrawFragment &) const = default;
 };
 
-// Un personaje en una escena: su apariencia, una acción y un reloj por pista del rig, su vista y su posición (04 §3 y §17).
+// Un personaje en una escena: su apariencia, una acción y un reloj por pista del rig, su vista y su posición.
 class CharacterSprite2D : public sf::Drawable {
 public:
   // Crea un animador por pista en el grupo de la escena, con la apariencia inicial de la definición; atlas puede faltar si no se dibuja.
@@ -111,7 +111,7 @@ public:
   int Frame() const; // cuadro visible de la pista principal
   bool Finished() const; // la acción Once de la pista principal llegó a su último cuadro y se queda en él
 
-  // Pistas (04 §17): cada una con su acción, su reloj y sus marcas. Un rig sin pistas tiene una sola, con ID vacío.
+  // Pistas: cada una con su acción, su reloj y sus marcas. Un rig sin pistas tiene una sola, con ID vacío.
   const std::vector<CharacterTrack2D> &Tracks() const;
   bool SetTrackAction(std::string_view track, std::string_view action, CharacterProblems *problems = nullptr);
   bool RestartTrack(std::string_view track);
@@ -134,7 +134,7 @@ public:
   std::optional<sf::Vector2f> Socket(std::string_view socket) const; // un socket de la pose de la pista principal en el mundo, con el espejo aplicado
   std::optional<sf::Vector2f> Socket(std::string_view socket, std::string_view track) const; // en la pose de esa pista, ya unida a la suya
 
-  // Movimiento (04 §18): lo que avanza el personaje en un ciclo de la acción de la pista principal, en el mundo, hacia donde mira su vista,
+  // Movimiento: lo que avanza el personaje en un ciclo de la acción de la pista principal, en el mundo, hacia donde mira su vista
   // con la escala visual; y la velocidad a la que la escena debe moverlo para que su apoyo no patine. Cero si la acción no declara avance.
   sf::Vector2f Advance() const;
   sf::Vector2f Velocity() const; // el avance de un ciclo entre lo que dura

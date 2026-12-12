@@ -88,7 +88,7 @@ namespace AeEditor {
         LOG_WARNING("{}: building its editor ended with code {}", Utf8(root_), build_.ExitCode());
       }
     }
-    // Los que terminaron: con el código acordado pidieron «Compilar y reabrir» (Docs 12 §4).
+    // Los que terminaron: con el código acordado pidieron «Compilar y reabrir».
     for (auto editor = editors_.begin(); editor != editors_.end();) {
       if (editor->process->Running()) {
         ++editor;

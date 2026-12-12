@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <vector>
 
-// Escena cuyo contenido sale de un documento de escena (Docs 13 §5); el juego de un proyecto level-2d deriva de ella.
+// Escena cuyo contenido sale de un documento de escena; el juego de un proyecto level-2d deriva de ella.
 // Carga Content/Scenes/<proyecto>/<nivel>.json, lo ejecuta con DocumentWorld y lo dibuja por capas con su cámara primaria.
 class DocumentScene : public Scene {
 public:
@@ -44,7 +44,7 @@ public:
   void DrawLevel(sf::RenderTarget &target) const; // el nivel en cualquier destino, con la vista de su cámara
 
 protected:
-  // En el constructor del juego (L-07): T se construye con (DocumentScene &, const DocumentWorld::Params &).
+  // En el constructor del juego: T se construye con (DocumentScene &, const DocumentWorld::Params &).
   template <class T> void RegisterBehavior(std::string name, std::vector<DocumentWorld::Parameter> parameters = {}) {
     world_.Register(std::move(name), std::move(parameters),
                     [this](const DocumentWorld::Params &params) { return std::make_unique<T>(*this, params); });

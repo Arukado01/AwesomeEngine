@@ -200,7 +200,7 @@ namespace AeProject {
                    journal->files.at(file.path) == Sha256Hex(*current)) {
           status = FileStatus::Published;
         } else if (current && file.role == FileRole::Content) {
-          // Contenido del autor (un nivel que dejó una retirada, por ejemplo): se respeta, nunca se sobrescribe (05 §4).
+          // Contenido del autor (un nivel que dejó una retirada, por ejemplo): se respeta, nunca se sobrescribe.
           status = FileStatus::Kept;
         } else if (current) {
           status = FileStatus::Conflict;

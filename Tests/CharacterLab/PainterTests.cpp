@@ -1,4 +1,4 @@
-// Herramientas del editor de dibujo sobre un documento (5B.2, Docs 04 §9.1): cada trazo, forma, relleno o movimiento es un paso.
+// Herramientas del editor de dibujo sobre un documento: cada trazo, forma, relleno o movimiento es un paso.
 #include "CharacterLab/DrawingDocument.h"
 #include "CharacterLab/Painter.h"
 #include "CharacterLab/Strings.h"

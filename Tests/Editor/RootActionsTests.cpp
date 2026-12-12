@@ -1,4 +1,4 @@
-// Eliminar sin perder nada con ventana (ED-04, 4C.3), manejado con mensajes publicados en el editor (EditorSession.h):
+// Eliminar sin perder nada con ventana, manejado con mensajes publicados en el editor (EditorSession.h):
 // en el gestor, limpiar la compilación, eliminar del disco (con sus guardas y el nombre escrito) y quitar de la lista; en el
 // editor, retirar un juego desde Detalles y devolverlo desde el Explorador, también tras una retirada cortada.
 // Con AE_TEST_RECYCLE_BIN=1 la eliminación llega a la papelera de Windows y la raíz se restaura desde ella.

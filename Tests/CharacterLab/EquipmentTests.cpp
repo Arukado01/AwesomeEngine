@@ -1,4 +1,4 @@
-// Equipamiento (5C.4, FAB-10): la linterna de 04 §4 montada desde CharacterLab, equipo a mitad de Attack, y arma, escudo, armadura y casco.
+// Equipamiento: la linterna montada desde CharacterLab, equipo a mitad de Attack, y arma, escudo, armadura y casco.
 #include "CharacterLab/Appearance.h"
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/Inspection.h"
@@ -169,7 +169,7 @@ int main() {
   }
   const CharacterRig2D &small = *fixture->FindRig("small.v1");
 
-  // 1. El ejemplo de taller de 04 §4, montado con el borrador del panel Personaje: settler con linen01 azul, short02 castaño y lantern01.
+  // 1. El ejemplo de taller, montado con el borrador del panel Personaje: settler con linen01 azul, short02 castaño y lantern01.
   std::optional<AppearanceDraft> settler = AppearanceDraft::Start(fixture, "settler", problems);
   EXPECT_TRUE(settler.has_value());
   if (!settler) {
@@ -229,7 +229,7 @@ int main() {
   EXPECT_TRUE(settler->Apply(problems) && actor.ApplyAppearance(settler->Applied(), problems));
   EXPECT_TRUE(actor.Frame() == 2 && actor.Socket("hand.right") == handBefore && actor.TakeMarks().empty());
 
-  // 3. La armería (FAB-10): arma, escudo, armadura y casco en sus sockets, con el orden de cada vista y las prioridades de ocultación.
+  // 3. La armería: arma, escudo, armadura y casco en sus sockets, con el orden de cada vista y las prioridades de ocultación.
   const std::shared_ptr<const CharacterCatalog2D> armory = CharacterCatalog2D::Load(content, {"armory", "1.0.0", "Characters/Armory/1.0.0/catalog.json"}, problems);
   Print(problems, "armory");
   EXPECT_TRUE(armory != nullptr);

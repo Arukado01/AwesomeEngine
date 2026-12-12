@@ -1,4 +1,4 @@
-// Paletas e imágenes de CharacterLab (5B.2, Docs 04 §9.1): formato propio, GIMP (.gpl) y .hex, y PNG de ida y vuelta.
+// Paletas e imágenes de CharacterLab: formato propio, GIMP (.gpl) y.hex, y PNG de ida y vuelta.
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/Palette.h"
 #include "CharacterLab/Workbench.h"

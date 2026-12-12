@@ -1,5 +1,5 @@
-// Contenido y Detalles sin ventana (ED-14, 4C.2B): origen de cada asset, filtros, vista previa fiel al archivo, importar y
-// asignar con el protocolo de 05 §6 y cambiar el menú, sin escribir nunca fuera de la raíz.
+// Contenido y Detalles sin ventana: origen de cada asset, filtros, vista previa fiel al archivo, importar y
+// asignar con el protocolo y cambiar el menú, sin escribir nunca fuera de la raíz.
 #include "Editor/ProjectView.h"
 #include "ProjectGenerator/Project.h"
 #include "ProjectGenerator/Publisher.h"
@@ -74,7 +74,7 @@ int main() {
   const AeProject::Catalog catalog = AeProject::LoadCatalog(RootFixture::CATALOG);
   std::vector<AeProject::Problem> problems;
 
-  // Faro declara el sonido con el protocolo de 05 §6: solo cambia el campo «assets».
+  // Faro declara el sonido con el protocolo: solo cambia el campo «assets».
   const std::string faroBefore = RootFixture::Read(layout.root / "Games" / "Projects" / "Faro.json");
   const AeEditor::EditResult declared = AeEditor::AssignAssets(catalog, layout.root, "Faro", {"Sounds/Ola.wav"});
   EXPECT_TRUE(declared.ok);
@@ -159,7 +159,7 @@ int main() {
   EXPECT_TRUE(AeEditor::AssignAssets(catalog, layout.root, "Isla", {imported.asset}).ok);
   EXPECT_TRUE(RootFixture::Read(layout.root / "Games" / "Projects" / "Isla.json") == islaAfter);
 
-  // 5. Protocolo de 05 §6: si otro escritor cambia el descriptor entre la lectura y la publicación, no se pisa.
+  // 5. Protocolo: si otro escritor cambia el descriptor entre la lectura y la publicación, no se pisa.
   {
     const AeProject::PreparedEdit edit = AeProject::PrepareDescriptorEdit(catalog, layout.root, "Isla", [](std::string_view bytes) {
       return AeProject::SetAssetsInDescriptor(bytes, {"Textures/Otra.png"});

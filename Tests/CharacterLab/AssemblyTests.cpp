@@ -1,6 +1,6 @@
-// Fábrica de piezas (5B.5, 04 §9 y §16): la pieza por capas del dibujo, con su orden en los fragmentos y en la composición (FAB-03);
-// la vista ensamblada con las otras piezas de la definición activa, con variante y canal tintable (FAB-02); y todo lo hecho reabierto
-// en otra sesión de autoría con los mismos bytes (FAB-04).
+// Fábrica de piezas: la pieza por capas del dibujo, con su orden en los fragmentos y en la composición
+// la vista ensamblada con las otras piezas de la definición activa, con variante y canal tintable; y todo lo hecho reabierto
+// en otra sesión de autoría con los mismos bytes.
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportFile.h"
 #include "CharacterLab/Palette.h"
@@ -215,7 +215,7 @@ int main() {
     return TestSupport::Result();
   }
 
-  // 1. Pieza por capas (FAB-03): sin dibujo o con el lienzo vacío no hay pieza.
+  // 1. Pieza por capas: sin dibujo o con el lienzo vacío no hay pieza.
   std::string problem;
   EXPECT_FALSE(bench.SheetFromLayers(problem));
   EXPECT_TRUE(Contains(problem, "open a drawing first"));
@@ -316,7 +316,7 @@ int main() {
   const PartSpec part = sheet.Part();
   EXPECT_TRUE(bench.Close(problem) && bench.CloseImport(problem));
 
-  // 2. Otra sesión de autoría (FAB-04): el dibujo con sus capas, la hoja con sus celdas y su pieza, la paleta y la versión publicada.
+  // 2. Otra sesión de autoría: el dibujo con sus capas, la hoja con sus celdas y su pieza, la paleta y la versión publicada.
   Workbench again;
   again.Sync(root, Games(generator, root), 1);
   EXPECT_TRUE(again.Select("Plaza") && again.Catalog().catalog && again.Catalog().catalog->Identity() == "people@1.1.0");
@@ -336,7 +336,7 @@ int main() {
   EXPECT_TRUE(RootFixture::Read(content / "Characters/People/1.1.0/parts/capas.json") == partFile);
   EXPECT_TRUE(again.CloseImport(problem) && again.Close(problem));
 
-  // 3. Vista ensamblada (FAB-02): una cabeza desde el lienzo, con una variante y un canal tintable, se ve con el torso publicado.
+  // 3. Vista ensamblada: una cabeza desde el lienzo, con una variante y un canal tintable, se ve con el torso publicado.
   EXPECT_TRUE(again.Create("Cabeza", 16, 24, problem) && again.Document() != nullptr);
   if (again.Document() == nullptr) {
     return TestSupport::Result();
@@ -400,7 +400,7 @@ int main() {
   everywhere.slots["torso"].variant = "palida";
   EXPECT_TRUE(Drawn(check.assembled, &everywhere) == std::vector<std::string>{"appearance rejected"});
 
-  // 4. La pieza nace con el slot, la capa y el socket que propone el rig (04 §9.1): un dibujo que se llama como un slot de la definición
+  // 4. La pieza nace con el slot, la capa y el socket que propone el rig: un dibujo que se llama como un slot de la definición
   // va a ese slot, a la capa del mismo nombre y al socket de la pieza de reserva del slot; con otro nombre, a los primeros.
   EXPECT_TRUE(again.Create("Head", 16, 24, problem) && again.Document() != nullptr);
   if (again.Document() != nullptr) {

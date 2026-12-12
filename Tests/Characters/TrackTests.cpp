@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-// Pistas del Character System (5B.2B, 04 §17): piernas y torso con acciones distintas, unidos por la pelvis, y el orden de una postura (CH-05).
+// Pistas del Character System: piernas y torso con acciones distintas, unidos por la pelvis, y el orden de una postura.
 namespace {
   namespace fs = std::filesystem;
   using Json = nlohmann::json;
@@ -125,7 +125,7 @@ namespace {
     EXPECT_TRUE(rig->TrackOfLayer("legs") == 0u && rig->TrackOfLayer("arm") == 1u && !rig->TrackOfLayer("cape") && rig->TrackIndex("upper") == 1u);
     EXPECT_TRUE(rig->tracks[0].Admits("kick") && !rig->tracks[1].Admits("kick") && rig->tracks[1].Admits("aim"));
     EXPECT_TRUE(rig->postures.size() == 1 && rig->postures[0].track == "lower" && rig->postures[0].Order(CharacterView::N, CharacterView::N) == nullptr);
-    // Un rig de 5A, sin pistas, tiene una sola con todas sus capas y sin unión.
+    // Un rig, sin pistas, tiene una sola con todas sus capas y sin unión.
     const auto a = content.Load(A, problems);
     const CharacterRig2D *small = a ? a->FindRig("small.v1") : nullptr;
     EXPECT_TRUE(small && small->tracks.size() == 1 && small->tracks[0].id.empty() && small->tracks[0].layers == small->layers);
@@ -348,7 +348,7 @@ namespace {
   }
 
   // Un catálogo con la forma de noTrace sin su arte: 71 acciones de 8 cuadros en 8 vistas, piernas y torso unidos por la pelvis
-  // y un cuerpo con tres capas de 4544 regiones cada una (04 §17, CH-05).
+  // y un cuerpo con tres capas de 4544 regiones cada una.
   void TestNoTraceShape() {
     TestSupport::TempWorkspace workspace("ae_characters_tracks_shape");
     const fs::path meta = workspace.Content() / "Characters/Shape/1.0.0";
@@ -441,7 +441,7 @@ namespace {
     }
   }
 
-  // Un actor de 5A, sin pistas, se usa igual: la pista única tiene ID vacío y sus marcas también.
+  // Un actor, sin pistas, se usa igual: la pista única tiene ID vacío y sus marcas también.
   void TestCompatibility() {
     Content content("ae_characters_tracks_compat", {"A", "Common"});
     CharacterProblems problems;

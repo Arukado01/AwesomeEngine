@@ -45,7 +45,7 @@ public:
   virtual bool GameHasFocus(bool windowHasFocus) const { return windowHasFocus; }
   // true: sin foco de juego también se para el reloj, como en el juego independiente; false: la escena sigue avanzando.
   virtual bool PauseWithoutFocus() const { return true; }
-  // false: el motor no dibuja su cursor porque el anfitrión ya pone el del sistema con su imagen (R22, R29).
+  // false: el motor no dibuja su cursor porque el anfitrión ya pone el del sistema con su imagen.
   virtual bool DrawEngineCursor() const { return true; }
   // Con ventana del anfitrión: el juego pidió salir (botón Salir o un evento Closed entregado). El anfitrión decide cuándo cerrar.
   virtual void OnCloseRequest() {}
@@ -62,7 +62,7 @@ std::string ResolveFirstScene(std::string_view hostScene, std::string_view proje
 // Traslada al origen de la textura del juego las posiciones del ratón y del tacto de un evento; los demás eventos no cambian.
 sf::Event ToTargetCoordinates(const sf::Event &event, sf::Vector2i origin);
 
-// Descarta las repeticiones que genera el sistema al mantener una tecla, para anfitriones con la repetición activada (H-28).
+// Descarta las repeticiones que genera el sistema al mantener una tecla, para anfitriones con la repetición activada.
 class KeyRepeatFilter {
 public:
   bool Accept(const sf::Event &event); // false: es una repetición y no debe llegar al juego

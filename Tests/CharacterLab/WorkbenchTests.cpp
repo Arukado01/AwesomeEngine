@@ -1,4 +1,4 @@
-// Sesión de CharacterLab sin ventana (5B.1, R34): catálogo de la raíz, dibujos, autoguardado y cambios de raíz o proyecto.
+// Sesión de CharacterLab sin ventana: catálogo de la raíz, dibujos, autoguardado y cambios de raíz o proyecto.
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/Workbench.h"
 #include "TempWorkspace.h"
@@ -109,7 +109,7 @@ int main() {
     bench.Tick(10.0); // ve el cambio: el reloj empieza aquí
     bench.Tick(11.5);
     EXPECT_TRUE(bench.Dirty() && !bench.Saving());
-    // Se escribe fuera del frame (H-56): Tick lo deja en marcha y vuelve, y se puede seguir pintando; en el disco queda lo que había al empezar.
+    // Se escribe fuera del frame: Tick lo deja en marcha y vuelve, y se puede seguir pintando; en el disco queda lo que había al empezar.
     const std::optional<std::string> started = WriteDrawing(*document, problem);
     bench.Tick(12.0);
     EXPECT_TRUE(bench.Saving());

@@ -149,7 +149,7 @@ namespace GeneratorSupport {
     return root;
   }
 
-  // Descriptor del ejemplo de 05 §4.
+  // Descriptor del ejemplo.
   inline AeProject::Descriptor IslaDescriptor(const AeProject::Catalog &catalog) {
     AeProject::Descriptor descriptor;
     descriptor.catalogVersion = catalog.catalogVersion;
@@ -166,7 +166,7 @@ namespace GeneratorSupport {
     return {root, IslaDescriptor(catalog), AeProject::Options{{"AE_ENABLE_LAN", false}}};
   }
 
-  // Bytes exactos del ejemplo de 05 §4: create debe publicar justo este descriptor.
+  // Bytes exactos del ejemplo: create debe publicar justo este descriptor.
   inline const std::string ISLA_DESCRIPTOR = "{\n"
                                              "  \"schemaVersion\": 1,\n"
                                              "  \"catalogVersion\": 1,\n"

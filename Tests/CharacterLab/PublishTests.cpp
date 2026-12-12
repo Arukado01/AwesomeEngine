@@ -1,5 +1,5 @@
-// Publicar piezas (5B.4, 04 §6.3 y §9.1): una versión nueva e inmutable del catálogo, validada por el Character System, y el descriptor
-// del juego cambiado con el protocolo de escritores de 05 §6, con sus conflictos. También la pieza que nace de un dibujo del lienzo.
+// Publicar piezas: una versión nueva e inmutable del catálogo, validada por el Character System, y el descriptor
+// del juego cambiado con el protocolo de escritores, con sus conflictos. También la pieza que nace de un dibujo del lienzo.
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportFile.h"
 #include "CharacterLab/Publish.h"
@@ -35,7 +35,7 @@ namespace {
   using OrderedJson = nlohmann::ordered_json;
   using namespace std::chrono_literals;
 
-  // Un archivo abierto ya al volver, como lo abre el antivirus para analizarlo, que se cierra solo pasado ese tiempo (H-58).
+  // Un archivo abierto ya al volver, como lo abre el antivirus para analizarlo, que se cierra solo pasado ese tiempo.
   std::thread HoldFor(const fs::path &file, std::chrono::milliseconds time) {
     auto stream = std::make_shared<std::ifstream>(file, std::ios::binary);
     return std::thread([stream, time] {
@@ -216,7 +216,7 @@ int main() {
               (nlohmann::json{{"schemaVersion", 1}, {"catalogId", "tiles"}, {"from", "1.0.0"}, {"to", "1.1.0"}, {"parts", nlohmann::json::object()},
                               {"reasons", nlohmann::json::object()}}));
   EXPECT_FALSE(fs::exists(content / "Characters/Tiles/1.1.0")); // preparar no escribe nada
-  // Una celda vacía a propósito se publica transparente aunque la hoja tenga arte en su sitio (04 §6.1): su bloque no se copia.
+  // Una celda vacía a propósito se publica transparente aunque la hoja tenga arte en su sitio: su bloque no se copia.
   ImportSheet hollow = *bench.Sheet();
   EXPECT_TRUE(hollow.SetBlank({1}, true));
   problems.clear();
@@ -247,7 +247,7 @@ int main() {
   EXPECT_TRUE(!rejected.ok && !rejected.installed && !rejected.retry && Contains(rejected.message, "does not validate"));
   EXPECT_TRUE(RootFixture::Snapshot(content) == before && RootFixture::Read(descriptor) == descriptorBefore);
   std::vector<PublishStep> steps;
-  // H-58: con un archivo de la versión preparada abierto un instante, como lo deja el antivirus recién escrito, la carpeta no se deja
+  // Con un archivo de la versión preparada abierto un instante, como lo deja el antivirus recién escrito, la carpeta no se deja
   // mover a Content/; la instalación espera a que lo suelte en vez de fallar.
   std::thread scanner;
   const PublishResult published = bench.PublishSheet(generator, *plan, [&](PublishStep step) {
@@ -296,7 +296,7 @@ int main() {
   problems.clear();
   EXPECT_FALSE(bench.PlanSheetPublish(problems));
   EXPECT_TRUE(!problems.empty() && Contains(problems.front(), "validate the sheet first"));
-  EXPECT_TRUE(bench.CheckSheet()); // desde 5C.3 la hoja edita la «ficha» publicada: el candidato la sustituye
+  EXPECT_TRUE(bench.CheckSheet()); // la hoja edita la «ficha» publicada: el candidato la sustituye
   problems.clear();
   EXPECT_FALSE(PlanPublish(root, "Plaza", bench.Selected()->catalog, *bench.Sheet(), problems));
   EXPECT_TRUE(!problems.empty() && Contains(problems.back(), "nothing changes in the part 'ficha'")); // sin cambios no hay versión nueva
@@ -390,7 +390,7 @@ int main() {
   }
   EXPECT_TRUE(nlohmann::json::parse(plan->migrationBytes)["from"] == "1.2.0" && nlohmann::json::parse(plan->migrationBytes)["to"] == "1.4.0");
 
-  // 7. Sin character-2d en enable, el proyecto no valida: CharacterLab no publica ni toca enable (05 §6).
+  // 7. Sin character-2d en enable, el proyecto no valida: CharacterLab no publica ni toca enable.
   OrderedJson noCharacters = OrderedJson::parse(atV120);
   noCharacters["enable"] = OrderedJson::array();
   RootFixture::Write(descriptor, noCharacters.dump(2) + "\n");
@@ -401,7 +401,7 @@ int main() {
   const PublishResult third = bench.PublishSheet(generator, *plan);
   EXPECT_TRUE(third.ok);
 
-  // 8. Pieza desde el lienzo (FAB-01): un dibujo pasa a la mesa como hoja y se publica por la misma puerta que una importada.
+  // 8. Pieza desde el lienzo: un dibujo pasa a la mesa como hoja y se publica por la misma puerta que una importada.
   bench.Sync(root, Games(generator, root), 4);
   EXPECT_TRUE(bench.Catalog().catalog && bench.Catalog().catalog->Identity() == "tiles@1.4.0");
   std::string problem;

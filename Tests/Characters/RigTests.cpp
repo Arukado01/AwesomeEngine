@@ -21,7 +21,7 @@
 #include <string_view>
 #include <vector>
 
-// Rigs con límites (5D.1, R46 y 04 §18): el rango de cada articulación por vista, las uniones entre piezas y las plantillas de rig (04 §12.2).
+// Rigs con límites: el rango de cada articulación por vista, las uniones entre piezas y las plantillas de rig.
 namespace {
   namespace fs = std::filesystem;
   using Json = nlohmann::json;
@@ -325,7 +325,7 @@ namespace {
     EXPECT_TRUE(art && region != art->regions.end() && region->ends.size() == 1 && region->ends[0].first == "knee" && region->ends[0].second == (CharacterPoint{1, 13}));
   }
 
-  // Cada cuadro de las poses dibujadas, en las vistas con rango (R46 y CH-06): una rodilla al revés no se publica.
+  // Cada cuadro de las poses dibujadas, en las vistas con rango: una rodilla al revés no se publica.
   void TestJointLimits() {
     EXPECT_TRUE(Has(Broken(RIG, [](Json &rig) { SetLeg(rig, "walk", "E", 2, Leg{32, 32, 29, 44, 31, 55}); }), "joint-out-of-range", "poses.walk.E[2]",
                     "in action 'walk', view E, frame 2, the joint 'knee' (hip -> knee -> foot) bends -24.3 degrees, outside its range [0.0, 160.0]"));
@@ -363,7 +363,7 @@ namespace {
     EXPECT_TRUE(Has(Broken(RIG, [&](Json &rig) { tracked(rig); SetLeg(rig, "walk", "E", 2, Leg{32, 32, 29, 44, 31, 55}); }), "joint-out-of-range", "poses.walk.E[2]"));
   }
 
-  // Uniones (04 §18): el extremo de cada dibujo cae a un píxel como mucho del socket que toca, en cada cuadro de cada rig que la usa.
+  // Uniones: el extremo de cada dibujo cae a un píxel como mucho del socket que toca, en cada cuadro de cada rig que la usa.
   void TestUnions() {
     EXPECT_TRUE(Good(PART, [](Json &part) { part["representations"]["2d"]["regions"]["thigh.walk.e.1"]["ends"]["knee"][0] = 5; }));
     const CharacterProblems open = Broken(PART, [](Json &part) { part["representations"]["2d"]["regions"]["thigh.walk.e.1"]["ends"]["knee"][0] = 7; });
@@ -382,7 +382,7 @@ namespace {
     EXPECT_TRUE(Has(Broken(PART, [](Json &part) { part["representations"]["2d"]["regions"]["shin.idle.s.0"]["ends"]["foot"] = 3; }), "invalid-type", "ends.foot"));
   }
 
-  // Plantillas (04 §12.2): un rig derivado conserva la revisión, la escala, el árbol de sockets, el lienzo, la raíz, la proyección y las direcciones.
+  // Plantillas: un rig derivado conserva la revisión, la escala, el árbol de sockets, el lienzo, la raíz, la proyección y las direcciones.
   void TestTemplates() {
     EXPECT_TRUE(Has(Broken(DERIVED_A, [](Json &rig) { rig["template"] = "arm"; }), "unknown-template", "template", "does not publish"));
     EXPECT_TRUE(Has(Broken(DERIVED_A, [](Json &rig) { rig["scale"] = 2; }), "incompatible-template", "scale", "the rig has scale 2 and its template 'leg' has 1"));
@@ -427,7 +427,7 @@ namespace {
       CharacterProblems problems;
       EXPECT_TRUE(!content.Load(problems) && Has(problems, "duplicate-id", "templateId", "two rig templates use the same ID"));
     }
-    // Sin la lista, como los catálogos de 5A a 5C: nada cambia.
+    // Sin la lista, como los catálogos antiguos: nada cambia.
     EXPECT_TRUE(Good(MANIFEST, [](Json &manifest) {
       manifest.erase("rigTemplates");
       manifest["rigs2d"] = Json::array({"rigs/leg.v1.json"});
@@ -435,7 +435,7 @@ namespace {
     }));
   }
 
-  // Los catálogos de prueba de 5A se leen igual, sin límites ni plantillas.
+  // Los catálogos de prueba se leen igual, sin límites ni plantillas.
   void TestCompatibility() {
     TestSupport::TempWorkspace workspace("ae_characters_rigs_compat");
     for (const char *root : {"A", "Common"}) {

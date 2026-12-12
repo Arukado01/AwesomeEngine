@@ -154,7 +154,7 @@ int main() {
     EXPECT_TRUE(written.at("samples").at("asked") == true);
   }
 
-  // La orden del editor de código (4C.2B) se guarda tal cual; vacía es la aplicación asociada y no se escribe.
+  // La orden del editor de código se guarda tal cual; vacía es la aplicación asociada y no se escribe.
   {
     const TestSupport::TempWorkspace workspace("ae_editor_preferences");
     const fs::path home = workspace.Root() / "home";
@@ -181,7 +181,7 @@ int main() {
     EXPECT_TRUE(problems.size() == 1 && problems.front().find("codeEditor") != std::string::npos);
   }
 
-  // Pausar la vista de juego sin foco de juego (4C.7): por defecto no se escribe; marcada se guarda y vuelve; otro tipo se avisa.
+  // Pausar la vista de juego sin foco de juego: por defecto no se escribe; marcada se guarda y vuelve; otro tipo se avisa.
   {
     const TestSupport::TempWorkspace workspace("ae_editor_preferences");
     const fs::path home = workspace.Root() / "home";

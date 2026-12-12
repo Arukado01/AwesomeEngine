@@ -1,4 +1,4 @@
-// La línea de órdenes de ae-rooms (7C.2): sus opciones y «probe» contra un punto de encuentro de verdad, en 127.0.0.1 y en otro hilo.
+// La línea de órdenes de ae-rooms: sus opciones y «probe» contra un punto de encuentro de verdad, en 127.0.0.1 y en otro hilo.
 #include "Network/RoomProtocol.h"
 #include "RoomServer/Server.h"
 #include "RoomServer/Sockets.h"

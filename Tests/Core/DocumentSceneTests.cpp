@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-// Escena documental con ventana (4D.2, LVL-02): carga, dibujo por capas con cámara, veinte entradas y salidas,
+// Escena documental con ventana: carga, dibujo por capas con cámara, veinte entradas y salidas
 // un disparador que se cruza, diagnósticos que dejan la pantalla del error y el nivel inicial de la plantilla scene-doc@1.
 namespace {
   namespace fs = std::filesystem;
@@ -190,7 +190,7 @@ namespace {
     return target.getTexture().copyToImage();
   }
 
-  // LVL-02: el nivel se dibuja por capas con su cámara; la capa oculta no se ve; dibujar dos veces no cambia nada.
+  // El nivel se dibuja por capas con su cámara; la capa oculta no se ve; dibujar dos veces no cambia nada.
   void TestDraw(EngineContext &ctx) {
     std::printf("draw by layers\n");
     Game game(ctx, "Isla", "Main");
@@ -214,7 +214,7 @@ namespace {
     Leave(ctx, game);
   }
 
-  // LVL-02: pausar, reanudar, reiniciar y volver al menú veinte veces deja los contadores como al principio.
+  // Pausar, reanudar, reiniciar y volver al menú veinte veces deja los contadores como al principio.
   void TestCycles(EngineContext &ctx) {
     std::printf("twenty cycles\n");
     const std::size_t animators = ctx.animations.Count();
@@ -240,7 +240,7 @@ namespace {
                 ctx.audio.Stats().sources, sources);
   }
 
-  // LVL-02: cruzar un disparador entrega una entrada y una salida; la entrada hace sonar la meta.
+  // Cruzar un disparador entrega una entrada y una salida; la entrada hace sonar la meta.
   void TestTrigger(EngineContext &ctx) {
     std::printf("trigger crossing\n");
     counts = {};
@@ -257,7 +257,7 @@ namespace {
     Leave(ctx, game);
   }
 
-  // LVL-02: un comportamiento desconocido o un recurso ausente se diagnostican y dejan la pantalla con el retorno al menú.
+  // Un comportamiento desconocido o un recurso ausente se diagnostican y dejan la pantalla con el retorno al menú.
   void TestFailures(EngineContext &ctx) {
     std::printf("failures\n");
     const std::size_t animators = ctx.animations.Count();
@@ -296,7 +296,7 @@ namespace {
     EXPECT_TRUE(ctx.animations.Count() == animators && ctx.audio.Stats().sources == sources);
   }
 
-  // 13 §4: un nivel que no se puede cargar no sustituye al que está en marcha; uno válido sí, al final de la actualización.
+  // Un nivel que no se puede cargar no sustituye al que está en marcha; uno válido sí, al final de la actualización.
   void TestLevelChange(EngineContext &ctx) {
     std::printf("level change\n");
     counts = {};

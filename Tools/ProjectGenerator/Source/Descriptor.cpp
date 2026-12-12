@@ -14,7 +14,7 @@ namespace AeProject {
     using JsonFields::Json;
     using Ordered = nlohmann::ordered_json;
 
-    // Escribe objetos en varias líneas y listas de valores simples en una, como el ejemplo de 05 §4.
+    // Escribe objetos en varias líneas y listas de valores simples en una, como el ejemplo.
     void Pretty(const Ordered &value, std::size_t indent, std::string &out) {
       const std::string pad(indent + 2, ' ');
       if (value.is_object()) {

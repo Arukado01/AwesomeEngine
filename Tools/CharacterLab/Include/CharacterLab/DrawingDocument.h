@@ -14,15 +14,15 @@
 #include <string_view>
 #include <utility>
 
-// Documento de dibujo de CharacterLab (Docs 04 §9.2): lienzo, capas, eje de simetría e historial de la sesión.
+// Documento de dibujo de CharacterLab: lienzo, capas, eje de simetría e historial de la sesión.
 namespace AeCharacterLab {
-  // Límites v1 (04 §9.3): acotan la memoria del historial, que guarda una imagen por paso que pinta.
+  // Límites v1: acotan la memoria del historial, que guarda una imagen por paso que pinta.
   inline constexpr int MAX_SIDE = 512; // ancho y alto máximos del lienzo, en píxeles
   inline constexpr std::size_t MAX_LAYERS = 32;
   inline constexpr std::size_t HISTORY_DEPTH = 64; // pasos que se pueden deshacer
   inline constexpr std::size_t MAX_NAME_BYTES = 64; // nombre de una capa, en bytes UTF-8
 
-  // Espejo del dibujo (04 §9.1). Los ejes van en medios píxeles: caen sobre una columna o entre dos.
+  // Espejo del dibujo. Los ejes van en medios píxeles: caen sobre una columna o entre dos.
   struct Symmetry {
     bool horizontal = false; // refleja de izquierda a derecha sobre la vertical x = axisX2 / 2
     bool vertical = false; // refleja de arriba abajo sobre la horizontal y = axisY2 / 2

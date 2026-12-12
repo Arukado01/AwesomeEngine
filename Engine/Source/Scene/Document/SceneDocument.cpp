@@ -862,7 +862,7 @@ namespace {
       }
     }
 
-    // Como mucho una cámara primaria por nivel (13 §8).
+    // Como mucho una cámara primaria por nivel.
     void Cameras() {
       std::size_t primary = NONE;
       for (std::size_t i = 0; i < document_.objects.size(); ++i) {
@@ -931,7 +931,7 @@ namespace {
       return valid;
     }
 
-    // La caja de colisión no gira (13 §4): se avisa si el objeto, con sus padres, está girado.
+    // La caja de colisión no gira: se avisa si el objeto, con sus padres, está girado.
     void RotatedColliders(const std::unordered_map<int, std::size_t> &index) {
       const auto &objects = document_.objects;
       for (std::size_t i = 0; i < objects.size(); ++i) {

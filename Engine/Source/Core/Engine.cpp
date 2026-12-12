@@ -371,7 +371,7 @@ void Engine::ComposeWindow() {
   context_.gui.UpdateView(context_.renderer.GetInterfacePresentationView(window_.getSize()));
   context_.gui.Render(); // Encima de la escena se dibuja la GUI (TGUI guarda y restaura la vista por su cuenta)
 
-  if (host_->DrawEngineCursor()) { // Con un anfitrión que pone su propio cursor no se dibuja este: nunca dos (R22)
+  if (host_->DrawEngineCursor()) { // Con un anfitrión que pone su propio cursor no se dibuja este: nunca dos
     window_.setView(fitView); // El cursor personalizado comparte el área de contenido de la escena
     context_.cursor.Render(window_);
   }
@@ -461,7 +461,7 @@ void Engine::EventWindowFocusLost() {
   if (ownWindow_) {
     ApplyPause({true, true}); // La ventana propia es la del juego: sin su foco todo se para en el acto
   } else {
-    SyncScenePause(); // Con ventana del anfitrión el foco de juego lo declara él: una ventana suelta no pausa (H-26)
+    SyncScenePause(); // Con ventana del anfitrión el foco de juego lo declara él: una ventana suelta no pausa
   }
   LOG_INFO("Window focus lost");
 }

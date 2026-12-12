@@ -1,4 +1,4 @@
-// Consultas de solo lectura que los paneles del editor leen de los gestores (4C.8, Docs 12 §7): no cambian nada.
+// Consultas de solo lectura que los paneles del editor leen de los gestores: no cambian nada.
 #include "Managers/AnimationManager.h"
 #include "Managers/AudioManager.h"
 #include "Managers/ParticleManager.h"

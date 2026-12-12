@@ -392,14 +392,14 @@ namespace AeCharacterLab {
         }
         manifest["rigs2d"].push_back(plan.rigFile);
       }
-      // Los clips nuevos de un rig (5E.2) se citan al final de clips2d; uno cambiado sigue en su sitio, con su archivo sustituido.
+      // Los clips nuevos de un rig se citan al final de clips2d; uno cambiado sigue en su sitio, con su archivo sustituido.
       for (const std::string &clip : plan.newClips) {
         if (!manifest.contains("clips2d") || !manifest["clips2d"].is_array()) {
           manifest["clips2d"] = OrderedJson::array();
         }
         manifest["clips2d"].push_back(clip);
       }
-      // Una plantilla nueva se cita en rigTemplates (5D.4). Los catálogos de 5A a 5C no tienen esa lista: nace detrás de rigs2d.
+      // Una plantilla nueva se cita en rigTemplates. Los catálogos anteriores a las plantillas no tienen esa lista: nace detrás de rigs2d.
       if (!plan.rigTemplate.empty()) {
         if (!manifest.contains("rigTemplates") || !manifest["rigTemplates"].is_array()) {
           OrderedJson ordered = OrderedJson::object();
@@ -419,7 +419,7 @@ namespace AeCharacterLab {
         }
         manifest["rigTemplates"].push_back(plan.templateFile);
       }
-      // Lo que llega con la biblioteca (5E.3): una plantilla de clip, o de rig, en su lista, y las importaciones tal como quedan.
+      // Lo que llega con la biblioteca: una plantilla de clip, o de rig, en su lista, y las importaciones tal como quedan.
       for (const ManifestEntry &entry : plan.listed) {
         EnsureList(manifest, entry.list, entry.list == "clipTemplates" ? "clips2d" : "rigs2d");
         manifest[entry.list].push_back(entry.file);
@@ -506,7 +506,7 @@ namespace AeCharacterLab {
       plan.project = project;
       plan.from = from;
 
-      // La instantánea del borrador (04 §6.3): la huella de todos los bytes del descriptor, que tiene que apuntar a la versión de partida.
+      // La instantánea del borrador: la huella de todos los bytes del descriptor, que tiene que apuntar a la versión de partida.
       const std::string file = AeProject::DescriptorPath(project);
       const std::optional<std::string> descriptorBytes = AeProject::Files::Read(Under(root, file));
       if (!descriptorBytes) {
@@ -648,7 +648,7 @@ namespace AeCharacterLab {
       return false;
     }
 
-    // El contrato de una pieza editada (04 §6.3 y §10): mismo slot, nada publicado se quita ni deja de ocultarse; añadir es MINOR, si no, PATCH.
+    // El contrato de una pieza editada: mismo slot, nada publicado se quita ni deja de ocultarse; añadir es MINOR, si no, PATCH.
     bool Contract(const OrderedJson &before, const OrderedJson &after, PublishPlan &plan, std::vector<std::string> &problems) {
       const std::size_t start = problems.size();
       if (Text(after, "slot") != Text(before, "slot")) {
@@ -679,7 +679,7 @@ namespace AeCharacterLab {
       return problems.size() == start;
     }
 
-    // Antes de confirmar, el Character System valida la versión entera fuera de Content/, con su cobertura (04 §4); luego se borra.
+    // Antes de confirmar, el Character System valida la versión entera fuera de Content/, con su cobertura; luego se borra.
     std::optional<PublishPlan> Checked(const fs::path &root, std::string_view project, std::optional<PublishPlan> planned, std::string_view what,
                                        std::vector<std::string> &problems) {
       if (!planned) {
@@ -717,7 +717,7 @@ namespace AeCharacterLab {
       return CharacterPoint{value[0].get<int>(), value[1].get<int>()};
     }
 
-    // Las uniones (04 §18) que la mesa no edita: al rehacer la pieza desde la hoja (5C.3), cada cuadro conserva las de la región que dibujaba
+    // Las uniones que la mesa no edita: al rehacer la pieza desde la hoja, cada cuadro conserva las de la región que dibujaba
     // antes, a la misma distancia de su pivote, que es lo que el rig comprueba. El recorte de la mesa puede mover los dos a la vez.
     void KeepEnds(const OrderedJson &oldArt, OrderedJson &newArt) {
       if (!oldArt.is_object() || !oldArt.contains("regions") || !oldArt["regions"].is_object() || !oldArt.contains("fragments") || !oldArt["fragments"].is_array() ||
@@ -796,7 +796,7 @@ namespace AeCharacterLab {
       const fs::path content = root / "Content";
       const std::shared_ptr<const CharacterCatalog2D> &current = base->current;
 
-      // Una pieza que el catálogo ya tiene se edita con el mismo partId (5C.3): su registro se sustituye y, si su página es solo suya, también.
+      // Una pieza que el catálogo ya tiene se edita con el mismo partId: su registro se sustituye y, si su página es solo suya, también.
       std::string recordFile;
       OrderedJson record;
       std::vector<std::string> replacedTextures;
@@ -937,7 +937,7 @@ namespace AeCharacterLab {
           problems.push_back("the definition '" + std::string(definition) + "' has no slot '" + change.slot + "'");
           continue;
         }
-        // Una MINOR solo amplía (04 §6.3): lo que el slot ya admite sigue admitido; retirar una pieza es otra operación.
+        // Una MINOR solo amplía: lo que el slot ya admite sigue admitido; retirar una pieza es otra operación.
         if (slot->contains("accepts") && (*slot)["accepts"].is_array()) {
           for (const OrderedJson &old : (*slot)["accepts"]) {
             if (old.is_string() && std::ranges::find(change.accepts, old.get<std::string>()) == change.accepts.end()) {
@@ -966,7 +966,7 @@ namespace AeCharacterLab {
           (*slot)["fallback"] = change.fallback;
           changed = true;
         }
-        // Adjunto obligatorio u opcional (04 §12.1, 5D.3): un slot obligatorio puede pasar a opcional, y pierde su reserva. Al revés, las
+        // Adjunto obligatorio u opcional: un slot obligatorio puede pasar a opcional, y pierde su reserva. Al revés, las
         // apariencias guardadas que lo dejan vacío dejarían de valer: es MAJOR.
         if (change.required && *change.required != slot->value("required", false)) {
           if (*change.required) {
@@ -1057,7 +1057,7 @@ namespace AeCharacterLab {
           (*found)["channel"] = channel;
         }
       }
-      // La pieza sobre el rig (5D.3, 04 §12.1 y §18): socket y capa de cada fragmento, lo que tapa, el dibujo de cada cuadro y las uniones.
+      // La pieza sobre el rig: socket y capa de cada fragmento, lo que tapa, el dibujo de cada cuadro y las uniones.
       const bool onRig = !change.fragmentSockets.empty() || !change.fragmentLayers.empty() || change.hides.has_value() || !change.poses.empty() || !change.ends.empty();
       OrderedJson *art = edited.contains("representations") && edited["representations"].is_object() && edited["representations"].contains("2d") &&
                                  edited["representations"]["2d"].is_object()
@@ -1168,7 +1168,7 @@ namespace AeCharacterLab {
           region["ends"][end.socket] = OrderedJson::array({end.point->x, end.point->y});
         }
       }
-      // Para qué proyección está dibujada (5E.4, 04 §11.2): la dice, o deja de decirla.
+      // Para qué proyección está dibujada: la dice, o deja de decirla.
       if (change.projection) {
         if (art == nullptr) {
           problems.push_back("the part '" + std::string(part) + "' has no 2D art to declare a projection for");
@@ -1195,7 +1195,7 @@ namespace AeCharacterLab {
       return Checked(root, project, Finish(content, std::move(plan), *base, {file}, {}, problems), "with the edited part", problems);
     }
 
-    // El contrato de un rig publicado que se edita (04 §12.2 y §6.3): la cabecera y el árbol no cambian y nada se quita; añadir es MINOR, si no, PATCH.
+    // El contrato de un rig publicado que se edita: la cabecera y el árbol no cambian y nada se quita; añadir es MINOR, si no, PATCH.
     bool RigContract(const RigDraft &before, const RigDraft &after, PublishPlan &plan, std::vector<std::string> &problems) {
       const std::size_t start = problems.size();
       const auto major = [&](const std::string &what) {
@@ -1276,7 +1276,7 @@ namespace AeCharacterLab {
         return std::nullopt;
       }
       const fs::path content = root / "Content";
-      // Lo que cambia con el rig (5E.2): su archivo, sus clips en edición y las piezas que siguen a sus cuadros.
+      // Lo que cambia con el rig: su archivo, sus clips en edición y las piezas que siguen a sus cuadros.
       std::string changeProblem;
       std::optional<RigChanges> changes = PlanRigChanges(Under(content, VersionFolder("Characters", plan.owner, from.catalogVersion)), base->manifest, rig, changeProblem);
       if (!changes) {
@@ -1355,7 +1355,7 @@ namespace AeCharacterLab {
       if (!base) {
         return std::nullopt;
       }
-      // El original permanece inmutable (04 §12.1): una plantilla publicada no se sustituye; otra plantilla lleva otro ID.
+      // El original permanece inmutable: una plantilla publicada no se sustituye; otra plantilla lleva otro ID.
       if (base->current->FindRigTemplate(templateId) != nullptr) {
         problems.push_back("the catalog " + Identity(from) + " already publishes the rig template '" + std::string(templateId) +
                            "'; a published template does not change: give this one another ID");
@@ -1405,7 +1405,7 @@ namespace AeCharacterLab {
         problems.push_back("the catalog " + Identity(from) + " has no definition '" + std::string(definition) + "'");
         return std::nullopt;
       }
-      // Compatibles (04 §12.2): la misma revisión de rig y la misma escala de autoría que el rig que la definición ya usa.
+      // Compatibles: la misma revisión de rig y la misma escala de autoría que el rig que la definición ya usa.
       const CharacterRig2D *used = current.RigOf(definition);
       if (used != nullptr && used->id == rigId) {
         problems.push_back("the definition '" + std::string(definition) + "' already uses the rig '" + std::string(rigId) + "'");
@@ -1476,7 +1476,7 @@ namespace AeCharacterLab {
       return true;
     }
 
-    // Una definición nueva (5E.4, 04 §11): otra variante de una familia, con su rig y sus slots. Su cobertura la valida el Character System.
+    // Una definición nueva: otra variante de una familia, con su rig y sus slots. Su cobertura la valida el Character System.
     std::optional<PublishPlan> PlanNewDefinition(const fs::path &root, std::string_view project, const AeProject::CharacterCatalogRef &from, std::string_view definition,
                                                  std::string_view family, std::string_view rig, const std::vector<SlotChange> &slots, std::vector<std::string> &problems) {
       const std::size_t before = problems.size();
@@ -1594,7 +1594,7 @@ namespace AeCharacterLab {
       const fs::path content = root / "Content";
       for (std::size_t i = 0; i < requests.size(); ++i) {
         const std::string &templateId = requests[i].templateId;
-        // Como la de rig (04 §13.2): una plantilla publicada no se sustituye; otra plantilla lleva otro ID.
+        // Como la de rig: una plantilla publicada no se sustituye; otra plantilla lleva otro ID.
         if (base->current->FindClipTemplate(templateId) != nullptr) {
           problems.push_back("the catalog " + Identity(from) + " already publishes the clip template '" + templateId +
                              "'; a published template does not change: give this one another ID");
@@ -1670,7 +1670,7 @@ namespace AeCharacterLab {
         problems.push_back("the package " + Identity(package) + " publishes no " + what + " template '" + std::string(templateId) + "'");
         return std::nullopt;
       }
-      // La copia dice de dónde sale (04 §14.2): el archivo del paquete, con su huella, detrás de los orígenes que ya traía.
+      // La copia dice de dónde sale: el archivo del paquete, con su huella, detrás de los orígenes que ya traía.
       if (!record.contains("sources") || !record["sources"].is_array()) {
         record["sources"] = OrderedJson::array();
       }
@@ -1803,7 +1803,7 @@ namespace AeCharacterLab {
         problems.push_back("the catalog " + Identity(from) + " already imports " + Identity(package));
         return std::nullopt;
       }
-      // Una dependencia ausente bloquea al consumidor (04 §14.2): lo que toma del paquete tiene que seguir en esa versión.
+      // Una dependencia ausente bloquea al consumidor: lo que toma del paquete tiene que seguir en esa versión.
       const std::string alias = Text(*declared, "alias");
       const std::size_t before = problems.size();
       for (const std::string &part : ListOf(*declared, "exports")) {
@@ -2425,7 +2425,7 @@ namespace AeCharacterLab {
         }
         for (const auto &[from, to] : moves) {
           if (!Present(to)) {
-            AeProject::Files::MoveFolder(from, to); // espera a que el antivirus suelte los archivos recién escritos (H-58)
+            AeProject::Files::MoveFolder(from, to); // espera a que el antivirus suelte los archivos recién escritos
           }
         }
       }
@@ -2442,7 +2442,7 @@ namespace AeCharacterLab {
       }
 
       // 4. El descriptor: solo characterCatalog, y solo si nadie lo tocó desde el plan; CommitDescriptorEdit lo vuelve a cotejar bajo el
-      // bloqueo y lo sustituye de forma atómica como último paso (05 §6).
+      // bloqueo y lo sustituye de forma atómica como último paso.
       const AeProject::PreparedEdit edit = AeProject::PrepareDescriptorEdit(generator, root, plan.project, [&](std::string_view bytes) {
         if (Sha256Hex(bytes) != plan.descriptorSha256) {
           throw AeProject::Failure(AeProject::FailureKind::Conflict,

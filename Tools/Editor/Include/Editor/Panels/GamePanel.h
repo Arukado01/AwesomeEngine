@@ -8,7 +8,7 @@ namespace AeEditor {
 
   inline constexpr const char *GAME_PANEL = "game"; // identidad estable del panel «Vista de juego» en las distribuciones
 
-  // Panel «Vista de juego» (4C.7, Docs 12 §6 y §10): el juego de la raíz dentro de su editor, a tamaño real.
+  // Panel «Vista de juego»: el juego de la raíz dentro de su editor, a tamaño real.
   class GamePanel final : public EditorPanel {
   private:
     EditorApp &app_;

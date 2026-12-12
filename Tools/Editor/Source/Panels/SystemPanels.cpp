@@ -218,7 +218,7 @@ namespace AeEditor {
       Widgets::Hint(Strings::INPUT_NO_PADS);
     }
 
-    // Lo que pide la escena y lo que hace el editor con ello (4E.4): el ratón solo se encierra con el foco de juego.
+    // Lo que pide la escena y lo que hace el editor con ello: el ratón solo se encierra con el foco de juego.
     ImGui::SeparatorText(Strings::INPUT_MOUSE_TITLE);
     ImGui::Text("%s: %s", Strings::INPUT_CAPTURE_REQUESTED, YesNo(engine->cursor.IsCaptured()));
     context.probe.MarkLastItem(engine->cursor.IsCaptured() ? "input.capture.yes" : "input.capture.no");

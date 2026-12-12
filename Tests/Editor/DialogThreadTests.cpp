@@ -1,4 +1,4 @@
-// Diálogos del sistema con el hilo del editor en MTA (H-53): el audio de SFML (miniaudio) deja así el hilo principal del editor de una raíz.
+// Diálogos del sistema con el hilo del editor en MTA: el audio de SFML (miniaudio) deja así el hilo principal del editor de una raíz.
 // RunInStaThread ejecuta el trabajo en un hilo STA propio y este hilo sigue contestando mensajes mientras espera; ninguna ventana se ve.
 #include "Platform.h"
 #include "TestSupport.h"

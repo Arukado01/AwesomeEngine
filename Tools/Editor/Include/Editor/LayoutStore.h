@@ -15,13 +15,13 @@ namespace AeEditor {
   inline constexpr int SESSION_SCHEMA_VERSION = 1;
   inline constexpr std::size_t MAX_LAYOUT_NAME_LENGTH = 48; // caracteres, no bytes
 
-  // Distribución (Docs 12 §3): posición, tamaño, pestañas y visibilidad de los paneles.
+  // Distribución: posición, tamaño, pestañas y visibilidad de los paneles.
   struct Layout {
     std::string name; // el que eligió el usuario; vacío en la distribución de la sesión
     std::string workspace = "general"; // espacio de trabajo del que partió
     std::map<std::string, bool> panels; // identificador de panel -> abierto
     std::string imgui; // posiciones y acoplamiento, en el formato de ajustes de Dear ImGui
-    std::vector<PanelAnchor> monitors; // fase 4E: el monitor de cada panel que vivía en su propia ventana del sistema
+    std::vector<PanelAnchor> monitors; // el monitor de cada panel que vivía en su propia ventana del sistema
   };
 
   // Tamaño de la ventana sin maximizar; 0 significa que no hay dato y decide el editor.

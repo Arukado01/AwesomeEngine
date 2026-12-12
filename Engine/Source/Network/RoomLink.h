@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-// Una conexión con el punto de encuentro (7C.2), la que comparten RelayTransport y RoomDirectory: el nombre por DNS en otro hilo,
+// Una conexión con el punto de encuentro, la que comparten RelayTransport y RoomDirectory: el nombre por DNS en otro hilo
 // la conexión sin bloquear, el saludo, las tramas con su tope, los latidos y los plazos. No sabe nada de salas ni de mensajes de juego.
 namespace Network::Detail {
   // Una trama completa que llegó del punto de encuentro.

@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-// Ensamblaje de un personaje (Docs 04 §6.2, pasos 4 a 9; 5C.1): la apariencia que se edita solo pasa a aplicada si el Character System la valida.
+// Ensamblaje de un personaje (pasos 4 a 9): la apariencia que se edita solo pasa a aplicada si el Character System la valida.
 namespace AeCharacterLab {
   // Una pieza dibujada para ese rig: cada fragmento va a una de sus capas y a uno de sus sockets.
   bool DrawnForRig(const CharacterRig2D &rig, const CharacterPart2D &art);
@@ -34,7 +34,7 @@ namespace AeCharacterLab {
     std::vector<CoverageCell> cells;
   };
 
-  // La cobertura de una apariencia validada (04 §6.2, pasos 7 y 9); lo que no se resuelve deja la acción, su clip, la vista y las piezas.
+  // La cobertura de una apariencia validada (pasos 7 y 9); lo que no se resuelve deja la acción, su clip, la vista y las piezas.
   std::vector<CoverageRow> Coverage(const CharacterCatalog2D &catalog, const CharacterAppearance &validated, std::vector<std::string> &problems);
 
   class AppearanceDraft {
@@ -64,7 +64,7 @@ namespace AeCharacterLab {
 
     // Valida la que se edita con el Character System; si vale, pasa a aplicada ya normalizada. Si no, la aplicada no cambia.
     bool Apply(CharacterProblems &problems);
-    // Una apariencia abierta (5C.2), aplicada y en edición, si es de la misma definición y valida con el catálogo; si no, nada cambia.
+    // Una apariencia abierta, aplicada y en edición, si es de la misma definición y valida con el catálogo; si no, nada cambia.
     bool Load(const CharacterAppearance &appearance, CharacterProblems &problems);
     void Cancel(); // la que se edita vuelve a la última aplicada
 

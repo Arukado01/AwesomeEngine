@@ -411,7 +411,7 @@ int main() {
     EXPECT_FALSE(input.Pressed(Move));
   }
 
-  // 20. Consultas de las herramientas (4C.8): cada control enlazado, ordenado por acción, y el estado en neutro.
+  // 20. Consultas de las herramientas: cada control enlazado, ordenado por acción, y el estado en neutro.
   {
     FakeDevice device;
     InputManager input(device);

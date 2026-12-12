@@ -1,8 +1,8 @@
 #pragma once
 
 // Sesión del editor manejada por una prueba de integración, solo en Windows. Publica mensajes de ratón y de teclado en
-// las ventanas del propio editor: Windows los entrega, SFML los convierte y el editor los traduce (Docs 12 §13).
-// No pide el foco, no mueve el ratón de quien usa el equipo y descarta su ratón y su teclado (H-12 y H-02).
+// las ventanas del propio editor: Windows los entrega, SFML los convierte y el editor los traduce.
+// No pide el foco, no mueve el ratón de quien usa el equipo y descarta su ratón y su teclado.
 #include "Editor/DockLayout.h"
 #include "Editor/EditorApp.h"
 #include "ProjectGenerator/Text.h"
@@ -120,10 +120,10 @@ namespace EditorTest {
     int hotspotX = 0, hotspotY = 0, width = 0, height = 0;
   };
 
-  // Marca de los mensajes de ratón que publica la prueba; los del ratón real de quien usa el equipo no la llevan (H-33).
+  // Marca de los mensajes de ratón que publica la prueba; los del ratón real de quien usa el equipo no la llevan.
   inline constexpr WPARAM TEST_MOUSE_MARK = 0x00010000;
 
-  // Gancho de la cola del hilo de la prueba: anula los mensajes de ratón sin la marca antes de que SFML los vea (H-33).
+  // Gancho de la cola del hilo de la prueba: anula los mensajes de ratón sin la marca antes de que SFML los vea.
   // Durante un arrastre, Windows manda a la ventana con la captura cualquier movimiento del ratón real, esté donde esté.
   // SFML suelta la captura al ver uno sin botón, y los movimientos siguientes de la prueba se perdían fuera de las ventanas.
   inline LRESULT CALLBACK DropRealMouse(int code, WPARAM removal, LPARAM data) {
@@ -182,7 +182,7 @@ namespace EditorTest {
     fs::path samplesManifest; // en lugar del manifiesto de muestras del motor: un remoto local
     std::function<void(AeEditor::SampleSettings &)> adjustSamples; // retoca cada descarga de muestras
     std::function<void(AeEditor::EditorApp &)> panels; // registra los paneles de la prueba; vacío: los del editor y tres de muestra
-    std::function<void(const std::string &)> copyText; // en lugar del portapapeles: el del usuario no se toca (4C.8)
+    std::function<void(const std::string &)> copyText; // en lugar del portapapeles: el del usuario no se toca
   };
 
   // Una sesión del editor manejada por la prueba. Cada acción publica un mensaje y deja correr frames.
@@ -248,7 +248,7 @@ namespace EditorTest {
 
     // La ventana a la que Windows entregaría el ratón: la que lo tiene capturado o, si ninguna, la del editor más arriba en
     // ese punto, saltando las que responden «transparente». nullptr si debajo no hay ninguna del editor: el mensaje no le llega.
-    // Con una sola ventana, siempre la principal: la prueba de ED-02 la maneja igual que en la fase 4C.
+    // Con una sola ventana, siempre la principal: la prueba la maneja igual que el editor de una sola ventana.
     HWND TargetFor(ImVec2 at) const {
       if (!app_->ViewportsActive()) {
         return window_;
@@ -303,7 +303,7 @@ namespace EditorTest {
       editor.probeWidgets = true;
       editor.realMouse = false;
       editor.activateWindows = false;
-      // Encerrar el ratón se anota y no se hace: el de quien usa el equipo nunca queda atrapado por una prueba (4E.4).
+      // Encerrar el ratón se anota y no se hace: el de quien usa el equipo nunca queda atrapado por una prueba.
       editor.confineCursor = [this](const std::optional<AeEditor::ScreenRect> &area) {
         confined_ = area;
         ++confineCalls_;
@@ -680,7 +680,7 @@ namespace EditorTest {
     return false;
   }
 
-  // Recursos del proceso que una ventana de panel podría dejar atrás (ED-12).
+  // Recursos del proceso que una ventana de panel podría dejar atrás.
   struct Resources {
     DWORD userObjects = 0; // objetos de USER: ventanas, cursores, menús
     DWORD gdiObjects = 0;

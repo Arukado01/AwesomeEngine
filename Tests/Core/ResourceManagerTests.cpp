@@ -139,7 +139,7 @@ int main() {
     EXPECT_TRUE(resources.FetchSound("click.wav") == buffer.get());
   }
 
-  // 5. Lo cargado, para las herramientas (4C.8): solo lo que entró en la caché, ordenado y sin cargar nada al consultar.
+  // 5. Lo cargado, para las herramientas: solo lo que entró en la caché, ordenado y sin cargar nada al consultar.
   {
     TestSupport::TempWorkspace workspace("ae_resource_tests");
     const fs::path content = workspace.Content();

@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace AeEditor {
-  // Traduce el ratón y el foco de las ventanas del editor a Dear ImGui (R27), sin ProcessEvent ni Update de ImGui-SFML.
+  // Traduce el ratón y el foco de las ventanas del editor a Dear ImGui, sin ProcessEvent ni Update de ImGui-SFML.
   // Esas dos funciones dan por hecho una sola ventana, con su foco y con coordenadas de su área cliente.
   class EditorInput {
   private:

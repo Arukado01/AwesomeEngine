@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// Inspeccionar un actor (04 §6.2 paso 7 y §4, 5C.4): dónde quedan sus sockets y cada fragmento con los pies en un punto del mundo.
+// Inspeccionar un actor: dónde quedan sus sockets y cada fragmento con los pies en un punto del mundo.
 namespace AeCharacterLab {
   struct SocketSpot {
     std::string socket;
@@ -33,6 +33,6 @@ namespace AeCharacterLab {
     std::vector<FragmentSpot> fragments; // de atrás adelante, como se dibujan
   };
 
-  // Lo que el actor dibuja ahora, trasladado para que sus pies caigan en feet: la cuenta de 04 §4 (pies + socket − raíz − pivote).
+  // Lo que el actor dibuja ahora, trasladado para que sus pies caigan en feet: la cuenta (pies + socket − raíz − pivote).
   Inspection Inspect(const CharacterSprite2D &sprite, const CharacterRig2D &rig, sf::Vector2f feet);
 } // namespace AeCharacterLab

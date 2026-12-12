@@ -108,7 +108,7 @@ namespace AeProject {
       }
     }
 
-    // Contenido opcional (13 §6): ruta bajo Content/ -> archivo de la plantilla, siempre en la carpeta del proyecto.
+    // Contenido opcional: ruta bajo Content/ -> archivo de la plantilla, siempre en la carpeta del proyecto.
     if (const JsonFields::Json *content = JsonFields::Field(*json, "content", false, file, "", problems)) {
       if (!content->is_object()) {
         problems.push_back({file, "content", "must map each path under Content/ to a file of the template"});

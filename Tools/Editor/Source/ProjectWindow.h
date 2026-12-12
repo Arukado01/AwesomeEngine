@@ -13,32 +13,32 @@
 #include <string>
 #include <vector>
 
-// Ventana del gestor de proyectos (Docs 12 §8): Recientes, Nuevo proyecto y Muestras. Privada del editor.
+// Ventana del gestor de proyectos: Recientes, Nuevo proyecto y Muestras. Privada del editor.
 // Con varias ventanas es una ventana propia del sistema, con su icono en la barra de tareas; sin ellas, una ventana
 // dentro de la principal. La lógica vive en ProjectManager y CreateWizard: aquí solo se dibuja y se recogen órdenes.
 namespace AeEditor {
   // Lo que el usuario pidió en este frame; lo aplica EditorApp.
   struct ProjectWindowResult {
     bool closed = false; // cerró la ventana
-    std::optional<std::filesystem::path> open; // abrir el editor de esta raíz, en su propio proceso (4C.7)
-    std::optional<std::filesystem::path> build; // abrirla y compilarla (4C.4)
-    std::optional<std::filesystem::path> play; // abrirla y jugar en ventana aparte (4C.4)
+    std::optional<std::filesystem::path> open; // abrir el editor de esta raíz, en su propio proceso
+    std::optional<std::filesystem::path> build; // abrirla y compilarla
+    std::optional<std::filesystem::path> play; // abrirla y jugar en ventana aparte
     bool openEmpty = false; // abrir el editor sin proyecto
     std::optional<std::filesystem::path> projectsFolder; // carpeta de proyectos elegida o confirmada
-    std::optional<std::string> downloadSample; // descargar esta muestra del manifiesto, por su ID (4C.5)
+    std::optional<std::string> downloadSample; // descargar esta muestra del manifiesto, por su ID
     bool cancelSample = false; // cancelar la descarga en curso
     bool neverOfferSamples = false; // «Ahora no» con «No volver a preguntar»
     bool cancelLaunch = false; // cancelar la compilación del editor de una raíz
     bool dismissLaunch = false; // dejar de enseñar lo último que pasó con él
   };
 
-  // Lo que el gestor enseña del editor de raíz que prepara o que acaba de abrir (4C.7).
+  // Lo que el gestor enseña del editor de raíz que prepara o que acaba de abrir.
   struct LaunchView {
     const RootEditors *editors = nullptr;
     std::string name; // la raíz, con el nombre que tiene en Recientes
   };
 
-  // Lo que el gestor muestra de las muestras (4C.5): el manifiesto, la descarga en curso y si debe ofrecerlas.
+  // Lo que el gestor muestra de las muestras: el manifiesto, la descarga en curso y si debe ofrecerlas.
   struct SamplesView {
     const SamplesManifest *manifest = nullptr; // nulo si no se pudo leer
     std::string manifestError; // por qué no se pudo leer
@@ -73,7 +73,7 @@ namespace AeEditor {
     bool created_ = false; // el último «Crear» terminó: se ofrece abrir o empezar otro
     std::filesystem::path createdRoot_;
 
-    // Quitar, limpiar o eliminar la raíz elegida (4C.3): cada una se confirma en su ventana emergente.
+    // Quitar, limpiar o eliminar la raíz elegida: cada una se confirma en su ventana emergente.
     std::filesystem::path actionRoot_;
     std::string actionName_;
     std::vector<std::string> playerFiles_; // lo que «Limpiar» conservará
@@ -81,7 +81,7 @@ namespace AeEditor {
     std::string typedName_; // el nombre que escribe el usuario para confirmar
     bool confirmDelete_ = false; // «Quitar...» de una muestra: la confirmación se abre fuera de su identificador
 
-    // La tarjeta de bienvenida de las muestras (4C.5).
+    // La tarjeta de bienvenida de las muestras.
     bool offerDismissed_ = false; // «Ahora no» o «Descargar» en esta sesión
     bool neverOffer_ = false; // la casilla «No volver a preguntar»
 

@@ -13,7 +13,7 @@ using AnimationHandle = std::uint64_t;
 using AnimationGroup = std::uint64_t;
 inline constexpr AnimationHandle INVALID_ANIMATION = 0;
 
-// Un animador visto desde las herramientas (Docs 12 §7): lo que muestra ahora, sin poder cambiarlo.
+// Un animador visto desde las herramientas: lo que muestra ahora, sin poder cambiarlo.
 struct AnimationInfo {
   AnimationHandle handle = INVALID_ANIMATION;
   AnimationGroup group = 0;

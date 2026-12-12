@@ -43,7 +43,7 @@ namespace AeCharacterLab {
       return line;
     }
 
-    // De dónde sale una vista, como se enseña: dibujo propio, espejo de otra o sustituta autorizada (04 §6.2, paso 7).
+    // De dónde sale una vista, como se enseña: dibujo propio, espejo de otra o sustituta autorizada (paso 7).
     std::string SourceText(const std::optional<CharacterViewSource> &source) {
       if (!source) {
         return Strings::SOURCE_NONE;
@@ -262,7 +262,7 @@ namespace AeCharacterLab {
     if (!actor.draft) {
       return;
     }
-    // ApplyAppearance no toca el reloj: cambiar el equipo a mitad de una acción conserva su cuadro (04 §6.2, paso 8).
+    // ApplyAppearance no toca el reloj: cambiar el equipo a mitad de una acción conserva su cuadro (paso 8).
     for (const std::unique_ptr<CharacterSprite2D> &sprite : actor.sprites) {
       CharacterProblems problems;
       if (!sprite->ApplyAppearance(actor.draft->Applied(), problems) && !problems.empty()) {
@@ -381,7 +381,7 @@ namespace AeCharacterLab {
   }
 
   void AppearancePanel::Definitions(AeEditor::PanelContext &context, Workbench &bench) {
-    // Familia y definición (04 §6.2, paso 4): las definiciones con rig 2D, agrupadas por la familia que declaran.
+    // Familia y definición (paso 4): las definiciones con rig 2D, agrupadas por la familia que declaran.
     std::vector<std::string> families;
     for (const CharacterDefinition &definition : catalog_->Model().Definitions()) {
       if (catalog_->RigOf(definition.id) != nullptr && std::ranges::find(families, definition.family) == families.end()) {
@@ -422,7 +422,7 @@ namespace AeCharacterLab {
     }
     context.probe.MarkLastItem("characterlab.appearance.definition");
 
-    // Otra variante de la familia (5E.4, 04 §11): otra definición, con el rig de su proyección y las piezas dibujadas para ella.
+    // Otra variante de la familia: otra definición, con el rig de su proyección y las piezas dibujadas para ella.
     const bool open = ImGui::CollapsingHeader(Strings::VARIANT_NEW);
     context.probe.MarkLastItem("characterlab.appearance.variant");
     if (!open) {
@@ -493,7 +493,7 @@ namespace AeCharacterLab {
     if (definition == nullptr) {
       return;
     }
-    // Por slot (04 §6.2, pasos 5 y 6): pieza, variante, un color por canal y visibilidad. Se validan al aplicar.
+    // Por slot (pasos 5 y 6): pieza, variante, un color por canal y visibilidad. Se validan al aplicar.
     for (const CharacterSlot &slot : definition->slots) {
       ImGui::PushID(slot.id.c_str());
       const std::string probe = "characterlab.appearance.slot." + slot.id;
@@ -569,7 +569,7 @@ namespace AeCharacterLab {
       ImGui::PopID();
     }
 
-    // «Aplicar» valida el conjunto con el Character System; «Cancelar» vuelve a lo último aplicado (04 §6.2, paso 6).
+    // «Aplicar» valida el conjunto con el Character System; «Cancelar» vuelve a lo último aplicado (paso 6).
     ImGui::Separator();
     ImGui::BeginDisabled(!draft.Dirty());
     if (ImGui::Button(Strings::APPEARANCE_APPLY)) {
@@ -617,7 +617,7 @@ namespace AeCharacterLab {
     if (coverageActor_ < 0) {
       return;
     }
-    // El resumen y una fila por acción con su clip: de dónde sale cada vista del selector (04 §6.2, paso 9).
+    // El resumen y una fila por acción con su clip: de dónde sale cada vista del selector (paso 9).
     int own = 0;
     int mirrored = 0;
     int substitutes = 0;
@@ -700,7 +700,7 @@ namespace AeCharacterLab {
           change.accepts.push_back(option);
         }
       }
-      // Adjunto obligatorio u opcional (04 §12.1, 5D.3): un slot obligatorio puede pasar a opcional; al revés es un cambio MAJOR.
+      // Adjunto obligatorio u opcional: un slot obligatorio puede pasar a opcional; al revés es un cambio MAJOR.
       bool required = slot.required && !optional_.contains(slot.id);
       ImGui::BeginDisabled(!slot.required);
       if (ImGui::Checkbox(Strings::ACCEPT_REQUIRED, &required)) {
@@ -744,7 +744,7 @@ namespace AeCharacterLab {
       ImGui::PopID();
     }
 
-    // Publicar (04 §6.3): una versión MINOR con el protocolo de escritores; el plan ya trae la versión validada entera.
+    // Publicar: una versión MINOR con el protocolo de escritores; el plan ya trae la versión validada entera.
     ImGui::Separator();
     ImGui::BeginDisabled(changes.empty() || plan_.has_value());
     if (ImGui::Button(Strings::APPEARANCE_PUBLISH)) {
@@ -852,7 +852,7 @@ namespace AeCharacterLab {
     if (!opened_->appearance || !catalog_) {
       return;
     }
-    // Solo se compara y se aplica lo que valida con la versión actual; con otra versión, primero se migra (04 §6.3).
+    // Solo se compara y se aplica lo que valida con la versión actual; con otra versión, primero se migra.
     const CharacterAppearance &saved = *opened_->appearance;
     if (saved.catalogId == catalog_->Model().CatalogId() && saved.catalogVersion == catalog_->Model().CatalogVersion()) {
       CharacterProblems problems;
@@ -873,7 +873,7 @@ namespace AeCharacterLab {
       savedStale_ = false;
     }
     char line[512];
-    // Guardar lo aplicado al actor (04 §6.2, paso 10): solo IDs lógicos, en un slot de SaveManager que el juego lee sin CharacterLab.
+    // Guardar lo aplicado al actor (paso 10): solo IDs lógicos, en un slot de SaveManager que el juego lee sin CharacterLab.
     AeEditor::Widgets::Hint(Strings::SAVE_HINT);
     ImGui::SetNextItemWidth(180.f * context.scale);
     if (AeEditor::Widgets::InputString(Strings::SAVE_NAME, saveName_)) {
@@ -964,7 +964,7 @@ namespace AeCharacterLab {
     }
     const CharacterModel &model = catalog_->Model();
     if (saved.catalogId != model.CatalogId()) {
-      // Una apariencia de otro catálogo se rechaza aunque sus IDs existan en este (04 §6.2).
+      // Una apariencia de otro catálogo se rechaza aunque sus IDs existan en este.
       std::snprintf(line, sizeof(line), Strings::SAVED_FOREIGN, saved.catalogId.c_str(), saved.catalogVersion.c_str(), catalog_->Identity().c_str());
       AeEditor::Widgets::Error(line);
       context.probe.MarkLastItem("characterlab.appearance.opened.foreign");
@@ -1034,7 +1034,7 @@ namespace AeCharacterLab {
       return;
     }
 
-    // Otra versión del mismo catálogo: migración explícita sobre una copia, con los valores de antes y los propuestos (04 §6.3).
+    // Otra versión del mismo catálogo: migración explícita sobre una copia, con los valores de antes y los propuestos.
     std::snprintf(line, sizeof(line), Strings::SAVED_OLD_VERSION, saved.catalogId.c_str(), saved.catalogVersion.c_str(), model.CatalogId().c_str(),
                   model.CatalogVersion().c_str());
     AeEditor::Widgets::Warning(line);
@@ -1111,7 +1111,7 @@ namespace AeCharacterLab {
     if (rig == nullptr || views_.empty()) {
       return;
     }
-    // Acción y vista (04 §6.2, pasos 7 y 8): cambiar la acción no rehace los actores; cambiar las vistas, sí.
+    // Acción y vista (pasos 7 y 8): cambiar la acción no rehace los actores; cambiar las vistas, sí.
     ImGui::SetNextItemWidth(140.f * context.scale);
     if (ImGui::BeginCombo(Strings::APPEARANCE_ACTION, action_.c_str())) {
       for (const auto &[action, clip] : rig->actions) {
@@ -1307,7 +1307,7 @@ namespace AeCharacterLab {
       }
     }
 
-    // Inspeccionar (04 §6.2 paso 7 y §4): el actor que se edita en su primera vista, con los pies donde se pidan, como la cuenta de la linterna.
+    // Inspeccionar: el actor que se edita en su primera vista, con los pies donde se pidan, como la cuenta de la linterna.
     if (edited.sprites.empty()) {
       return;
     }

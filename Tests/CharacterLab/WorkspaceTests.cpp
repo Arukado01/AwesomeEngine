@@ -1,4 +1,4 @@
-// El espacio de trabajo «Personajes» en el editor (5B.1, R34), con una raíz real de ae-project y su catálogo de prueba.
+// El espacio de trabajo «Personajes» en el editor, con una raíz real de ae-project y su catálogo de prueba.
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportFile.h"
 #include "CharacterLab/Palette.h"
@@ -64,7 +64,7 @@ namespace {
     return shot.getPixel(sf::Vector2u(static_cast<unsigned>(px), static_cast<unsigned>(py)));
   }
 
-  // Catálogo people@1.0.0 (5B.5): un rig de persona de 16 x 24 con torso y cabeza, dos acciones de un cuadro en S y una definición con
+  // Catálogo people@1.0.0: un rig de persona de 16 x 24 con torso y cabeza, dos acciones de un cuadro en S y una definición con
   // un slot por capa, que usa el torso gris body0 y la cabeza naranja head0.
   void WritePeople(const fs::path &content) {
     const fs::path folder = content / "Characters" / "People" / "1.0.0";
@@ -133,7 +133,7 @@ int main() {
   for (const char *part : {"A", "Common"}) {
     fs::copy(FIXTURES / part, root / "Content", fs::copy_options::recursive | fs::copy_options::overwrite_existing);
   }
-  // En la copia de fixture-a de la raíz, un rig de una vista y un clip de un cuadro: con ellos la mesa (5B.3) prepara una pieza de una celda.
+  // En la copia de fixture-a de la raíz, un rig de una vista y un clip de un cuadro: con ellos la mesa prepara una pieza de una celda.
   const fs::path fixtureA = root / "Content" / "Characters" / "FixtureA" / "1.0.0";
   RootFixture::Write(fixtureA / "rigs" / "tile.v1.json",
                      R"({"rigId": "tile.v1", "revision": 1, "projection": "topdown", "scale": 1, "canvas": [16, 16], "root": [8, 15], "directions": 4,
@@ -155,7 +155,7 @@ int main() {
   json["characterCatalog"] = {{"catalogId", "fixture-a"}, {"catalogVersion", "1.0.0"}, {"manifest", "Characters/FixtureA/1.0.0/catalog.json"}};
   RootFixture::Write(descriptor, json.dump(2) + "\n");
   const fs::path drawing = AeCharacterLab::DrawingsFolder(root, "Isla") / "Cabeza.json";
-  // Otro juego de la raíz con people@1.0.0 (5B.5): la vista ensamblada de una cabeza lleva el torso de su catálogo.
+  // Otro juego de la raíz con people@1.0.0: la vista ensamblada de una cabeza lleva el torso de su catálogo.
   EXPECT_TRUE(RootFixture::Cli({"create", "--root", AeProject::Text::PathToUtf8(root), "--id", "Gente", "--profile", "minimal@1", "--enable", "character-2d"}) == 0);
   WritePeople(root / "Content");
   const fs::path gente = root / "Games" / "Projects" / "Gente.json";
@@ -267,7 +267,7 @@ int main() {
   EXPECT_TRUE(saved && saved->Layers().Count() == 2 && saved->Layers().IndexOf(background) == 1u && saved->Composite().At(1, 0) == BLUE);
   EXPECT_TRUE(session.Click("characterlab.drawing.Cabeza") && bench->Document() != nullptr && bench->Document()->Layers().Count() == 2);
 
-  // 7. Dibujar con el ratón (5B.2): el centro de cada píxel del dibujo, sacado de la imagen del Lienzo y su zoom.
+  // 7. Dibujar con el ratón: el centro de cada píxel del dibujo, sacado de la imagen del Lienzo y su zoom.
   const auto pixelAt = [&](int x, int y) {
     const std::optional<AeEditor::UiRect> image = app.Probe().Find("characterlab.canvas.image");
     const float zoom = image ? (image->max.x - image->min.x) / static_cast<float>(width) : 1.f;
@@ -323,7 +323,7 @@ int main() {
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.export.drawing") && fs::exists(AeCharacterLab::ExportsFolder(root, "Isla") / "Cabeza.png"));
 
-  // 8. La mesa de importación (5B.3) con clics: una hoja por el selector, la pieza con el rig de una vista, la celda etiquetada,
+  // 8. La mesa de importación con clics: una hoja por el selector, la pieza con el rig de una vista, la celda etiquetada
   // la validación del Character System y la Vista previa con el compositor del motor, con los pies del actor en el pivote.
   // Color con el que se ve el píxel (x, y) del primer actor de la Vista previa: el lienzo de los rigs de la prueba mide 16 de ancho.
   const auto previewPixel = [&](const std::string &name, int x, int y) {
@@ -366,7 +366,7 @@ int main() {
     EXPECT_TRUE(session.Click("characterlab.fragment.0.socket") && session.Click("characterlab.fragment.0.socket.base"));
     EXPECT_TRUE(bench->Sheet()->Part().fragments.size() == 1 && bench->Sheet()->Part().fragments[0].layer == "tile" &&
                 bench->Sheet()->Part().fragments[0].socket == "base");
-    // Un clic en la hoja elige su única celda; acción y vista desde las listas. Como en el recorrido del mantenedor de 5B.4, sin pulsar
+    // Un clic en la hoja elige su única celda; acción y vista desde las listas. Como en el recorrido del mantenedor, sin pulsar
     // «Numerar desde»: validar numera la celda sin cuadro y la pieza valida.
     const std::optional<AeEditor::UiRect> sheetImage = app.Probe().Find("characterlab.sheet.image");
     EXPECT_TRUE(sheetImage.has_value());
@@ -378,7 +378,7 @@ int main() {
     EXPECT_TRUE(session.Click("characterlab.label.action") && session.Click("characterlab.label.action.still"));
     EXPECT_TRUE(session.Click("characterlab.label.view") && session.Click("characterlab.label.view.S"));
     EXPECT_TRUE(bench->Sheet()->Cells()[0].label.frame == -1);
-    // Un pivote fuera de la celda se avisa junto a Validar, sin impedir validar; dentro, el aviso se va (recorrido de 5B.4).
+    // Un pivote fuera de la celda se avisa junto a Validar, sin impedir validar; dentro, el aviso se va (recorrido).
     EXPECT_TRUE(bench->Sheet()->SetDefaultPivot(AeCharacterLab::Point{20, 15}));
     session.Frames(2);
     EXPECT_TRUE(app.Probe().Find("characterlab.pivot_astray").has_value());
@@ -388,7 +388,7 @@ int main() {
     EXPECT_TRUE(session.Click("characterlab.validate") && bench->Checked() && bench->Check().catalog != nullptr && bench->Check().regions == 1);
     const AeCharacterLab::CellLabel &label = bench->Sheet()->Cells()[0].label;
     EXPECT_TRUE(label.action == "still" && label.view == CharacterView::S && label.frame == 0 && bench->CheckCurrent());
-    // La Vista previa: validar la trae delante de Capas, que comparte su zona, sin pedirla (recorrido de 5B.4). Con «Ajustar», el lienzo
+    // La Vista previa: validar la trae delante de Capas, que comparte su zona, sin pedirla (recorrido). Con «Ajustar», el lienzo
     // de 16 px del rig se ve con un zoom entero que llena el panel. Dibuja el bloque recortado con su pivote en los pies (8, 15).
     session.Frames(2);
     const std::optional<AeEditor::UiRect> shown = app.Probe().Find("characterlab.preview.grid");
@@ -396,7 +396,7 @@ int main() {
     EXPECT_TRUE(Is(previewPixel("vista-previa-arte", 7, 9), ORANGE.r, ORANGE.g, ORANGE.b));
     EXPECT_TRUE(Is(previewPixel("vista-previa-fondo", 1, 1), 56, 56, 60));
 
-    // Publicar (5B.4) con clics: el resumen dice qué versión nace antes de escribir nada; confirmar la instala, el descriptor pasa a
+    // Publicar con clics: el resumen dice qué versión nace antes de escribir nada; confirmar la instala, el descriptor pasa a
     // ella y la sesión abre la versión nueva, contra la que la hoja ya no está validada.
     session.Run([&] { app.ShowPanel(AeCharacterLab::IMPORT_PANEL); }, 4);
     EXPECT_TRUE(session.Click("characterlab.publish") && app.Probe().Find("characterlab.publish.plan").has_value());
@@ -411,7 +411,7 @@ int main() {
     EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab published the part 'ficha' in fixture-a@1.1.0"}).empty());
   }
 
-  // Crear pieza desde el lienzo (5B.4): el dibujo abierto pasa a la mesa como una hoja nueva, con su nombre y su imagen compuesta.
+  // Crear pieza desde el lienzo: el dibujo abierto pasa a la mesa como una hoja nueva, con su nombre y su imagen compuesta.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.part_from_canvas"));
   session.Frames(2);
@@ -421,7 +421,7 @@ int main() {
   }
   EXPECT_TRUE(fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Cabeza.png") && fs::exists(AeCharacterLab::ImportsFolder(root, "Isla") / "Cabeza.json"));
 
-  // 8b. Pieza por capas (5B.5, FAB-03): cada capa visible con arte del dibujo abierto es una celda y un fragmento, en su orden.
+  // 8b. Pieza por capas: cada capa visible con arte del dibujo abierto es una celda y un fragmento, en su orden.
   std::size_t painted = 0;
   if (bench->Document() != nullptr) {
     for (const AeCharacterLab::Layer &layer : bench->Document()->Layers().Layers()) {
@@ -436,7 +436,7 @@ int main() {
     EXPECT_TRUE(painted >= 2 && bench->Sheet()->Cells().size() == painted && bench->Sheet()->Part().fragments.size() == painted);
   }
   EXPECT_FALSE(app.Console().Filtered({AeEditor::LogLevel::Info, "CharacterLab split the drawing Cabeza into"}).empty());
-  // El canal de cada fragmento es suyo (recorrido de 5B.5): elegirlo en el segundo no cambia el primero, y quitarlo del primero no
+  // El canal de cada fragmento es suyo (recorrido): elegirlo en el segundo no cambia el primero, y quitarlo del primero no
   // toca el segundo.
   if (bench->Sheet() != nullptr && bench->Sheet()->Part().fragments.size() >= 2) {
     AeCharacterLab::PartSpec layered = bench->Sheet()->Part();
@@ -467,7 +467,7 @@ int main() {
     EXPECT_TRUE(session.Click("characterlab.tab.labels"));
   }
 
-  // Vista ensamblada (FAB-02): en Gente, una cabeza blanca con un canal tintable se valida y se ve sobre el torso gris del catálogo;
+  // Vista ensamblada: en Gente, una cabeza blanca con un canal tintable se valida y se ve sobre el torso gris del catálogo
   // «Color principal» le da la muestra roja de la paleta, elegida en el paso 7, y el torso no cambia.
   session.Run([&] { app.ShowPanel(AeCharacterLab::CHARACTERS_PANEL); }, 4);
   EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Gente"));
@@ -489,7 +489,7 @@ int main() {
     EXPECT_TRUE(white.CutGrid(AeCharacterLab::GridSpec{0, 0, 16, 16, 0, 0, 2, 1}, cut) && white.AddCell({0, 0, 16, 16}, cut));
     EXPECT_TRUE(white.SetAction({0}, "still") && white.SetAction({1, 2}, "wave") && white.SetView({0, 1, 2}, CharacterView::S) && white.Number({2}, 0) &&
                 white.Number({1}, 1));
-    // El canal del fragmento, con su desplegable de la pestaña Pieza: en una sola línea quedaba fuera de la vista (recorrido de 5B.5).
+    // El canal del fragmento, con su desplegable de la pestaña Pieza: en una sola línea quedaba fuera de la vista (recorrido).
     session.Frames(2);
     EXPECT_TRUE(session.Click("characterlab.tab.part"));
     scrollControls(true);
@@ -516,7 +516,7 @@ int main() {
     session.Frames(2);
     EXPECT_TRUE(Is(previewPixel("ensamblada-tinte", 7, 10), PALETTE_RED.r, PALETTE_RED.g, PALETTE_RED.b));
     EXPECT_TRUE(Is(previewPixel("ensamblada-torso-igual", 7, 18), 90, 90, 90));
-    // El reloj de cada actor sigue entre frames (recorrido de 5B.5: la vista ensamblada rehacía sus actores en cada uno). En pausa,
+    // El reloj de cada actor sigue entre frames (recorrido: la vista ensamblada rehacía sus actores en cada uno). En pausa
     // «Paso» lleva «wave», la segunda fila, a su segundo cuadro, con la cabeza 4 px más arriba, y ahí se queda.
     EXPECT_TRUE(session.Click("characterlab.preview.play") && session.Click("characterlab.preview.restart"));
     session.Frames(2);
@@ -540,7 +540,7 @@ int main() {
     scrollControls(false);
   }
 
-  // 8c. Personaje (5C.1, FAB-05): dos actores con su propia apariencia sobre el catálogo de Gente, con clics.
+  // 8c. Personaje: dos actores con su propia apariencia sobre el catálogo de Gente, con clics.
 
   // Color con el que se ve el píxel (x, y) de la celda de un actor y una vista de la rejilla del panel: el lienzo del rig mide 16 x 24.
   const auto lookPixel = [&](const std::string &name, int actor, const std::string &view, int x, int y) {
@@ -646,7 +646,7 @@ int main() {
   EXPECT_TRUE(app.Probe().Find("characterlab.appearance.coverage.result").has_value());
   EXPECT_TRUE(session.Click("characterlab.appearance.all_views") && session.Click("characterlab.appearance.play"));
 
-  // 8d. Guardar y abrir (5C.2, R38): lo aplicado al segundo actor va al slot character-gente-heroe de Content/Slots/, con solo IDs.
+  // 8d. Guardar y abrir: lo aplicado al segundo actor va al slot character-gente-heroe de Content/Slots/, con solo IDs.
   EXPECT_TRUE(session.Click("characterlab.appearance.action") && session.Click("characterlab.appearance.action.still"));
   EXPECT_TRUE(session.Click("characterlab.appearance.tab.saved") && session.Click("characterlab.appearance.save.name"));
   session.Type(L"heroe");
@@ -688,7 +688,7 @@ int main() {
   EXPECT_TRUE(RootFixture::Read(root / "Games" / "Projects" / ".ae-characterlab" / "Gente" / "appearances" / "heroe@1.2.0.json") == heroeBefore);
   EXPECT_TRUE(session.Click("characterlab.appearance.tab.look"));
 
-  // 8e. Ficha de pieza (5C.3): la cabeza blanca con quién la usa; una variante nueva sale como MINOR y su arte vuelve a la mesa.
+  // 8e. Ficha de pieza: la cabeza blanca con quién la usa; una variante nueva sale como MINOR y su arte vuelve a la mesa.
   const auto scrollCard = [&](bool bottom) {
     session.Run(
         [bottom] {
@@ -732,7 +732,7 @@ int main() {
   EXPECT_TRUE(session.Click("characterlab.project") && session.Click("characterlab.project.Isla"));
   session.Frames(2);
 
-  // 8f. Equipo (5C.4) en Isla, con fixture-a: el settler de 04 §4 con pelo y linterna, y el inspector en walk, vista E, tercer cuadro.
+  // 8f. Equipo en Isla, con fixture-a: el settler con pelo y linterna, y el inspector en walk, vista E, tercer cuadro.
   const auto scrollStage = [&](bool bottom) {
     session.Run(
         [bottom] {
@@ -763,7 +763,7 @@ int main() {
   scrollStage(false);
   EXPECT_TRUE(session.Click("characterlab.appearance.inspect") && session.Click("characterlab.appearance.play"));
 
-  // 8g. Rig (5D.2, FAB-06): un rig nuevo de Isla hecho en el panel, con su esqueleto, el reposo dibujado de lado y una rodilla con su rango.
+  // 8g. Rig: un rig nuevo de Isla hecho en el panel, con su esqueleto, el reposo dibujado de lado y una rodilla con su rango.
   // Arrastrar el pie respeta el rango; cada arrastre es un paso que se deshace; validar y publicar da una MINOR con el rig.
   const auto scrollRig = [&](bool bottom) {
     session.Run(
@@ -803,7 +803,7 @@ int main() {
       return frames != nullptr && index ? (*frames)[0][*index] : CharacterPoint{-1, -1};
     };
     EXPECT_TRUE(rig.Pose("idle", CharacterView::E) != nullptr && rig.Pose("idle", CharacterView::E)->size() == 2 && foot() == (CharacterPoint{32, 47}));
-    // La rodilla, con su rango de lado de 0 a 150 grados escrito en sus dos campos (R46).
+    // La rodilla, con su rango de lado de 0 a 150 grados escrito en sus dos campos.
     EXPECT_TRUE(session.Click("characterlab.rig.tab.skeleton") && session.Click("characterlab.rig.tree.rodilla"));
     EXPECT_TRUE(session.Click("characterlab.rig.tab.joints") && session.Click("characterlab.rig.joint.add") && rig.joints.size() == 1);
     EXPECT_TRUE(session.Click("characterlab.rig.joint.0.range.E.min"));
@@ -850,7 +850,7 @@ int main() {
     scrollRig(false);
   }
 
-  // 8h. Piezas sobre el rig (5D.3): la linterna del settler se une al cuerpo desde su ficha, como PATCH. El panel Rig enseña las piezas
+  // 8h. Piezas sobre el rig: la linterna del settler se une al cuerpo desde su ficha, como PATCH. El panel Rig enseña las piezas
   // compuestas por el motor sobre small.v1 y, al alejar la mano, marca la unión abierta antes de validar.
   // La sonda solo marca lo que se ve: la ficha baja de a poco desde arriba hasta que el control entra, y un poco más para que quede entero.
   const auto reveal = [&](const char *window, const std::string &probe) {
@@ -932,7 +932,7 @@ int main() {
     }
     EXPECT_TRUE(session.Click("characterlab.rig.stage.pieces"));
 
-    // 8i. Plantillas (5D.4, FAB-06 y FAB-08): small.v1 se guarda como plantilla, una MINOR, y desde la biblioteca de esqueletos se aplica
+    // 8i. Plantillas: small.v1 se guarda como plantilla, una MINOR, y desde la biblioteca de esqueletos se aplica
     // al scout, que pasa a un rig derivado de ella con su cobertura validada.
     EXPECT_TRUE(session.Click("characterlab.rig.tab.publish"));
     scrollRig(true);
@@ -963,7 +963,7 @@ int main() {
     }
     EXPECT_TRUE(app.Probe().Find("characterlab.rig.library.derived").has_value() && session.Click("characterlab.rig.library"));
 
-    // 8j. Línea de tiempo (5E.2, FAB-07): el clip de caminar de small.v1, en su pestaña. Duplicar un cuadro lo deja en edición con el rig;
+    // 8j. Línea de tiempo: el clip de caminar de small.v1, en su pestaña. Duplicar un cuadro lo deja en edición con el rig
     // una marca de cruce en el cuadro del escenario; quitar el cuadro se la lleva; el dibujo de una pieza en todos los cuadros; la
     // frecuencia, que se publica como PATCH; la reproducción, que dice las marcas que emite; y la hoja de contacto.
     scrollRig(false);
@@ -1047,7 +1047,7 @@ int main() {
         EXPECT_TRUE(bench->Rig() != nullptr && bench->Rig()->Rig().clips.empty() && bench->Rig()->Rig().frameSources.empty());
       }
 
-      // 8k. Plantillas de clip y biblioteca (5E.3, FAB-08): la caminata se guarda como plantilla de clip, una MINOR, y de ella deriva otra
+      // 8k. Plantillas de clip y biblioteca: la caminata se guarda como plantilla de clip, una MINOR, y de ella deriva otra
       // acción del rig. La Biblioteca la enseña por tipo y con búsqueda y la publica, con la plantilla de rig, en un paquete compartido, del
       // que Gente, el otro juego de la raíz, copia la plantilla de clip a su catálogo.
       const auto seen = [&](const char *probe) { return app.Probe().Find(probe).has_value(); };
@@ -1170,7 +1170,7 @@ int main() {
       EXPECT_TRUE(bench->Selected() != nullptr && bench->Selected()->id == "Isla");
     }
   }
-  // 8l. Perfiles de perspectiva (5E.4, FAB-09): la ficha de pieza dice para qué proyección está dibujado el torso, un PATCH, y el panel
+  // 8l. Perfiles de perspectiva: la ficha de pieza dice para qué proyección está dibujado el torso, un PATCH, y el panel
   // Personaje hace otra variante del settler con el rig de ocho direcciones: nace con sus slots y, en el obligatorio, esa pieza.
   session.Run([&] { app.ShowPanel(AeCharacterLab::PART_PANEL); }, 4);
   scrollCard(false);

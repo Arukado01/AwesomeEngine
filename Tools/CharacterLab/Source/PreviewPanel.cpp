@@ -70,7 +70,7 @@ namespace AeCharacterLab {
         together_ = std::string(Strings::PREVIEW_ALONE) + " " + check.assemblyProblem;
       }
     }
-    // Ensamblada con las otras piezas de su definición si vale y se pide (FAB-02); si no, la pieza sola.
+    // Ensamblada con las otras piezas de su definición si vale y se pide; si no, la pieza sola.
     const bool assembled = assemble_ && assembled_ != nullptr;
     catalog_ = assembled ? assembled_ : alone_;
     page_ = assembled ? assembledPage_ : alonePage_;
@@ -251,7 +251,7 @@ namespace AeCharacterLab {
       }
       context.probe.MarkLastItem("characterlab.preview.variant");
     }
-    // Un color por canal tintable de la pieza (04 §9.1): la vista previa lo aplica como lo haría la apariencia del juego.
+    // Un color por canal tintable de la pieza: la vista previa lo aplica como lo haría la apariencia del juego.
     for (const std::string &channel : channels_) {
       const CharacterColor now = colors_.contains(channel) ? colors_.at(channel) : CharacterColor{};
       float rgb[3] = {static_cast<float>(now.r) / 255.f, static_cast<float>(now.g) / 255.f, static_cast<float>(now.b) / 255.f};

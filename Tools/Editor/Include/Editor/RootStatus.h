@@ -11,7 +11,7 @@ namespace AeProject {
 }
 
 namespace AeEditor {
-  // Estado de una raíz en el gestor (Docs 12 §8). Se calcula al mirarla; no se guarda.
+  // Estado de una raíz en el gestor. Se calcula al mirarla; no se guarda.
   enum class RootState {
     Ready, // descriptores válidos y compilada contra este motor
     NotBuilt, // válida, pero sin directorio binario o sin ejecutable

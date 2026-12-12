@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-// La ficha de una pieza publicada (5C.3, Docs 04 §10.2): identidad, fragmentos, cuadros, cobertura y dependencias, antes de editarla.
+// La ficha de una pieza publicada: identidad, fragmentos, cuadros, cobertura y dependencias, antes de editarla.
 namespace AeCharacterLab {
   // Una pose de un fragmento: cuántos cuadros dibuja y el pivote del primero; varies dice si los demás lo cambian.
   struct FragmentPose {
@@ -55,7 +55,7 @@ namespace AeCharacterLab {
   // La cobertura de la pieza sola en un rig y una variante: por acción y salida del selector, la primera alternativa que cubre.
   std::vector<CoverageRow> PartCoverage(const CharacterCatalog2D &catalog, const CharacterRig2D &rig, std::string_view part, std::string_view variant);
 
-  // El arte publicado de una pieza como hoja de la mesa (04 §9.1, «Editar pieza existente»): su página y una celda por cuadro con su pivote.
+  // El arte publicado de una pieza como hoja de la mesa («Editar pieza existente»): su página y una celda por cuadro con su pivote.
   struct PartSheet {
     std::string png; // los bytes de la página
     Bitmap image;

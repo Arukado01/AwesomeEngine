@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-// El protocolo del punto de encuentro (7C.2): tramas, mensajes, textos e identificadores. Lo comparten el cliente del motor y ae-rooms.
+// El protocolo del punto de encuentro: tramas, mensajes, textos e identificadores. Lo comparten el cliente del motor y ae-rooms.
 // Solo C++20 y la biblioteca estándar (biblioteca ae_room_protocol): ae-rooms lo compila sin SFML ni el resto del motor.
 namespace Network {
   inline constexpr std::uint16_t RoomServerPort = 55033; // TCP del punto de encuentro; 55031 es el de las salas directas y 55032 el de su anuncio

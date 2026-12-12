@@ -6,7 +6,7 @@
 #include <memory>
 #include <vector>
 
-// Los editores de raíz que lanza el gestor (Docs 12 §4): los compila, los abre en su propio proceso y los vuelve a abrir.
+// Los editores de raíz que lanza el gestor: los compila, los abre en su propio proceso y los vuelve a abrir.
 namespace AeEditor {
   class DetachedProcess;
 

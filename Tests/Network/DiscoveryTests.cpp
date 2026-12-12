@@ -1,4 +1,4 @@
-// Lista de salas (7B): anuncios por UDP solo hacia 127.0.0.1 y un buscador que solo escucha en 127.0.0.1; nada sale a la red.
+// Lista de salas: anuncios por UDP solo hacia 127.0.0.1 y un buscador que solo escucha en 127.0.0.1; nada sale a la red.
 #include "Network/RoomDiscovery.h"
 #include "TestSupport.h"
 

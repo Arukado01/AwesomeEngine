@@ -1,6 +1,6 @@
-// Los maniquíes de prueba del motor (5E.6, 04 §19, R47; CH-08). El guion los monta desde cero en una raíz vacía: los dibuja con las formas del
+// Los maniquíes de prueba del motor. El guion los monta desde cero en una raíz vacía: los dibuja con las formas del
 // editor, arma sus esqueletos y sus diez acciones con las operaciones del panel Rig y de la línea de tiempo, guarda sus plantillas y publica
-// el paquete compartido. Aquí se comprueba que el Character System valida los dos con las comprobaciones de 04 §18; que el lateral lleva
+// el paquete compartido. Aquí se comprueba que el Character System valida los dos con las comprobaciones; que el lateral lleva
 // seis piezas y espejo, y el de ocho direcciones, piernas y torso unidos por la pelvis con una acción por mitad; que cada cuadro de cada
 // vista se compone dentro de su lienzo; que las plantillas del paquete se derivan; que montarlos dos veces da los mismos bytes, y que esos
 // bytes son los del paquete que viaja con el motor; y que otro juego de la raíz monta un maniquí igual solo con lo que trae el paquete.
@@ -138,7 +138,7 @@ namespace {
     return true;
   }
 
-  // CH-08, solo en la QA: cada cuadro de los dos maniquíes, y su reflejo, frente a todas las imágenes PNG de una carpeta. Un cuadro de un
+  // Solo en la QA: cada cuadro de los dos maniquíes, y su reflejo, frente a todas las imágenes PNG de una carpeta. Un cuadro de un
   // paquete es un trozo de una de sus imágenes, así que se busca cada cuadro de maniquí, recortado a lo que pinta, en cualquier posición de
   // cada imagen. Su primera fila empieza por un píxel del color del contorno: una imagen sin ese color exacto no puede contenerlo.
   void CompareWithPacks(const fs::path &folder, const std::map<std::string, Bitmap> &frames) {
@@ -256,7 +256,7 @@ int main() {
   EXPECT_TRUE(kinds.size() == 2 && kinds[0].lateral && !kinds[1].lateral && actions.size() == 10 && actions[0].id == "idle");
 
   // 2. El Character System valida el catálogo de trabajo entero: las piezas, los rigs, las acciones y, con ellas, las comprobaciones de
-  // 04 §18 (uniones, articulaciones, huesos, apoyos, avance y silueta) en cada cuadro.
+  // Las comprobaciones del catálogo (uniones, articulaciones, huesos, apoyos, avance y silueta) en cada cuadro.
   CharacterProblems loading;
   const Catalog catalog = Load(content, WORKSHOP_CATALOG, WORKSHOP_VERSION, std::string("Characters/") + WORKSHOP + "/" + WORKSHOP_VERSION + "/catalog.json", loading);
   EXPECT_TRUE(catalog && loading.empty());
@@ -289,7 +289,7 @@ int main() {
     for (const CharacterFallback2D &fallback : rig->fallbacks) {
       EXPECT_TRUE(fallback.mirror ? MirrorCharacterView(fallback.from) == fallback.view : kind.lateral && fallback.from == CharacterView::E);
     }
-    // 04 §18: rodillas y codos con su rango en las vistas que enseñan un costado, los quince huesos medidos, y el movimiento de cada acción.
+    // Rodillas y codos con su rango en las vistas que enseñan un costado, los quince huesos medidos, y el movimiento de cada acción.
     EXPECT_TRUE(rig->joints.size() == 4 && rig->bones.size() == 15);
     for (const CharacterJoint2D &joint : rig->joints) {
       for (const CharacterView view : kind.drawn) {
@@ -404,7 +404,7 @@ int main() {
     EXPECT_TRUE(front && *front == frame("side/walk/E/2"));
   }
 
-  // 4. Las dos mitades (04 §17): las piernas andan mientras el torso recibe un golpe, y el torso sigue a la pelvis cuadro a cuadro.
+  // 4. Las dos mitades: las piernas andan mientras el torso recibe un golpe, y el torso sigue a la pelvis cuadro a cuadro.
   {
     AnimationManager animations;
     CharacterSprite2D actor(catalog, kinds[1].definition, animations, 5);
@@ -452,7 +452,7 @@ int main() {
   }
   EXPECT_TRUE(shared->Shared() && shared->Model().Definitions().empty() && shared->Rigs().empty() && shared->RigTemplates().size() == 2 && shared->ClipTemplates().size() == 20 &&
               shared->Clips().size() == 10 && shared->Pages().size() == 2);
-  // Sus plantillas se derivan (04 §12.2 y §13.2): de la de rig nace un rig con todo lo suyo, y cada plantilla de clip deja en él una acción
+  // Sus plantillas se derivan: de la de rig nace un rig con todo lo suyo, y cada plantilla de clip deja en él una acción
   // con las mismas poses que la del maniquí.
   for (const Kind &kind : kinds) {
     for (const std::string &part : kind.parts) {
@@ -532,7 +532,7 @@ int main() {
     EXPECT_TRUE(Differences(package, windows).empty() && !(windows == package));
   }
 
-  // 8. La revisión visual (04 §18): una hoja de contacto por maniquí y vista, con una fila por acción.
+  // 8. La revisión visual: una hoja de contacto por maniquí y vista, con una fila por acción.
   {
     const fs::path sheets = workspace.Root() / "Hojas";
     std::vector<std::string> exporting;
@@ -661,7 +661,7 @@ int main() {
     }
   }
 
-  // Solo en la QA (CH-08): cada cuadro, frente a las imágenes de los paquetes base, que no viajan con el motor.
+  // Solo en la QA: cada cuadro, frente a las imágenes de los paquetes base, que no viajan con el motor.
   if (const char *packs = std::getenv("AE_TEST_MANNEQUIN_PACKS"); packs != nullptr && *packs != '\0') {
     CompareWithPacks(AeProject::Text::PathFromUtf8(packs), frames);
   }

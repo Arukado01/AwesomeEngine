@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-// Compositor y reloj del Character System (5A.3) sin ventana: un consumidor técnico que muestrea sin dibujar (CH-01, CH-03).
+// Compositor y reloj del Character System sin ventana: un consumidor técnico que muestrea sin dibujar.
 namespace {
   namespace fs = std::filesystem;
 
@@ -100,7 +100,7 @@ namespace {
     CharacterProblems problems;
     CharacterSprite2D sprite(catalogs.a, "settler", animations, GROUP);
     EXPECT_TRUE(sprite.Valid() && sprite.ApplyAppearance(With(sprite, {{"tool.right", LANTERN}}), problems) && sprite.SetAction("walk"));
-    // El ejemplo de 04 §4: walk, cuadro 2, vista E, pies en (200,150) a escala 1.
+    // El ejemplo: walk, cuadro 2, vista E, pies en (200,150) a escala 1.
     sprite.SetView(CharacterView::E);
     sprite.SetFeet({200.f, 150.f});
     animations.AdvanceGroup(GROUP, 0.25f);
@@ -347,14 +347,14 @@ namespace {
       EXPECT_TRUE(false);
       return;
     }
-    // Guardar y cargar conserva las selecciones: el actor reconstruido dibuja lo mismo en el mismo estado (CH-01).
+    // Guardar y cargar conserva las selecciones: el actor reconstruido dibuja lo mismo en el mismo estado.
     CharacterSprite2D original(catalogs.a, "settler", animations, GROUP);
     original.ApplyAppearance(With(original, {{"tool.right", LANTERN}, {"hair", HAIR}, {"face", FACE}}), problems);
     const std::string saved = original.Appearance().ToText();
     const std::optional<CharacterAppearance> loaded = CharacterAppearance::FromJson(nlohmann::json::parse(saved), "slot", problems);
     CharacterSprite2D restored(catalogs.a, "settler", animations, GROUP);
     EXPECT_TRUE(loaded && restored.ApplyAppearance(*loaded, problems));
-    // La revisión compatible 1.0.1 recoloca las regiones; la apariencia migrada solo cambia su versión (REP-01).
+    // La revisión compatible 1.0.1 recoloca las regiones; la apariencia migrada solo cambia su versión.
     CharacterMigrationReport report;
     const std::optional<CharacterAppearance> migrated =
         MigrateCharacterAppearance(original.Appearance(), catalogs.patch->Migrations(), catalogs.patch->Model(), report, problems);

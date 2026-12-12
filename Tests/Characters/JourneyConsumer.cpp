@@ -1,4 +1,4 @@
-// La escena de un juego que consume lo hecho con CharacterLab (5C.5, LAB-02 y FAB-12), en un proceso que enlaza solo el motor.
+// La escena de un juego que consume lo hecho con CharacterLab, en un proceso que enlaza solo el motor.
 #include "Characters/JourneyPose.h"
 #include "Graphics/Characters/CharacterSprite2D.h"
 #include "Managers/AnimationManager.h"
@@ -42,7 +42,7 @@ namespace {
   // Se lanza desde la raíz del juego: como el resto del motor, lee Content/ relativo al directorio de trabajo.
   struct Options {
     std::string project;
-    std::string slot; // el slot que guardó CharacterLab (R38)
+    std::string slot; // el slot que guardó CharacterLab
     std::string save; // el slot de progreso del propio juego
     std::string definition;
     std::string action; // la que se juega, como attack
@@ -103,7 +103,7 @@ namespace {
       }
       std::optional<CharacterAppearance> loaded = CharacterAppearance::FromJson(document.data, source, problems);
       Problems(problems);
-      // Comprueba su catálogo (04 §6.2, paso 11): de otro catálogo o de otra versión no se aplica.
+      // Comprueba su catálogo (paso 11): de otro catálogo o de otra versión no se aplica.
       if (!loaded || loaded->catalogId != catalog_->Model().CatalogId() || loaded->catalogVersion != catalog_->Model().CatalogVersion()) {
         Problem("the saved appearance is not for " + catalog_->Identity());
         return false;
@@ -115,7 +115,7 @@ namespace {
       return applied;
     }
 
-    // Lo que dibuja el juego, para mirarlo a mano (5C.6): una fila por actor y una columna por vista de las que el rig tenga entre S, E, N y W.
+    // Lo que dibuja el juego, para mirarlo a mano: una fila por actor y una columna por vista de las que el rig tenga entre S, E, N y W.
     bool Picture(const fs::path &file) {
       const CharacterRig2D *rig = catalog_->RigOf(options_.definition);
       if (rig == nullptr) {

@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-// Núcleo lógico del Character System (Docs 04 §3): IDs y valores portables, sin texturas, coordenadas ni SFML.
+// Núcleo lógico del Character System: IDs y valores portables, sin texturas, coordenadas ni SFML.
 
 // Un problema al leer o validar; significa lo mismo en la herramienta de autoría y en el juego.
 struct CharacterProblem {
@@ -25,7 +25,7 @@ using CharacterProblems = std::vector<CharacterProblem>;
 
 std::string DescribeCharacterProblem(const CharacterProblem &problem); // una línea legible para el registro o la consola
 
-// Reglas de nombres de 04 §3.2: minúsculas ASCII, dígitos, '.', '_' y '-', empezando por letra.
+// Reglas de nombres: minúsculas ASCII, dígitos, '.', '_' y '-', empezando por letra.
 namespace CharacterIds {
   inline constexpr std::size_t MAX_LENGTH = 64; // un ID más largo se rechaza: los tamaños están acotados
 
@@ -97,7 +97,7 @@ struct CharacterSelection {
   bool operator==(const CharacterSelection &) const = default;
 };
 
-// Documento de apariencia v1 (04 §3.2): lo que se guarda y lo que reabre cualquier consumidor.
+// Documento de apariencia v1: lo que se guarda y lo que reabre cualquier consumidor.
 struct CharacterAppearance {
   static constexpr int SCHEMA_VERSION = 1; // versión del formato del documento, no del arte
 
@@ -161,7 +161,7 @@ private:
   std::map<std::string, std::size_t, std::less<>> partIndex_; // referencia de la pieza -> posición en parts_
 };
 
-// Un paso de migración dirigido por el catálogo entre dos versiones exactas (04 §6.3).
+// Un paso de migración dirigido por el catálogo entre dos versiones exactas.
 struct CharacterMigrationStep {
   std::string catalogId;
   std::string from; // versión de origen exacta

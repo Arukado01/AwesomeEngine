@@ -1,4 +1,4 @@
-// Perfiles de perspectiva (5E.4, 04 §11; FAB-09, FAB-11 y las partes de 5E de FAB-10 y FAB-12): las variantes cenital, isométrica y lateral
+// Perfiles de perspectiva: las variantes cenital, isométrica y lateral
 // de una familia, hechas y publicadas con CharacterLab. Cada una tiene su rig, su definición, sus piezas y su clip de caminar; resuelve su
 // cobertura; el arte de una no vale en otra; su equipo cae en su sitio en cada vista; y un juego que solo enlaza el motor las carga.
 #include "CharacterLab/Appearance.h"
@@ -152,7 +152,7 @@ int main() {
               catalog->FindArt("torso")->projection.empty() && catalog->FindArt("torso.iso")->projection == "isometric" &&
               catalog->FindArt("sword.side")->projection == "side-scroller" && catalog->FindRig("walker.v1")->SocketIndex("hand.right").has_value());
 
-  // 1. La ficha de pieza dice para qué proyección está dibujada (04 §11.2): el torso de partida, para la cenital. Es PATCH.
+  // 1. La ficha de pieza dice para qué proyección está dibujada: el torso de partida, para la cenital. Es PATCH.
   {
     PartChange drawn;
     drawn.projection = "frontal";
@@ -196,7 +196,7 @@ int main() {
                 rig->Outputs().size() == static_cast<std::size_t>(variant.directions));
   }
 
-  // 3. La definición de cada variante (FAB-09): la misma familia y los mismos slots que la de partida, con su rig y, en cada slot, las
+  // 3. La definición de cada variante: la misma familia y los mismos slots que la de partida, con su rig y, en cada slot, las
   // piezas dibujadas para su proyección. Lo que no se puede: sin rig, con un ID ya usado, o sin arte de esa proyección para un slot obligatorio.
   problems.clear();
   EXPECT_FALSE(bench.PlanVariant("walker", "walker.iso", "nobody.v1", problems).has_value() || !AnyWith(problems, {"has no rig 'nobody.v1'"}));
@@ -234,7 +234,7 @@ int main() {
   }
   EXPECT_TRUE(catalog->Model().Definitions().size() == 3);
 
-  // 4. La caminata de cada variante (FAB-11): la misma acción, walk, con un clip por perspectiva. Cada una se publica con sus piezas.
+  // 4. La caminata de cada variante: la misma acción, walk, con un clip por perspectiva. Cada una se publica con sus piezas.
   const char *walkClips[] = {"walk", "walk.iso", "walk.side"};
   const char *walkVersions[] = {"1.5.0", "1.6.0", "1.7.0"};
   for (std::size_t v = 0; v < variants.size(); ++v) {
@@ -288,8 +288,8 @@ int main() {
     EXPECT_TRUE(catalog->FindClip("walk.iso")->fps == 12.f && catalog->FindClip("walk")->fps == 8.f && catalog->FindClip("walk.side")->fps == 8.f);
   }
 
-  // 5. Cada variante resuelve su cobertura (FAB-09): cada salida de su selector, en reposo y andando, con arte propio, con el espejo de la
-  // lateral o con su vista de lado; y su equipo cae en su sitio en cada una (FAB-10): la espada, con su agarre en la mano a un píxel, y el
+  // 5. Cada variante resuelve su cobertura: cada salida de su selector, en reposo y andando, con arte propio, con el espejo de la
+  // lateral o con su vista de lado; y su equipo cae en su sitio en cada una: la espada, con su agarre en la mano a un píxel, y el
   // casco, que tapa la cabeza.
   for (const Variant &variant : variants) {
     CharacterProblems coverage;
@@ -353,7 +353,7 @@ int main() {
     }
   }
 
-  // 6. Sin conversión entre familias (04 §11.2): el torso cenital no se admite en la variante isométrica, y el diagnóstico dice la pieza, su
+  // 6. Sin conversión entre familias: el torso cenital no se admite en la variante isométrica, y el diagnóstico dice la pieza, su
   // proyección, la definición y su rig. Una apariencia de la isométrica tampoco lo puede llevar.
   {
     SlotChange foreign;
@@ -374,7 +374,7 @@ int main() {
     }
   }
 
-  // 7. Un juego sin CharacterLab (FAB-12): la apariencia de cada variante, guardada desde CharacterLab, la carga un proceso que solo enlaza
+  // 7. Un juego sin CharacterLab: la apariencia de cada variante, guardada desde CharacterLab, la carga un proceso que solo enlaza
   // el motor, con la fila del registro regenerado. Reproduce la caminata con una marca por paso y conserva su equipo tras guardar y volver.
   const fs::path out = workspace.Root() / "registro";
   EXPECT_TRUE(RootFixture::Cli({"registry", "--root", AeProject::Text::PathToUtf8(root), "--out", AeProject::Text::PathToUtf8(out)}) == 0);

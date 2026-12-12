@@ -1,4 +1,4 @@
-// La interfaz extendida (R67): con RenderPolicy::extendInterface, TGUI ocupa el diseño extendido de la escena y los diálogos del motor se centran en él.
+// La interfaz extendida: con RenderPolicy::extendInterface, TGUI ocupa el diseño extendido de la escena y los diálogos del motor se centran en él.
 #include "Core/DisplayPrompt.h"
 #include "Core/Engine.h"
 #include "Core/EngineConfig.h"

@@ -194,7 +194,7 @@ namespace AeEditor {
     const bool restored = LoadSession(session);
     RefreshLayouts();
 
-    // Gestor de proyectos (4C.2): lista de raíces de la carpeta del editor y catálogo del motor que compiló este editor.
+    // Gestor de proyectos: lista de raíces de la carpeta del editor y catálogo del motor que compiló este editor.
     projects_ = std::make_unique<ProjectManager>(persistent_ ? options_.home : std::filesystem::path(), options_.engine);
     if (!projects_->Ready()) {
       LOG_WARNING("Project manager: {}", projects_->CatalogError());
@@ -220,7 +220,7 @@ namespace AeEditor {
       }
       LOG_WARNING("Not found in PATH: {}; building from the editor needs CMake 3.28+, Ninja and a C++20 compiler (README, Requirements)", tools);
     }
-    // Muestras (4C.5): el manifiesto fijado del motor se lee ya, pero nada se descarga hasta que el usuario lo pida.
+    // Muestras: el manifiesto fijado del motor se lee ya, pero nada se descarga hasta que el usuario lo pida.
     const std::filesystem::path manifest = !options_.samplesManifest.empty() ? options_.samplesManifest
                                            : options_.engine.engineDir.empty()
                                                ? std::filesystem::path()
@@ -249,7 +249,7 @@ namespace AeEditor {
       OpenRoot(options_.root); // antes de recuperar la sesión: sus paneles de raíz ya existen al aplicarla
     }
     if (projectsOpen_ && Viewports::Active()) {
-      // Al arrancar solo se ve el gestor, en su propia ventana, como el navegador de proyectos de otros motores (R23).
+      // Al arrancar solo se ve el gestor, en su propia ventana, como el navegador de proyectos de otros motores.
       window_.setVisible(false);
       mainHidden_ = true;
     }
@@ -303,10 +303,10 @@ namespace AeEditor {
     if (std::exchange(frameMeasured_, true)) {
       editorFrames_.Add(elapsed * 1000.f);
     }
-    // Foco de la aplicación (R27): que cualquiera de sus ventanas esté en primer plano. No se usan sus eventos de foco.
+    // Foco de la aplicación: que cualquiera de sus ventanas esté en primer plano. No se usan sus eventos de foco.
     const bool focused = options_.focus ? *options_.focus : (Viewports::Active() ? Viewports::AppFocused() : window_.hasFocus());
     input_.Focus(focused, io);
-    // El juego recibe sus eventos y aplica la superficie medida en el frame anterior antes de construir la interfaz (4C.0).
+    // El juego recibe sus eventos y aplica la superficie medida en el frame anterior antes de construir la interfaz.
     if (game_) {
       game_->SetAppFocus(focused);
       game_->SetGameFocus(gameInput_.Focused());
@@ -504,7 +504,7 @@ namespace AeEditor {
       return;
     }
     window_.setMinimumSize(MINIMUM_WINDOW);
-    // Con la sincronización vertical del controlador, el de NVIDIA espera a la pantalla dando vueltas: un núcleo entero (H-30).
+    // Con la sincronización vertical del controlador, el de NVIDIA espera a la pantalla dando vueltas: un núcleo entero.
     // Donde hay compositor, el editor la desactiva y espera él a la composición del escritorio, que duerme; si no, la del controlador.
     presentPacing_ = options_.verticalSync && Platform::WaitForPresent();
     window_.setVerticalSyncEnabled(options_.verticalSync && !presentPacing_);
@@ -530,7 +530,7 @@ namespace AeEditor {
     io.IniFilename = nullptr; // la distribución vive en la carpeta del editor, no en un imgui.ini junto al ejecutable
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
-    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange; // el cursor del editor es siempre el del motor y no cambia de forma (R22)
+    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange; // el cursor del editor es siempre el del motor y no cambia de forma
     io.ConfigWindowsMoveFromTitleBarOnly = true; // arrastrar dentro de un panel no lo mueve: solo su título o su pestaña
     // La tabla de teclas de ImGui-SFML solo traduce si cree que su ventana tiene el foco; el foco real lo decide el editor.
     ImGui::SFML::ProcessEvent(window_, sf::Event::FocusGained{});
@@ -582,7 +582,7 @@ namespace AeEditor {
     if (title == nullptr && content == nullptr) {
       title = io.Fonts->AddFontDefault(); // sin ninguna de las dos el editor sigue siendo utilizable
     }
-    // R26: Relidux, la fuente del motor, en menús, pestañas y títulos; la de interfaz, en el contenido de los paneles.
+    // Relidux, la fuente del motor, en menús, pestañas y títulos; la de interfaz, en el contenido de los paneles.
     io.FontDefault = title != nullptr ? title : content;
     contentFont_ = content != nullptr ? content : title;
     if (!ImGui::SFML::UpdateFontTexture()) {
@@ -655,7 +655,7 @@ namespace AeEditor {
     if (event.is<sf::Event::FocusGained>() || event.is<sf::Event::FocusLost>() || event.is<sf::Event::Closed>() || event.is<sf::Event::Resized>()) {
       return; // el foco se decide una vez por frame; cerrar y redimensionar un panel lo gestiona su ventana
     }
-    // Coordenadas de Dear ImGui: las del área cliente con una ventana, las de la pantalla con varias (R27).
+    // Coordenadas de Dear ImGui: las del área cliente con una ventana, las de la pantalla con varias.
     if (input_.Mouse(event, window, Viewports::ClientOrigin(window), ImGui::GetIO())) {
       return;
     }
@@ -689,7 +689,7 @@ namespace AeEditor {
         view_.RequestRefresh(); // la configuración y la compilación crean archivos en la raíz
       }
     }
-    // Los editores de raíz del gestor (4C.7): su compilación, su lanzamiento y los que pidieron «Compilar y reabrir».
+    // Los editores de raíz del gestor: su compilación, su lanzamiento y los que pidieron «Compilar y reabrir».
     if (!IsRootEditor()) {
       rootEditors_.Update();
       if (rootEditors_.TakeReopenStarted() && !projectsOpen_) {
@@ -809,7 +809,7 @@ namespace AeEditor {
       return false;
     }
     BuildSettings settings = MakeBuildSettings(configuration);
-    // Un ejecutable abierto no se puede reenlazar (Docs 12 §4): con el editor de la raíz abierto, solo el target del juego.
+    // Un ejecutable abierto no se puede reenlazar: con el editor de la raíz abierto, solo el target del juego.
     if (action == BuildAction::Build && IsRootEditor() && !options_.project.empty()) {
       settings.targets = {options_.project};
     } else if (action == BuildAction::Build && rootEditors_.IsOpen(view_.Root())) {
@@ -931,7 +931,7 @@ namespace AeEditor {
       return;
     }
     ImGui::PushFont(contentFont_);
-    // Todos los juegos de la raíz, también los que no tienen botón en el menú, con su título (Docs 12 §8).
+    // Todos los juegos de la raíz, también los que no tienen botón en el menú, con su título.
     for (const AeProject::Descriptor &game : view_.Games()) {
       const std::string label = game.menu.title + "  (" + game.id + ")" + (game.menu.visible ? "" : std::string("  ") + Strings::PROJECTS_HIDDEN_GAME);
       if (ImGui::Selectable(label.c_str(), view_.CurrentGame() == game.id, 0, ImVec2(420.f * scale_, 0.f))) {
@@ -976,7 +976,7 @@ namespace AeEditor {
     samples.projectsFolder = SamplesProjectsFolder();
     samples.offer = preferences_.Value().samplesPrompt && !samples_.Busy() &&
                     std::ranges::none_of(projects_->Roots(), [](const ManagedRoot &root) { return root.entry.sample; });
-    // El editor de raíz que se prepara o se acaba de abrir (4C.7), con el nombre que tiene en Recientes.
+    // El editor de raíz que se prepara o se acaba de abrir, con el nombre que tiene en Recientes.
     LaunchView launch;
     launch.editors = &rootEditors_;
     if (const ManagedRoot *managed = projects_->Find(rootEditors_.Root()); managed != nullptr) {
@@ -1006,7 +1006,7 @@ namespace AeEditor {
       LOG_INFO("Sample '{}': download cancelled", samples_.SampleId());
     }
     if (result.open) {
-      OpenRootEditor(*result.open); // Docs 12 §8: «Abrir» lanza el editor de esa raíz en su propio proceso
+      OpenRootEditor(*result.open); // «Abrir» lanza el editor de esa raíz en su propio proceso
     } else if (result.build || result.play) {
       // Desde el gestor: la raíz se abre y su panel Compilación enseña lo que pasa.
       OpenRoot(result.build ? *result.build : *result.play);
@@ -1070,7 +1070,7 @@ namespace AeEditor {
       return;
     }
     menuBarHeight_ = ImGui::GetWindowSize().y; // medida aquí: el área de trabajo del viewport no la descuenta hasta el frame siguiente
-    // Lo que todavía no existe se ve desactivado: la barra tiene desde el principio su forma definitiva (Docs 12 §6).
+    // Lo que todavía no existe se ve desactivado: la barra tiene desde el principio su forma definitiva.
     const auto soon = [](const char *label) { ImGui::MenuItem(label, Strings::SOON, false, false); };
 
     if (BeginMenu(Strings::MENU_FILE, "menu.file")) {
@@ -1178,7 +1178,7 @@ namespace AeEditor {
 
     if (BeginMenu(Strings::MENU_PROJECT, "menu.project")) {
       soon(Strings::PROJECT_SHOW_IN_FOLDER);
-      // Content/Config.json de la raíz abierta (4C.8): el panel trabaja sobre el archivo, con juego o sin él.
+      // Content/Config.json de la raíz abierta: el panel trabaja sobre el archivo, con juego o sin él.
       if (ImGui::MenuItem(Strings::PROJECT_SETTINGS, nullptr, IsPanelOpen(PROJECT_SETTINGS_PANEL), view_.IsOpen() && FindPanel(PROJECT_SETTINGS_PANEL) != nullptr)) {
         if (IsPanelOpen(PROJECT_SETTINGS_PANEL)) {
           SetPanelOpen(PROJECT_SETTINGS_PANEL, false);
@@ -1191,7 +1191,7 @@ namespace AeEditor {
     }
 
     if (BeginMenu(Strings::MENU_BUILD, "menu.build")) {
-      // Desde 4C.4 compilan y juegan la raíz abierta; «Compilar y reabrir» es del editor de cada raíz (4C.7).
+      // Compilan y juegan la raíz abierta; «Compilar y reabrir» es del editor de cada raíz.
       if (ImGui::MenuItem(Strings::BUILD_BUILD, nullptr, false, view_.IsOpen() && !build_.Busy())) {
         (void)StartBuild(BuildAction::Build, buildConfiguration_);
       }
@@ -1281,7 +1281,7 @@ namespace AeEditor {
   }
 
   void EditorApp::DrawRootEditorOffer() {
-    // Con «Compilar» o «Jugar» del gestor, la raíz se abre en esta ventana, que no tiene su juego (4C.9, recorrido de ED-10).
+    // Con «Compilar» o «Jugar» del gestor, la raíz se abre en esta ventana, que no tiene su juego (recorrido).
     // El centro vacío dice dónde se juega y ofrece abrir su editor, como «Abrir» en el gestor.
     // Mientras se arrastra un panel, la casilla central de acoplamiento queda libre.
     // Sin varias ventanas, el gestor se dibuja dentro de esta: el aviso se pintaría encima de él.
@@ -1338,7 +1338,7 @@ namespace AeEditor {
       }
       const ImVec2 minimum(info.minimumSize.x * scale_, info.minimumSize.y * scale_);
       ImGui::SetNextWindowSizeConstraints(minimum, ImVec2(FLT_MAX, FLT_MAX));
-      // Sitio inicial de un panel suelto: se mide desde el viewport principal, nunca desde el punto (0, 0) (R27).
+      // Sitio inicial de un panel suelto: se mide desde el viewport principal, nunca desde el punto (0, 0).
       const ImGuiCond when = state.place ? ImGuiCond_Always : ImGuiCond_FirstUseEver;
       const ImVec2 firstSize(std::max(minimum.x, 420.f * scale_), std::max(minimum.y, 300.f * scale_));
       const float step = ImGui::GetFrameHeight() * static_cast<float>(cascade);
@@ -1393,7 +1393,7 @@ namespace AeEditor {
     ImGui::PopStyleVar(4);
     ImGui::PushFont(contentFont_);
 
-    // A la izquierda, la raíz abierta; a la derecha, el motor, la configuración y el tiempo de frame (Docs 12 §6).
+    // A la izquierda, la raíz abierta; a la derecha, el motor, la configuración y el tiempo de frame.
     if (currentRoot_) {
       ImGui::Text(Strings::STATUS_PROJECT, currentRoot_->name.c_str());
       if (!view_.CurrentGame().empty()) {
@@ -1414,7 +1414,7 @@ namespace AeEditor {
     ImGui::End();
   }
 
-  // --- Juego de la raíz (4C.7, Docs 12 §5 y §10) ----------------------------------------------------------------------------
+  // --- Juego de la raíz ----------------------------------------------------------------------------
 
   void EditorApp::StartGame() {
     // La escena de la sesión; sin ella, el único juego de la raíz o, con varios, el menú, como el juego independiente.
@@ -1442,7 +1442,7 @@ namespace AeEditor {
 
   bool EditorApp::RouteToGame(std::uintptr_t window, const sf::Event &event) {
     const std::uintptr_t main = Viewports::WindowId(window_);
-    // El motor espera el ratón en el área cliente de la principal, también si sale de otra ventana del editor (Docs 12 §5).
+    // El motor espera el ratón en el área cliente de la principal, también si sale de otra ventana del editor.
     const ImVec2 origin = Viewports::ClientOrigin(window);
     const ImVec2 mainOrigin = Viewports::ClientOrigin(main);
     const sf::Event translated = ToTargetCoordinates(
@@ -1513,8 +1513,8 @@ namespace AeEditor {
   }
 
   void EditorApp::UpdateGameCursor() {
-    // R29: sobre la vista y con foco de juego manda la escena; si oculta su cursor o captura el ratón, no se ve ninguno.
-    // La vista puede estar en un panel fuera de la principal (4E.4): el cursor se oculta en la ventana que la muestra.
+    // Sobre la vista y con foco de juego manda la escena; si oculta su cursor o captura el ratón, no se ve ninguno.
+    // La vista puede estar en un panel fuera de la principal: el cursor se oculta en la ventana que la muestra.
     // Con el ratón encerrado en la imagen también en sus bordes, donde Dear ImGui ve el borde del panel y no la imagen.
     const bool over = viewArea_.hovered || confinedTo_.has_value();
     const std::uintptr_t hideIn = gameInput_.Focused() && over && game_->CursorHidden() ? viewArea_.window : 0;
@@ -1537,7 +1537,7 @@ namespace AeEditor {
   }
 
   void EditorApp::UpdateMouseConfinement() {
-    // 4E.4: el ratón que encierra la escena queda dentro de la imagen de la vista, esté en la principal o en un panel suelto.
+    // El ratón que encierra la escena queda dentro de la imagen de la vista, esté en la principal o en un panel suelto.
     std::optional<ScreenRect> area;
     if (game_->MouseConfined() && gameInput_.Focused() && viewArea_.window != 0) {
       const ScreenRect main = Platform::ClientArea(Native(window_));
@@ -1565,7 +1565,7 @@ namespace AeEditor {
     if (window == 0) {
       return; // su ventana todavía no existe: el próximo frame
     }
-    // La superficie se expresa en el área cliente de la principal, aunque la imagen esté en otra ventana (Docs 12 §5).
+    // La superficie se expresa en el área cliente de la principal, aunque la imagen esté en otra ventana.
     const ImVec2 mainOrigin = Viewports::ClientOrigin(main);
     drawnArea_.window = window;
     drawnArea_.min = ImVec2(min.x - mainOrigin.x, min.y - mainOrigin.y);
@@ -1598,7 +1598,7 @@ namespace AeEditor {
     ImGui::PopStyleVar(4);
     ImGui::PushFont(contentFont_);
 
-    // Jugar, Pausa, Paso y Detener (Docs 12 §10): lo que no tiene sentido en el estado actual se ve apagado.
+    // Jugar, Pausa, Paso y Detener: lo que no tiene sentido en el estado actual se ve apagado.
     const PlaybackState state = game_->Playback();
     const auto button = [this](const char *label, const char *id, bool enabled) {
       ImGui::BeginDisabled(!enabled);
@@ -1657,7 +1657,7 @@ namespace AeEditor {
     probe_.MarkLastItem("play.maximize");
     ImGui::SameLine();
     DrawViewMenu();
-    // Estado de la compilación (Docs 12 §6): el detalle está en el panel Compilación.
+    // Estado de la compilación: el detalle está en el panel Compilación.
     if (build_.State() == BuildState::Running) {
       ImGui::SameLine();
       ImGui::TextDisabled("%s", Strings::PLAY_BUILD_RUNNING);
@@ -1689,7 +1689,7 @@ namespace AeEditor {
       return;
     }
     EngineContext &engine = game_->Context();
-    // La política de render que pidió la escena (Docs 12 §7), por la API pública: vuelve a su valor al cambiar de escena.
+    // La política de render que pidió la escena, por la API pública: vuelve a su valor al cambiar de escena.
     RenderPolicy policy = engine.renderer.GetPolicy();
     bool changed = ImGui::Checkbox(Strings::VIEW_EFFECTS, &policy.effects);
     probe_.MarkLastItem("play.view.effects");
@@ -1719,7 +1719,7 @@ namespace AeEditor {
     if (options_.copyText) {
       options_.copyText(text);
     } else if (game_) {
-      game_->Context().clipboard.SetString(sf::String::fromUtf8(text.begin(), text.end())); // ClipboardManager, como pide Docs 12 §7
+      game_->Context().clipboard.SetString(sf::String::fromUtf8(text.begin(), text.end())); // ClipboardManager
     } else {
       ImGui::SetClipboardText(text.c_str());
     }
@@ -1882,7 +1882,7 @@ namespace AeEditor {
     const char *settings = ImGui::SaveIniSettingsToMemory(&size);
     layout.imgui.assign(settings, size);
     if (Viewports::Active()) {
-      layout.monitors = AnchorPanels(layout.imgui, Viewports::Monitors()); // fase 4E: en qué monitor vive cada panel que salió
+      layout.monitors = AnchorPanels(layout.imgui, Viewports::Monitors()); // en qué monitor vive cada panel que salió
     }
     return layout;
   }
@@ -1902,7 +1902,7 @@ namespace AeEditor {
         state.open = saved->second && (!state.panel->Info().needsRoot || view_.IsOpen()); // sin raíz no hay nada que mostrar
       }
     }
-    // Los paneles que vivían fuera vuelven a su monitor; si ya no está y quedaban fuera de todos, a la ventana principal (ED-13).
+    // Los paneles que vivían fuera vuelven a su monitor; si ya no está y quedaban fuera de todos, a la ventana principal.
     std::string imgui = layout.imgui;
     if (Viewports::Active()) {
       PanelPlacement placement = PlacePanels(layout.imgui, layout.monitors, Viewports::Monitors(), MainScreenRect());

@@ -49,7 +49,7 @@ namespace AeCharacterLab {
       return OrderedJson(value);
     }
 
-    // La pista que se une a otra en ese socket (04 §17); vacío si ninguna.
+    // La pista que se une a otra en ese socket; vacío si ninguna.
     std::optional<std::string> TrackJoiningAt(const RigDraft &rig, std::string_view socket) {
       if (!rig.tracks.is_array()) {
         return std::nullopt;
@@ -550,7 +550,7 @@ namespace AeCharacterLab {
         rig.motion[action.key()] = std::move(read);
       }
     }
-    // Solo en un borrador (5E.2): los clips en edición y de qué cuadro publicado sale cada uno de los suyos.
+    // Solo en un borrador: los clips en edición y de qué cuadro publicado sale cada uno de los suyos.
     if (const auto clips = json.find("clips"); clips != json.end()) {
       if (!clips->is_array()) {
         problem = "'clips' must be a list of clips";
@@ -1182,7 +1182,7 @@ namespace AeCharacterLab {
           }
         }
       }
-      // La unión de una pista a otra nombra el socket por su ID (04 §17).
+      // La unión de una pista a otra nombra el socket por su ID.
       if (rig.tracks.is_array()) {
         for (OrderedJson &track : rig.tracks) {
           if (track.is_object() && track.contains("anchor") && track["anchor"].is_object() && track["anchor"].value("socket", std::string()) == old) {
@@ -1284,7 +1284,7 @@ namespace AeCharacterLab {
     }
     return Action(Strings::STEP_ADD_RIG_LAYER, [&](RigDraft &rig) {
       rig.layers.push_back(id);
-      // Con pistas, cada capa la dibuja una (04 §17): la nueva va a la primera, la que pone al actor en sus pies.
+      // Con pistas, cada capa la dibuja una: la nueva va a la primera, la que pone al actor en sus pies.
       if (rig.tracks.is_array() && !rig.tracks.empty() && rig.tracks[0].is_object()) {
         if (!rig.tracks[0].contains("layers") || !rig.tracks[0]["layers"].is_array()) {
           rig.tracks[0]["layers"] = OrderedJson::array();
@@ -1535,7 +1535,7 @@ namespace AeCharacterLab {
         after[s] = Clamp(CharacterPoint{after[s].x + delta.x, after[s].y + delta.y});
       }
     }
-    // R46: el arrastre no saca una articulación de su rango ni empeora una que ya estaba fuera.
+    // El arrastre no saca una articulación de su rango ni empeora una que ya estaba fuera.
     for (const RigJoint &joint : state_.joints) {
       const auto &range = joint.limits[static_cast<std::size_t>(view)];
       if (!range || !state_.Admits(joint, action)) {
@@ -1760,7 +1760,7 @@ namespace AeCharacterLab {
     if (!ValidClip(clip, problem)) {
       return false;
     }
-    // Sin doble emisión (04 §13.1): una marca no se repite en su cuadro ni entre las de entrada.
+    // Sin doble emisión: una marca no se repite en su cuadro ni entre las de entrada.
     for (std::size_t i = 0; i < clip.entryMarks.size(); ++i) {
       if (std::find(clip.entryMarks.begin(), clip.entryMarks.begin() + static_cast<std::ptrdiff_t>(i), clip.entryMarks[i]) != clip.entryMarks.begin() + static_cast<std::ptrdiff_t>(i)) {
         problem = "the clip '" + clip.id + "' already emits the mark '" + clip.entryMarks[i] + "' when it starts";
@@ -1860,7 +1860,7 @@ namespace AeCharacterLab {
     for (CharacterPoint &point : after) {
       point = Clamp(point);
     }
-    // R46, como el arrastre: la pose no saca una articulación de su rango ni empeora una que ya estaba fuera.
+    // Como el arrastre: la pose no saca una articulación de su rango ni empeora una que ya estaba fuera.
     const std::vector<CharacterPoint> &before = (*frames)[frame];
     for (const RigJoint &joint : state_.joints) {
       const auto &range = joint.limits[static_cast<std::size_t>(view)];

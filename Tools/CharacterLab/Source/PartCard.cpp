@@ -70,7 +70,7 @@ namespace AeCharacterLab {
         card.fragments.push_back(std::move(entry));
       }
     }
-    // Dependencias (04 §10.2): las definiciones que la admiten y las apariencias guardadas que la llevan, de cualquier versión.
+    // Dependencias: las definiciones que la admiten y las apariencias guardadas que la llevan, de cualquier versión.
     for (const CharacterDefinition &definition : catalog.Model().Definitions()) {
       for (const CharacterSlot &slot : definition.slots) {
         if (Has(slot.accepts, found->id)) {

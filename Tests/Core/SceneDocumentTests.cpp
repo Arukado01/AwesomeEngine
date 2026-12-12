@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-// Documento de escena v1 (4D.1, LVL-01): sin ventana ni SFML; esta suite solo enlaza nlohmann JSON.
+// Documento de escena v1: sin ventana ni SFML; esta suite solo enlaza nlohmann JSON.
 namespace {
   namespace fs = std::filesystem;
   using Json = nlohmann::json;
@@ -69,7 +69,7 @@ namespace {
     return read.document.value_or(Doc{});
   }
 
-  // LVL-01: cargar el ejemplo, escribirlo y releerlo da los mismos bytes, que son los del propio fixture.
+  // Cargar el ejemplo, escribirlo y releerlo da los mismos bytes, que son los del propio fixture.
   void TestRoundTrip() {
     std::printf("round trip\n");
     const std::string expected = Lf(ReadBytes(Fixture("Main.json")));
@@ -138,7 +138,7 @@ namespace {
     EXPECT_TRUE((sky && sky->order == -1 && sky->Find<Doc::Marker>() && sky->Find<Doc::Marker>()->box == Doc::Rect{-200, -50, 400, 100}));
   }
 
-  // LVL-01: los bytes no dependen del orden de las claves, los espacios, los saltos ni la forma de los números de la entrada.
+  // Los bytes no dependen del orden de las claves, los espacios, los saltos ni la forma de los números de la entrada.
   void TestInputOrder() {
     std::printf("input order\n");
     const std::string expected = Lf(ReadBytes(Fixture("Main.json")));
@@ -170,7 +170,7 @@ namespace {
     const char *field;
   };
 
-  // LVL-01: cada documento inválido se rechaza con archivo, campo y causa, y el que estaba cargado no cambia.
+  // Cada documento inválido se rechaza con archivo, campo y causa, y el que estaba cargado no cambia.
   void TestInvalidDocuments() {
     std::printf("invalid documents\n");
     const std::string canonical = Lf(ReadBytes(Fixture("Main.json")));
@@ -253,7 +253,7 @@ namespace {
     EXPECT_TRUE(missing.status == Doc::Status::Missing && !missing.document && Has(missing.problems, "missing-file", ""));
   }
 
-  // LVL-01: una versión futura no se interpreta ni se reescribe, y su archivo conserva bytes y fecha.
+  // Una versión futura no se interpreta ni se reescribe, y su archivo conserva bytes y fecha.
   void TestFutureVersion() {
     std::printf("future version\n");
     TestSupport::TempWorkspace workspace("ae_scene_future");
@@ -295,7 +295,7 @@ namespace {
     return true;
   }
 
-  // LVL-01: la migración trabaja sobre una copia: da el documento esperado y deja el original intacto.
+  // La migración trabaja sobre una copia: da el documento esperado y deja el original intacto.
   void TestMigration() {
     std::printf("migration\n");
     TestSupport::TempWorkspace workspace("ae_scene_migration");

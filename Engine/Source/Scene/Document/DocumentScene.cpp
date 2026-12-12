@@ -31,7 +31,7 @@ namespace {
     return text;
   }
 
-  // Regla de assets de 05 §4 sobre una ruta ya confinada: cada componente existe con sus mayúsculas exactas y no es un enlace.
+  // Regla de assets sobre una ruta ya confinada: cada componente existe con sus mayúsculas exactas y no es un enlace.
   std::string AssetProblem(const fs::path &folder, std::string_view relative) {
     fs::path current = folder;
     std::size_t start = 0;

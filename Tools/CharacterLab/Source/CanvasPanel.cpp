@@ -15,7 +15,7 @@
 
 namespace AeCharacterLab {
   namespace {
-    constexpr std::array<int, 10> ZOOMS = {1, 2, 3, 4, 6, 8, 12, 16, 24, 32}; // pasos enteros de la rueda y los botones (04 §9.1: 1×–32×)
+    constexpr std::array<int, 10> ZOOMS = {1, 2, 3, 4, 6, 8, 12, 16, 24, 32}; // pasos enteros de la rueda y los botones (1×–32×)
     constexpr float CHECKER = 16.f; // lado de los cuadros del fondo transparente, en píxeles de pantalla
     constexpr ImU32 LIGHT = IM_COL32(204, 204, 204, 255);
     constexpr ImU32 DARK = IM_COL32(153, 153, 153, 255);

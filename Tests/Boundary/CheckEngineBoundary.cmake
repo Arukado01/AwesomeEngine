@@ -1,4 +1,4 @@
-# Frontera R15 (GEN-04): el árbol del motor no contiene fuentes de juego ni assets fuera de su base.
+# Frontera: el árbol del motor no contiene fuentes de juego ni assets fuera de su base.
 # Uso: cmake -DROOT=<checkout del motor> -P CheckEngineBoundary.cmake
 if(NOT DEFINED ROOT)
   message(FATAL_ERROR "pass -DROOT=<engine checkout>")
@@ -10,7 +10,7 @@ if(games)
   message(FATAL_ERROR "the engine tree contains game files: ${games}")
 endif()
 
-# R34: los archivos de CharacterLab viven solo en Tools/CharacterLab/ y sus pruebas en Tests/CharacterLab/ (y los fixtures).
+# Los archivos de CharacterLab viven solo en Tools/CharacterLab/ y sus pruebas en Tests/CharacterLab/ (y los fixtures).
 file(GLOB_RECURSE named LIST_DIRECTORIES false RELATIVE "${ROOT}" "${ROOT}/Engine/*" "${ROOT}/Tools/*" "${ROOT}/cmake/*" "${ROOT}/Content/*" "${ROOT}/Tests/*")
 list(FILTER named INCLUDE REGEX "CharacterLab")
 list(FILTER named EXCLUDE REGEX "^(Tools/CharacterLab|Tests/CharacterLab|Tests/Fixtures)/")
@@ -45,18 +45,18 @@ foreach(source IN LISTS sources)
   if(includes)
     list(APPEND leaks "${source}")
   endif()
-  # Docs 12 §4: el editor enlaza el motor, nunca al revés. Ni sus cabeceras (Editor/...) ni las de Dear ImGui e ImGui-SFML.
+  # El editor enlaza el motor, nunca al revés. Ni sus cabeceras (Editor/...) ni las de Dear ImGui e ImGui-SFML.
   file(STRINGS "${source}" includes REGEX "#[ \t]*include[ \t]*[<\"]([^>\"]*/)?(Editor/|imgui|imconfig)")
   if(includes)
     list(APPEND editor_leaks "${source}")
   endif()
-  # R34: CharacterLab tampoco; el motor solo le presta el Character System.
+  # CharacterLab tampoco; el motor solo le presta el Character System.
   file(STRINGS "${source}" includes REGEX "#[ \t]*include[ \t]*[<\"]([^>\"]*/)?CharacterLab/")
   if(includes)
     list(APPEND characterlab_leaks "${source}")
   endif()
 endforeach()
-# R34: ae-project compila y corre sin CharacterLab, igual que los juegos.
+# Ae-project compila y corre sin CharacterLab, igual que los juegos.
 file(GLOB_RECURSE generator LIST_DIRECTORIES false "${ROOT}/Tools/ProjectGenerator/*.h" "${ROOT}/Tools/ProjectGenerator/*.cpp")
 list(SORT generator)
 foreach(source IN LISTS generator)
@@ -75,13 +75,13 @@ if(characterlab_leaks)
   message(FATAL_ERROR "engine or ae-project sources include CharacterLab headers: ${characterlab_leaks}")
 endif()
 
-# Docs 03: el núcleo de personajes y su adaptador 2D no dependen de juegos, de CharacterLab ni del generador de proyectos.
+# El núcleo de personajes y su adaptador 2D no dependen de juegos, de CharacterLab ni del generador de proyectos.
 file(GLOB_RECURSE characters LIST_DIRECTORIES false "${ROOT}/Engine/Include/Graphics/Characters/*" "${ROOT}/Engine/Source/Graphics/Characters/*")
 list(SORT characters)
 set(character_leaks "")
 foreach(source IN LISTS characters)
   file(STRINGS "${source}" includes REGEX "#[ \t]*include[ \t]*[<\"]([^>\"]*/)?(ProjectGenerator/|Games/|CharacterLab)")
-  # El núcleo lógico es portable (REP-01): CharacterAppearance no ve SFML.
+  # El núcleo lógico es portable: CharacterAppearance no ve SFML.
   if(source MATCHES "/CharacterAppearance\\.(h|cpp)$")
     file(STRINGS "${source}" sfml REGEX "#[ \t]*include[ \t]*[<\"]SFML/")
     list(APPEND includes ${sfml})

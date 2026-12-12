@@ -12,7 +12,7 @@
 #include <span>
 #include <string>
 
-// Consumidor técnico de character-2d (5A.4): enlaza el motor como un juego y abre su catálogo por la tabla del registro generado.
+// Consumidor técnico de character-2d: enlaza el motor como un juego y abre su catálogo por la tabla del registro generado.
 namespace GeneratedProjects {
   namespace {
     // Las filas con la forma exacta que emite ae-project registry (tools.project_publish la comprueba), ordenadas por projectId.

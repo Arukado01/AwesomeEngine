@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-// Las piezas sobre el rig en edición (5D.3, 04 §12.1 y §12.2): las uniones que abre el borrador y el actor que compone el motor.
+// Las piezas sobre el rig en edición: las uniones que abre el borrador y el actor que compone el motor.
 namespace AeCharacterLab {
   namespace {
     constexpr AnimationGroup PIECES_GROUP = 1; // el único actor del escenario tiene su propio reloj
