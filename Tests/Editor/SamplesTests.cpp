@@ -79,7 +79,7 @@ int main() {
     EXPECT_TRUE(demos != nullptr && demos->source.type == AeEditor::SampleSource::Type::Git);
     if (demos != nullptr) {
       EXPECT_TRUE(demos->source.url == "https://github.com/Arukado01/AwesomeDemos.git" && demos->source.ref == "v1.0.0");
-      EXPECT_TRUE(demos->source.commit == "e1371e5081fd950fe493603b5a2a8fb26296c05f" && demos->project == "demos");
+      EXPECT_TRUE(demos->source.commit == "d0c52fcdcc363bf131b563c6ed1ec093c7bf3f73" && demos->project == "demos");
       EXPECT_TRUE(demos->bytes > 6'000'000 && demos->bytes < 7'000'000);
     }
   }
@@ -225,7 +225,7 @@ int main() {
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started).count();
     const fs::path demos = online / "Samples" / "demos";
     EXPECT_TRUE(installer.State() == SampleState::Installed);
-    EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("e1371e5081fd950fe493603b5a2a8fb26296c05f"));
+    EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("d0c52fcdcc363bf131b563c6ed1ec093c7bf3f73"));
     const AeEditor::ManagedRoot *listed = fresh.Find(demos);
     int visible = 0;
     if (listed != nullptr) {

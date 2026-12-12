@@ -239,7 +239,7 @@ int main() {
     const auto downloaded = std::chrono::steady_clock::now();
     const fs::path demos = online / "Samples" / "demos";
     EXPECT_TRUE(app.Samples().State() == SampleState::Installed);
-    EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("e1371e5081fd950fe493603b5a2a8fb26296c05f"));
+    EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("d0c52fcdcc363bf131b563c6ed1ec093c7bf3f73"));
     session.Frames(3);
     depsArguments = CopyDeps(AeProject::Text::PathFromUtf8(deps), demos / "Build" / "_deps");
     // «Compilar» del gestor: la abre en su ventana y compila el juego; el editor de las demos se prueba con su copia QA.
