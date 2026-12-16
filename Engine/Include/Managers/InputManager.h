@@ -20,6 +20,7 @@ public:
   virtual bool JoystickDown(unsigned int id, unsigned int button) const = 0; // botón físico del mando id pulsado ahora
   virtual float JoystickAxis(unsigned int id, sf::Joystick::Axis axis) const = 0; // posición del eje entre -100 y 100
   virtual bool JoystickConnected(unsigned int) const { return false; } // el mando id está conectado; un doble sin mandos no lo redefine
+  virtual std::optional<float> Trigger(unsigned int, bool) const { return std::nullopt; } // un gatillo leído aparte, de 0 a 100 (true: el izquierdo); nada si el sistema no lo da
 };
 
 class InputManager {

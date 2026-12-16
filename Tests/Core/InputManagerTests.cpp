@@ -23,8 +23,13 @@ namespace {
     std::set<std::pair<unsigned int, unsigned int>> buttons; // (mando, botón físico) pulsados ahora
     std::map<std::pair<unsigned int, sf::Joystick::Axis>, float> axes; // posición de cada eje entre -100 y 100
     std::set<unsigned int> connected; // mandos conectados; las pruebas de botones y ejes no lo necesitan
+    std::map<std::pair<unsigned int, bool>, float> triggers; // (mando, izquierdo) leídos aparte, de 0 a 100, como XInput; sin valor, el sistema no los da
 
     bool JoystickConnected(unsigned int id) const override { return connected.contains(id); }
+    std::optional<float> Trigger(unsigned int id, bool left) const override {
+      const auto found = triggers.find({id, left});
+      return found != triggers.end() ? std::optional<float>(found->second) : std::nullopt;
+    }
     bool KeyDown(Key key) const override { return keys.contains(key); }
     bool MouseDown(sf::Mouse::Button button) const override { return mouse.contains(button); }
     bool JoystickDown(unsigned int id, unsigned int button) const override { return buttons.contains({id, button}); }
@@ -556,6 +561,33 @@ int main() {
     device.buttons.insert({0, 7});
     Frame(input, {PressPad(0, 7)});
     EXPECT_TRUE(input.JustPressed(ZoomIn) && !input.Pressed(ZoomOut));
+    input.SetGamepadPreferences({});
+  }
+
+  // 23b. Gatillos que el sistema da por separado, como XInput con un mando de Xbox: se pulsan los dos a la vez, aunque en Z se anulen, y mandan sobre los ejes.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    enum { Aim = 30, Fire };
+    input.Bind(Aim, Input::Gamepad{GamepadButton::L2});
+    input.Bind(Fire, Input::Gamepad{GamepadButton::R2});
+    Input::GamepadPreferences xbox;
+    xbox.profile = Input::GamepadProfile::Xbox;
+    input.SetGamepadPreferences(xbox);
+    Frame(input);
+
+    device.axes[{0, sf::Joystick::Axis::Z}] = 0.f; // juntos en Z se anulan
+    device.triggers[{0, true}] = 90.f;
+    device.triggers[{0, false}] = 90.f;
+    Frame(input);
+    EXPECT_TRUE(input.JustPressed(Aim) && input.JustPressed(Fire));
+    device.triggers[{0, false}] = 20.f; // a menos de medio recorrido no cuenta
+    Frame(input);
+    EXPECT_TRUE(input.Pressed(Aim) && input.JustReleased(Fire));
+    device.triggers[{0, true}] = 10.f;
+    device.axes[{0, sf::Joystick::Axis::Z}] = 90.f; // el eje ya no manda
+    Frame(input);
+    EXPECT_FALSE(input.Pressed(Aim) || input.Pressed(Fire));
     input.SetGamepadPreferences({});
   }
 

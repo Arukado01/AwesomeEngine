@@ -10,7 +10,37 @@
 #include <algorithm>
 #include <variant>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <xinput.h>
+#endif
+
 namespace {
+#ifdef _WIN32
+  using XInputGetStateFunction = DWORD(WINAPI *)(DWORD, XINPUT_STATE *);
+
+  // XInputGetState de la primera versión de XInput que tenga el sistema, cargada al primer uso para no enlazarla; nula si no hay ninguna.
+  XInputGetStateFunction XInputGetStateLoaded() {
+    static const XInputGetStateFunction function = [] {
+      for (const char *library : {"xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"}) {
+        if (const HMODULE module = LoadLibraryA(library)) {
+          if (const FARPROC address = GetProcAddress(module, "XInputGetState")) {
+            return reinterpret_cast<XInputGetStateFunction>(reinterpret_cast<void (*)()>(address));
+          }
+        }
+      }
+      return XInputGetStateFunction{};
+    }();
+    return function;
+  }
+#endif
+
   // Lee el hardware real: teclado y ratón al instante; el mando, según la última actualización de la ventana.
   class SfmlInputDevice final : public InputDevice {
   public:
@@ -19,6 +49,36 @@ namespace {
     bool JoystickDown(unsigned int id, unsigned int button) const override { return sf::Joystick::isButtonPressed(id, button); }
     float JoystickAxis(unsigned int id, sf::Joystick::Axis axis) const override { return sf::Joystick::getAxisPosition(id, axis); }
     bool JoystickConnected(unsigned int id) const override { return sf::Joystick::isConnected(id); }
+
+    // En Windows, los gatillos de un mando de Xbox se leen de XInput, que los da por separado: en el eje Z que comparten, pulsados a la vez se anulan.
+    // El mando de Xbox enésimo de SFML es el enésimo conectado de XInput.
+    std::optional<float> Trigger(unsigned int id, bool left) const override {
+#ifdef _WIN32
+      constexpr unsigned int microsoft = 0x045E;
+      const XInputGetStateFunction getState = XInputGetStateLoaded();
+      if (!getState || !sf::Joystick::isConnected(id) || sf::Joystick::getIdentification(id).vendorId != microsoft) {
+        return std::nullopt;
+      }
+      unsigned int order = 0;
+      for (unsigned int other = 0; other < id; ++other) {
+        order += sf::Joystick::isConnected(other) && sf::Joystick::getIdentification(other).vendorId == microsoft ? 1u : 0u;
+      }
+      for (DWORD slot = 0; slot < XUSER_MAX_COUNT; ++slot) {
+        XINPUT_STATE state{};
+        if (getState(slot, &state) != ERROR_SUCCESS) {
+          continue;
+        }
+        if (order == 0) {
+          return static_cast<float>(left ? state.Gamepad.bLeftTrigger : state.Gamepad.bRightTrigger) * 100.f / 255.f;
+        }
+        --order;
+      }
+#else
+      (void)id;
+      (void)left;
+#endif
+      return std::nullopt;
+    }
   };
 
   const SfmlInputDevice sfmlDevice{}; // no guarda estado: todos los gestores comparten la misma instancia
@@ -281,14 +341,18 @@ bool InputManager::Pressed(const Input::Gamepad &binding) const {
   return device_->JoystickDown(static_cast<unsigned int>(binding.id), static_cast<unsigned int>(*button));
 }
 
-// Gatillos como botones: pulsados a partir de la mitad del recorrido. Juntos comparten el eje Z, el izquierdo hacia el
-// lado positivo y el derecho hacia el negativo; separados, el izquierdo va en Z y el derecho en R.
+// Gatillos como botones: pulsados a partir de la mitad del recorrido. Si el sistema da cada gatillo por separado, de ahí, y
+// se pueden pulsar los dos a la vez. Si no, juntos comparten el eje Z, el izquierdo hacia el lado positivo y el derecho
+// hacia el negativo; separados, el izquierdo va en Z y el derecho en R.
 bool InputManager::TriggerDown(const Input::Gamepad &binding) const {
   if (binding.button != GamepadButton::L2 && binding.button != GamepadButton::R2) {
     return false;
   }
   const auto id = static_cast<unsigned int>(binding.id);
   const bool left = binding.button == GamepadButton::L2;
+  if (const std::optional<float> value = device_->Trigger(id, left)) {
+    return *value > 50;
+  }
   if (preferences_.separateTriggers) {
     return device_->JoystickAxis(id, left ? sf::Joystick::Axis::Z : sf::Joystick::Axis::R) > 50;
   }
