@@ -154,5 +154,65 @@ int main() {
     EXPECT_TRUE(window.HasRequest() && window.Trial() == 15.f);
   }
 
+  // Reglas de la ventana sin bordes.
+  {
+    WindowManager window = OwnWindow();
+    window.SetBorderless(true);
+    EXPECT_TRUE(window.TakeRequest() == (WindowRequest{{false, {1440, 900}, {}, false, true}, false}));
+    window.Sync({false, {1440, 900}, {}, false, true}, {1920, 1080});
+    EXPECT_TRUE(window.IsBorderless() && !window.IsFullscreen() && !window.IsMaximized() && window.CanMaximize());
+    window.SetMaximized(false); // sin bordes no está maximizada
+    EXPECT_FALSE(window.HasRequest());
+    window.SetMaximized(true); // maximizada lleva marco
+    EXPECT_TRUE(window.TakeRequest() == (WindowRequest{{false, {1440, 900}, {}, true}, false}));
+    window.SetResolution({1280, 720}); // recuerda el tamaño para cuando vuelva el marco
+    EXPECT_TRUE(window.TakeRequest() == (WindowRequest{{false, {1280, 720}, {}, false, true}, false}));
+    window.SetFullscreen(true);
+    EXPECT_TRUE(window.TakeRequest() == (WindowRequest{{true, {1440, 900}}, false}));
+    window.SetBorderless(false);
+    EXPECT_TRUE(window.TakeRequest() == (WindowRequest{{false, {1440, 900}}, false}));
+
+    WindowManager plain = OwnWindow(false); // sin maximizar posible, no quita los bordes
+    plain.Sync({false, {1440, 900}, {}, false, true}, {1920, 1080});
+    plain.SetMaximized(true);
+    EXPECT_FALSE(plain.HasRequest());
+
+    window.Sync({true, {1440, 900}}, {1920, 1080});
+    EXPECT_FALSE(window.IsBorderless());
+    window.SetBorderless(true); // en pantalla completa no se pide nada
+    EXPECT_FALSE(window.HasRequest());
+    window.Request({true, {}, {}, false, true}); // y el modo entero no puede ser las dos cosas
+    EXPECT_TRUE(window.TakeRequest() == (WindowRequest{{true}, false}));
+  }
+
+  // VSync y límite de FPS se piden aparte.
+  {
+    WindowManager host; // con la ventana de un anfitrión no se pide nada
+    host.SetVerticalSync(true);
+    host.SetFrameRateLimit(60u);
+    EXPECT_FALSE(host.TakeVideoRequest().has_value());
+
+    WindowManager window = OwnWindow();
+    EXPECT_TRUE(window.Video() == VideoSettings{}); // sin elegir, sin VSync y con el límite del proyecto
+    window.SetVerticalSync(true);
+    EXPECT_TRUE(window.Video() == VideoSettings{}); // pedir no es aplicar
+    EXPECT_FALSE(window.HasRequest()); // ni es un cambio de modo
+    EXPECT_TRUE(window.TakeVideoRequest() == (VideoSettings{true}));
+    EXPECT_FALSE(window.TakeVideoRequest().has_value());
+    window.SetFrameRateLimit(144u);
+    window.SetVerticalSync(false); // dos peticiones en el mismo frame se suman
+    EXPECT_TRUE(window.TakeVideoRequest() == (VideoSettings{false, 144u}));
+    window.SyncVideo({false, 144u});
+    EXPECT_TRUE(window.Video() == (VideoSettings{false, 144u}));
+    window.SetVerticalSync(true); // el límite elegido se conserva para cuando se quite
+    EXPECT_TRUE(window.TakeVideoRequest() == (VideoSettings{true, 144u}));
+    window.SetFrameRateLimit(5000u); // no más que el máximo de Config.json
+    EXPECT_TRUE(window.TakeVideoRequest() == (VideoSettings{false, FRAME_RATE_LIMIT_MAXIMUM}));
+    window.SetFrameRateLimit(0u); // sin límite
+    EXPECT_TRUE(window.TakeVideoRequest() == (VideoSettings{false, 0u}));
+    window.SetFrameRateLimit(std::nullopt); // vuelve al del proyecto
+    EXPECT_TRUE(window.TakeVideoRequest() == (VideoSettings{false}));
+  }
+
   return TestSupport::Result();
 }

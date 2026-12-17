@@ -50,6 +50,9 @@ nlohmann::json ToJson(DisplayMode mode) {
   if (mode.maximized) {
     json["maximized"] = true;
   }
+  if (mode.borderless) {
+    json["borderless"] = true;
+  }
   return json;
 }
 
@@ -73,13 +76,46 @@ std::optional<DisplayMode> DisplayModeFromJson(const nlohmann::json &json) {
       *target = *size;
     }
   }
-  if (const auto maximized = json.find("maximized"); maximized != json.end()) {
-    if (!maximized->is_boolean()) {
-      return std::nullopt;
+  const std::pair<const char *, bool *> flags[] = {{"maximized", &mode.maximized}, {"borderless", &mode.borderless}};
+  for (const auto &[key, target] : flags) {
+    if (const auto found = json.find(key); found != json.end()) {
+      if (!found->is_boolean()) {
+        return std::nullopt;
+      }
+      *target = found->get<bool>();
     }
-    mode.maximized = maximized->get<bool>();
   }
   return mode;
+}
+
+nlohmann::json ToJson(VideoSettings settings) {
+  nlohmann::json json = {{"verticalSync", settings.verticalSync}};
+  if (settings.frameRateLimit) { // sin elegir no se escribe
+    json["frameRateLimit"] = *settings.frameRateLimit;
+  }
+  return json;
+}
+
+std::optional<VideoSettings> VideoSettingsFromJson(const nlohmann::json &json) {
+  if (!json.is_object()) {
+    return std::nullopt;
+  }
+  const auto sync = json.find("verticalSync");
+  if (sync == json.end() || !sync->is_boolean()) {
+    return std::nullopt;
+  }
+  VideoSettings settings{sync->get<bool>()};
+  if (const auto limit = json.find("frameRateLimit"); limit != json.end()) {
+    if (!limit->is_number_unsigned() || limit->get<std::uint64_t>() > FRAME_RATE_LIMIT_MAXIMUM) {
+      return std::nullopt;
+    }
+    settings.frameRateLimit = static_cast<unsigned int>(limit->get<std::uint64_t>());
+  }
+  return settings;
+}
+
+unsigned int EffectiveFrameRateLimit(const VideoSettings &settings, unsigned int project) {
+  return settings.verticalSync ? 0u : settings.frameRateLimit.value_or(project);
 }
 
 std::vector<sf::Vector2u> WindowedResolutions(sf::Vector2u desktop, sf::Vector2u design, sf::Vector2u minimum) {
@@ -125,6 +161,10 @@ DisplayMode SanitizeDisplayMode(DisplayMode mode, std::span<const sf::Vector2u> 
   }
   if (mode.fullscreen) {
     mode.maximized = false;
+    mode.borderless = false; // sin bordes es una forma de ventana
+  }
+  if (mode.borderless) {
+    mode.maximized = false; // ya ocupa todo el escritorio
   }
   return mode;
 }

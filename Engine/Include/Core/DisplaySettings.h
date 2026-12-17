@@ -10,6 +10,8 @@
 inline constexpr const char *DISPLAY_SAVE_KEY = "engine.display"; // clave de Save.json con el modo confirmado
 inline constexpr sf::Time DISPLAY_CONFIRM_TIMEOUT = sf::seconds(10.f); // plazo para confirmar antes de revertir
 inline constexpr unsigned int DISPLAY_SIZE_LIMIT = 16384; // lado máximo de una ventana o resolución
+inline constexpr const char *VIDEO_SAVE_KEY = "engine.video"; // clave de Save.json para el vídeo
+inline constexpr unsigned int FRAME_RATE_LIMIT_MAXIMUM = 1000; // límite máximo de FPS
 
 // Modo de pantalla que se aplica, confirma y guarda.
 struct DisplayMode {
@@ -17,6 +19,7 @@ struct DisplayMode {
   sf::Vector2u windowedSize{}; // tamaño en ventana, 0 para el de diseño o el último
   sf::Vector2u fullscreenSize{}; // resolución en pantalla completa, 0 para la del escritorio
   bool maximized = false; // ventana maximizada
+  bool borderless = false; // ventana sin bordes del tamaño del escritorio
 
   bool operator==(const DisplayMode &) const = default;
 };
@@ -24,6 +27,20 @@ struct DisplayMode {
 // Modo de pantalla en formato de Save.json.
 nlohmann::json ToJson(DisplayMode mode);
 std::optional<DisplayMode> DisplayModeFromJson(const nlohmann::json &json); // vacío si falta o tiene otro formato
+
+// Ritmo de la ventana elegido por el jugador, sin confirmación.
+struct VideoSettings {
+  bool verticalSync = false; // espera a la pantalla en cada cuadro
+  std::optional<unsigned int> frameRateLimit{}; // límite elegido, vacío para el del proyecto y 0 sin límite
+
+  bool operator==(const VideoSettings &) const = default;
+};
+
+// Ajustes de vídeo en formato de Save.json.
+nlohmann::json ToJson(VideoSettings settings);
+std::optional<VideoSettings> VideoSettingsFromJson(const nlohmann::json &json); // vacío si falta o tiene otro formato
+// Límite de FPS efectivo, ninguno con sincronización vertical.
+unsigned int EffectiveFrameRateLimit(const VideoSettings &settings, unsigned int project);
 
 // Tamaños de ventana que caben en el escritorio, de menor a mayor.
 std::vector<sf::Vector2u> WindowedResolutions(sf::Vector2u desktop, sf::Vector2u design, sf::Vector2u minimum);

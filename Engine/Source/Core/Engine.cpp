@@ -59,6 +59,7 @@ Engine::Engine(EngineHost *host)
 
   RegisterScenes();
   if (ownWindow_) {
+    ApplySavedVideoSettings(); // aplica el vídeo que eligió el jugador
     ApplySavedDisplayMode(); // la pantalla completa guardada es del juego independiente
   }
 
@@ -98,12 +99,12 @@ void Engine::SaveGamepadPreferences() {
 /** Aplica los ajustes de ventana que se pierden al recrearla (pantalla completa, resolución, etc.) */
 void Engine::ApplyWindowSettings() {
   window_.setIcon(sf::Image("Content/Textures/Icon.png"));
-  window_.setFramerateLimit(gConfig.frameRateLimit); // Evita saturar CPU/GPU con cuadros que la pantalla no puede mostrar
+  ApplyVideoSettings(video_); // aplica el vídeo elegido o el del proyecto
   window_.setKeyRepeatEnabled(false); // Evita repetición de teclas al mantener presionadas
   window_.setMouseCursorVisible(false); // Oculta el cursor del sistema (AwesomeEngine dibuja el suyo)
   context_.cursor.ForgetCapture(); // La ventana recreada nace sin el ratón capturado
 
-  if (display_.fullscreen) { // En pantalla completa el tamaño es el del monitor: sin límites
+  if (display_.fullscreen || display_.borderless) { // sin límites en pantalla completa o sin bordes
     window_.setMinimumSize(std::nullopt);
   } else {
     window_.setMinimumSize(gConfig.minimumWindowSize); // tamaño mínimo del proyecto
@@ -128,12 +129,14 @@ void Engine::SetWindowCapabilities() {
 /** Pone al día lo que el motor sabe de su ventana y se lo cuenta al servicio de ventana */
 void Engine::RefreshDisplay() {
   if (ownWindow_) {
-    display_.maximized = !display_.fullscreen && NativeWindow::IsMaximized(window_);
+    const bool framed = !display_.fullscreen && !display_.borderless; // solo la ventana con marco se maximiza
+    display_.maximized = framed && NativeWindow::IsMaximized(window_);
     if (!display_.fullscreen) {
       windowedMaximized_ = display_.maximized; // Para volver igual desde la pantalla completa
-      if (!display_.maximized) {
-        display_.windowedSize = window_.getSize(); // conserva el último tamaño en ventana
-      }
+      windowedBorderless_ = display_.borderless;
+    }
+    if (framed && !display_.maximized) {
+      display_.windowedSize = window_.getSize(); // conserva el último tamaño en ventana
     }
   }
   context_.window.Sync(display_, window_.getSize());
@@ -141,10 +144,44 @@ void Engine::RefreshDisplay() {
 
 /** Guarda el modo aplicado como confirmado; los tamaños solo si alguna escena los pidió */
 void Engine::SaveDisplayMode() {
-  const DisplayMode saved = persistDisplaySizes_ ? display_ : DisplayMode{display_.fullscreen};
+  const DisplayMode saved = persistDisplaySizes_ ? display_ : DisplayMode{display_.fullscreen, {}, {}, false, display_.borderless};
   context_.save.Set(DISPLAY_SAVE_KEY, ToJson(saved));
   if (const SaveResult result = context_.save.Flush(); !result) {
     LOG_ERROR("Display mode kept but not saved: {}", result.message);
+  }
+}
+
+/** Pone a la ventana propia la sincronización vertical y el límite de FPS; no los guarda */
+void Engine::ApplyVideoSettings(const VideoSettings &settings) {
+  video_ = settings;
+  window_.setVerticalSyncEnabled(video_.verticalSync); // Con ella, cada cuadro espera a la pantalla
+  window_.setFramerateLimit(EffectiveFrameRateLimit(video_, gConfig.frameRateLimit)); // Evita saturar CPU/GPU con cuadros que la pantalla no puede mostrar
+  context_.window.SyncVideo(video_);
+}
+
+/** Aplica la sincronización vertical y el límite de FPS que el jugador eligió en una sesión anterior */
+void Engine::ApplySavedVideoSettings() {
+  const nlohmann::json saved = context_.save.Get(VIDEO_SAVE_KEY, nlohmann::json());
+  if (saved.is_null()) {
+    return; // sin elegir, el límite de Config.json
+  }
+  if (const auto settings = VideoSettingsFromJson(saved)) {
+    ApplyVideoSettings(*settings);
+  } else {
+    LOG_WARNING("Save.json: '{}' has an unknown format; using the project's frame rate limit", VIDEO_SAVE_KEY);
+  }
+}
+
+/** Evento: una escena eligió otra sincronización vertical u otro límite de FPS; no pueden dejar sin imagen y no se preguntan */
+void Engine::EventVideoRequest(const VideoSettings &settings) {
+  if (!ownWindow_ || settings == video_) {
+    return; // no toca la ventana del anfitrión
+  }
+  ApplyVideoSettings(settings);
+  LOG_INFO("Video settings: vertical sync {}, frame rate limit {}", settings.verticalSync ? "on" : "off", EffectiveFrameRateLimit(settings, gConfig.frameRateLimit));
+  context_.save.Set(VIDEO_SAVE_KEY, ToJson(settings));
+  if (const SaveResult result = context_.save.Flush(); !result) {
+    LOG_ERROR("Video settings applied but not saved: {}", result.message);
   }
 }
 
@@ -202,7 +239,7 @@ void Engine::ApplySavedDisplayMode() {
     return; // sin modo confirmado arranca en ventana
   }
   if (const auto mode = DisplayModeFromJson(saved)) {
-    persistDisplaySizes_ = *mode != DisplayMode{mode->fullscreen}; // Si traía tamaños, se siguen guardando
+    persistDisplaySizes_ = *mode != DisplayMode{mode->fullscreen, {}, {}, false, mode->borderless}; // Si traía tamaños, se siguen guardando
     ApplyDisplayMode(SanitizeDisplayMode(*mode, context_.window.Resolutions(true), gConfig.minimumWindowSize));
   } else {
     LOG_WARNING("Save.json: '{}' has an unknown format; starting windowed", DISPLAY_SAVE_KEY);
@@ -289,6 +326,9 @@ void Engine::EndEvents() {
   }
   if (const auto request = context_.window.TakeRequest()) { // Una escena pidió otro modo o tamaño de ventana
     EventDisplayRequest(*request);
+  }
+  if (const auto video = context_.window.TakeVideoRequest()) { // una escena pidió otro vídeo
+    EventVideoRequest(*video);
   }
   SaveGamepadPreferences(); // Si una escena cambió las preferencias del mando, quedan guardadas
   if (context_.scenes.FetchQuit()) { // la escena pidió salir
@@ -630,6 +670,7 @@ void Engine::EventFullscreenToggle() {
   DisplayMode requested{!display_.fullscreen}; // al volver recupera su tamaño
   requested.fullscreenSize = display_.fullscreenSize; // La pantalla completa conserva la resolución que pidiera una escena
   requested.maximized = !requested.fullscreen && windowedMaximized_; // Y vuelve maximizada si lo estaba
+  requested.borderless = !requested.fullscreen && windowedBorderless_; // O sin bordes
   ApplyDisplayMode(requested);
   displayConfirmation_.Request(previous, display_, context_.time.GetRealTime());
   SyncDisplayPrompt();
@@ -659,7 +700,7 @@ void Engine::EventDisplayConfirm() {
   }
 
   SaveDisplayMode();
-  LOG_INFO("Display mode confirmed: {}", mode->fullscreen ? "fullscreen" : "windowed");
+  LOG_INFO("Display mode confirmed: {}", mode->fullscreen ? "fullscreen" : mode->borderless ? "borderless" : "windowed");
   SyncDisplayPrompt();
 }
 
@@ -709,8 +750,13 @@ void Engine::SetDisplayPromptVisible(bool visible) {
 void Engine::ApplyDisplayMode(DisplayMode mode) {
   const sf::Vector2u none; // un tamaño a cero conserva el que había
   const sf::Vector2u before = window_.getSize();
+  const bool wasFramed = !display_.fullscreen && !display_.borderless; // Venía de la ventana con marco
+  mode.borderless = mode.borderless && !mode.fullscreen; // Sin bordes es una forma de ventana
   bool recreated = false;
 
+  if (wasFramed && (mode.fullscreen || mode.borderless) && !NativeWindow::IsMaximized(window_)) {
+    display_.windowedSize = before; // recuerda el tamaño para restaurarlo
+  }
   if (mode.fullscreen) {
     // Resolución pedida, o la del escritorio.
     const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
@@ -724,21 +770,27 @@ void Engine::ApplyDisplayMode(DisplayMode mode) {
         mode.fullscreenSize = none;
       }
     }
-    if (!display_.fullscreen && !NativeWindow::IsMaximized(window_)) {
-      display_.windowedSize = before; // recuerda el tamaño para restaurarlo
-    }
     if (!display_.fullscreen || before != video.size) {
       window_.create(video, gConfig.windowTitle, sf::State::Fullscreen);
       recreated = true;
       LOG_INFO("Fullscreen enabled: {}x{}", window_.getSize().x, window_.getSize().y);
     }
-  } else if (display_.fullscreen) {
+  } else if (mode.borderless) {
+    // Ventana sin marco del tamaño del escritorio.
+    const sf::Vector2u desktop = sf::VideoMode::getDesktopMode().size;
+    if (!display_.borderless || before != desktop) {
+      window_.create(sf::VideoMode(desktop), gConfig.windowTitle, sf::Style::None);
+      recreated = true;
+      LOG_INFO("Borderless window enabled: {}x{}", desktop.x, desktop.y);
+    }
+    window_.setPosition({0, 0});
+  } else if (!wasFramed) {
     // Vuelve a la ventana con marco.
     const sf::Vector2u remembered = display_.windowedSize != none ? display_.windowedSize : sf::Vector2u(gConfig.windowSize);
     const sf::Vector2u size = mode.windowedSize != none ? mode.windowedSize : remembered;
     window_.create(sf::VideoMode(size), gConfig.windowTitle, sf::Style::Default);
     recreated = true;
-    LOG_INFO("Fullscreen disabled: {}x{}", size.x, size.y);
+    LOG_INFO("{} disabled: {}x{}", display_.fullscreen ? "Fullscreen" : "Borderless window", size.x, size.y);
   } else if (!mode.maximized && mode.windowedSize != none && mode.windowedSize != before) {
     NativeWindow::SetMaximized(window_, false); // Maximizada no admite otro tamaño
     window_.setSize(mode.windowedSize);
@@ -746,16 +798,17 @@ void Engine::ApplyDisplayMode(DisplayMode mode) {
   }
 
   display_.fullscreen = mode.fullscreen;
+  display_.borderless = mode.borderless;
   display_.fullscreenSize = mode.fullscreenSize;
   if (mode.windowedSize != none) {
     display_.windowedSize = mode.windowedSize; // recuerda el tamaño de ventana pedido
   }
 
   if (recreated) {
-    ApplyWindowSettings(); // La ventana recreada pierde icono, límite de FPS y demás ajustes
+    ApplyWindowSettings(); // la ventana recreada pierde sus ajustes
     window_.requestFocus(); // Recrear la ventana no roba el foco: se reclama explícitamente
   }
-  if (!mode.fullscreen) {
+  if (!mode.fullscreen && !mode.borderless) {
     NativeWindow::SetMaximized(window_, mode.maximized); // Solo actúa si no está ya como se pide
   }
   if (recreated || window_.getSize() != before) {

@@ -372,6 +372,13 @@ set_tests_properties(core.window_manager PROPERTIES
     LABELS "core;headless;display"
 )
 
+add_test(NAME core.window_manager.detects_failure COMMAND ae_window_manager_tests)
+set_tests_properties(core.window_manager.detects_failure PROPERTIES
+    ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+    WILL_FAIL TRUE
+    LABELS "core;headless;display;negative"
+)
+
 ##################################################################################################
 
 add_executable(ae_view_fit_tests

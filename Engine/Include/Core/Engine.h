@@ -35,7 +35,9 @@ private:
 
   DisplayMode display_; // modo aplicado a la ventana propia
   bool windowedMaximized_ = false; // maximizada la última vez en ventana
+  bool windowedBorderless_ = false; // sin bordes la última vez en ventana
   bool persistDisplaySizes_ = false; // guarda los tamaños junto con el modo
+  VideoSettings video_; // sincronización vertical y límite de FPS
   std::uint64_t savedGamepadRevision_ = 0; // revisión de las preferencias del mando guardadas
 
 public:
@@ -102,6 +104,9 @@ private:
   void SetWindowCapabilities(); // qué tamaños ofrece el sistema a la ventana propia
   void RefreshDisplay(); // actualiza el estado de la ventana
   void SaveDisplayMode(); // guarda el modo aplicado como confirmado
+  void ApplyVideoSettings(const VideoSettings &settings); // aplica el vídeo a la ventana sin guardarlo
+  void ApplySavedVideoSettings(); // los que eligió el jugador en una sesión anterior
+  void EventVideoRequest(const VideoSettings &settings); // aplica y guarda el vídeo que pide una escena
   void ApplySavedGamepadPreferences(); // el mando, como lo guardó el jugador
   void SaveGamepadPreferences(); // lo guarda cuando una escena lo cambia
   void UpdateDisplayConfirmation();
