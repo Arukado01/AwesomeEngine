@@ -10,7 +10,37 @@
 #include <algorithm>
 #include <variant>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <xinput.h>
+#endif
+
 namespace {
+#ifdef _WIN32
+  using XInputGetStateFunction = DWORD(WINAPI *)(DWORD, XINPUT_STATE *);
+
+  // Carga XInputGetState al primer uso.
+  XInputGetStateFunction XInputGetStateLoaded() {
+    static const XInputGetStateFunction function = [] {
+      for (const char *library : {"xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"}) {
+        if (const HMODULE module = LoadLibraryA(library)) {
+          if (const FARPROC address = GetProcAddress(module, "XInputGetState")) {
+            return reinterpret_cast<XInputGetStateFunction>(reinterpret_cast<void (*)()>(address));
+          }
+        }
+      }
+      return XInputGetStateFunction{};
+    }();
+    return function;
+  }
+#endif
+
   // Lee el teclado, el ratón y el mando reales.
   class SfmlInputDevice final : public InputDevice {
   public:
@@ -19,6 +49,35 @@ namespace {
     bool JoystickDown(unsigned int id, unsigned int button) const override { return sf::Joystick::isButtonPressed(id, button); }
     float JoystickAxis(unsigned int id, sf::Joystick::Axis axis) const override { return sf::Joystick::getAxisPosition(id, axis); }
     bool JoystickConnected(unsigned int id) const override { return sf::Joystick::isConnected(id); }
+
+    // En Windows, los gatillos de Xbox se leen por XInput.
+    std::optional<float> Trigger(unsigned int id, bool left) const override {
+#ifdef _WIN32
+      constexpr unsigned int microsoft = 0x045E;
+      const XInputGetStateFunction getState = XInputGetStateLoaded();
+      if (!getState || !sf::Joystick::isConnected(id) || sf::Joystick::getIdentification(id).vendorId != microsoft) {
+        return std::nullopt;
+      }
+      unsigned int order = 0;
+      for (unsigned int other = 0; other < id; ++other) {
+        order += sf::Joystick::isConnected(other) && sf::Joystick::getIdentification(other).vendorId == microsoft ? 1u : 0u;
+      }
+      for (DWORD slot = 0; slot < XUSER_MAX_COUNT; ++slot) {
+        XINPUT_STATE state{};
+        if (getState(slot, &state) != ERROR_SUCCESS) {
+          continue;
+        }
+        if (order == 0) {
+          return static_cast<float>(left ? state.Gamepad.bLeftTrigger : state.Gamepad.bRightTrigger) * 100.f / 255.f;
+        }
+        --order;
+      }
+#else
+      (void)id;
+      (void)left;
+#endif
+      return std::nullopt;
+    }
   };
 
   const SfmlInputDevice sfmlDevice{}; // sin estado, compartida por todos los gestores
@@ -288,6 +347,9 @@ bool InputManager::TriggerDown(const Input::Gamepad &binding) const {
   }
   const auto id = static_cast<unsigned int>(binding.id);
   const bool left = binding.button == GamepadButton::L2;
+  if (const std::optional<float> value = device_->Trigger(id, left)) {
+    return *value > 50;
+  }
   if (preferences_.separateTriggers) {
     return device_->JoystickAxis(id, left ? sf::Joystick::Axis::Z : sf::Joystick::Axis::R) > 50;
   }
