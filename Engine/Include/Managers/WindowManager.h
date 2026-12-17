@@ -35,16 +35,21 @@ private:
   std::optional<WindowRequest> request_; // petición que el motor todavía no aplicó
   std::optional<float> trial_; // segundos que le quedan a un cambio a prueba; vacío: no hay ninguno
   std::optional<bool> answer_; // lo que respondió la escena a ese cambio y el motor todavía no leyó; true: se queda
+  VideoSettings video_; // la sincronización vertical y el límite de FPS aplicados ahora
+  std::optional<VideoSettings> videoRequest_; // lo que una escena pidió de ellos y el motor todavía no aplicó
 
   DisplayMode Target() const { return request_ ? request_->mode : mode_; } // sobre qué se apoya la siguiente petición del frame
+  VideoSettings VideoTarget() const { return videoRequest_.value_or(video_); } // y lo mismo para el ritmo de la ventana
 
 public:
   const DisplayMode &Mode() const { return mode_; }
   sf::Vector2u Size() const { return size_; } // también es la resolución del modo actual
   bool IsFullscreen() const { return mode_.fullscreen; }
   bool IsMaximized() const { return mode_.maximized; }
+  bool IsBorderless() const { return mode_.borderless && !mode_.fullscreen; } // ventana sin bordes del tamaño del escritorio
   bool CanChange() const { return capabilities_.changeable; }
-  bool CanMaximize() const { return capabilities_.changeable && capabilities_.maximizable && !mode_.fullscreen; }
+  bool CanMaximize() const { return capabilities_.changeable && capabilities_.maximizable && !mode_.fullscreen; } // también sin bordes: maximizada vuelve a tener marco
+  const VideoSettings &Video() const { return video_; } // la sincronización vertical y el límite de FPS de ahora
   std::uint64_t Revision() const { return revision_; } // cambia cada vez que cambia el modo o el tamaño: quien dibuja con él sabe cuándo rehacer
   // Tamaños que se ofrecen en ventana o en pantalla completa; vacía con la ventana de un anfitrión.
   const std::vector<sf::Vector2u> &Resolutions(bool fullscreen) const { return fullscreen ? capabilities_.fullscreen : capabilities_.windowed; }
@@ -52,7 +57,11 @@ public:
   void Request(const DisplayMode &mode, bool confirm = false); // el modo entero; se ajusta a lo que la ventana admite
   void SetFullscreen(bool fullscreen); // cada modo conserva su tamaño
   void SetResolution(sf::Vector2u size); // tamaño de la ventana o resolución de la pantalla completa, según el modo
-  void SetMaximized(bool maximized); // solo en ventana y donde el sistema lo permite
+  void SetMaximized(bool maximized); // solo en ventana y donde el sistema lo permite; maximizada lleva marco
+  void SetBorderless(bool borderless); // ventana sin bordes del tamaño del escritorio; solo en ventana
+  // El ritmo de la ventana: se aplica al acabar los eventos del frame, sin pregunta, y se guarda. Con la ventana de un anfitrión no se aplica nada.
+  void SetVerticalSync(bool enabled);
+  void SetFrameRateLimit(std::optional<unsigned int> limit); // vacío: el del proyecto; 0: sin límite
 
   // Un cambio a prueba, por Alt + Enter o por una petición con confirm: los segundos que le quedan antes de volver al modo anterior.
   // Una escena con ScenePolicy::handlesDisplayPrompt lo pregunta ella y responde; sin respuesta, el motor lo revierte al vencer.
@@ -64,6 +73,8 @@ public:
   bool HasRequest() const { return request_.has_value(); }
   std::optional<WindowRequest> TakeRequest(); // la petición pendiente, una sola vez
   std::optional<bool> TakeAnswer(); // la respuesta pendiente a un cambio a prueba, una sola vez
+  std::optional<VideoSettings> TakeVideoRequest(); // el ritmo pedido para la ventana, una sola vez
+  void SyncVideo(const VideoSettings &settings); // el ritmo aplicado ahora
   void SyncTrial(std::optional<float> remaining); // lo que le queda al cambio a prueba; vacío cuando ya no lo hay
   void Sync(const DisplayMode &mode, sf::Vector2u size); // lo que hay aplicado ahora
   void SetCapabilities(WindowCapabilities capabilities);

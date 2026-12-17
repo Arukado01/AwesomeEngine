@@ -144,6 +144,48 @@ int main() {
     // Maximizar es cosa de la ventana.
     EXPECT_TRUE(SanitizeDisplayMode({true, {1600, 900}, {}, true}, modes, minimum) == (DisplayMode{true, {1600, 900}}));
     EXPECT_TRUE(SanitizeDisplayMode({false, {1600, 900}, {}, true}, modes, minimum) == (DisplayMode{false, {1600, 900}, {}, true}));
+    // Sin bordes también, y no se maximiza: ya ocupa el escritorio.
+    EXPECT_TRUE(SanitizeDisplayMode({false, {1600, 900}, {}, true, true}, modes, minimum) == (DisplayMode{false, {1600, 900}, {}, false, true}));
+    EXPECT_TRUE(SanitizeDisplayMode({true, {1600, 900}, {1280, 720}, false, true}, modes, minimum) == (DisplayMode{true, {1600, 900}, {1280, 720}}));
+  }
+
+  // 14. Sin bordes se guarda solo si lo es: los guardados de antes, sin la clave, siguen siendo ventanas con marco.
+  {
+    const DisplayMode borderless{false, {1600, 900}, {}, false, true};
+    EXPECT_TRUE(ToJson(borderless) == nlohmann::json::parse(R"({"fullscreen": false, "windowed": [1600, 900], "borderless": true})"));
+    EXPECT_TRUE(DisplayModeFromJson(ToJson(borderless)) == borderless);
+    EXPECT_TRUE(DisplayModeFromJson(nlohmann::json::parse(R"({"fullscreen": false, "borderless": true})")) == (DisplayMode{false, {}, {}, false, true}));
+    EXPECT_TRUE(DisplayModeFromJson(nlohmann::json::parse(R"({"fullscreen": false, "windowed": [1280, 720]})")) == (DisplayMode{false, {1280, 720}}));
+    EXPECT_FALSE(DisplayModeFromJson(nlohmann::json::parse(R"({"fullscreen": false, "borderless": 1})")).has_value());
+    EXPECT_FALSE(borderless == (DisplayMode{false, {1600, 900}})); // sin bordes también cuenta al comparar
+  }
+
+  // 15. El ritmo de la ventana en Save.json: la sincronización vertical siempre; el límite, solo si se eligió.
+  {
+    EXPECT_TRUE(ToJson(VideoSettings{}) == nlohmann::json::parse(R"({"verticalSync": false})"));
+    const VideoSettings chosen{true, 60u};
+    EXPECT_TRUE(ToJson(chosen) == nlohmann::json::parse(R"({"verticalSync": true, "frameRateLimit": 60})"));
+    EXPECT_TRUE(VideoSettingsFromJson(ToJson(chosen)) == chosen);
+    const VideoSettings unlimited{false, 0u};
+    EXPECT_TRUE(VideoSettingsFromJson(ToJson(unlimited)) == unlimited);
+    EXPECT_FALSE(unlimited == VideoSettings{}); // sin límite no es lo mismo que el del proyecto
+    EXPECT_TRUE(VideoSettingsFromJson(nlohmann::json::parse(R"({"verticalSync": false, "frameRateLimit": 1000})")) == (VideoSettings{false, 1000u}));
+  }
+
+  // 16. Un ritmo con otro formato no se aplica: se arranca con el del proyecto.
+  for (const char *text : {"null", "[]", R"({})", R"({"verticalSync": "on"})", R"({"frameRateLimit": 60})", R"({"verticalSync": true, "frameRateLimit": -1})",
+                           R"({"verticalSync": true, "frameRateLimit": 1001})", R"({"verticalSync": true, "frameRateLimit": 59.5})",
+                           R"({"verticalSync": true, "frameRateLimit": "60"})"}) {
+    EXPECT_FALSE(VideoSettingsFromJson(nlohmann::json::parse(text)).has_value());
+  }
+
+  // 17. El límite que se pone a la ventana: el elegido o el del proyecto, y ninguno con la sincronización vertical.
+  {
+    EXPECT_TRUE(EffectiveFrameRateLimit({}, 120) == 120);
+    EXPECT_TRUE(EffectiveFrameRateLimit({false, 60u}, 120) == 60);
+    EXPECT_TRUE(EffectiveFrameRateLimit({false, 0u}, 120) == 0);
+    EXPECT_TRUE(EffectiveFrameRateLimit({true, 60u}, 120) == 0);
+    EXPECT_TRUE(EffectiveFrameRateLimit({true}, 120) == 0);
   }
 
   return TestSupport::Result();

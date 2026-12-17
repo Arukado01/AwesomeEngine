@@ -33,9 +33,11 @@ private:
   bool scenePaused_ = false;
   Playback playback_; // jugar, pausar, avanzar un paso o detener, a petición del anfitrión
 
-  DisplayMode display_; // Lo aplicado a la ventana propia: pantalla completa o no, el tamaño que tiene (o tenía) en ventana, la resolución pedida para la pantalla completa y si está maximizada
+  DisplayMode display_; // Lo aplicado a la ventana propia: pantalla completa o no, el tamaño que tiene (o tenía) en ventana, la resolución pedida para la pantalla completa, si está maximizada y si va sin bordes
   bool windowedMaximized_ = false; // La ventana estaba maximizada la última vez que no estuvo en pantalla completa
+  bool windowedBorderless_ = false; // La ventana iba sin bordes la última vez que no estuvo en pantalla completa
   bool persistDisplaySizes_ = false; // Una escena pidió tamaños por el servicio de ventana, o ya venían guardados: se guardan con el modo
+  VideoSettings video_; // La sincronización vertical y el límite de FPS de la ventana propia
   std::uint64_t savedGamepadRevision_ = 0; // Revisión de las preferencias del mando que ya está en Save.json
 
 public:
@@ -102,6 +104,9 @@ private:
   void SetWindowCapabilities(); // qué tamaños ofrece el sistema a la ventana propia
   void RefreshDisplay(); // pone al día lo que se sabe de la ventana y se lo cuenta al servicio de ventana
   void SaveDisplayMode(); // guarda el modo aplicado como confirmado
+  void ApplyVideoSettings(const VideoSettings &settings); // pone a la ventana propia la sincronización vertical y el límite de FPS; no los guarda
+  void ApplySavedVideoSettings(); // los que eligió el jugador en una sesión anterior
+  void EventVideoRequest(const VideoSettings &settings); // una escena eligió otros: se aplican al momento y se guardan
   void ApplySavedGamepadPreferences(); // el mando, como lo guardó el jugador
   void SaveGamepadPreferences(); // lo guarda cuando una escena lo cambia
   void UpdateDisplayConfirmation();
