@@ -1173,6 +1173,8 @@ if(AE_BUILD_EDITOR)
 
     # Raíz de prueba con un juego mínimo.
     add_subdirectory(Editor/GameRoot)
+    # Raíz de prueba del editor de niveles.
+    add_subdirectory(Editor/LevelRoot)
 
     # Suite del editor, con el registro vacío si hay ventana.
     function(ae_editor_test topic file)
@@ -1270,6 +1272,46 @@ if(AE_BUILD_EDITOR)
 
     add_test(NAME editor.system_views.detects_failure COMMAND ae_editor_system_views_tests)
     set_tests_properties(editor.system_views.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "editor;headless;negative"
+    )
+
+    ##################################################################################################
+
+    # Editor de niveles sin ventana.
+    set(AE_LEVEL_ENGINE_SOURCES
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Scene/Document/DocumentWorld.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Scene/Document/SceneDocument.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Managers/AnimationManager.cpp
+        ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/SpriteAnimator/SpriteAnimator.cpp
+    )
+    ae_editor_test(level_commands LevelCommandsTests.cpp
+        SOURCES Levels/LevelEdit.cpp Levels/LevelFiles.cpp Levels/LevelMath.cpp Levels/LevelView.cpp Storage.cpp
+        LIBS SFML::Graphics nlohmann_json::nlohmann_json ae_project_core ae_file_lock
+        LABELS headless persistence
+    )
+    target_sources(ae_editor_level_commands_tests PRIVATE ${AE_LEVEL_ENGINE_SOURCES})
+    target_include_directories(ae_editor_level_commands_tests PRIVATE ${PROJECT_SOURCE_DIR}/Engine/Include)
+
+    add_test(NAME editor.level_commands.detects_failure COMMAND ae_editor_level_commands_tests)
+    set_tests_properties(editor.level_commands.detects_failure PROPERTIES
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "editor;headless;negative"
+    )
+
+    # Vista de edición sin ventana.
+    ae_editor_test(level_picking LevelPickingTests.cpp
+        SOURCES Levels/LevelMath.cpp Levels/LevelView.cpp
+        LIBS SFML::Graphics nlohmann_json::nlohmann_json
+        LABELS headless
+    )
+    target_sources(ae_editor_level_picking_tests PRIVATE ${AE_LEVEL_ENGINE_SOURCES})
+    target_include_directories(ae_editor_level_picking_tests PRIVATE ${PROJECT_SOURCE_DIR}/Engine/Include)
+
+    add_test(NAME editor.level_picking.detects_failure COMMAND ae_editor_level_picking_tests)
+    set_tests_properties(editor.level_picking.detects_failure PROPERTIES
         ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
         WILL_FAIL TRUE
         LABELS "editor;headless;negative"
@@ -1614,6 +1656,24 @@ if(AE_BUILD_EDITOR)
         add_dependencies(ae_editor_system_panels_tests ae_game_root_editor)
         set_tests_properties(editor.system_panels PROPERTIES
             WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_game_root_editor>"
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
+
+        ##################################################################################################
+
+        # Recorrido completo del editor de niveles.
+        ae_editor_test(level_editor LevelEditorTests.cpp
+            LIBS awesome_engine_editor ae_level_root_scenes awesome_engine_project_factory psapi
+            LABELS integration graphics persistence
+        )
+        target_compile_definitions(ae_editor_level_editor_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="$<TARGET_FILE_DIR:ae_level_root_editor>"
+            AE_TEST_LEVEL_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/LevelRoot"
+        )
+        add_dependencies(ae_editor_level_editor_tests ae_level_root_editor)
+        set_tests_properties(editor.level_editor PROPERTIES
+            WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_level_root_editor>"
             TIMEOUT 300
             RUN_SERIAL TRUE
         )

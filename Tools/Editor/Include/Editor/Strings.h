@@ -516,7 +516,133 @@
   X(CATALOG_REQUIRES, "Requiere: %s")                                                                 \
   X(CATALOG_EXAMPLE, "Ejemplo: %s")                                                                   \
   X(CATALOG_TEST, "Prueba de aceptación: %s")                                                         \
-  X(CATALOG_NONE, "ninguna")
+  X(CATALOG_NONE, "ninguna")                                                                          \
+  /* Editor de niveles */                                                                             \
+  X(WORKSPACE_LEVELS, "Niveles")                                                                      \
+  X(PANEL_LEVELS, "Niveles")                                                                          \
+  X(PANEL_HIERARCHY, "Jerarquía")                                                                     \
+  X(PANEL_INSPECTOR, "Inspector")                                                                     \
+  X(PANEL_LEVEL_VIEW, "Vista del nivel")                                                              \
+  X(LEVELS_NO_PROJECTS, "Esta raíz no tiene juegos con niveles: se crean con el perfil level-2d.")    \
+  X(LEVELS_GAME, "Juego")                                                                             \
+  X(LEVELS_EMPTY, "Este juego todavía no tiene niveles.")                                             \
+  X(LEVELS_NEW, "Nuevo...")                                                                           \
+  X(LEVELS_DUPLICATE, "Duplicar...")                                                                  \
+  X(LEVELS_RENAME, "Renombrar...")                                                                    \
+  X(LEVELS_DELETE, "Eliminar...")                                                                     \
+  X(LEVELS_OPEN, "Abrir")                                                                             \
+  X(LEVELS_OPEN_MARK, "%s  (abierto)")                                                                \
+  X(LEVELS_DIRTY_MARK, "%s  (abierto, sin guardar)")                                                  \
+  X(LEVELS_SAVE, "Guardar")                                                                           \
+  X(LEVELS_RELOAD, "Recargar")                                                                        \
+  X(LEVELS_CURRENT, "Nivel abierto: %s")                                                              \
+  X(LEVELS_UNSAVED, "Cambios sin guardar")                                                            \
+  X(LEVELS_ALL_SAVED, "Todo guardado")                                                                \
+  X(LEVELS_CHANGED_OUTSIDE, "El archivo cambió fuera del editor: guardar no lo pisará.")              \
+  X(LEVELS_OVERWRITE, "Sobrescribir")                                                                 \
+  X(LEVELS_PROBLEMS, "Problemas (%d)")                                                                \
+  X(LEVELS_NO_LEVEL, "Abre o crea un nivel en el panel Niveles.")                                     \
+  X(LEVELS_NAME_HINT, "Una letra y luego letras, dígitos, _ o -")                                     \
+  X(LEVELS_NEW_TITLE, "Nuevo nivel")                                                                  \
+  X(LEVELS_DUPLICATE_TITLE, "Duplicar «%s» como")                                                     \
+  X(LEVELS_RENAME_TITLE, "Renombrar «%s» como")                                                       \
+  X(LEVELS_DELETE_TEXT, "«%s» va a Content/Scenes/%s/.ae-trash/: nada se borra y se puede recuperar.") \
+  X(LEVELS_ACCEPT, "Aceptar")                                                                         \
+  X(LEVELS_CANCEL, "Cancelar")                                                                        \
+  X(LEVELS_ASK_TITLE, "Cambios sin guardar")                                                          \
+  X(LEVELS_ASK_TEXT, "El nivel «%s» tiene cambios sin guardar.")                                      \
+  X(LEVELS_ASK_SAVE, "Guardar")                                                                       \
+  X(LEVELS_ASK_DISCARD, "Descartar")                                                                  \
+  X(LEVELS_CONFLICT_TITLE, "El archivo cambió fuera")                                                 \
+  X(LEVELS_CONFLICT_TEXT, "«%s» cambió fuera del editor desde que se abrió y no se escribió nada. Recargar descarta tus cambios; sobrescribir descarta los de fuera.") \
+  X(LEVELS_STATUS_SAVED, "«%s» guardado.")                                                            \
+  X(LEVELS_STATUS_UNCHANGED, "«%s» no tenía cambios.")                                                \
+  X(LEVELS_STATUS_OPENED, "«%s» abierto.")                                                            \
+  X(LEVELS_STATUS_CREATED, "«%s» creado.")                                                            \
+  X(LEVELS_STATUS_TRASHED, "«%s» quedó en la papelera del juego.")                                    \
+  X(LEVELS_STATUS_RENAMED, "«%s» ahora se llama «%s».")                                               \
+  X(LEVELS_STATUS_DUPLICATED, "«%s» duplicado como «%s».")                                            \
+  X(LEVELS_STATUS_RELOADED, "«%s» recargado del disco.")                                              \
+  X(LEVELS_STATUS_FAILED, "No se pudo: %s")                                                           \
+  X(LEVELS_STATUS_REFUSED, "No se aplicó: %s")                                                        \
+  X(LEVELS_STATUS_OUTSIDE, "«%s» cambió fuera del editor: no se escribió nada.")                      \
+  X(LEVELS_STATUS_PLAYING, "Jugando una copia de «%s»: lo que pase al jugar no cambia el nivel.")     \
+  X(LEVELS_STATUS_STOPPED, "Partida detenida: el nivel sigue como estaba.")                           \
+  X(LEVELS_PLAY, "Jugar")                                                                             \
+  X(LEVELS_STOP, "Detener")                                                                           \
+  X(LEVELS_PLAY_NO_GAME, "El juego de esta raíz no arrancó: la Consola dice por qué.")                \
+  X(LEVELS_PLAY_NO_LEVEL, "Abre un nivel para jugarlo.")                                              \
+  X(LEVELS_PLAY_NOT_BUILT, "Este editor no tiene «%s» compilado: usa Compilar y reabrir.")            \
+  X(LEVELS_GAME_ELSEWHERE, "La partida se ve en la Vista de juego.")                                  \
+  X(HIERARCHY_CREATE, "Crear")                                                                        \
+  X(HIERARCHY_CREATE_CHILD, "Crear hijo")                                                             \
+  X(HIERARCHY_DUPLICATE, "Duplicar")                                                                  \
+  X(HIERARCHY_DELETE, "Eliminar")                                                                     \
+  X(HIERARCHY_UP, "Subir")                                                                            \
+  X(HIERARCHY_DOWN, "Bajar")                                                                          \
+  X(HIERARCHY_RENAME, "Renombrar")                                                                    \
+  X(HIERARCHY_COPY, "Copiar")                                                                         \
+  X(HIERARCHY_PASTE, "Pegar")                                                                         \
+  X(HIERARCHY_PASTE_INSIDE, "Pegar dentro")                                                           \
+  X(HIERARCHY_UNPARENT, "Sacar de su padre")                                                          \
+  X(HIERARCHY_NEW_NAME, "Objeto %d")                                                                  \
+  X(HIERARCHY_DROP_ROOT, "Suelta aquí para dejarlo sin padre")                                        \
+  X(INSPECTOR_NONE, "Elige un objeto en la Jerarquía o en la vista del nivel.")                       \
+  X(INSPECTOR_MANY, "%d objetos elegidos: se muestra el último.")                                     \
+  X(INSPECTOR_ID, "ID %d")                                                                            \
+  X(INSPECTOR_NAME, "Nombre")                                                                         \
+  X(INSPECTOR_PARENT, "Padre: %s")                                                                    \
+  X(INSPECTOR_NO_PARENT, "(ninguno)")                                                                 \
+  X(INSPECTOR_LAYER, "Capa")                                                                          \
+  X(INSPECTOR_ORDER, "Orden")                                                                         \
+  X(INSPECTOR_POSITION, "Posición")                                                                   \
+  X(INSPECTOR_ROTATION, "Giro")                                                                       \
+  X(INSPECTOR_SCALE, "Escala")                                                                        \
+  X(INSPECTOR_ADD, "Añadir componente")                                                               \
+  X(INSPECTOR_REMOVE, "Quitar")                                                                       \
+  X(COMPONENT_SPRITE, "Imagen")                                                                       \
+  X(COMPONENT_ANIMATION, "Animación")                                                                 \
+  X(COMPONENT_COLLIDER, "Colisión")                                                                   \
+  X(COMPONENT_AUDIO, "Sonido")                                                                        \
+  X(COMPONENT_CAMERA, "Cámara")                                                                       \
+  X(COMPONENT_MARKER, "Marcador")                                                                     \
+  X(COMPONENT_BEHAVIOR, "Comportamiento")                                                             \
+  X(FIELD_TEXTURE, "Textura")                                                                         \
+  X(FIELD_RECT, "Recorte")                                                                            \
+  X(FIELD_ORIGIN, "Origen")                                                                           \
+  X(FIELD_CENTER_ORIGIN, "Centrar")                                                                   \
+  X(FIELD_COLOR, "Color")                                                                             \
+  X(FIELD_VISIBLE, "Visible")                                                                         \
+  X(FIELD_FIRST, "Primer cuadro")                                                                     \
+  X(FIELD_FRAMES, "Cuadros")                                                                          \
+  X(FIELD_FPS, "Cuadros por segundo")                                                                 \
+  X(FIELD_COLUMNS, "Columnas")                                                                        \
+  X(FIELD_FRAME_SIZE, "Tamaño del cuadro")                                                            \
+  X(FIELD_LOOP, "En bucle")                                                                           \
+  X(FIELD_AUTOPLAY, "Arranca sola")                                                                   \
+  X(FIELD_BOX, "Caja")                                                                                \
+  X(FIELD_TRIGGER, "Disparador")                                                                      \
+  X(FIELD_SOUND, "Archivo")                                                                           \
+  X(FIELD_MUSIC, "Es música")                                                                         \
+  X(FIELD_VOLUME, "Volumen")                                                                          \
+  X(FIELD_SIZE, "Tamaño")                                                                             \
+  X(FIELD_PRIMARY, "Primaria")                                                                        \
+  X(FIELD_KIND, "Tipo")                                                                               \
+  X(FIELD_HAS_BOX, "Con caja")                                                                        \
+  X(FIELD_UNDECLARED, "%s: el juego no declara este parámetro")                                       \
+  X(FIELD_UNKNOWN_BEHAVIOR, "El juego que corre en el editor no registra «%s».")                      \
+  X(FIELD_NO_GAME_BEHAVIORS, "Sin el juego en marcha no se conocen sus comportamientos.")             \
+  X(VIEW_SELECT, "Elegir")                                                                            \
+  X(VIEW_MOVE, "Mover")                                                                               \
+  X(VIEW_ROTATE, "Girar")                                                                             \
+  X(VIEW_SCALE, "Escalar")                                                                            \
+  X(VIEW_GRID, "Rejilla")                                                                             \
+  X(VIEW_SNAP, "Ajustar")                                                                             \
+  X(VIEW_FRAME, "Encuadrar")                                                                          \
+  X(VIEW_UNDO, "Deshacer")                                                                            \
+  X(VIEW_REDO, "Rehacer")                                                                             \
+  X(VIEW_CAMERA, "Cámara")                                                                            \
+  X(VIEW_HELP, "Q W E R: herramientas · F: encuadrar · rueda: zoom · botón central o derecho: desplazar · Alt: ajuste al revés")
 
 namespace AeEditor::Strings {
 #define AE_EDITOR_STRING_CONSTANT(name, text) inline constexpr const char *name = text;

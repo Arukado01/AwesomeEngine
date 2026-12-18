@@ -1,6 +1,7 @@
 #include "CharacterLab/Workspace.h"
 #include "Editor/EditorApp.h"
 #include "Editor/EditorHome.h"
+#include "Editor/Panels/LevelPanels.h"
 #include "Editor/ProjectPanels.h"
 #include "Editor/RootEditor.h"
 #include "Platform.h"
@@ -40,6 +41,7 @@ int main(int argc, char **argv) {
     (void)AeCharacterLab::AddPanels(app); // espacio de trabajo «Personajes», con raíz o sin ella
     if (root) {
       AeEditor::AddProjectPanels(app); // paneles del proyecto, registrados antes de arrancar
+      (void)AeEditor::AddLevelPanels(app); // espacio «Niveles» para juegos con escena documental
     }
     return app.Run();
   } catch (const std::exception &cause) {

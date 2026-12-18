@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 1,
+  "id": "Isla",
+  "profile": "level-2d@1",
+  "enable": [],
+  "disable": [],
+  "menu": {
+    "visible": true,
+    "title": "Isla",
+    "controls": "Move: Arrows / WASD / Left Stick\nPause: Esc / Start"
+  }
+}

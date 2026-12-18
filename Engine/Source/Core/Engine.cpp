@@ -262,6 +262,12 @@ bool Engine::IsModalOpen() const { return overlay_.IsVisible() || displayPrompt_
 
 bool Engine::IsPauseMenuOpen() const { return overlay_.IsVisible(); }
 
+// El motor sigue siendo dueño de la escena.
+Scene *Engine::FindScene(std::string_view name) {
+  const auto found = scenes_.find(std::string(name));
+  return found == scenes_.end() ? nullptr : found->second.get();
+}
+
 /** Procesa todos los eventos de la ventana pendientes en este frame */
 void Engine::ProcessEvent() {
   BeginEvents();

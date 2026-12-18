@@ -8,6 +8,7 @@
 #include <SFML/Graphics/View.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -18,6 +19,13 @@
 // Escena que carga y ejecuta un documento de nivel.
 class DocumentScene : public Scene {
 public:
+  // Textura de una instancia, o nullptr si no se dibuja.
+  using TextureOf = std::function<const sf::Texture *(const DocumentWorld::Instance &)>;
+
+  // Dibuja un nivel, igual en la escena y en el editor.
+  static void DrawWorld(const DocumentWorld &world, const TextureOf &texture, const AnimationManager *animations, sf::RenderTarget &target,
+                        sf::RenderStates states = sf::RenderStates::Default);
+
   DocumentScene(EngineContext &context, std::string projectId, std::string firstLevel = "Main");
 
   void Start() override; // carga el primer nivel o enseña el error
@@ -38,6 +46,11 @@ public:
 
   void ChangeLevel(std::string name); // cambia de nivel al final del Update
   bool PlaySound(int id); // reproduce el sonido del objeto
+
+  // Juega la copia del editor en lugar del archivo.
+  void PlaySnapshot(SceneDocument document);
+  void ClearSnapshot(); // vuelve a leer los niveles del disco
+  const std::optional<SceneDocument> &Snapshot() const { return snapshot_; }
 
   sf::View CameraView() const; // vista de la cámara primaria
   void DrawLevel(sf::RenderTarget &target) const; // dibuja el nivel con su cámara
@@ -64,6 +77,7 @@ private:
   std::string projectId_;
   std::string firstLevel_;
   std::string level_;
+  std::optional<SceneDocument> snapshot_; // copia del editor
   AnimationGroup group_; // grupo de animación del nivel
   DocumentWorld world_;
   std::unordered_map<int, Presentation> presentation_; // por ID de instancia
@@ -74,10 +88,12 @@ private:
   std::vector<std::string> failureText_; // el mismo texto, línea a línea
 
   bool LoadLevel(const std::string &name); // carga un nivel, false si no es válido
+  SceneDocument::ReadResult ReadLevel(const std::string &name, const std::string &file) const; // de la copia del editor o del disco
   void CheckAssets(const SceneDocument &document, const std::string &file, SceneDocument::Problems &problems);
   void Present(DocumentWorld::Instance &instance);
   void Release(DocumentWorld::Instance &instance);
   void Unload(); // suelta el nivel, sus animadores y sus sonidos
   void ShowFailure(const std::string &name);
   void DrawInstances(sf::RenderTarget &target, sf::RenderStates states) const;
+  sf::View PlaceCamera(const sf::View &design) const; // coloca la cámara dentro de la vista de diseño
 };

@@ -57,6 +57,7 @@ public:
   const sf::RenderTexture &SurfaceTexture() const { return surface_; } // último frame compuesto
   EngineContext &Context() { return context_; } // los gestores, como los ven las escenas
   const EngineContext &Context() const { return context_; }
+  Scene *FindScene(std::string_view name); // escena registrada con ese nombre, o nullptr
   bool IsPauseMenuOpen() const;
 
   void Play();
