@@ -153,6 +153,24 @@ namespace AeEditor::Levels {
       }
       return failures;
     }
+
+    // Quita el archivo del Content/ de cada carpeta de ejecución que lo tenga: lo que la raíz ya no tiene, el juego tampoco lo encuentra.
+    RunCleanup RemoveRunFile(const std::vector<fs::path> &runFolders, const std::function<fs::path(const fs::path &)> &pathIn) {
+      RunCleanup cleanup;
+      for (const fs::path &folder : runFolders) {
+        std::error_code ec;
+        if (!fs::is_directory(folder / "Content", ec)) {
+          continue; // sin configurar: no hay copias
+        }
+        const fs::path target = pathIn(folder);
+        if (fs::remove(target, ec)) {
+          ++cleanup.removed;
+        } else if (ec) {
+          cleanup.failures.push_back(AeProject::Text::PathToUtf8(target) + ": the run copy could not be removed (" + ec.message() + ")");
+        }
+      }
+      return cleanup;
+    }
   } // namespace
 
   fs::path LevelsFolder(const fs::path &root, const std::string &project) {
@@ -183,7 +201,8 @@ namespace AeEditor::Levels {
     return document;
   }
 
-  FileResult CreateLevel(const fs::path &root, const std::string &project, const std::string &name, SceneDocument::Vector designSize) {
+  FileResult CreateLevel(const fs::path &root, const std::string &project, const std::string &name, SceneDocument::Vector designSize,
+                         const std::vector<fs::path> &runFolders) {
     if (FileResult check = CheckName(name); !check) {
       return check;
     }
@@ -191,10 +210,16 @@ namespace AeEditor::Levels {
     if (SceneDocument::Problems problems = document.Validate(); SceneDocument::HasErrors(problems)) {
       return Result(FileStatus::InvalidName, LevelName(project, name) + ": the new level would not be valid", std::move(problems));
     }
-    return Publish(LevelPath(root, project, name), document.ToText(), LevelName(project, name));
+    const std::string bytes = document.ToText();
+    FileResult result = Publish(LevelPath(root, project, name), bytes, LevelName(project, name));
+    if (result) {
+      result.warnings = RefreshRunCopies(runFolders, project, name, bytes);
+    }
+    return result;
   }
 
-  FileResult DuplicateLevel(const fs::path &root, const std::string &project, const std::string &from, const std::string &to) {
+  FileResult DuplicateLevel(const fs::path &root, const std::string &project, const std::string &from, const std::string &to,
+                            const std::vector<fs::path> &runFolders) {
     if (FileResult check = CheckName(to); !check) {
       return check;
     }
@@ -203,10 +228,16 @@ namespace AeEditor::Levels {
       return read;
     }
     document.name = to;
-    return Publish(LevelPath(root, project, to), document.ToText(), LevelName(project, to));
+    const std::string bytes = document.ToText();
+    FileResult result = Publish(LevelPath(root, project, to), bytes, LevelName(project, to));
+    if (result) {
+      result.warnings = RefreshRunCopies(runFolders, project, to, bytes);
+    }
+    return result;
   }
 
-  FileResult RenameLevel(const fs::path &root, const std::string &project, const std::string &from, const std::string &to) {
+  FileResult RenameLevel(const fs::path &root, const std::string &project, const std::string &from, const std::string &to,
+                         const std::vector<fs::path> &runFolders) {
     if (from == to) {
       return Result(FileStatus::Unchanged, {});
     }
@@ -218,18 +249,26 @@ namespace AeEditor::Levels {
       return read;
     }
     document.name = to;
-    FileResult published = Publish(LevelPath(root, project, to), document.ToText(), LevelName(project, to));
+    const std::string bytes = document.ToText();
+    FileResult published = Publish(LevelPath(root, project, to), bytes, LevelName(project, to));
     if (!published) {
       return published;
     }
-    if (FileResult removed = DeleteLevel(root, project, from); !removed) {
+    published.warnings = RefreshRunCopies(runFolders, project, to, bytes);
+    FileResult removed = DeleteLevel(root, project, from, runFolders);
+    if (!removed) {
       published.warnings.push_back(removed.message + "; the level is now under both names");
     }
+    published.warnings.insert(published.warnings.end(), removed.warnings.begin(), removed.warnings.end());
     return published;
   }
 
-  FileResult DeleteLevel(const fs::path &root, const std::string &project, const std::string &name) {
-    return MoveToTrash(LevelPath(root, project, name), LevelsFolder(root, project) / LEVEL_TRASH, name, LevelName(project, name));
+  FileResult DeleteLevel(const fs::path &root, const std::string &project, const std::string &name, const std::vector<fs::path> &runFolders) {
+    FileResult result = MoveToTrash(LevelPath(root, project, name), LevelsFolder(root, project) / LEVEL_TRASH, name, LevelName(project, name));
+    if (result) {
+      result.warnings = RemoveRunFile(runFolders, [&](const fs::path &folder) { return LevelPath(folder, project, name); }).failures;
+    }
+    return result;
   }
 
   std::vector<std::string> RefreshRunCopies(const std::vector<fs::path> &runFolders, const std::string &project, const std::string &level,
@@ -297,8 +336,24 @@ namespace AeEditor::Levels {
     return result;
   }
 
-  FileResult DeletePrefab(const fs::path &root, const std::string &project, const std::string &prefab) {
-    return MoveToTrash(PrefabPath(root, project, prefab), PrefabsFolder(root, project) / LEVEL_TRASH, prefab, PrefabName(project, prefab));
+  FileResult DeletePrefab(const fs::path &root, const std::string &project, const std::string &prefab, const std::vector<fs::path> &runFolders) {
+    FileResult result = MoveToTrash(PrefabPath(root, project, prefab), PrefabsFolder(root, project) / LEVEL_TRASH, prefab, PrefabName(project, prefab));
+    if (result) {
+      result.warnings = RemoveRunFile(runFolders, [&](const fs::path &folder) { return PrefabPath(folder, project, prefab); }).failures;
+    }
+    return result;
+  }
+
+  RunCleanup RemoveRunTexture(const std::vector<fs::path> &runFolders, const fs::path &root, const std::string &texture) {
+    const fs::path relative = AeProject::Text::PathFromUtf8(texture);
+    const bool inside = !relative.empty() && relative.is_relative() && !relative.has_root_name() && !relative.has_root_directory() &&
+                        std::ranges::none_of(relative, [](const fs::path &part) { return part == ".." || part == "."; });
+    const fs::path textures = fs::path("Content") / "Textures";
+    std::error_code ec;
+    if (!inside || fs::exists(root / textures / relative, ec)) {
+      return {}; // fuera de Textures/, o la raíz la tiene: su copia es la buena
+    }
+    return RemoveRunFile(runFolders, [&](const fs::path &folder) { return folder / textures / relative; });
   }
 
   FileResult LevelSession::Open(const fs::path &root, const std::string &project, const std::string &level) {

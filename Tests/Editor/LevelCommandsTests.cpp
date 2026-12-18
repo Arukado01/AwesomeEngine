@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -484,6 +485,73 @@ namespace {
     EXPECT_TRUE(trashed.size() == 1 && ReadBytes(trashed.front()) == bigger.ToText());
   }
 
+  // Las copias de ejecución siguen a la raíz: lo nuevo llega a cada carpeta configurada y lo que se aparta o se retira se va de ellas.
+  void RunCopiesFollowTheRoot() {
+    TestSupport::TempWorkspace workspace("ae_level_run_copies");
+    const fs::path root = workspace.Root() / "Raiz";
+    const fs::path run = workspace.Root() / "run";
+    const fs::path editorRun = run / "Editor";
+    const fs::path idle = workspace.Root() / "sin-configurar";
+    fs::create_directories(run / "Content");
+    fs::create_directories(editorRun / "Content");
+    fs::create_directories(idle);
+    const std::vector<fs::path> folders{run, editorRun, idle};
+    const auto copies = [&](const std::function<fs::path(const fs::path &)> &pathIn) {
+      return std::vector<std::string>{ReadBytes(pathIn(run)), ReadBytes(pathIn(editorRun))};
+    };
+    const auto gone = [&](const std::function<fs::path(const fs::path &)> &pathIn) { return !fs::exists(pathIn(run)) && !fs::exists(pathIn(editorRun)); };
+
+    // Crear, duplicar y renombrar escriben la copia de cada carpeta configurada; la que no tiene Content/ no se crea.
+    EXPECT_TRUE(CreateLevel(root, "Isla", "Main", {800, 600}, folders));
+    const std::string main = ReadBytes(LevelPath(root, "Isla", "Main"));
+    EXPECT_TRUE(copies([](const fs::path &folder) { return LevelPath(folder, "Isla", "Main"); }) == (std::vector<std::string>{main, main}));
+    EXPECT_TRUE(!fs::exists(idle / "Content"));
+    EXPECT_TRUE(DuplicateLevel(root, "Isla", "Main", "Copia", folders));
+    const std::string copy = ReadBytes(LevelPath(root, "Isla", "Copia"));
+    EXPECT_TRUE(copies([](const fs::path &folder) { return LevelPath(folder, "Isla", "Copia"); }) == (std::vector<std::string>{copy, copy}));
+    const FileResult renamed = RenameLevel(root, "Isla", "Copia", "Cueva", folders);
+    EXPECT_TRUE(renamed && renamed.warnings.empty());
+    const std::string cave = ReadBytes(LevelPath(root, "Isla", "Cueva"));
+    EXPECT_TRUE(copies([](const fs::path &folder) { return LevelPath(folder, "Isla", "Cueva"); }) == (std::vector<std::string>{cave, cave}));
+    EXPECT_TRUE(gone([](const fs::path &folder) { return LevelPath(folder, "Isla", "Copia"); }));
+
+    // Eliminar aparta el archivo de la raíz y quita sus copias; lo demás sigue donde estaba.
+    const FileResult removed = DeleteLevel(root, "Isla", "Cueva", folders);
+    EXPECT_TRUE(removed && removed.warnings.empty() && gone([](const fs::path &folder) { return LevelPath(folder, "Isla", "Cueva"); }));
+    EXPECT_TRUE(copies([](const fs::path &folder) { return LevelPath(folder, "Isla", "Main"); }) == (std::vector<std::string>{main, main}));
+
+    // Un prefab eliminado deja de estar en las copias: el juego ya no puede crearlo.
+    LevelEdit edit;
+    edit.Reset(NewLevel("Main", {800, 600}));
+    int rock = 0;
+    EXPECT_TRUE(edit.Create("Roca", "mundo", std::nullopt, {64, 64}, &rock, {Sprite("Icon.png")}));
+    EXPECT_TRUE(SavePrefab(root, "Isla", *edit.MakePrefab(rock, "Roca"), false, folders));
+    EXPECT_TRUE(fs::exists(PrefabPath(run, "Isla", "Roca")) && fs::exists(PrefabPath(editorRun, "Isla", "Roca")));
+    const FileResult trashed = DeletePrefab(root, "Isla", "Roca", folders);
+    EXPECT_TRUE(trashed && trashed.warnings.empty() && gone([](const fs::path &folder) { return PrefabPath(folder, "Isla", "Roca"); }));
+    EXPECT_TRUE(!fs::exists(PrefabPath(root, "Isla", "Roca")) && !fs::is_empty(PrefabsFolder(root, "Isla") / LEVEL_TRASH));
+
+    // Una textura que la raíz ya no tiene sale de las carpetas de ejecución; la que tiene, no.
+    const fs::path textures = fs::path("Content") / "Textures" / "Isla";
+    for (const fs::path &folder : {run, editorRun}) {
+      WriteBytes(folder / textures / "Bloque.png", "retirada");
+      WriteBytes(folder / textures / "Suelo.png", "sigue");
+    }
+    WriteBytes(root / textures / "Suelo.png", "sigue");
+    const RunCleanup cleaned = RemoveRunTexture(folders, root, "Isla/Bloque.png");
+    EXPECT_TRUE(cleaned.removed == 2 && cleaned.failures.empty());
+    EXPECT_TRUE(!fs::exists(run / textures / "Bloque.png") && !fs::exists(editorRun / textures / "Bloque.png"));
+    EXPECT_TRUE(RemoveRunTexture(folders, root, "Isla/Bloque.png").removed == 0); // ya no hay nada que quitar
+    EXPECT_TRUE(RemoveRunTexture(folders, root, "Isla/Suelo.png").removed == 0 && ReadBytes(run / textures / "Suelo.png") == "sigue");
+    EXPECT_TRUE(RemoveRunTexture({root}, root, "Isla/Suelo.png").removed == 0 && fs::exists(root / textures / "Suelo.png"));
+
+    // Una ruta que sale de Textures/ no se sigue, aunque apunte a un archivo que existe.
+    WriteBytes(run / "Content" / "Secreto.txt", "no");
+    EXPECT_TRUE(RemoveRunTexture(folders, root, "../Secreto.txt").removed == 0 && fs::exists(run / "Content" / "Secreto.txt"));
+    EXPECT_TRUE(RemoveRunTexture(folders, root, "Isla/../../Secreto.txt").removed == 0 && RemoveRunTexture(folders, root, "").removed == 0);
+    EXPECT_TRUE(RemoveRunTexture(folders, root, (run / "Content" / "Secreto.txt").string()).removed == 0 && fs::exists(run / "Content" / "Secreto.txt"));
+  }
+
   // Las capas: crear delante, renombrar con sus objetos, eliminar solo vacías, ordenar, ocultar, bloquear, la cámara primaria y deshacer.
   void LayerOrders() {
     LevelEdit edit;
@@ -572,6 +640,7 @@ int main() {
   UnreadableLevelsStayIntact();
   PrefabsHaveNoLink();
   PrefabFilesProtocol();
+  RunCopiesFollowTheRoot();
   LayerOrders();
   if (std::getenv("AE_TEST_FORCE_FAIL")) {
     EXPECT_TRUE(false);

@@ -42,6 +42,13 @@ namespace AeEditor::Levels {
       text.resize(static_cast<std::size_t>(std::max(size, 0)));
       return text;
     }
+
+    // Lo que no impidió la operación, como una copia de ejecución que no se pudo poner al día, queda en el registro.
+    void LogWarnings(const FileResult &result) {
+      for (const std::string &warning : result.warnings) {
+        LOG_WARNING("Level editor: {}", warning);
+      }
+    }
   } // namespace
 
   LevelEditor::LevelEditor(EditorApp &app) : app_(app) {
@@ -113,11 +120,12 @@ namespace AeEditor::Levels {
       }
       // Lo que cambió en la raíz puede traer una textura que faltaba: se vuelve a intentar.
       std::erase_if(textures_, [](const auto &entry) { return entry.second == nullptr; });
-      // Y una que se retiró deja de verse aunque quede su copia de ejecución: el juego publicado no la tendría.
+      // Y una que se retiró deja de verse, y de encontrarla el juego al jugar: el juego publicado no la tendría.
       for (auto &[path, texture] : textures_) {
         if (texture && !TextureAvailable(path)) {
           texture = nullptr;
           LOG_WARNING("Level editor: Content/Textures/{} is no longer in the root; the level view shows a stand-in", path);
+          ForgetRunTexture(path);
         }
       }
       refresh_ = true;
@@ -209,11 +217,12 @@ namespace AeEditor::Levels {
 
   bool LevelEditor::CreateLevel(const std::string &name) {
     const sf::Vector2f design = DesignSize();
-    const FileResult result = Levels::CreateLevel(root_, project_, name, {design.x, design.y});
+    const FileResult result = Levels::CreateLevel(root_, project_, name, {design.x, design.y}, RunFolders());
     if (!result) {
       Report(result);
       return false;
     }
+    LogWarnings(result);
     refresh_ = true;
     LOG_INFO("Level editor: created {}", LevelName(project_, name));
     Note(Format(Strings::LEVELS_STATUS_CREATED, name));
@@ -222,11 +231,12 @@ namespace AeEditor::Levels {
   }
 
   bool LevelEditor::DuplicateLevel(const std::string &from, const std::string &to) {
-    const FileResult result = Levels::DuplicateLevel(root_, project_, from, to);
+    const FileResult result = Levels::DuplicateLevel(root_, project_, from, to, RunFolders());
     if (!result) {
       Report(result);
       return false;
     }
+    LogWarnings(result);
     refresh_ = true;
     LOG_INFO("Level editor: duplicated {} as {}", LevelName(project_, from), LevelName(project_, to));
     Note(Format(Strings::LEVELS_STATUS_DUPLICATED, from, to));
@@ -238,14 +248,12 @@ namespace AeEditor::Levels {
     if (open && session_.Dirty()) {
       return false; // el panel no lo ofrece: primero se guarda o se descarta
     }
-    const FileResult result = Levels::RenameLevel(root_, project_, from, to);
+    const FileResult result = Levels::RenameLevel(root_, project_, from, to, RunFolders());
     if (!result) {
       Report(result);
       return false;
     }
-    for (const std::string &warning : result.warnings) {
-      LOG_WARNING("{}", warning);
-    }
+    LogWarnings(result);
     refresh_ = true;
     LOG_INFO("Level editor: renamed {} to {}", LevelName(project_, from), LevelName(project_, to));
     if (open) {
@@ -256,11 +264,12 @@ namespace AeEditor::Levels {
   }
 
   bool LevelEditor::DeleteLevel(const std::string &name) {
-    const FileResult result = Levels::DeleteLevel(root_, project_, name);
+    const FileResult result = Levels::DeleteLevel(root_, project_, name, RunFolders());
     if (!result) {
       Report(result);
       return false;
     }
+    LogWarnings(result);
     if (session_.IsOpen() && session_.Project() == project_ && session_.Level() == name) {
       if (playing_) {
         Stop();
@@ -390,7 +399,11 @@ namespace AeEditor::Levels {
       return found->second;
     }
     const sf::Texture *texture = nullptr;
-    if (GameView *game = app_.Game(); game && TextureAvailable(path)) {
+    const bool available = TextureAvailable(path);
+    if (!available) {
+      ForgetRunTexture(path); // una copia que quedó de otra sesión tampoco debe encontrarla el juego
+    }
+    if (GameView *game = app_.Game(); game && available) {
       // La copia de ejecución se hace al configurar: una textura añadida después a la raíz se copia aquí, como al guardar un nivel.
       const fs::path relative = AeProject::Text::PathFromUtf8(path);
       const fs::path run = app_.RunDirectory() / "Content" / "Textures" / relative;
@@ -551,11 +564,12 @@ namespace AeEditor::Levels {
   }
 
   bool LevelEditor::DeletePrefab(const std::string &name) {
-    const FileResult result = Levels::DeletePrefab(root_, project_, name);
+    const FileResult result = Levels::DeletePrefab(root_, project_, name, RunFolders());
     if (!result) {
       Report(result);
       return false;
     }
+    LogWarnings(result);
     refresh_ = true;
     LOG_INFO("Level editor: {}", result.message);
     Note(Format(Strings::PREFABS_STATUS_TRASHED, name));
@@ -668,5 +682,18 @@ namespace AeEditor::Levels {
     // La carpeta del editor y la del juego, que es su padre: «Jugar en ventana aparte» ve el nivel sin volver a configurar.
     const fs::path run = app_.RunDirectory();
     return {run, run.parent_path()};
+  }
+
+  void LevelEditor::ForgetRunTexture(const std::string &path) {
+    if (root_.empty()) {
+      return; // sin raíz no hay con qué comparar
+    }
+    const RunCleanup cleanup = RemoveRunTexture(RunFolders(), root_, path);
+    if (cleanup.removed > 0) {
+      LOG_INFO("Level editor: Content/Textures/{} left the run folders too; playing reports it missing, as the published game would", path);
+    }
+    for (const std::string &failure : cleanup.failures) {
+      LOG_WARNING("Level editor: {}", failure);
+    }
   }
 } // namespace AeEditor::Levels
