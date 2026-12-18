@@ -157,5 +157,6 @@ namespace AeEditor::Levels {
     void Proceed(); // hace lo que esperaba la pregunta contestada
     void OpenNow(const std::string &level);
     std::vector<std::filesystem::path> RunFolders() const;
+    void ForgetRunTexture(const std::string &path); // quita una textura que la raíz ya no tiene
   };
 } // namespace AeEditor::Levels

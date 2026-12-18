@@ -27,11 +27,20 @@ namespace {
       return 0;
     }
     const int id = levels.Session().Edit().Primary();
-    if (session.DoubleClick("level.hierarchy." + std::to_string(id))) {
-      session.Type(name);
-      session.PressEnter();
-      session.Frames(3);
+    const std::string wanted(name.begin(), name.end()); // los nombres de esta prueba son ASCII
+    const auto named = [&levels, id, &wanted] {
+      const SceneDocument::Object *object = levels.Session().Edit().Document().Find(id);
+      return object && object->name == wanted;
+    };
+    // Repite el doble clic hasta tres veces si se pierde.
+    for (int attempt = 0; attempt < 3 && !named(); ++attempt) {
+      if (session.DoubleClick("level.hierarchy." + std::to_string(id))) {
+        session.Type(name);
+        session.PressEnter();
+        session.Frames(3);
+      }
     }
+    EXPECT_TRUE(named());
     return id;
   }
 
@@ -100,6 +109,9 @@ int main() {
   EXPECT_TRUE(session->Click("level.new") && session->Click("level.dialog.accept"));
   EXPECT_TRUE(levels->Session().IsOpen() && levels->Session().Level() == "Nivel1");
   Levels::LevelEdit &edit = levels->Session().Edit();
+  // El nivel nuevo llega a las copias sin reconfigurar.
+  const std::string fresh = ReadBytes(Levels::LevelPath(root, PROJECT, "Nivel1"));
+  EXPECT_TRUE(ReadBytes(Levels::LevelPath(run, PROJECT, "Nivel1")) == fresh && ReadBytes(Levels::LevelPath(run.parent_path(), PROJECT, "Nivel1")) == fresh);
 
   // Capa nueva «frente» delante y activa para lo nuevo.
   session->Run([&] { session->App().ShowPanel(AeEditor::LAYERS_PANEL); }, 4);
@@ -255,6 +267,8 @@ int main() {
   };
   EXPECT_TRUE(WaitFor(*session, missing, 900));
   EXPECT_TRUE(levels->Texture("Isla/Bloque.png") == nullptr);
+  const fs::path runBlock = run / "Content" / "Textures" / PROJECT / "Bloque.png";
+  EXPECT_TRUE(!fs::exists(runBlock)); // tampoco queda la copia que el editor hizo al soltarla
   sf::RenderTexture standIn({64, 64});
   AeEditor::DrawLevelImage(*levels, standIn, sf::View({176, 608}, {64, 64}));
   standIn.display();
@@ -272,8 +286,24 @@ int main() {
   EXPECT_TRUE(magenta > 0 && black > 0 && magenta + black == 64 * 64);
   EXPECT_TRUE(session->Frames(10));
 
-  // Jugar usa la cámara, los marcadores, el prefab y la zona.
+  // Sin ella Jugar avisa, y al devolverla vuelve su copia.
   AeEditor::GameView *game = session->App().Game();
+  session->Run([&] { edit.ClearSelection(); }, 1);
+  EXPECT_TRUE(game && session->Click("level.play"));
+  const auto gameMissing = [&] {
+    const DocumentScene *scene = levels->GameScene();
+    return scene && scene->Failed() && std::ranges::any_of(scene->Problems(), [](const SceneDocument::Problem &problem) {
+             return problem.code == "missing-asset" && problem.detail.find("Isla/Bloque.png") != std::string::npos;
+           });
+  };
+  EXPECT_TRUE(WaitFor(*session, gameMissing));
+  EXPECT_TRUE(session->Click("level.stop"));
+  session->Frames(6);
+  fs::copy_file(run / "Content" / "Textures" / "Icon.png", block);
+  EXPECT_TRUE(WaitFor(*session, [&] { return levels->Texture("Isla/Bloque.png") != nullptr; }, 900));
+  EXPECT_TRUE(fs::exists(runBlock) && !missing());
+
+  // Jugar usa la cámara, los marcadores, el prefab y la zona.
   session->Run([&] { edit.ClearSelection(); }, 1);
   const std::string beforePlay = Doc(*levels).ToText();
   EXPECT_TRUE(game && session->Click("level.play"));
@@ -317,8 +347,49 @@ int main() {
     EXPECT_TRUE(AnyNear(shot, pixel({560, 704}), [](sf::Color c) { return c.g > 150 && c.g > c.r + 30 && c.g > c.b + 30; })); // borde del muro
   }
 
-  // Guardar y cerrar.
+  // Las copias de ejecución siguen los cambios de la raíz.
+  const auto inRun = [&run](const std::function<fs::path(const fs::path &)> &pathIn) {
+    return std::vector<bool>{fs::exists(pathIn(run)), fs::exists(pathIn(run.parent_path()))};
+  };
+  const auto level = [](const std::string &name) { return [name](const fs::path &folder) { return Levels::LevelPath(folder, PROJECT, name); }; };
+  const std::vector<bool> both{true, true};
+  const std::vector<bool> none{false, false};
+  // Una copia vieja sin original se va al usarse.
+  const fs::path stale = run / "Content" / "Textures" / PROJECT / "Vieja.png";
+  fs::copy_file(run / "Content" / "Textures" / "Icon.png", stale);
+  SceneDocument::Sprite old;
+  old.texture = "Isla/Vieja.png";
+  int oldId = 0;
+  Apply(*session, *levels, [&](Levels::LevelEdit &target) { return target.Create("Vieja", "mundo", std::nullopt, {300, 300}, &oldId, {old}); });
+  EXPECT_TRUE(WaitFor(*session, [&] { return !fs::exists(stale); }, 60));
+  Apply(*session, *levels, [&](Levels::LevelEdit &target) { return target.Delete({oldId}); });
+  session->Run([&] { session->App().ShowPanel(AeEditor::PREFABS_PANEL); }, 4);
+  EXPECT_TRUE(inRun([](const fs::path &folder) { return Levels::PrefabPath(folder, PROJECT, "Torre"); }) == both);
+  EXPECT_TRUE(session->Click("prefabs.list.Torre") && session->Click("prefabs.delete"));
+  session->Frames(2);
+  EXPECT_TRUE(session->Click("prefabs.dialog.accept"));
+  session->Frames(3);
+  EXPECT_TRUE(!fs::exists(Levels::PrefabPath(root, PROJECT, "Torre")) && levels->Prefabs().empty());
+  EXPECT_TRUE(inRun([](const fs::path &folder) { return Levels::PrefabPath(folder, PROJECT, "Torre"); }) == none);
   session->Run([&] { session->App().ShowPanel(AeEditor::LEVELS_PANEL); }, 4);
+  EXPECT_TRUE(session->Click("level.list.Nivel1") && session->Click("level.duplicate"));
+  session->Frames(2);
+  EXPECT_TRUE(session->Click("level.dialog.accept")); // propone «Nivel1Copia»
+  session->Frames(3);
+  EXPECT_TRUE(fs::exists(Levels::LevelPath(root, PROJECT, "Nivel1Copia")) && inRun(level("Nivel1Copia")) == both);
+  EXPECT_TRUE(session->Click("level.rename"));
+  session->Frames(2);
+  session->Type(L"Nivel2");
+  session->PressEnter();
+  session->Frames(3);
+  EXPECT_TRUE(fs::exists(Levels::LevelPath(root, PROJECT, "Nivel2")) && inRun(level("Nivel2")) == both && inRun(level("Nivel1Copia")) == none);
+  EXPECT_TRUE(session->Click("level.delete"));
+  session->Frames(2);
+  EXPECT_TRUE(session->Click("level.dialog.accept"));
+  session->Frames(3);
+  EXPECT_TRUE(!fs::exists(Levels::LevelPath(root, PROJECT, "Nivel2")) && inRun(level("Nivel2")) == none && inRun(level("Nivel1")) == both);
+
+  // Guardar y cerrar.
   EXPECT_TRUE(session->Click("level.save") && !levels->Session().Dirty());
   EXPECT_TRUE(session->Close());
   return TestSupport::Result();

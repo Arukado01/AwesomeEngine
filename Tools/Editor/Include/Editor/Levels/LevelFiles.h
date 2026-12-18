@@ -40,11 +40,17 @@ namespace AeEditor::Levels {
 
   // Nivel nuevo con «fondo», «mundo» y una cámara primaria.
   SceneDocument NewLevel(const std::string &name, SceneDocument::Vector designSize);
-  FileResult CreateLevel(const std::filesystem::path &root, const std::string &project, const std::string &name, SceneDocument::Vector designSize);
-  FileResult DuplicateLevel(const std::filesystem::path &root, const std::string &project, const std::string &from, const std::string &to);
+  // Cada operación llega a las copias de ejecución.
+  FileResult CreateLevel(const std::filesystem::path &root, const std::string &project, const std::string &name, SceneDocument::Vector designSize,
+                         const std::vector<std::filesystem::path> &runFolders = {});
+  FileResult DuplicateLevel(const std::filesystem::path &root, const std::string &project, const std::string &from, const std::string &to,
+                            const std::vector<std::filesystem::path> &runFolders = {});
   // Escribe el nuevo entero antes de apartar el viejo.
-  FileResult RenameLevel(const std::filesystem::path &root, const std::string &project, const std::string &from, const std::string &to);
-  FileResult DeleteLevel(const std::filesystem::path &root, const std::string &project, const std::string &name); // a .ae-trash, sin borrar
+  FileResult RenameLevel(const std::filesystem::path &root, const std::string &project, const std::string &from, const std::string &to,
+                         const std::vector<std::filesystem::path> &runFolders = {});
+  // Lo mueve a .ae-trash y quita sus copias de ejecución.
+  FileResult DeleteLevel(const std::filesystem::path &root, const std::string &project, const std::string &name,
+                         const std::vector<std::filesystem::path> &runFolders = {});
 
   // Refresca las copias de ejecución y devuelve sus fallos.
   std::vector<std::string> RefreshRunCopies(const std::vector<std::filesystem::path> &runFolders, const std::string &project,
@@ -61,7 +67,17 @@ namespace AeEditor::Levels {
   // Guarda con su nombre, Exists si ya hay salvo overwrite.
   FileResult SavePrefab(const std::filesystem::path &root, const std::string &project, const SceneDocument &prefab, bool overwrite,
                         const std::vector<std::filesystem::path> &runFolders);
-  FileResult DeletePrefab(const std::filesystem::path &root, const std::string &project, const std::string &prefab); // a Prefabs/.ae-trash
+  // Lo mueve a Prefabs/.ae-trash y quita sus copias.
+  FileResult DeletePrefab(const std::filesystem::path &root, const std::string &project, const std::string &prefab,
+                          const std::vector<std::filesystem::path> &runFolders = {});
+
+  // Copias quitadas de ejecución y sus fallos.
+  struct RunCleanup {
+    int removed = 0;
+    std::vector<std::string> failures;
+  };
+  // Quita de ejecución una textura que la raíz ya no tiene.
+  RunCleanup RemoveRunTexture(const std::vector<std::filesystem::path> &runFolders, const std::filesystem::path &root, const std::string &texture);
 
   // Nivel abierto con su archivo, lo leído y su edición.
   class LevelSession {
