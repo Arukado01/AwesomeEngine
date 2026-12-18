@@ -64,7 +64,8 @@ namespace AeEditor::Levels {
     std::vector<int> SelectedRoots() const; // los seleccionados sin un antepasado seleccionado, en orden de documento
 
     // Órdenes del editor: cada una es una entrada del historial.
-    Outcome Create(std::string name, std::string layer, std::optional<int> parent, SceneDocument::Vector worldPosition, int *created = nullptr);
+    Outcome Create(std::string name, std::string layer, std::optional<int> parent, SceneDocument::Vector worldPosition, int *created = nullptr,
+                   std::vector<SceneDocument::Component> components = {});
     Outcome Rename(int id, std::string name);
     Outcome Delete(const std::vector<int> &ids); // con todos sus descendientes
     Outcome Duplicate(const std::vector<int> &ids); // cada raíz con sus hijos, con ID nuevos y junto al original; quedan seleccionados
@@ -80,6 +81,22 @@ namespace AeEditor::Levels {
     bool Copy(const std::vector<int> &ids, std::string project);
     bool CanPaste(const std::string &project) const { return !clipboard_.empty() && clipboardProject_ == project; }
     Outcome Paste(const std::string &project, std::optional<int> parent); // con ID nuevos; quedan seleccionados
+
+    // Prefabs: el objeto con sus hijos como documento aparte, y colocar una copia sin vínculo con él.
+    std::optional<SceneDocument> MakePrefab(int id, const std::string &name) const; // raíz en el origen con su giro y su escala del mundo
+    // Con ID nuevos y la raíz en worldPosition; una capa que el nivel no tiene pasa a layer. Queda elegida.
+    Outcome PlacePrefab(const SceneDocument &prefab, SceneDocument::Vector worldPosition, const std::string &layer, int *created = nullptr);
+
+    // Capas: cada cambio es una orden; el orden de dibujo es el de su número, de menor a mayor.
+    Outcome AddLayer(std::string id); // delante de todas
+    Outcome RenameLayer(const std::string &id, std::string name); // y la de sus objetos
+    Outcome RemoveLayer(const std::string &id); // solo vacía y nunca la última
+    Outcome MoveLayer(const std::string &id, int steps); // positivo: se dibuja después, delante de las otras
+    Outcome SetLayerVisible(const std::string &id, bool visible);
+    Outcome SetLayerLocked(const std::string &id, bool locked);
+    std::vector<std::string> LayersInDrawOrder() const; // de la de atrás a la de delante
+
+    Outcome MakePrimaryCamera(int id); // su cámara pasa a ser la primaria y las demás dejan de serlo
 
     static std::vector<int> Subtree(const SceneDocument &document, int id); // el objeto y sus descendientes, en orden de documento
 

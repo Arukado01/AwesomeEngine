@@ -105,7 +105,13 @@ public:
 
   // Cambios diferidos: dentro de Update se aplican al final, nunca en medio; fuera, en el acto.
   int Spawn(SceneDocument::Object prototype, SceneDocument::Problems &problems); // el ID nuevo, o 0 si no se puede crear
+  // Un prefab entero de una vez, con ID nuevos: su raíz en position (del mundo, o de parent si se da) y sus hijos detrás.
+  int SpawnPrefab(const SceneDocument &prefab, const std::string &file, SceneDocument::Vector position, std::optional<int> parent,
+                  SceneDocument::Problems &problems); // el ID de su raíz, o 0 si no se crea ninguno
   void Destroy(int id); // el objeto y sus descendientes
+
+  // Lo que un prefab pide además de Validate: un solo objeto raíz y ninguna cámara primaria, que es del nivel.
+  static SceneDocument::Problems CheckPrefab(const SceneDocument &prefab, const std::string &file);
   void ChangeLevel(std::string name); // lo recoge la escena con TakeLevelChange
   std::optional<std::string> TakeLevelChange();
 

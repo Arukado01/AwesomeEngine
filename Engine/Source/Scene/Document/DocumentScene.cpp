@@ -167,6 +167,58 @@ std::string DocumentScene::LevelFile(std::string_view name) const {
   return "Content/Scenes/" + projectId_ + "/" + std::string(name) + ".json";
 }
 
+std::string DocumentScene::PrefabFile(std::string_view name) const {
+  return "Content/Scenes/" + projectId_ + "/Prefabs/" + std::string(name) + ".json";
+}
+
+int DocumentScene::SpawnPrefab(std::string_view name, sf::Vector2f position, std::optional<int> parent) {
+  prefabProblems_.clear();
+  const std::string key(name);
+  bool fresh = false;
+  int id = 0;
+  if (const SceneDocument *prefab = ReadPrefab(key, fresh)) {
+    id = world_.SpawnPrefab(*prefab, PrefabFile(key), {position.x, position.y}, parent, prefabProblems_);
+  }
+  // Los errores siempre; los avisos, la primera vez en cada nivel: crear muchas instancias no llena el registro.
+  for (const SceneDocument::Problem &problem : prefabProblems_) {
+    if (!problem.warning) {
+      LOG_ERROR("{}", SceneDocument::Describe(problem));
+    } else if (fresh) {
+      LOG_WARNING("{}", SceneDocument::Describe(problem));
+    }
+  }
+  return id;
+}
+
+// Con las reglas de un nivel: el nombre, el documento, el nombre de su archivo y sus recursos; la estructura la mira el mundo al crearlo.
+const SceneDocument *DocumentScene::ReadPrefab(const std::string &name, bool &fresh) {
+  if (const auto found = prefabs_.find(name); found != prefabs_.end()) {
+    return &found->second;
+  }
+  const std::string file = PrefabFile(name);
+  if (!SceneDocument::IsLevelName(name)) {
+    Report(prefabProblems_, "invalid-name", file, "", "'" + name + "' is not a prefab name: an ASCII letter and then letters, digits, '_' or '-'");
+    return nullptr;
+  }
+  SceneDocument::ReadResult read = SceneDocument::Load(file, file);
+  if (!read.document) {
+    prefabProblems_.insert(prefabProblems_.end(), std::make_move_iterator(read.problems.begin()), std::make_move_iterator(read.problems.end()));
+    return nullptr;
+  }
+  SceneDocument::Problems problems;
+  if (read.document->name != name) {
+    Report(problems, "name-mismatch", file, "name", "is '" + read.document->name + "', but the prefab was asked as '" + name + "'");
+  } else {
+    CheckAssets(*read.document, file, problems);
+  }
+  if (SceneDocument::HasErrors(problems)) {
+    prefabProblems_.insert(prefabProblems_.end(), std::make_move_iterator(problems.begin()), std::make_move_iterator(problems.end()));
+    return nullptr;
+  }
+  fresh = true; // los avisos de la validación los vuelve a dar el mundo al crearlo
+  return &prefabs_.insert_or_assign(name, std::move(*read.document)).first->second;
+}
+
 void DocumentScene::ChangeLevel(std::string name) { world_.ChangeLevel(std::move(name)); }
 
 void DocumentScene::PlaySnapshot(SceneDocument document) { snapshot_ = std::move(document); }
@@ -323,6 +375,7 @@ void DocumentScene::Unload() {
   presentation_.clear();
   audio_.reset();
   level_.clear();
+  prefabs_.clear(); // el nivel siguiente vuelve a leerlos: un prefab cambiado entre partidas se ve
 }
 
 void DocumentScene::ShowFailure(const std::string &name) {

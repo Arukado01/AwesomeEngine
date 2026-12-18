@@ -38,15 +38,6 @@ namespace AeEditor {
         Widgets::Hint(editor.Status());
       }
     }
-
-    // La capa de un objeto nuevo: la del elegido o, si no hay, la que se dibuja encima de todas.
-    std::string LayerForNew(const SceneDocument &document, int primary) {
-      if (const SceneDocument::Object *object = document.Find(primary)) {
-        return object->layer;
-      }
-      const auto top = std::ranges::max_element(document.layers, {}, &SceneDocument::Layer::order);
-      return top == document.layers.end() ? std::string() : top->id;
-    }
   } // namespace
 
   std::shared_ptr<Levels::LevelEditor> AddLevelPanels(EditorApp &app) {
@@ -55,8 +46,12 @@ namespace AeEditor {
     app.AddPanel(std::make_unique<HierarchyPanel>(editor));
     app.AddPanel(std::make_unique<InspectorPanel>(editor));
     app.AddPanel(std::make_unique<LevelViewPanel>(editor));
+    app.AddPanel(std::make_unique<LayersPanel>(editor));
+    app.AddPanel(std::make_unique<PrefabsPanel>(editor));
     return editor;
   }
+
+  std::string FormatText(const char *pattern, const std::string &a, const std::string &b) { return Printf(pattern, a, b); }
 
   void WrapFor(const char *label) {
     const float width = ImGui::CalcTextSize(label, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.f;
@@ -353,7 +348,7 @@ namespace AeEditor {
     const std::optional<int> parent = child && edit.Primary() != 0 ? std::optional<int>(edit.Primary()) : std::nullopt;
     char name[64];
     std::snprintf(name, sizeof(name), Strings::HIERARCHY_NEW_NAME, document.nextId);
-    editor.Report(edit.Create(name, LayerForNew(document, edit.Primary()), parent, position));
+    editor.Report(edit.Create(name, editor.ActiveLayer(), parent, position));
   }
 
   void HierarchyPanel::Draw(PanelContext &context) {
@@ -507,6 +502,10 @@ namespace AeEditor {
       }
       if (ImGui::MenuItem(Strings::HIERARCHY_PASTE_INSIDE, nullptr, false, edit.CanPaste(project))) {
         editor.App().Defer([&editor, id] { editor.Report(editor.Session().Edit().Paste(editor.Session().Project(), id)); });
+      }
+      if (ImGui::MenuItem(Strings::HIERARCHY_SAVE_PREFAB)) {
+        editor.AskPrefabName(id); // el diálogo vive en el panel Prefabs, que se pone delante
+        editor.App().ShowPanel(PREFABS_PANEL);
       }
       if (ImGui::MenuItem(Strings::HIERARCHY_UNPARENT, nullptr, false, object->parent.has_value())) {
         editor.App().Defer([&editor, id] { editor.Report(editor.Session().Edit().SetParent(id, std::nullopt)); });

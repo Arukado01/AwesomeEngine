@@ -97,6 +97,30 @@ namespace {
     }
   };
 
+  // En su primera actualización crea un prefab, como haría un juego en medio del frame; con undo, lo quita en el acto.
+  class Builder : public World::Behavior {
+  private:
+    const Doc &prefab;
+    bool undo;
+    bool done = false;
+
+  public:
+    Builder(const Doc &prefab, const World::Params &params) : prefab(prefab), undo(std::get<bool>(params.at("undo"))) {}
+
+    void Update(World &world, World::Instance &, float) override {
+      if (done) {
+        return;
+      }
+      done = true;
+      Doc::Problems problems;
+      const int id = world.SpawnPrefab(prefab, "Torre.json", {300, 40}, std::nullopt, problems);
+      Note("prefab " + std::to_string(id) + (world.Find(id) ? " now" : " later"));
+      if (undo) {
+        world.Destroy(id);
+      }
+    }
+  };
+
   void RegisterAll(World &world, const AnimationManager *animations) {
     world.Register("Recorder", {{"watch", World::ParameterType::Text, std::string()}},
                    [animations](const World::Params &params) { return std::make_unique<Recorder>(params, animations); });
@@ -377,6 +401,95 @@ namespace {
     EXPECT_TRUE(exits.size() == 1 && exits[0]->Id() == 6 && world.FindByMarker("goal").empty());
   }
 
+  // Un prefab con un hijo antes que su padre en el documento y una capa, «techo», que el nivel no tiene.
+  const char *const TOWER = R"({
+    "schemaVersion": 1, "name": "Torre", "nextId": 4,
+    "layers": [{"id": "mundo", "order": 0}, {"id": "techo", "order": 5}],
+    "objects": [
+      {"id": 3, "name": "Bandera", "parent": 2, "layer": "mundo", "transform": {"position": [5, 0]},
+       "components": [{"type": "behavior", "id": "Recorder"}]},
+      {"id": 1, "name": "Torre", "layer": "mundo", "transform": {"position": [0, 0], "scale": [2, 2]},
+       "components": [{"type": "collider", "box": [-4, -4, 8, 8]}, {"type": "behavior", "id": "Recorder"}]},
+      {"id": 2, "name": "Almena", "parent": 1, "layer": "techo", "transform": {"position": [0, -10]},
+       "components": [{"type": "behavior", "id": "Recorder"}]}
+    ]})";
+
+  // Un prefab entra entero y con ID nuevos: fuera de una actualización en el acto y dentro al final; una baja a tiempo lo descarta.
+  void TestPrefabs() {
+    std::printf("prefabs\n");
+    AnimationManager animations;
+    World world(&animations, 7);
+    RegisterAll(world, &animations);
+    const Doc tower = Parse(TOWER);
+    world.Register("Builder", {{"undo", World::ParameterType::Bool, false}},
+                   [&tower](const World::Params &params) { return std::make_unique<Builder>(tower, params); });
+    EXPECT_TRUE(World::CheckPrefab(tower, "Torre.json").empty());
+    const char *const level = R"({
+      "schemaVersion": 1, "name": "Obra", "nextId": 5,
+      "layers": [{"id": "mundo", "order": 0}],
+      "objects": [
+        {"id": 1, "name": "Obrero", "layer": "mundo", "components": [{"type": "behavior", "id": "Builder"}]},
+        {"id": 4, "name": "Deshacedor", "layer": "mundo", "components": [{"type": "behavior", "id": "Builder", "params": {"undo": true}}]}
+      ]})";
+    Doc::Problems problems;
+    EXPECT_TRUE(world.Load(Parse(level), "Level.json", problems));
+
+    // Fuera de una actualización, en el acto: la raíz y cada hijo detrás de su padre; la capa que falta pasa a la primera, con aviso.
+    journal.clear();
+    Doc::Problems found;
+    const int first = world.SpawnPrefab(tower, "Torre.json", {100, 50}, std::nullopt, found);
+    EXPECT_TRUE(first == 5 && world.Find(5) && world.Find(6) && world.Find(7) && world.Find(5)->object.name == "Torre");
+    EXPECT_TRUE(world.Find(6)->object.parent == std::optional<int>(5) && world.Find(7)->object.parent == std::optional<int>(6));
+    EXPECT_TRUE(world.Find(6)->object.layer == "mundo" && Has(found, "unknown-layer", "objects[2].layer") && !Doc::HasErrors(found));
+    const sf::Vector2f flag = world.Find(7)->Position(); // (100, 50) + 2 x ((0, -10) + (5, 0))
+    EXPECT_NEAR(flag.x, 110.0, 1e-4);
+    EXPECT_NEAR(flag.y, 30.0, 1e-4);
+    EXPECT_TRUE(Logged({"start Torre", "start Almena", "start Bandera"})); // cada hijo arranca con su padre ya en el nivel
+    // Otra instancia: ID que no se repiten, y el documento del nivel no cambia.
+    EXPECT_TRUE(world.SpawnPrefab(tower, "Torre.json", {200, 50}, std::nullopt, found) == 8 && world.Find(10) && world.Document().nextId == 5);
+
+    // Dentro de una actualización, al final; la baja en el mismo frame descarta el prefab entero, sin hijos sueltos.
+    journal.clear();
+    world.Update(0.1f);
+    EXPECT_TRUE(Logged({"prefab 11 later", "prefab 14 later", "update Torre", "update Almena", "update Bandera", "update Torre", "update Almena",
+                        "update Bandera", "start Torre", "start Almena", "start Bandera"}));
+    EXPECT_TRUE(world.Find(11) && world.Find(13) && world.Find(12)->object.parent == std::optional<int>(11));
+    EXPECT_TRUE(!world.Find(14) && !world.Find(15) && !world.Find(16) && world.Instances().size() == 11);
+    world.Destroy(5); // la raíz se lleva a sus hijos
+    EXPECT_TRUE(!world.Find(5) && !world.Find(6) && !world.Find(7) && world.Find(8));
+
+    // Bajo un padre, la posición es la suya: (200, 50) + 2 x (10, 0).
+    Doc::Problems why;
+    const int child = world.SpawnPrefab(tower, "Torre.json", {10, 0}, 8, why);
+    EXPECT_TRUE(child != 0 && world.Find(child) && world.Find(child)->object.parent == std::optional<int>(8));
+    EXPECT_NEAR(world.Find(child)->Position().x, 220.0, 1e-4);
+
+    // Lo que no es un prefab no crea nada y dice por qué; todo o nada.
+    Doc twoRoots = tower;
+    twoRoots.objects[0].parent.reset();
+    why.clear();
+    EXPECT_TRUE(world.SpawnPrefab(twoRoots, "Torre.json", {0, 0}, std::nullopt, why) == 0 && Has(why, "prefab-roots", "objects"));
+    Doc withCamera = tower;
+    withCamera.objects[1].components.push_back(Doc::Camera{{100, 100}, true});
+    why.clear();
+    EXPECT_TRUE(world.SpawnPrefab(withCamera, "Torre.json", {0, 0}, std::nullopt, why) == 0 &&
+                Has(why, "prefab-primary-camera", "objects[1].components[2].primary"));
+    Doc ghost = tower;
+    ghost.objects[2].components.push_back(Doc::Behavior{"Ghost", {}});
+    why.clear();
+    const std::size_t before = world.Instances().size();
+    EXPECT_TRUE(world.SpawnPrefab(ghost, "Torre.json", {0, 0}, std::nullopt, why) == 0 && Has(why, "unknown-behavior", "objects[2].components[1].id"));
+    EXPECT_TRUE(world.Instances().size() == before);
+    why.clear();
+    EXPECT_TRUE(world.SpawnPrefab(tower, "Torre.json", {0, 0}, 99, why) == 0 && Has(why, "unknown-parent", ""));
+    World empty(&animations, 8);
+    why.clear();
+    EXPECT_TRUE(empty.SpawnPrefab(tower, "Torre.json", {0, 0}, std::nullopt, why) == 0 && Has(why, "no-level", ""));
+    world.Clear();
+    EXPECT_TRUE(animations.Count() == 0);
+    std::printf("  instances after the prefabs: %zu\n", before);
+  }
+
   // Veinte cargas y limpiezas dejan el gestor de animaciones como estaba.
   void TestCounters() {
     std::printf("counters\n");
@@ -405,6 +518,7 @@ int main() {
   TestCheck();
   TestTransforms();
   TestQueries();
+  TestPrefabs();
   TestCounters();
   return TestSupport::Result();
 }

@@ -110,4 +110,22 @@ namespace AeEditor::Levels {
     double axes_ = 0; // giro de los ejes del manipulador, en grados
     SceneDocument::Size grid_{16, 16};
   };
+
+  inline constexpr double MIN_CAMERA_SIZE = 16; // el ancho más pequeño que dejan las asas de la cámara
+
+  // El rectángulo de la vista de una cámara en el mundo: centrado en su objeto y sin su giro, como lo usa la escena.
+  std::optional<sf::FloatRect> CameraRect(const DocumentWorld::Instance &instance);
+  // La esquina del rectángulo bajo el píxel: 0 arriba a la izquierda y las demás en el sentido de las agujas del reloj; -1 si ninguna.
+  int CameraCornerAt(const sf::FloatRect &world, const ViewCamera &camera, sf::Vector2f size, sf::Vector2f pixel, float grab);
+  // El tamaño al llevar una esquina a ese punto del mundo: crece por los dos lados y en proporción; con snap, el ancho en pasos de dos celdas.
+  SceneDocument::Vector CameraSizeAt(const sf::FloatRect &start, sf::Vector2f world, bool snap, SceneDocument::Size grid);
+
+  // Lo que la vista dibuja encima de un objeto, en el mundo: su caja sólida o disparadora, su marcador y el marco de su cámara.
+  struct Outline {
+    enum class Kind { Solid, Trigger, MarkerPoint, MarkerBox, Camera, PrimaryCamera };
+    Kind kind = Kind::Solid;
+    std::array<sf::Vector2f, 4> corners{}; // un punto repite corners[0]
+    std::string label; // el tipo del marcador; vacío en los demás
+  };
+  std::vector<Outline> OutlinesOf(const DocumentWorld::Instance &instance);
 } // namespace AeEditor::Levels

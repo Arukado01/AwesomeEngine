@@ -328,7 +328,16 @@ namespace AeEditor {
         Live(editor, ImGui::Checkbox(Strings::FIELD_AUTOPLAY, &audio->autoplay), put, "Sound");
       } else if (auto *camera = std::get_if<SceneDocument::Camera>(&component)) {
         Live(editor, ImGui::DragScalarN(Strings::FIELD_SIZE, ImGuiDataType_Double, camera->size.data(), 2, 1.f, nullptr, nullptr, "%.1f"), put, "Camera");
-        Live(editor, ImGui::Checkbox(Strings::FIELD_PRIMARY, &camera->primary), put, "Camera");
+        bool primary = camera->primary;
+        if (ImGui::Checkbox(Strings::FIELD_PRIMARY, &primary)) {
+          if (primary) {
+            editor.Report(edit.MakePrimaryCamera(id)); // un nivel tiene una sola: la que lo era deja de serlo
+          } else {
+            camera->primary = false;
+            editor.Report(edit.SetComponent(id, index, component, "Camera"));
+          }
+        }
+        context.probe.MarkLastItem(probe + "primary");
       } else if (auto *marker = std::get_if<SceneDocument::Marker>(&component)) {
         std::string typed;
         if (TextField(Strings::FIELD_KIND, marker->kind, typed, (probe + "kind").c_str(), context)) {

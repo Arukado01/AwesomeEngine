@@ -51,6 +51,19 @@ namespace AeEditor::Levels {
   std::vector<std::string> RefreshRunCopies(const std::vector<std::filesystem::path> &runFolders, const std::string &project,
                                             const std::string &level, const std::string &bytes);
 
+  // Los prefabs de un proyecto: Content/Scenes/<proyecto>/Prefabs/<prefab>.json, con las reglas de nombre de un nivel.
+  inline constexpr const char *PREFABS_FOLDER = "Prefabs"; // dentro de la carpeta de niveles del proyecto
+  std::filesystem::path PrefabsFolder(const std::filesystem::path &root, const std::string &project);
+  std::filesystem::path PrefabPath(const std::filesystem::path &root, const std::string &project, const std::string &prefab);
+  std::string PrefabName(const std::string &project, const std::string &prefab); // "Content/Scenes/<proyecto>/Prefabs/<prefab>.json"
+  std::vector<std::string> ListPrefabs(const std::filesystem::path &root, const std::string &project); // por nombre, sin la papelera
+  // Como lo leería la escena: un documento válido, con el nombre de su archivo y las reglas de prefab del motor.
+  FileResult ReadPrefab(const std::filesystem::path &root, const std::string &project, const std::string &prefab, SceneDocument &document);
+  // Con el nombre que lleva dentro; Exists si ya hay uno, salvo con overwrite. Refresca sus copias de ejecución.
+  FileResult SavePrefab(const std::filesystem::path &root, const std::string &project, const SceneDocument &prefab, bool overwrite,
+                        const std::vector<std::filesystem::path> &runFolders);
+  FileResult DeletePrefab(const std::filesystem::path &root, const std::string &project, const std::string &prefab); // a Prefabs/.ae-trash
+
   // El nivel abierto: su archivo, lo que se leyó de él y su edición.
   class LevelSession {
   public:

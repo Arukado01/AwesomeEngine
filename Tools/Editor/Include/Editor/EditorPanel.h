@@ -18,6 +18,9 @@ namespace AeEditor {
   // Los del juego de la raíz: el Explorador, Contenido, Detalles, Compilación y la vista de juego no estorban al dibujar.
   inline constexpr unsigned GAME_WORKSPACES = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug);
 
+  // Lo que se arrastra entre paneles: la ruta de una textura relativa a Content/, del panel Contenido a la vista del nivel.
+  inline constexpr const char *TEXTURE_PAYLOAD = "ae.texture";
+
   struct PanelInfo {
     const char *id; // estable: identifica al panel en las distribuciones guardadas
     const char *title; // visible; puede cambiar o traducirse sin perder la distribución

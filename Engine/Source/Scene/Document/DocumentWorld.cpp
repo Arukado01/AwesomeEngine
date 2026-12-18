@@ -398,28 +398,160 @@ int DocumentWorld::Spawn(SceneDocument::Object prototype, Problems &problems) {
 }
 
 void DocumentWorld::Destroy(int id) {
-  // Una alta que todavía no entró en el nivel se descarta sin más.
-  if (const auto pending = std::ranges::find_if(pending_, [id](const auto &instance) { return instance->Id() == id; }); pending != pending_.end()) {
-    pending_.erase(pending);
-    return;
-  }
-  if (!Find(id)) {
-    return;
-  }
-  // El objeto y todos sus descendientes; la subida tiene tope por si el árbol estuviera roto.
-  for (const auto &instance : instances_) {
-    const Instance *at = instance.get();
-    for (std::size_t steps = 0; at && steps <= instances_.size(); ++steps) {
-      if (at->Id() == id) {
-        instance->destroying = true;
-        break;
+  std::unordered_set<int> doomed;
+  if (std::ranges::any_of(pending_, [id](const auto &instance) { return instance->Id() == id; })) {
+    doomed.insert(id); // una alta que todavía no entró en el nivel se descarta sin más
+  } else if (Find(id)) {
+    // El objeto y todos sus descendientes; la subida tiene tope por si el árbol estuviera roto.
+    for (const auto &instance : instances_) {
+      const Instance *at = instance.get();
+      for (std::size_t steps = 0; at && steps <= instances_.size(); ++steps) {
+        if (at->Id() == id) {
+          instance->destroying = true;
+          break;
+        }
+        at = at->object.parent ? Find(*at->object.parent) : nullptr;
       }
-      at = at->object.parent ? Find(*at->object.parent) : nullptr;
+      if (instance->destroying) {
+        doomed.insert(instance->Id());
+      }
     }
+  } else {
+    return;
+  }
+  // Las altas que esperan bajo lo que se quita se van con ello: un prefab recién creado no deja hijos sueltos.
+  for (bool grew = true; grew;) {
+    grew = false;
+    for (const auto &waiting : pending_) {
+      if (waiting->object.parent && doomed.contains(*waiting->object.parent) && doomed.insert(waiting->Id()).second) {
+        grew = true;
+      }
+    }
+  }
+  std::erase_if(pending_, [&doomed](const auto &waiting) { return doomed.contains(waiting->Id()); });
+  if (!deferring_) {
+    Settle();
+  }
+}
+
+SceneDocument::Problems DocumentWorld::CheckPrefab(const SceneDocument &prefab, const std::string &file) {
+  Problems problems;
+  std::size_t roots = 0;
+  for (std::size_t i = 0; i < prefab.objects.size(); ++i) {
+    const SceneDocument::Object &object = prefab.objects[i];
+    roots += object.parent ? 0 : 1;
+    for (std::size_t k = 0; k < object.components.size(); ++k) {
+      if (const auto *camera = std::get_if<SceneDocument::Camera>(&object.components[k]); camera && camera->primary) {
+        Report(problems, "prefab-primary-camera", file, ComponentField(i, k) + ".primary", "is the primary camera, which belongs to a level, not to a prefab");
+      }
+    }
+  }
+  if (roots != 1) {
+    Report(problems, "prefab-roots", file, "objects", "a prefab holds one root object with its children, and this one has " + std::to_string(roots));
+  }
+  return problems;
+}
+
+int DocumentWorld::SpawnPrefab(const SceneDocument &prefab, const std::string &file, SceneDocument::Vector position, std::optional<int> parent,
+                               Problems &problems) {
+  if (!loaded_) {
+    Report(problems, "no-level", file, "", "there is no level to add the prefab to");
+    return 0;
+  }
+  // Lo que llega de fuera se comprueba entero: un documento válido con las reglas de prefab.
+  Problems found = prefab.Validate(file);
+  Problems rules = CheckPrefab(prefab, file);
+  found.insert(found.end(), std::make_move_iterator(rules.begin()), std::make_move_iterator(rules.end()));
+  if (SceneDocument::HasErrors(found)) {
+    problems.insert(problems.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
+    return 0;
+  }
+  if (document_.layers.empty()) {
+    Report(problems, "no-layers", file, "", "the level has no layers to put the prefab in");
+    return 0;
+  }
+  if (parent) {
+    const Instance *owner = Find(*parent);
+    if (!owner || owner->destroying) {
+      Report(found, "unknown-parent", file, "", "names object " + std::to_string(*parent) + ", which is not in the level");
+    }
+  }
+  if (!std::isfinite(position[0]) || !std::isfinite(position[1]) || std::fabs(position[0]) > SceneDocument::MAX_COORDINATE ||
+      std::fabs(position[1]) > SceneDocument::MAX_COORDINATE) {
+    Report(found, "out-of-range", file, "", "the position is outside the level coordinates");
+  }
+  // Primero los padres: la raíz y, detrás de cada objeto, sus hijos en el orden del prefab.
+  std::unordered_map<int, std::vector<std::size_t>> children;
+  std::size_t root = 0;
+  for (std::size_t i = 0; i < prefab.objects.size(); ++i) {
+    if (prefab.objects[i].parent) {
+      children[*prefab.objects[i].parent].push_back(i);
+    } else {
+      root = i;
+    }
+  }
+  std::vector<std::size_t> order;
+  for (std::vector<std::size_t> stack{root}; !stack.empty();) {
+    const std::size_t at = stack.back();
+    stack.pop_back();
+    order.push_back(at);
+    if (const auto kids = children.find(prefab.objects[at].id); kids != children.end()) {
+      stack.insert(stack.end(), kids->second.rbegin(), kids->second.rend());
+    }
+  }
+  if (order.size() != prefab.objects.size()) {
+    Report(found, "prefab-roots", file, "objects", "some objects do not hang from the root object");
+  }
+  const long long last = static_cast<long long>(nextId_) + static_cast<long long>(order.size()) - 1;
+  if (nextId_ < 1 || last > SceneDocument::MAX_ID) {
+    Report(found, "ids-exhausted", file, "", "the level has no object IDs left");
+  }
+  if (SceneDocument::HasErrors(found)) {
+    problems.insert(problems.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
+    return 0;
+  }
+  std::unordered_map<int, int> ids;
+  for (std::size_t n = 0; n < order.size(); ++n) {
+    ids[prefab.objects[order[n]].id] = nextId_ + static_cast<int>(n);
+  }
+  std::vector<SceneDocument::Object> objects;
+  for (const std::size_t index : order) {
+    SceneDocument::Object object = prefab.objects[index];
+    const std::string field = "objects[" + std::to_string(index) + "]";
+    object.id = ids.at(object.id);
+    if (object.parent) {
+      object.parent = ids.at(*object.parent);
+    } else {
+      object.parent = parent;
+      object.transform.position = position;
+    }
+    // Una capa que el nivel no tiene: la primera del nivel, como al pegar en el editor.
+    if (!document_.FindLayer(object.layer)) {
+      Report(found, "unknown-layer", file, field + ".layer",
+             "names layer '" + object.layer + "', which the level does not declare; the object goes to '" + document_.layers.front().id + "'", true);
+      object.layer = document_.layers.front().id;
+    }
+    for (std::size_t k = 0; k < object.components.size(); ++k) {
+      if (const auto *behavior = std::get_if<SceneDocument::Behavior>(&object.components[k])) {
+        CheckBehavior(*behavior, ComponentField(index, k), file, found);
+      }
+    }
+    objects.push_back(std::move(object));
+  }
+  const bool valid = !SceneDocument::HasErrors(found);
+  problems.insert(problems.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
+  if (!valid) {
+    return 0; // todo o nada: un comportamiento desconocido no deja medio prefab
+  }
+  const int id = nextId_;
+  nextId_ += static_cast<int>(objects.size());
+  for (SceneDocument::Object &object : objects) {
+    pending_.push_back(Create(std::move(object)));
   }
   if (!deferring_) {
     Settle();
   }
+  return id;
 }
 
 void DocumentWorld::ChangeLevel(std::string name) { nextLevel_ = std::move(name); }

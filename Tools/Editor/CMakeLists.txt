@@ -73,7 +73,9 @@ add_library(awesome_engine_editor STATIC
     Source/Panels/ConsolePanel.cpp
     Source/Panels/GamePanel.cpp
     Source/Panels/LevelInspector.cpp
+    Source/Panels/LevelLayersPanel.cpp
     Source/Panels/LevelPanels.cpp
+    Source/Panels/LevelPrefabsPanel.cpp
     Source/Panels/LevelViewPanel.cpp
     Source/Panels/PreferencesPanel.cpp
     Source/Panels/ProjectSettingsPanel.cpp

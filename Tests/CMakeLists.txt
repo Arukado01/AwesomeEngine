@@ -1715,6 +1715,22 @@ if(AE_BUILD_EDITOR)
             TIMEOUT 300
             RUN_SERIAL TRUE
         )
+
+        # Prefabs, capas, cámara, marcadores, disparadores y texturas con ventana, sobre otra copia de Editor/LevelRoot y su juego Isla.
+        ae_editor_test(level_tools LevelToolsTests.cpp
+            LIBS awesome_engine_editor ae_level_root_scenes awesome_engine_project_factory psapi
+            LABELS integration graphics persistence
+        )
+        target_compile_definitions(ae_editor_level_tools_tests PRIVATE
+            AE_TEST_EDITOR_RUN_DIR="$<TARGET_FILE_DIR:ae_level_root_editor>"
+            AE_TEST_LEVEL_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/Editor/LevelRoot"
+        )
+        add_dependencies(ae_editor_level_tools_tests ae_level_root_editor)
+        set_tests_properties(editor.level_tools PROPERTIES
+            WORKING_DIRECTORY "$<TARGET_FILE_DIR:ae_level_root_editor>"
+            TIMEOUT 300
+            RUN_SERIAL TRUE
+        )
     endif()
 
     ##################################################################################################

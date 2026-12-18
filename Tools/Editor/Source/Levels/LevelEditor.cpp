@@ -10,6 +10,9 @@
 #include "Scene/Document/DocumentScene.h"
 #include "Utils/Log.h"
 
+#include <SFML/Graphics/Color.hpp>
+#include <SFML/Graphics/Image.hpp>
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -23,6 +26,10 @@ namespace AeEditor::Levels {
 
     constexpr double WATCH_SECONDS = 1.0; // cada cuánto se mira si el nivel abierto cambió fuera del editor
     constexpr int PLAY_WAIT_FRAMES = 240; // frames que se espera a que el motor llegue a la escena del juego
+    constexpr unsigned PLACEHOLDER_SIZE = 32; // lado del sustituto de una textura que nunca se cargó, en píxeles
+    constexpr unsigned PLACEHOLDER_MAX = 2048; // un sustituto no pasa de este lado, aunque la textura que falta fuera mayor
+    constexpr unsigned PLACEHOLDER_CELL = 8; // lado de cada casilla de su damero
+    const sf::Color PLACEHOLDER_COLOR(255, 0, 255); // magenta: ninguna imagen del juego lo usa a propósito
 
     bool IsLevelProject(const AeProject::Descriptor &game) {
       return game.profile.starts_with("level-2d@") || std::ranges::find(game.enable, "scene-doc") != game.enable.end();
@@ -106,11 +113,20 @@ namespace AeEditor::Levels {
       }
       // Lo que cambió en la raíz puede traer una textura que faltaba: se vuelve a intentar.
       std::erase_if(textures_, [](const auto &entry) { return entry.second == nullptr; });
+      // Y una que se retiró deja de verse aunque quede su copia de ejecución: el juego publicado no la tendría.
+      for (auto &[path, texture] : textures_) {
+        if (texture && !TextureAvailable(path)) {
+          texture = nullptr;
+          LOG_WARNING("Level editor: Content/Textures/{} is no longer in the root; the level view shows a stand-in", path);
+        }
+      }
       refresh_ = true;
     }
     if (refresh_) {
       refresh_ = false;
-      levels_ = project_.empty() || root_.empty() ? std::vector<std::string>() : ListLevels(root_, project_);
+      const bool none = project_.empty() || root_.empty();
+      levels_ = none ? std::vector<std::string>() : ListLevels(root_, project_);
+      prefabs_ = none ? std::vector<std::string>() : ListPrefabs(root_, project_);
     }
   }
 
@@ -336,8 +352,9 @@ namespace AeEditor::Levels {
       problemsState_ = 0;
       return problems_;
     }
-    if (problemsState_ != session_.Edit().State()) {
+    if (problemsState_ != session_.Edit().State() || problemsRevision_ != app_.View().Revision()) {
       problemsState_ = session_.Edit().State();
+      problemsRevision_ = app_.View().Revision();
       const SceneDocument &document = session_.Edit().Document();
       const std::string file = LevelName(session_.Project(), session_.Level());
       problems_ = document.Validate(file);
@@ -373,7 +390,7 @@ namespace AeEditor::Levels {
       return found->second;
     }
     const sf::Texture *texture = nullptr;
-    if (GameView *game = app_.Game()) {
+    if (GameView *game = app_.Game(); game && TextureAvailable(path)) {
       // La copia de ejecución se hace al configurar: una textura añadida después a la raíz se copia aquí, como al guardar un nivel.
       const fs::path relative = AeProject::Text::PathFromUtf8(path);
       const fs::path run = app_.RunDirectory() / "Content" / "Textures" / relative;
@@ -387,15 +404,162 @@ namespace AeEditor::Levels {
       }
       texture = game->Context().resources.FetchTexture(path);
     }
+    if (texture) {
+      knownSizes_[path] = texture->getSize(); // si después falta, su sustituto ocupa lo mismo
+    }
     textures_[path] = texture;
     return texture;
   }
 
   TextureSize LevelEditor::Sizes() {
+    // Una textura ausente se dibuja con su sustituto: se elige por lo que ocupa él.
     return [this](const std::string &path) -> std::optional<sf::Vector2f> {
       const sf::Texture *texture = Texture(path);
-      return texture ? std::optional<sf::Vector2f>(sf::Vector2f(texture->getSize())) : std::nullopt;
+      return sf::Vector2f((texture ? *texture : Placeholder(path)).getSize());
     };
+  }
+
+  bool LevelEditor::TextureAvailable(const std::string &path) const {
+    if (path.empty()) {
+      return false;
+    }
+    std::error_code ec;
+    if (!root_.empty() && fs::is_regular_file(root_ / "Content" / "Textures" / AeProject::Text::PathFromUtf8(path), ec)) {
+      return true;
+    }
+    return std::ranges::binary_search(app_.View().Tree().engineBase, "Textures/" + path);
+  }
+
+  const sf::Texture &LevelEditor::Placeholder(const std::string &path) {
+    // Del tamaño de la textura que sustituye, si se llegó a cargar: ocupa su sitio con el mismo origen.
+    sf::Vector2u size(PLACEHOLDER_SIZE, PLACEHOLDER_SIZE);
+    if (const auto known = knownSizes_.find(path); known != knownSizes_.end()) {
+      size = {std::clamp(known->second.x, 1u, PLACEHOLDER_MAX), std::clamp(known->second.y, 1u, PLACEHOLDER_MAX)};
+    }
+    auto [found, created] = placeholders_.try_emplace({size.x, size.y});
+    if (created) {
+      // Un damero magenta y negro que se repite: no se confunde con ninguna imagen y cubre cualquier recorte.
+      sf::Image image(size, sf::Color::Black);
+      for (unsigned y = 0; y < size.y; ++y) {
+        for (unsigned x = 0; x < size.x; ++x) {
+          if ((x / PLACEHOLDER_CELL + y / PLACEHOLDER_CELL) % 2 == 0) {
+            image.setPixel({x, y}, PLACEHOLDER_COLOR);
+          }
+        }
+      }
+      (void)found->second.loadFromImage(image);
+      found->second.setRepeated(true);
+    }
+    return found->second;
+  }
+
+  SceneDocument::Vector LevelEditor::SnapPoint(SceneDocument::Vector world) const {
+    if (!snap || !session_.IsOpen()) {
+      return world;
+    }
+    const SceneDocument::Size grid = session_.Edit().Document().grid;
+    return {Snap(world[0], grid[0]), Snap(world[1], grid[1])};
+  }
+
+  std::string LevelEditor::ActiveLayer() const {
+    if (!session_.IsOpen()) {
+      return {};
+    }
+    const SceneDocument &document = session_.Edit().Document();
+    if (document.FindLayer(activeLayer_)) {
+      return activeLayer_;
+    }
+    if (const SceneDocument::Object *object = document.Find(session_.Edit().Primary())) {
+      return object->layer;
+    }
+    // La de delante que no esté bloqueada; si lo están todas, la de delante.
+    const std::vector<std::string> order = session_.Edit().LayersInDrawOrder();
+    for (auto it = order.rbegin(); it != order.rend(); ++it) {
+      if (!document.FindLayer(*it)->locked) {
+        return *it;
+      }
+    }
+    return order.empty() ? std::string() : order.back();
+  }
+
+  bool LevelEditor::DropTexture(const std::string &texture, SceneDocument::Vector worldPosition) {
+    if (!session_.IsOpen() || playing_) {
+      return false;
+    }
+    SceneDocument::Sprite sprite;
+    sprite.texture = texture;
+    if (const sf::Texture *image = Texture(texture)) {
+      sprite.origin = {image->getSize().x / 2.0, image->getSize().y / 2.0};
+    }
+    std::string name = AeProject::Text::PathToUtf8(AeProject::Text::PathFromUtf8(texture).stem());
+    int id = 0;
+    const Outcome outcome = session_.Edit().Create(name.empty() ? std::string(Strings::LEVELS_IMAGE_NAME) : name, ActiveLayer(), std::nullopt,
+                                                   SnapPoint(worldPosition), &id, {sprite});
+    Report(outcome);
+    if (outcome) {
+      LOG_INFO("Level editor: object {} shows Content/Textures/{}", id, texture);
+      Note(Format(Strings::LEVELS_STATUS_DROPPED, texture));
+    }
+    return outcome.applied;
+  }
+
+  bool LevelEditor::SavePrefab(int id, const std::string &name, bool overwrite) {
+    lastPrefabSave_ = FileStatus::Failed;
+    if (!session_.IsOpen()) {
+      return false;
+    }
+    const std::optional<SceneDocument> prefab = session_.Edit().MakePrefab(id, name);
+    if (!prefab) {
+      return false;
+    }
+    const FileResult result = Levels::SavePrefab(root_, project_, *prefab, overwrite, RunFolders());
+    lastPrefabSave_ = result.status;
+    if (result.status == FileStatus::Exists) {
+      Note(Format(Strings::PREFABS_STATUS_EXISTS, name), true); // el panel pregunta si se sustituye
+      return false;
+    }
+    if (!result) {
+      Report(result);
+      return false;
+    }
+    for (const std::string &warning : result.warnings) {
+      LOG_WARNING("Level editor: {}", warning);
+    }
+    refresh_ = true;
+    LOG_INFO("Level editor: {}", result.message);
+    Note(Format(Strings::PREFABS_STATUS_SAVED, name));
+    return true;
+  }
+
+  bool LevelEditor::PlacePrefab(const std::string &name, SceneDocument::Vector worldPosition) {
+    if (!session_.IsOpen() || playing_) {
+      return false;
+    }
+    SceneDocument prefab;
+    if (const FileResult read = ReadPrefab(root_, project_, name, prefab); !read) {
+      Report(read);
+      return false;
+    }
+    int id = 0;
+    const Outcome outcome = session_.Edit().PlacePrefab(prefab, SnapPoint(worldPosition), ActiveLayer(), &id);
+    Report(outcome);
+    if (outcome) {
+      LOG_INFO("Level editor: placed {} as object {}", PrefabName(project_, name), id);
+      Note(Format(Strings::PREFABS_STATUS_PLACED, name));
+    }
+    return outcome.applied;
+  }
+
+  bool LevelEditor::DeletePrefab(const std::string &name) {
+    const FileResult result = Levels::DeletePrefab(root_, project_, name);
+    if (!result) {
+      Report(result);
+      return false;
+    }
+    refresh_ = true;
+    LOG_INFO("Level editor: {}", result.message);
+    Note(Format(Strings::PREFABS_STATUS_TRASHED, name));
+    return true;
   }
 
   std::string LevelEditor::PlayBlocker() const {

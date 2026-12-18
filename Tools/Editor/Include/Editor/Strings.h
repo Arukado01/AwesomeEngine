@@ -643,6 +643,46 @@
   X(VIEW_UNDO, "Deshacer")                                                                            \
   X(VIEW_REDO, "Rehacer")                                                                             \
   X(VIEW_CAMERA, "Cámara")                                                                            \
+  /* Capas, prefabs y ayudas del editor de niveles */                                                 \
+  X(PANEL_LAYERS, "Capas")                                                                            \
+  X(PANEL_PREFABS, "Prefabs")                                                                         \
+  X(LAYERS_NEW, "Nueva")                                                                              \
+  X(LAYERS_RENAME, "Renombrar")                                                                       \
+  X(LAYERS_DELETE, "Eliminar")                                                                        \
+  X(LAYERS_FORWARD, "Delante")                                                                        \
+  X(LAYERS_BACKWARD, "Detrás")                                                                        \
+  X(LAYERS_VISIBLE, "Visible")                                                                        \
+  X(LAYERS_LOCKED, "Bloqueada")                                                                       \
+  X(LAYERS_ACTIVE, "Los objetos nuevos nacen en la capa marcada. La de arriba se dibuja delante.")    \
+  X(LAYERS_LOCKED_HINT, "Una capa bloqueada no se elige en la vista; en la jerarquía, sí.")           \
+  X(LAYERS_HAS_OBJECTS, "Tiene objetos: muévelos a otra capa o elimínalos antes.")                    \
+  X(LAYERS_LAST, "Un nivel conserva al menos una capa.")                                              \
+  X(LAYERS_NEW_TITLE, "Nueva capa")                                                                   \
+  X(LAYERS_RENAME_TITLE, "Renombrar la capa «%s»")                                                    \
+  X(LAYERS_NAME, "Nombre")                                                                            \
+  X(LAYERS_ACCEPT, "Aceptar")                                                                         \
+  X(LAYERS_CANCEL, "Cancelar")                                                                        \
+  X(LAYERS_NEW_NAME, "capa%d")                                                                        \
+  X(LAYERS_OBJECTS, "%d objetos")                                                                     \
+  X(PREFABS_SAVE, "Guardar lo elegido como prefab")                                                   \
+  X(PREFABS_PLACE, "Colocar")                                                                         \
+  X(PREFABS_DELETE, "Eliminar")                                                                       \
+  X(PREFABS_EMPTY, "Este juego todavía no tiene prefabs: elige un objeto y guárdalo como prefab.")    \
+  X(PREFABS_HINT, "Arrastra un prefab a la vista para colocarlo donde lo sueltes; Colocar lo pone en el centro.") \
+  X(PREFABS_DIALOG_TITLE, "Guardar como prefab")                                                      \
+  X(PREFABS_NAME, "Nombre")                                                                           \
+  X(PREFABS_ACCEPT, "Guardar")                                                                        \
+  X(PREFABS_CANCEL, "Cancelar")                                                                       \
+  X(PREFABS_EXISTS_TEXT, "Ya hay un prefab «%s». ¿Sustituirlo? Lo que ya está colocado no cambia.")   \
+  X(PREFABS_OVERWRITE, "Sustituir")                                                                   \
+  X(PREFABS_DELETE_TEXT, "«%s» irá a la papelera de los prefabs. Lo que ya está colocado no cambia.") \
+  X(PREFABS_STATUS_SAVED, "Prefab «%s» guardado.")                                                    \
+  X(PREFABS_STATUS_EXISTS, "Ya hay un prefab «%s».")                                                  \
+  X(PREFABS_STATUS_PLACED, "Prefab «%s» colocado.")                                                   \
+  X(PREFABS_STATUS_TRASHED, "Prefab «%s» en la papelera.")                                            \
+  X(HIERARCHY_SAVE_PREFAB, "Guardar como prefab")                                                     \
+  X(LEVELS_IMAGE_NAME, "Imagen")                                                                      \
+  X(LEVELS_STATUS_DROPPED, "Imagen %s colocada.")                                                     \
   X(VIEW_HELP, "Q W E R: herramientas · F: encuadrar · rueda: zoom · botón central o derecho: desplazar · Alt: ajuste al revés")
 
 namespace AeEditor::Strings {
