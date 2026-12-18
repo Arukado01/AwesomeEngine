@@ -88,6 +88,7 @@ namespace AeEditor {
       bool PauseMenuOpen() const override { return engine_->IsPauseMenuOpen(); }
       bool TakeMaximizeRequest() override { return std::exchange(host_.maximizeRequested, false); }
       EngineContext &Context() override { return engine_->Context(); }
+      ::Scene *FindScene(const std::string &name) override { return engine_->FindScene(name); } // Scene() es la escena activa
     };
   } // namespace
 

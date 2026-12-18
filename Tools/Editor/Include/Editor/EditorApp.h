@@ -168,6 +168,8 @@ namespace AeEditor {
     RootEditors rootEditors_; // en el gestor: los que lanzó, para reabrirlos tras «Compilar y reabrir»
     bool serving_ = false; // el gestor cerró sus ventanas, pero sigue vivo mientras tenga editores de raíz que reabrir
     int exitCode_ = 0; // lo que devuelve Run: REOPEN_EXIT_CODE tras «Compilar y reabrir»
+    std::vector<std::function<bool()>> closeGuards_; // las que preguntan antes de un cierre del usuario, como un nivel sin guardar
+    std::optional<int> pendingClose_; // el código de salida del cierre que espera la respuesta de una guarda
 
   public:
     explicit EditorApp(EditorOptions options);
@@ -180,7 +182,13 @@ namespace AeEditor {
     bool Start(); // crea la ventana y el marco, y recupera la sesión; false si no se pudo
     bool Frame(); // un frame completo: eventos, interfaz y dibujo; false cuando hay que salir
     int Run(); // Start y el bucle hasta que se cierra la ventana; devuelve el código de salida del proceso
-    void RequestClose() { running_ = false; }
+    void RequestClose() { running_ = false; } // sin preguntar a las guardas: para las pruebas y los cierres del propio editor
+
+    // Cierres que pide el usuario (la ventana, Archivo > Salir, Compilar y reabrir): una guarda devuelve false para preguntar antes.
+    void AddCloseGuard(std::function<bool()> guard);
+    void ResumeClose(); // la guarda ya preguntó y el usuario siguió: el cierre pendiente se hace sin volver a preguntar
+    void CancelClose() { pendingClose_.reset(); } // el usuario prefirió seguir trabajando
+    bool ClosePending() const { return pendingClose_.has_value(); }
     void Defer(std::function<void()> task); // se ejecuta una vez en el próximo frame, después de ImGui::NewFrame
 
     // Distribuciones. Los cambios se aplican al empezar el frame siguiente.
@@ -202,6 +210,7 @@ namespace AeEditor {
     ImGuiID DockSpace() const { return dockspace_; }
     std::string PanelWindow(std::string_view id) const; // nombre de la ventana de Dear ImGui de ese panel; vacío si no existe
     const std::filesystem::path &Home() const { return options_.home; }
+    const std::filesystem::path &RunDirectory() const { return options_.runDirectory; } // donde están Content/ y EditorAssets/
     bool Persistent() const { return persistent_; }
     float Scale() const { return scale_; }
     bool ViewportsActive() const; // los paneles pueden salir de la ventana principal en esta sesión
@@ -277,6 +286,7 @@ namespace AeEditor {
     void StartGame(); // crea el motor de la raíz y su vista; un fallo se dice en la Consola y el editor sigue
     BuildSettings MakeBuildSettings(const std::string &configuration) const; // motor, configuración y lo que retoquen las pruebas
     void ServeEditors(); // el gestor oculta sus ventanas y espera a sus editores de raíz para poder reabrirlos
+    void RequestUserClose(int exitCode); // un cierre del usuario: pasa por las guardas antes de salir
     bool RouteToGame(std::uintptr_t window, const sf::Event &event); // reparte un evento con GameInput; true si también es del editor
     bool OverView(std::uintptr_t window, const sf::Event &event) const; // el evento cae sobre la imagen visible de la vista
     void SyncGameSelection(); // el selector de juego y la escena del motor se siguen en los dos sentidos

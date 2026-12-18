@@ -313,6 +313,74 @@ namespace {
     Leave(ctx, game);
   }
 
+  // El dibujo compartido: el del editor, con un nivel quieto sin comportamientos ni animadores, da los mismos píxeles.
+  void TestSharedDrawing(EngineContext &ctx) {
+    std::printf("shared drawing\n");
+    Game game(ctx, "Isla", "Main");
+    game.Start();
+    const sf::Image scene = Draw(game, {200, 200});
+    Doc still = *Doc::Parse(MAIN, "Main.json").document;
+    for (Doc::Object &object : still.objects) {
+      std::erase_if(object.components, [](const Doc::Component &component) { return std::holds_alternative<Doc::Behavior>(component); });
+    }
+    DocumentWorld world(nullptr);
+    Doc::Problems problems;
+    EXPECT_TRUE(world.Load(still, "Main.json", problems));
+    sf::RenderTexture target({200, 200});
+    target.clear(sf::Color::Black);
+    target.setView(game.CameraView());
+    DocumentScene::DrawWorld(world, [&ctx](const DocumentWorld::Instance &instance) -> const sf::Texture * {
+      const auto *sprite = instance.object.Find<Doc::Sprite>();
+      return sprite ? ctx.resources.FetchTexture(sprite->texture) : nullptr;
+    }, nullptr, target);
+    target.display();
+    const sf::Image editor = target.getTexture().copyToImage();
+    int different = 0;
+    for (unsigned y = 0; y < 200; ++y) {
+      for (unsigned x = 0; x < 200; ++x) {
+        different += scene.getPixel({x, y}) == editor.getPixel({x, y}) ? 0 : 1;
+      }
+    }
+    EXPECT_TRUE(different == 0); // también la hoja animada: sin animador, el primer cuadro de su clip, como al empezar el juego
+    std::printf("  different pixels: %d\n", different);
+    Leave(ctx, game);
+  }
+
+  // La copia del editor: Start empieza por su nivel y lo lee de ella; su archivo no cambia; sin copia, vuelve al disco.
+  void TestSnapshot(EngineContext &ctx) {
+    std::printf("editor snapshot\n");
+    const fs::path file = fs::path("Content") / "Scenes" / "Isla" / "Second.json";
+    std::ifstream in(file, std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    Doc copy = *Doc::Parse(SECOND, "Second.json").document;
+    copy.objects.front().name = "Copia";
+    Game game(ctx, "Isla", "Main");
+    game.PlaySnapshot(copy);
+    game.Start();
+    EXPECT_TRUE(!game.Failed() && game.Level() == "Second" && game.World().FindByName("Copia") && !game.World().FindByName("Solo"));
+    game.ChangeLevel("Main"); // otro nivel sale del disco
+    game.Update();
+    EXPECT_TRUE(game.Level() == "Main" && game.World().FindByName("Caja"));
+    game.ChangeLevel("Second"); // y el de la copia, otra vez de la copia
+    game.Update();
+    EXPECT_TRUE(game.Level() == "Second" && game.World().FindByName("Copia"));
+    Leave(ctx, game);
+    std::ifstream after(file, std::ios::binary);
+    EXPECT_TRUE(std::string((std::istreambuf_iterator<char>(after)), std::istreambuf_iterator<char>()) == bytes);
+    // Una copia inválida tampoco se juega: pantalla del diagnóstico, como un archivo dañado.
+    copy.objects.front().layer = "nada";
+    game.PlaySnapshot(copy);
+    game.Start();
+    EXPECT_TRUE(game.Failed() && Has(game.Problems(), "unknown-layer", "objects[0].layer"));
+    Leave(ctx, game);
+    game.ClearSnapshot();
+    EXPECT_TRUE(!game.Snapshot());
+    game.Start();
+    EXPECT_TRUE(!game.Failed() && game.Level() == "Main");
+    Leave(ctx, game);
+  }
+
   // El nivel inicial de scene-doc@1 es un documento canónico que el motor carga y dibuja con la base de Content/.
   void TestTemplateLevel(EngineContext &ctx) {
     std::printf("template level\n");
@@ -361,6 +429,8 @@ int main() {
     TestFailures(ctx);
     TestLevelChange(ctx);
     TestTemplateLevel(ctx);
+    TestSharedDrawing(ctx);
+    TestSnapshot(ctx);
   }
   return TestSupport::Result();
 }

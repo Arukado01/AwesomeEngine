@@ -57,6 +57,7 @@ public:
   const sf::RenderTexture &SurfaceTexture() const { return surface_; } // destino Texture: el último frame compuesto
   EngineContext &Context() { return context_; } // los gestores, con la misma API pública que usan las escenas
   const EngineContext &Context() const { return context_; }
+  Scene *FindScene(std::string_view name); // la escena registrada con ese nombre, para el anfitrión (editor de niveles); nullptr si no existe
   bool IsPauseMenuOpen() const;
 
   void Play();

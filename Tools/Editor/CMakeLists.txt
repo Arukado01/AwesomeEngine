@@ -46,6 +46,11 @@ add_library(awesome_engine_editor STATIC
     Source/GameInput.cpp
     Source/GameSession.cpp
     Source/LayoutStore.cpp
+    Source/Levels/LevelEdit.cpp
+    Source/Levels/LevelEditor.cpp
+    Source/Levels/LevelFiles.cpp
+    Source/Levels/LevelMath.cpp
+    Source/Levels/LevelView.cpp
     Source/MonitorLayout.cpp
     Source/Platform.cpp
     Source/Preferences.cpp
@@ -67,6 +72,9 @@ add_library(awesome_engine_editor STATIC
     Source/Panels/CatalogPanel.cpp
     Source/Panels/ConsolePanel.cpp
     Source/Panels/GamePanel.cpp
+    Source/Panels/LevelInspector.cpp
+    Source/Panels/LevelPanels.cpp
+    Source/Panels/LevelViewPanel.cpp
     Source/Panels/PreferencesPanel.cpp
     Source/Panels/ProjectSettingsPanel.cpp
     Source/Panels/RootPanels.cpp

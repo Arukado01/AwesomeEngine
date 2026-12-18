@@ -53,6 +53,8 @@ namespace AeEditor {
         return "debug";
       case Workspace::Characters:
         return "characters";
+      case Workspace::Levels:
+        return "levels";
       case Workspace::General:
         break;
       }
@@ -61,6 +63,9 @@ namespace AeEditor {
     Workspace WorkspaceFromId(std::string_view id) {
       if (id == "debug") {
         return Workspace::Debug;
+      }
+      if (id == "levels") {
+        return Workspace::Levels;
       }
       return id == "characters" ? Workspace::Characters : Workspace::General; // uno desconocido vuelve a General
     }
@@ -629,7 +634,7 @@ namespace AeEditor {
         if (!IsRootEditor() && (rootEditors_.AnyOpen() || rootEditors_.Busy())) {
           ServeEditors(); // sin el gestor, sus editores de raíz no podrían reabrirse
         } else {
-          running_ = false;
+          RequestUserClose(exitCode_);
         }
         continue;
       }
@@ -1051,8 +1056,28 @@ namespace AeEditor {
       return;
     }
     LOG_INFO("Build and reopen: this editor closes and its project manager builds and reopens it");
-    exitCode_ = REOPEN_EXIT_CODE; // la sesión, con la distribución y la escena, se guarda al cerrar
+    RequestUserClose(REOPEN_EXIT_CODE); // la sesión, con la distribución y la escena, se guarda al cerrar
+  }
+
+  void EditorApp::AddCloseGuard(std::function<bool()> guard) { closeGuards_.push_back(std::move(guard)); }
+
+  void EditorApp::RequestUserClose(int exitCode) {
+    for (const std::function<bool()> &guard : closeGuards_) {
+      if (!guard()) {
+        pendingClose_ = exitCode; // la guarda pregunta y, según la respuesta, llama a ResumeClose o a CancelClose
+        return;
+      }
+    }
+    exitCode_ = exitCode;
     running_ = false;
+  }
+
+  void EditorApp::ResumeClose() {
+    if (pendingClose_) {
+      exitCode_ = *pendingClose_;
+      pendingClose_.reset();
+      running_ = false;
+    }
   }
 
   bool EditorApp::BeginMenu(const char *label, const char *probeId) {
@@ -1091,7 +1116,7 @@ namespace AeEditor {
       probe_.MarkLastItem("menu.file.open_game");
       ImGui::Separator();
       if (ImGui::MenuItem(Strings::FILE_EXIT)) {
-        running_ = false;
+        RequestUserClose(exitCode_);
       }
       probe_.MarkLastItem("menu.file.exit");
       ImGui::EndMenu();
@@ -1170,6 +1195,17 @@ namespace AeEditor {
             SetWorkspace(Workspace::Characters);
           }
           probe_.MarkLastItem("menu.window.workspace.characters");
+          // Niveles solo existe en el editor de una raíz, que es donde se registran sus paneles.
+          const bool levels = std::ranges::any_of(panels_, [](const PanelState &state) {
+            const unsigned workspaces = state.panel->Info().workspaces;
+            return workspaces != EVERY_WORKSPACE && (workspaces & WorkspaceBit(Workspace::Levels)) != 0;
+          });
+          if (levels) {
+            if (ImGui::MenuItem(Strings::WORKSPACE_LEVELS, nullptr, workspace_ == Workspace::Levels)) {
+              SetWorkspace(Workspace::Levels);
+            }
+            probe_.MarkLastItem("menu.window.workspace.levels");
+          }
           ImGui::EndMenu();
         }
       }

@@ -107,9 +107,11 @@ DocumentScene::DocumentScene(EngineContext &context, std::string projectId, std:
 }
 
 void DocumentScene::Start() {
-  failed_ = !LoadLevel(firstLevel_);
+  // Con una copia del editor se juega el nivel que se está editando, no el primero del juego.
+  const std::string first = snapshot_ ? snapshot_->name : firstLevel_;
+  failed_ = !LoadLevel(first);
   if (failed_) {
-    ShowFailure(firstLevel_);
+    ShowFailure(first);
   }
 }
 
@@ -131,9 +133,19 @@ void DocumentScene::Render() const {
     }
     return;
   }
-  ctx.renderer.SetView(CameraView());
+  // BeginDrawing dejó la vista de diseño en su banda: la cámara se dibuja dentro de ella, sin estirarse con la superficie.
+  const sf::View design = ctx.renderer.GetFitView(ctx.renderer.GetSurfaceSize());
+  ctx.renderer.SetView(PlaceCamera(design));
   ctx.renderer.Draw(Drawing(*this));
-  ctx.renderer.ResetView(); // lo que dibuje después el juego, como un marcador, va en coordenadas del diseño
+  ctx.renderer.SetView(design); // lo que dibuje después el juego, como un marcador, va en coordenadas del diseño
+}
+
+// Con extend, el diseño crece por un lado y la cámara enseña más nivel por ese lado, como cualquier escena.
+sf::View DocumentScene::PlaceCamera(const sf::View &design) const {
+  sf::View camera = CameraView();
+  camera.setViewport(design.getViewport());
+  camera.setSize({camera.getSize().x * design.getSize().x / gConfig.windowSize.x, camera.getSize().y * design.getSize().y / gConfig.windowSize.y});
+  return camera;
 }
 
 void DocumentScene::OnPause(bool paused) {
@@ -156,6 +168,28 @@ std::string DocumentScene::LevelFile(std::string_view name) const {
 }
 
 void DocumentScene::ChangeLevel(std::string name) { world_.ChangeLevel(std::move(name)); }
+
+void DocumentScene::PlaySnapshot(SceneDocument document) { snapshot_ = std::move(document); }
+
+void DocumentScene::ClearSnapshot() { snapshot_.reset(); }
+
+// La copia del editor pasa por las mismas comprobaciones que el archivo: una copia inválida tampoco sustituye al nivel cargado.
+SceneDocument::ReadResult DocumentScene::ReadLevel(const std::string &name, const std::string &file) const {
+  if (!snapshot_ || snapshot_->name != name) {
+    return SceneDocument::Load(file, file);
+  }
+  SceneDocument::ReadResult read;
+  read.version = SceneDocument::SCHEMA_VERSION;
+  read.problems = snapshot_->Validate(file);
+  if (SceneDocument::HasErrors(read.problems)) {
+    read.status = SceneDocument::Status::Invalid;
+  } else {
+    read.status = SceneDocument::Status::Ok;
+    read.document = *snapshot_;
+  }
+  LOG_INFO("{}: playing the copy from the level editor, not the file", file);
+  return read;
+}
 
 bool DocumentScene::PlaySound(int id) {
   const auto found = presentation_.find(id);
@@ -187,7 +221,7 @@ bool DocumentScene::LoadLevel(const std::string &name) {
   if (!SceneDocument::IsLevelName(name)) {
     Report(problems, "invalid-name", file, "", "'" + name + "' is not a level name: an ASCII letter and then letters, digits, '_' or '-'");
   } else {
-    SceneDocument::ReadResult read = SceneDocument::Load(file, file);
+    SceneDocument::ReadResult read = ReadLevel(name, file);
     problems = std::move(read.problems);
     // El nombre del nivel es también el de su archivo: abrir uno por el nombre de otro sería un error silencioso.
     if (read.document && read.document->name != name) {
@@ -322,18 +356,27 @@ void DocumentScene::ShowFailure(const std::string &name) {
 }
 
 void DocumentScene::DrawInstances(sf::RenderTarget &target, sf::RenderStates states) const {
-  for (const DocumentWorld::Instance *instance : world_.DrawOrder()) {
+  const auto texture = [this](const DocumentWorld::Instance &instance) -> const sf::Texture * {
+    const auto found = presentation_.find(instance.Id());
+    return found == presentation_.end() ? nullptr : found->second.texture;
+  };
+  DrawWorld(world_, texture, &ctx.animations, target, states);
+}
+
+void DocumentScene::DrawWorld(const DocumentWorld &world, const TextureOf &texture, const AnimationManager *animations, sf::RenderTarget &target,
+                              sf::RenderStates states) {
+  for (const DocumentWorld::Instance *instance : world.DrawOrder()) {
     const auto *sprite = instance->object.Find<SceneDocument::Sprite>();
-    const auto found = presentation_.find(instance->Id());
-    if (!sprite || !sprite->visible || found == presentation_.end() || !found->second.texture) {
+    const sf::Texture *image = sprite && sprite->visible && texture ? texture(*instance) : nullptr;
+    if (!image) {
       continue;
     }
-    sf::Sprite drawable(*found->second.texture);
-    const auto *animation = instance->object.Find<SceneDocument::Animation>();
-    if (const SpriteAnimator *animator = animation ? ctx.animations.Get(instance->animation) : nullptr) {
+    sf::Sprite drawable(*image);
+    if (const auto *animation = instance->object.Find<SceneDocument::Animation>()) {
+      const SpriteAnimator *animator = animations ? animations->Get(instance->animation) : nullptr;
       const SpriteAnimationClip clip{animation->first, animation->frames, static_cast<float>(animation->fps)};
-      drawable.setTextureRect(SpriteAnimator::FrameRect(clip, animator->CurrentFrame(animation->frames), animation->columns,
-                                                        {animation->frameSize[0], animation->frameSize[1]}));
+      const int frame = animator ? animator->CurrentFrame(animation->frames) : 0; // sin animador, como al crear el objeto
+      drawable.setTextureRect(SpriteAnimator::FrameRect(clip, frame, animation->columns, {animation->frameSize[0], animation->frameSize[1]}));
     } else if (sprite->rect) {
       const SceneDocument::PixelRect &rect = *sprite->rect;
       drawable.setTextureRect(sf::IntRect({rect[0], rect[1]}, {rect[2], rect[3]}));

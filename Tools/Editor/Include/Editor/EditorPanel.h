@@ -5,15 +5,16 @@
 namespace AeEditor {
   class UiProbe;
 
-  // Espacios de trabajo: cada uno abre por defecto los paneles de una tarea. Personajes es el de CharacterLab.
-  enum class Workspace { General, Debug, Characters };
+  // Espacios de trabajo: cada uno abre por defecto los paneles de una tarea. Personajes es el de CharacterLab; Niveles, el del editor de niveles.
+  enum class Workspace { General, Debug, Characters, Levels };
 
   // Zona de la distribución predeterminada donde nace un panel.
   enum class DockSlot { Center, Left, Right, Bottom, Floating };
 
   constexpr unsigned WorkspaceBit(Workspace workspace) { return 1u << static_cast<unsigned>(workspace); }
   inline constexpr unsigned NO_WORKSPACE = 0u; // el panel solo se abre cuando el usuario lo pide
-  inline constexpr unsigned EVERY_WORKSPACE = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug) | WorkspaceBit(Workspace::Characters);
+  inline constexpr unsigned EVERY_WORKSPACE =
+      WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug) | WorkspaceBit(Workspace::Characters) | WorkspaceBit(Workspace::Levels);
   // Los del juego de la raíz: el Explorador, Contenido, Detalles, Compilación y la vista de juego no estorban al dibujar.
   inline constexpr unsigned GAME_WORKSPACES = WorkspaceBit(Workspace::General) | WorkspaceBit(Workspace::Debug);
 

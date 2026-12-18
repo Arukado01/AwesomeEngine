@@ -13,6 +13,7 @@
 #include <string>
 
 struct EngineContext;
+class Scene;
 
 // El juego dentro del editor de una raíz.
 namespace AeEditor {
@@ -50,6 +51,7 @@ namespace AeEditor {
     virtual bool PauseMenuOpen() const = 0; // la pausa del propio juego (Esc)
     virtual bool TakeMaximizeRequest() = 0; // el juego pidió Alt+Enter: el editor maximiza o restaura la vista; true una vez
     virtual EngineContext &Context() = 0; // los gestores del motor, con la API pública de las escenas: los paneles
+    virtual ::Scene *FindScene(const std::string &name) = 0; // una escena registrada, sin quedársela; nullptr si no existe
   };
 
   // Crea la vista con el motor y las escenas que enlace el ejecutable, arrancando en firstScene.
