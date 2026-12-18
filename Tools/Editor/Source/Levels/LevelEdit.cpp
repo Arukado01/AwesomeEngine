@@ -1,8 +1,10 @@
 #include "Editor/Levels/LevelEdit.h"
 
 #include "Editor/Levels/LevelMath.h"
+#include "Scene/Document/DocumentWorld.h"
 
 #include <algorithm>
+#include <numeric>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -233,7 +235,8 @@ namespace AeEditor::Levels {
     return ordered;
   }
 
-  Outcome LevelEdit::Create(std::string name, std::string layer, std::optional<int> parent, SceneDocument::Vector worldPosition, int *created) {
+  Outcome LevelEdit::Create(std::string name, std::string layer, std::optional<int> parent, SceneDocument::Vector worldPosition, int *created,
+                            std::vector<SceneDocument::Component> components) {
     int id = 0;
     Outcome outcome = Apply("Create object", [&](SceneDocument &document, std::string &reason) {
       if (parent && !document.Find(*parent)) {
@@ -257,6 +260,7 @@ namespace AeEditor::Levels {
       // Nace donde se pidió con el giro y escala del padre.
       const Pose base = ParentPose(document, parent);
       object.transform = LocalFor(document, parent, {worldPosition, base.rotation, base.scale});
+      object.components = components;
       document.objects.push_back(std::move(object));
       return true;
     });
@@ -522,5 +526,257 @@ namespace AeEditor::Levels {
       Select(created);
     }
     return outcome;
+  }
+
+  std::optional<SceneDocument> LevelEdit::MakePrefab(int id, const std::string &name) const {
+    if (!document_.Find(id)) {
+      return std::nullopt;
+    }
+    // Cada objeto seguido de sus hijos, como un árbol.
+    std::unordered_map<int, std::vector<int>> children;
+    for (const SceneDocument::Object &object : document_.objects) {
+      if (object.parent) {
+        children[*object.parent].push_back(object.id);
+      }
+    }
+    std::vector<int> order;
+    for (std::vector<int> stack{id}; !stack.empty();) {
+      const int at = stack.back();
+      stack.pop_back();
+      order.push_back(at);
+      if (const auto kids = children.find(at); kids != children.end()) {
+        stack.insert(stack.end(), kids->second.rbegin(), kids->second.rend());
+      }
+    }
+    SceneDocument prefab;
+    prefab.name = name;
+    prefab.grid = document_.grid;
+    std::unordered_map<int, int> ids;
+    for (const int member : order) {
+      ids[member] = static_cast<int>(ids.size()) + 1;
+    }
+    for (const int member : order) {
+      SceneDocument::Object copy = *document_.Find(member);
+      copy.id = ids.at(member);
+      if (member == id) {
+        // Raíz en el origen con su giro y escala del mundo.
+        const Pose world = WorldPose(document_, id);
+        copy.parent.reset();
+        copy.transform = LocalFor(document_, std::nullopt, {{0, 0}, world.rotation, world.scale});
+      } else {
+        copy.parent = ids.at(*copy.parent);
+      }
+      prefab.objects.push_back(std::move(copy));
+    }
+    // Capas que usan sus objetos, tal como están.
+    for (const SceneDocument::Layer &layer : document_.layers) {
+      if (std::ranges::any_of(prefab.objects, [&layer](const SceneDocument::Object &object) { return object.layer == layer.id; })) {
+        prefab.layers.push_back(layer);
+      }
+    }
+    prefab.nextId = static_cast<int>(order.size()) + 1;
+    return prefab;
+  }
+
+  Outcome LevelEdit::PlacePrefab(const SceneDocument &prefab, SceneDocument::Vector worldPosition, const std::string &layer, int *created) {
+    int root = 0;
+    Outcome outcome = Apply("Place prefab", [&](SceneDocument &document, std::string &reason) {
+      if (SceneDocument::HasErrors(prefab.Validate()) || SceneDocument::HasErrors(DocumentWorld::CheckPrefab(prefab, {}))) {
+        reason = "the prefab is not valid";
+        return false;
+      }
+      if (document.layers.empty()) {
+        reason = "the level has no layers";
+        return false;
+      }
+      const std::string fallback = document.FindLayer(layer) ? layer : document.layers.front().id;
+      std::unordered_map<int, int> ids;
+      for (const SceneDocument::Object &object : prefab.objects) {
+        const int id = document.AllocateId();
+        if (id == 0) {
+          reason = "the level has no object IDs left";
+          return false;
+        }
+        ids[object.id] = id;
+      }
+      for (SceneDocument::Object object : prefab.objects) {
+        object.id = ids.at(object.id);
+        if (object.parent) {
+          object.parent = ids.at(*object.parent);
+        } else {
+          object.transform.position = worldPosition;
+          root = object.id;
+        }
+        if (!document.FindLayer(object.layer)) {
+          object.layer = fallback;
+        }
+        document.objects.push_back(std::move(object));
+      }
+      return true;
+    });
+    if (outcome) {
+      Select({root});
+      if (created) {
+        *created = root;
+      }
+    }
+    return outcome;
+  }
+
+  std::vector<std::string> LevelEdit::LayersInDrawOrder() const {
+    std::vector<std::size_t> indices(document_.layers.size());
+    std::iota(indices.begin(), indices.end(), std::size_t{0});
+    std::ranges::stable_sort(indices, [this](std::size_t a, std::size_t b) { return document_.layers[a].order < document_.layers[b].order; });
+    std::vector<std::string> ids;
+    for (const std::size_t index : indices) {
+      ids.push_back(document_.layers[index].id);
+    }
+    return ids;
+  }
+
+  Outcome LevelEdit::AddLayer(std::string id) {
+    return Apply("Add layer", [&](SceneDocument &document, std::string &reason) {
+      if (!SceneDocument::IsKey(id)) {
+        reason = "'" + id + "' is not a layer name: an ASCII letter and then letters, digits, '_', '-' or '.'";
+        return false;
+      }
+      if (document.FindLayer(id)) {
+        reason = "the level already has a layer called '" + id + "'";
+        return false;
+      }
+      SceneDocument::Layer layer;
+      layer.id = id;
+      for (const SceneDocument::Layer &other : document.layers) {
+        layer.order = std::max(layer.order, std::min(other.order + 10, SceneDocument::MAX_ORDER));
+      }
+      document.layers.push_back(std::move(layer));
+      return true;
+    });
+  }
+
+  Outcome LevelEdit::RenameLayer(const std::string &id, std::string name) {
+    return Apply("Rename layer", [&](SceneDocument &document, std::string &reason) {
+      SceneDocument::Layer *layer = nullptr;
+      for (SceneDocument::Layer &candidate : document.layers) {
+        layer = candidate.id == id ? &candidate : layer;
+      }
+      if (!layer) {
+        reason = "the level has no layer '" + id + "'";
+        return false;
+      }
+      if (name == id) {
+        return true;
+      }
+      if (!SceneDocument::IsKey(name)) {
+        reason = "'" + name + "' is not a layer name: an ASCII letter and then letters, digits, '_', '-' or '.'";
+        return false;
+      }
+      if (document.FindLayer(name)) {
+        reason = "the level already has a layer called '" + name + "'";
+        return false;
+      }
+      layer->id = name;
+      for (SceneDocument::Object &object : document.objects) {
+        if (object.layer == id) {
+          object.layer = name;
+        }
+      }
+      return true;
+    });
+  }
+
+  Outcome LevelEdit::RemoveLayer(const std::string &id) {
+    return Apply("Delete layer", [&](SceneDocument &document, std::string &reason) {
+      if (!document.FindLayer(id)) {
+        reason = "the level has no layer '" + id + "'";
+        return false;
+      }
+      if (document.layers.size() == 1) {
+        reason = "a level keeps at least one layer";
+        return false;
+      }
+      if (std::ranges::any_of(document.objects, [&id](const SceneDocument::Object &object) { return object.layer == id; })) {
+        reason = "the layer still has objects: move them to another layer or delete them first";
+        return false;
+      }
+      std::erase_if(document.layers, [&id](const SceneDocument::Layer &layer) { return layer.id == id; });
+      return true;
+    });
+  }
+
+  Outcome LevelEdit::MoveLayer(const std::string &id, int steps) {
+    return Apply("Move layer", [&](SceneDocument &document, std::string &reason) {
+      std::vector<std::size_t> sorted(document.layers.size());
+      std::iota(sorted.begin(), sorted.end(), std::size_t{0});
+      std::ranges::stable_sort(sorted, [&document](std::size_t a, std::size_t b) { return document.layers[a].order < document.layers[b].order; });
+      const auto at = std::ranges::find_if(sorted, [&](std::size_t index) { return document.layers[index].id == id; });
+      if (at == sorted.end()) {
+        reason = "the level has no layer '" + id + "'";
+        return false;
+      }
+      const std::ptrdiff_t from = at - sorted.begin();
+      const std::ptrdiff_t to = std::clamp<std::ptrdiff_t>(from + steps, 0, static_cast<std::ptrdiff_t>(sorted.size()) - 1);
+      if (from == to) {
+        return true;
+      }
+      // Reordena los números, de diez en diez si había empates.
+      std::vector<int> values;
+      for (const std::size_t index : sorted) {
+        values.push_back(document.layers[index].order);
+      }
+      const std::size_t moving = sorted[static_cast<std::size_t>(from)];
+      sorted.erase(sorted.begin() + from);
+      sorted.insert(sorted.begin() + to, moving);
+      const bool distinct = std::adjacent_find(values.begin(), values.end(), [](int a, int b) { return a >= b; }) == values.end();
+      for (std::size_t n = 0; n < sorted.size(); ++n) {
+        document.layers[sorted[n]].order = distinct ? values[n] : std::min(static_cast<int>(n) * 10, SceneDocument::MAX_ORDER);
+      }
+      return true;
+    });
+  }
+
+  Outcome LevelEdit::SetLayerVisible(const std::string &id, bool visible) {
+    return Apply(visible ? "Show layer" : "Hide layer", [&](SceneDocument &document, std::string &reason) {
+      for (SceneDocument::Layer &layer : document.layers) {
+        if (layer.id == id) {
+          layer.visible = visible;
+          return true;
+        }
+      }
+      reason = "the level has no layer '" + id + "'";
+      return false;
+    });
+  }
+
+  Outcome LevelEdit::SetLayerLocked(const std::string &id, bool locked) {
+    return Apply(locked ? "Lock layer" : "Unlock layer", [&](SceneDocument &document, std::string &reason) {
+      for (SceneDocument::Layer &layer : document.layers) {
+        if (layer.id == id) {
+          layer.locked = locked;
+          return true;
+        }
+      }
+      reason = "the level has no layer '" + id + "'";
+      return false;
+    });
+  }
+
+  Outcome LevelEdit::MakePrimaryCamera(int id) {
+    return Apply("Make primary camera", [&](SceneDocument &document, std::string &reason) {
+      SceneDocument::Object *object = Find(document, id);
+      if (!object || !object->Find<SceneDocument::Camera>()) {
+        reason = "the object has no camera";
+        return false;
+      }
+      for (SceneDocument::Object &other : document.objects) {
+        for (SceneDocument::Component &component : other.components) {
+          if (auto *camera = std::get_if<SceneDocument::Camera>(&component)) {
+            camera->primary = false;
+          }
+        }
+      }
+      object->Find<SceneDocument::Camera>()->primary = true;
+      return true;
+    });
   }
 } // namespace AeEditor::Levels

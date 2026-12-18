@@ -2,6 +2,7 @@
 #include "Editor/Levels/LevelEdit.h"
 #include "Editor/Levels/LevelFiles.h"
 #include "Editor/Levels/LevelMath.h"
+#include "Scene/Document/DocumentWorld.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
 #include "Utils/Sha256.h"
@@ -371,6 +372,170 @@ namespace {
     EXPECT_TRUE(DeleteLevel(root, "Isla", "Cueva").status == FileStatus::Missing);
   }
 
+  // Lo colocado no depende del prefab.
+  void PrefabsHaveNoLink() {
+    LevelEdit edit;
+    edit.Reset(NewLevel("Nivel1", {800, 800}));
+    int tower = 0;
+    int flag = 0;
+    EXPECT_TRUE(edit.Create("Torre", "mundo", std::nullopt, {300, 200}, &tower, {Sprite("Icon.png")}));
+    EXPECT_TRUE(Object(edit, tower).components.size() == 1 && edit.UndoCount() == 1); // con su imagen, en una sola orden
+    SceneDocument::Transform turned = Object(edit, tower).transform;
+    turned.rotation = 90;
+    turned.scale = {2, 2};
+    EXPECT_TRUE(edit.SetTransforms({{tower, turned}}, "Turn"));
+    EXPECT_TRUE(edit.Create("Bandera", "fondo", tower, {300, 160}, &flag));
+    const SceneDocument::Transform flagLocal = Object(edit, flag).transform;
+
+    const std::optional<SceneDocument> prefab = edit.MakePrefab(tower, "Torre");
+    EXPECT_TRUE(prefab && prefab->name == "Torre" && prefab->objects.size() == 2 && prefab->nextId == 3);
+    EXPECT_TRUE(prefab->objects[0].id == 1 && !prefab->objects[0].parent && prefab->objects[1].parent == std::optional<int>(1));
+    EXPECT_TRUE(prefab->objects[0].transform.position == (SceneDocument::Vector{0, 0}) && prefab->objects[0].transform.rotation == 90 &&
+                prefab->objects[0].transform.scale == (SceneDocument::Vector{2, 2}));
+    EXPECT_TRUE(prefab->objects[1].transform == flagLocal && prefab->layers.size() == 2);
+    EXPECT_TRUE(!SceneDocument::HasErrors(prefab->Validate()) && DocumentWorld::CheckPrefab(*prefab, {}).empty());
+    EXPECT_TRUE(!edit.MakePrefab(99, "Nada"));
+
+    // Dos copias con IDs nuevos y su jerarquía.
+    int first = 0;
+    int second = 0;
+    EXPECT_TRUE(edit.PlacePrefab(*prefab, {500, 500}, "mundo", &first) && edit.PlacePrefab(*prefab, {600, 300}, "mundo", &second));
+    EXPECT_TRUE(first == 4 && second == 6 && edit.Document().nextId == 8 && edit.Primary() == second);
+    EXPECT_TRUE(Object(edit, 5).parent == std::optional<int>(first) && Object(edit, 7).parent == std::optional<int>(second));
+    EXPECT_TRUE(Object(edit, first).transform.position == (SceneDocument::Vector{500, 500}) && Object(edit, first).transform.rotation == 90);
+    const Pose original = WorldPose(edit.Document(), flag);
+    const Pose placed = WorldPose(edit.Document(), 5);
+    EXPECT_NEAR(placed.position[0] - 500, original.position[0] - 300, 1e-6);
+    EXPECT_NEAR(placed.position[1] - 500, original.position[1] - 200, 1e-6);
+
+    // Cambiar el prefab no toca lo colocado.
+    const std::string placedBytes = edit.Document().ToText();
+    SceneDocument changed = *prefab;
+    changed.objects[1].name = "Pendon";
+    int third = 0;
+    EXPECT_TRUE(edit.Document().ToText() == placedBytes);
+    EXPECT_TRUE(edit.PlacePrefab(changed, {100, 100}, "mundo", &third) && Object(edit, third + 1).name == "Pendon" && Object(edit, 5).name == "Bandera");
+
+    // Una capa ajena pasa a la activa.
+    SceneDocument foreign = *prefab;
+    foreign.layers.push_back({"cielo", 50, true, false});
+    foreign.objects[1].layer = "cielo";
+    int fourth = 0;
+    EXPECT_TRUE(edit.PlacePrefab(foreign, {0, 0}, "fondo", &fourth) && Object(edit, fourth + 1).layer == "fondo");
+    SceneDocument broken = *prefab;
+    broken.objects[1].parent.reset();
+    const Outcome refused = edit.PlacePrefab(broken, {0, 0}, "mundo");
+    EXPECT_TRUE(!refused && refused.reason == "the prefab is not valid");
+    const std::size_t count = edit.Document().objects.size();
+    EXPECT_TRUE(edit.Undo() && edit.Document().objects.size() == count - 2); // deshacer colocar quita la copia entera
+  }
+
+  // Archivos de prefab sin pisar nada.
+  void PrefabFilesProtocol() {
+    TestSupport::TempWorkspace workspace("ae_level_prefabs");
+    const fs::path root = workspace.Root() / "Raiz";
+    const fs::path run = workspace.Root() / "run";
+    fs::create_directories(run / "Content");
+    LevelEdit edit;
+    edit.Reset(NewLevel("Main", {800, 600}));
+    int rock = 0;
+    EXPECT_TRUE(edit.Create("Roca grande", "mundo", std::nullopt, {64, 64}, &rock, {Sprite("Icon.png")}));
+    const SceneDocument prefab = *edit.MakePrefab(rock, "Roca");
+    const FileResult saved = SavePrefab(root, "Isla", prefab, false, {run});
+    EXPECT_TRUE(saved.status == FileStatus::Ok && saved.warnings.empty());
+    const std::string bytes = ReadBytes(PrefabPath(root, "Isla", "Roca"));
+    EXPECT_TRUE(bytes == prefab.ToText() && ReadBytes(PrefabPath(run, "Isla", "Roca")) == bytes);
+    EXPECT_TRUE(PrefabName("Isla", "Roca") == "Content/Scenes/Isla/Prefabs/Roca.json");
+    EXPECT_TRUE(ListPrefabs(root, "Isla") == std::vector<std::string>{"Roca"} && ListLevels(root, "Isla").empty());
+
+    SceneDocument bigger = prefab;
+    bigger.objects[0].name = "Roca enorme";
+    EXPECT_TRUE(SavePrefab(root, "Isla", bigger, false, {run}).status == FileStatus::Exists);
+    EXPECT_TRUE(ReadBytes(PrefabPath(root, "Isla", "Roca")) == bytes);
+    EXPECT_TRUE(SavePrefab(root, "Isla", bigger, true, {run}));
+    EXPECT_TRUE(ReadBytes(PrefabPath(root, "Isla", "Roca")) == bigger.ToText() && ReadBytes(PrefabPath(run, "Isla", "Roca")) == bigger.ToText());
+    SceneDocument read;
+    EXPECT_TRUE(ReadPrefab(root, "Isla", "Roca", read) && read == bigger);
+
+    // Prefabs con nombre o raíces inválidos.
+    SceneDocument badName = prefab;
+    badName.name = "2Mal";
+    EXPECT_TRUE(SavePrefab(root, "Isla", badName, false, {}).status == FileStatus::InvalidName);
+    SceneDocument twoRoots = prefab;
+    twoRoots.name = "Dos";
+    twoRoots.objects.push_back(twoRoots.objects[0]);
+    twoRoots.objects[1].id = 2;
+    twoRoots.nextId = 3;
+    EXPECT_TRUE(SavePrefab(root, "Isla", twoRoots, false, {}).status == FileStatus::Unreadable && !fs::exists(PrefabPath(root, "Isla", "Dos")));
+    WriteBytes(PrefabPath(root, "Isla", "Dos"), twoRoots.ToText());
+    const FileResult rules = ReadPrefab(root, "Isla", "Dos", read);
+    EXPECT_TRUE(rules.status == FileStatus::Unreadable && !rules.problems.empty() && rules.problems.front().code == "prefab-roots");
+    SceneDocument other = prefab;
+    other.name = "Otra";
+    WriteBytes(PrefabPath(root, "Isla", "Nombre"), other.ToText());
+    EXPECT_TRUE(ReadPrefab(root, "Isla", "Nombre", read).status == FileStatus::Unreadable);
+    EXPECT_TRUE(ReadPrefab(root, "Isla", "Falta", read).status == FileStatus::Missing);
+
+    // El prefab va a la papelera y no se lista.
+    const FileResult removed = DeletePrefab(root, "Isla", "Roca");
+    EXPECT_TRUE(removed && removed.message.find(".ae-trash/Roca-") != std::string::npos);
+    EXPECT_TRUE(ListPrefabs(root, "Isla") == (std::vector<std::string>{"Dos", "Nombre"}));
+    const std::vector<fs::path> trashed(fs::directory_iterator(PrefabsFolder(root, "Isla") / LEVEL_TRASH), fs::directory_iterator{});
+    EXPECT_TRUE(trashed.size() == 1 && ReadBytes(trashed.front()) == bigger.ToText());
+  }
+
+  // Órdenes sobre capas.
+  void LayerOrders() {
+    LevelEdit edit;
+    edit.Reset(NewLevel("Main", {800, 800}));
+    const std::string start = edit.Document().ToText();
+    EXPECT_TRUE(edit.LayersInDrawOrder() == (std::vector<std::string>{"fondo", "mundo"}));
+    EXPECT_TRUE(edit.AddLayer("frente") && edit.Document().FindLayer("frente")->order == 20);
+    EXPECT_TRUE(edit.LayersInDrawOrder() == (std::vector<std::string>{"fondo", "mundo", "frente"}));
+    EXPECT_TRUE(!edit.AddLayer("frente") && !edit.AddLayer("2capa") && !edit.AddLayer(""));
+    int tree = 0;
+    EXPECT_TRUE(edit.Create("Arbol", "frente", std::nullopt, {10, 10}, &tree));
+    EXPECT_TRUE(edit.RenameLayer("frente", "delante") && Object(edit, tree).layer == "delante" && !edit.Document().FindLayer("frente"));
+    EXPECT_TRUE(!edit.RenameLayer("delante", "mundo"));
+    const Outcome busy = edit.RemoveLayer("delante");
+    EXPECT_TRUE(!busy && busy.reason.find("still has objects") != std::string::npos);
+
+    // Ordenar reutiliza los números o va de diez en diez.
+    EXPECT_TRUE(edit.MoveLayer("delante", -1) && edit.LayersInDrawOrder() == (std::vector<std::string>{"fondo", "delante", "mundo"}));
+    EXPECT_TRUE(edit.Document().FindLayer("delante")->order == 10 && edit.Document().FindLayer("mundo")->order == 20);
+    EXPECT_TRUE(!edit.MoveLayer("fondo", -1)); // ya es la de atrás
+    EXPECT_TRUE(edit.MoveLayer("fondo", 5) && edit.LayersInDrawOrder().back() == "fondo");
+    SceneDocument same = NewLevel("Same", {800, 800});
+    same.layers[1].order = 0;
+    LevelEdit tied;
+    tied.Reset(same);
+    EXPECT_TRUE(tied.MoveLayer("fondo", 1) && tied.LayersInDrawOrder() == (std::vector<std::string>{"mundo", "fondo"}));
+    EXPECT_TRUE(tied.Document().FindLayer("mundo")->order == 0 && tied.Document().FindLayer("fondo")->order == 10);
+
+    EXPECT_TRUE(edit.SetLayerVisible("mundo", false) && !edit.Document().FindLayer("mundo")->visible);
+    EXPECT_TRUE(edit.SetLayerLocked("mundo", true) && edit.Document().FindLayer("mundo")->locked && !edit.SetLayerLocked("nada", true));
+    EXPECT_TRUE(edit.Delete({tree}) && edit.RemoveLayer("delante") && !edit.Document().FindLayer("delante"));
+    SceneDocument one = NewLevel("One", {800, 800});
+    one.layers.erase(one.layers.begin());
+    LevelEdit single;
+    single.Reset(one);
+    const Outcome last = single.RemoveLayer("mundo");
+    EXPECT_TRUE(!last && last.reason == "a level keeps at least one layer");
+
+    // Solo hay una cámara primaria.
+    int second = 0;
+    EXPECT_TRUE(edit.Create("Camara2", "fondo", std::nullopt, {0, 0}, &second, {SceneDocument::Camera{{400, 300}, false}}));
+    EXPECT_TRUE(edit.MakePrimaryCamera(second));
+    EXPECT_TRUE(Object(edit, second).Find<SceneDocument::Camera>()->primary && !Object(edit, 1).Find<SceneDocument::Camera>()->primary);
+    EXPECT_TRUE(!edit.MakePrimaryCamera(99) && !edit.MakePrimaryCamera(tree));
+
+    // Deshacer todo devuelve los bytes de partida.
+    while (edit.CanUndo()) {
+      EXPECT_TRUE(edit.Undo());
+    }
+    EXPECT_TRUE(edit.Document().ToText() == start);
+  }
+
   // Un nivel ilegible no sustituye al abierto.
   void UnreadableLevelsStayIntact() {
     TestSupport::TempWorkspace workspace("ae_level_unreadable");
@@ -405,6 +570,9 @@ int main() {
   HistoryIsBounded();
   LevelFilesProtocol();
   UnreadableLevelsStayIntact();
+  PrefabsHaveNoLink();
+  PrefabFilesProtocol();
+  LayerOrders();
   if (std::getenv("AE_TEST_FORCE_FAIL")) {
     EXPECT_TRUE(false);
   }

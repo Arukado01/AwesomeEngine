@@ -543,19 +543,27 @@ namespace EditorTest {
 
     // Guarda la última imagen si hay carpeta de capturas.
     void Capture(const std::string &name) {
-      if (options_.captures.empty()) {
-        return;
+      if (!options_.captures.empty()) {
+        (void)Screen(name);
       }
-      Frames(3); // el frame que se captura ya refleja el estado estable
+    }
+
+    // Última imagen de la ventana principal.
+    sf::Image Screen(const std::string &name = {}) {
+      Frames(3); // el frame que se lee ya refleja el estado estable
       sf::RenderWindow &window = app_->Window();
       if (!window.setActive(true)) {
-        return;
+        return {};
       }
       glReadBuffer(GL_FRONT); // lee lo presentado, no el búfer trasero
       sf::Texture texture(window.getSize());
       texture.update(window);
       glReadBuffer(GL_BACK);
-      (void)texture.copyToImage().saveToFile(options_.captures / (name + ".png"));
+      sf::Image image = texture.copyToImage();
+      if (!name.empty() && !options_.captures.empty()) {
+        (void)image.saveToFile(options_.captures / (name + ".png"));
+      }
+      return image;
     }
 
     // Captura el próximo frame de un panel suelto.

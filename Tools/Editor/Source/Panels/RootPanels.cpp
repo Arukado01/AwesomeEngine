@@ -236,7 +236,8 @@ namespace AeEditor {
 
   // --- Contenido ---
   const PanelInfo &ContentPanel::Info() const {
-    static const PanelInfo info{"content", Strings::PANEL_CONTENT, DockSlot::Bottom, GAME_WORKSPACES, ImVec2(320.f, 160.f), true};
+    // También en Niveles, para arrastrar texturas al nivel.
+    static const PanelInfo info{"content", Strings::PANEL_CONTENT, DockSlot::Bottom, GAME_WORKSPACES | WorkspaceBit(Workspace::Levels), ImVec2(320.f, 160.f), true};
     return info;
   }
 
@@ -378,6 +379,12 @@ namespace AeEditor {
           view.SelectFile("Content/" + asset->path);
         }
         context.probe.MarkLastItem("content.asset." + asset->path);
+        if (asset->type == AssetType::Texture && ImGui::BeginDragDropSource()) {
+          // Soltar una textura en el nivel crea un objeto.
+          ImGui::SetDragDropPayload(TEXTURE_PAYLOAD, asset->path.data(), asset->path.size());
+          ImGui::TextUnformatted(asset->path.c_str());
+          ImGui::EndDragDropSource();
+        }
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(TypeText(asset->type));
         ImGui::TableNextColumn();

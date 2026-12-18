@@ -172,6 +172,96 @@ namespace {
     EXPECT_TRUE(PickBox(*still, SizeOf, camera, size, sf::FloatRect(marker - sf::Vector2f(2, 2), {4, 4})) == std::vector<int>{6});
   }
 
+  // Las capas deciden qué objeto se elige.
+  void LayersDecidePicking() {
+    SceneDocument document = Level();
+    const sf::Vector2f size(800, 800);
+    const ViewCamera camera = FrameLevel(document, size, {800, 800});
+    const auto pickCaja = [&](const SceneDocument &level) {
+      const auto still = StillWorld(level);
+      return Pick(*still, SizeOf, camera, size, camera.ToScreen({395, 400}, size));
+    };
+    EXPECT_TRUE(pickCaja(document) == 2);
+    document.layers[1].order = -10; // «mundo» pasa detrás de «fondo»
+    EXPECT_TRUE(pickCaja(document) == 1);
+    document.layers[2].visible = true; // «oculta» visible queda encima
+    EXPECT_TRUE(pickCaja(document) == 4);
+    document.layers[3].locked = false; // «bloqueada», la de delante, ya se puede elegir
+    EXPECT_TRUE(pickCaja(document) == 5);
+    // Mismo orden de dibujo, sin las capas ocultas.
+    document.layers[2].visible = false;
+    const auto still = StillWorld(document);
+    std::vector<int> order;
+    for (const DocumentWorld::Instance *instance : still->DrawOrder()) {
+      order.push_back(instance->Id());
+    }
+    EXPECT_TRUE(order == (std::vector<int>{2, 3, 6, 9, 7, 8, 1, 5}));
+  }
+
+  // Rectángulo, esquinas y arrastre de la cámara primaria.
+  void CameraHandles() {
+    const SceneDocument document = Level();
+    const auto still = StillWorld(document);
+    const DocumentWorld::Instance *primary = still->PrimaryCamera();
+    EXPECT_TRUE(primary && primary->Id() == 8);
+    const std::optional<sf::FloatRect> rect = CameraRect(*primary);
+    EXPECT_TRUE(rect && rect->position == sf::Vector2f(0, 0) && rect->size == sf::Vector2f(800, 800));
+    EXPECT_TRUE(!CameraRect(*still->Find(1))); // un objeto sin cámara no tiene rectángulo
+    const sf::Vector2f size(640, 480);
+    const ViewCamera camera = FrameLevel(document, size, {800, 800});
+    EXPECT_TRUE(CameraCornerAt(*rect, camera, size, camera.ToScreen({0, 0}, size) + sf::Vector2f(3, -3), 6.f) == 0);
+    EXPECT_TRUE(CameraCornerAt(*rect, camera, size, camera.ToScreen({800, 0}, size), 6.f) == 1);
+    EXPECT_TRUE(CameraCornerAt(*rect, camera, size, camera.ToScreen({800, 800}, size) + sf::Vector2f(-5, 5), 6.f) == 2);
+    EXPECT_TRUE(CameraCornerAt(*rect, camera, size, camera.ToScreen({0, 800}, size), 6.f) == 3);
+    EXPECT_TRUE(CameraCornerAt(*rect, camera, size, camera.ToScreen({400, 0}, size), 6.f) == -1);
+    // Crece desde el centro conservando la proporción.
+    EXPECT_TRUE(CameraSizeAt(*rect, {900, 900}, false, {16, 16}) == (SceneDocument::Vector{1000, 1000}));
+    EXPECT_TRUE(CameraSizeAt(*rect, {900, 900}, true, {16, 16}) == (SceneDocument::Vector{992, 992}));
+    const sf::FloatRect wide({100, 100}, {800, 600});
+    EXPECT_TRUE(CameraSizeAt(wide, {1000, 700}, false, {16, 16}) == (SceneDocument::Vector{1000, 750}));
+    EXPECT_TRUE(CameraSizeAt(wide, {500, 400}, false, {16, 16}) == (SceneDocument::Vector{MIN_CAMERA_SIZE, MIN_CAMERA_SIZE * 600 / 800}));
+  }
+
+  // Contornos de cajas, marcadores y cámaras.
+  void Outlines() {
+    SceneDocument document;
+    document.name = "Contornos";
+    document.layers = {{"mundo", 0, true, false}};
+    const auto object = [&document](int id, SceneDocument::Vector position, SceneDocument::Component component) {
+      SceneDocument::Object made;
+      made.id = id;
+      made.name = "O" + std::to_string(id);
+      made.layer = "mundo";
+      made.transform.position = position;
+      made.components.push_back(std::move(component));
+      document.objects.push_back(std::move(made));
+    };
+    object(1, {100, 100}, SceneDocument::Collider{{-10, -10, 20, 20}, false});
+    object(2, {200, 100}, SceneDocument::Collider{{0, 0, 40, 10}, true});
+    object(3, {300, 100}, SceneDocument::Marker{"spawn", std::nullopt});
+    object(4, {400, 100}, SceneDocument::Marker{"zona", SceneDocument::Rect{-5, -5, 10, 10}});
+    object(5, {500, 100}, SceneDocument::Camera{{100, 80}, true});
+    object(6, {600, 100}, SceneDocument::Camera{{100, 80}, false});
+    document.nextId = 7;
+    const auto still = StillWorld(document);
+    using Kind = Outline::Kind;
+    const auto kinds = [&still](int id) {
+      std::vector<Kind> found;
+      for (const Outline &outline : OutlinesOf(*still->Find(id))) {
+        found.push_back(outline.kind);
+      }
+      return found;
+    };
+    EXPECT_TRUE(kinds(1) == std::vector<Kind>{Kind::Solid} && kinds(2) == std::vector<Kind>{Kind::Trigger});
+    EXPECT_TRUE(kinds(3) == std::vector<Kind>{Kind::MarkerPoint} && kinds(4) == std::vector<Kind>{Kind::MarkerBox});
+    EXPECT_TRUE(kinds(5) == std::vector<Kind>{Kind::PrimaryCamera} && kinds(6) == std::vector<Kind>{Kind::Camera});
+    const Outline trigger = OutlinesOf(*still->Find(2)).front();
+    EXPECT_TRUE(trigger.corners[0] == sf::Vector2f(200, 100) && trigger.corners[2] == sf::Vector2f(240, 110));
+    const Outline point = OutlinesOf(*still->Find(3)).front();
+    EXPECT_TRUE(point.label == "spawn" && point.corners[0] == sf::Vector2f(300, 100) && point.corners[3] == sf::Vector2f(300, 100));
+    EXPECT_TRUE(OutlinesOf(*still->Find(4)).front().label == "zona" && OutlinesOf(*still->Find(5)).front().corners[0] == sf::Vector2f(450, 60));
+  }
+
   void Handles() {
     const Gizmo gizmo{{100.f, 100.f}, 0.f, 70.f};
     EXPECT_TRUE(HandleAt(Tool::Move, gizmo, {100, 100}) == Handle::Free);
@@ -261,6 +351,9 @@ int main() {
   CameraMatchesSfml();
   PickTopmost();
   PickWithBox();
+  LayersDecidePicking();
+  CameraHandles();
+  Outlines();
   Handles();
   Manipulators();
   if (std::getenv("AE_TEST_FORCE_FAIL")) {

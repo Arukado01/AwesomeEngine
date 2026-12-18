@@ -23,6 +23,9 @@ namespace AeEditor {
   inline constexpr const char *HIERARCHY_PANEL = "hierarchy";
   inline constexpr const char *INSPECTOR_PANEL = "inspector";
   inline constexpr const char *LEVEL_VIEW_PANEL = "level_view";
+  inline constexpr const char *LAYERS_PANEL = "layers";
+  inline constexpr const char *PREFABS_PANEL = "prefabs";
+  inline constexpr const char *PREFAB_PAYLOAD = "ae.prefab"; // nombre de prefab que se arrastra a la vista
 
   // Registra los paneles y devuelve su LevelEditor común.
   std::shared_ptr<Levels::LevelEditor> AddLevelPanels(EditorApp &app);
@@ -35,6 +38,9 @@ namespace AeEditor {
 
   // Baja de línea si el próximo botón no cabe.
   void WrapFor(const char *label);
+
+  // Un texto de Strings con sus %s sustituidos, hasta dos.
+  std::string FormatText(const char *pattern, const std::string &a, const std::string &b = {});
 
   // Lista de niveles del juego con sus operaciones.
   class LevelsPanel final : public EditorPanel {
@@ -89,6 +95,45 @@ namespace AeEditor {
     void DrawComponent(PanelContext &context, int id, std::size_t index);
   };
 
+  // Capas del nivel de delante a atrás, con sus órdenes.
+  class LayersPanel final : public EditorPanel {
+  public:
+    explicit LayersPanel(std::shared_ptr<Levels::LevelEditor> editor) : editor_(std::move(editor)) {}
+    const PanelInfo &Info() const override;
+    void Draw(PanelContext &context) override;
+
+  private:
+    enum class Dialog { None, New, Rename };
+
+    std::shared_ptr<Levels::LevelEditor> editor_;
+    Dialog dialog_ = Dialog::None;
+    bool openDialog_ = false;
+    std::string name_; // lo que se escribe en el diálogo
+    std::string renaming_; // la capa que se renombra
+
+    void DrawDialog(PanelContext &context);
+  };
+
+  // Prefabs del juego para guardar, colocar o tirar.
+  class PrefabsPanel final : public EditorPanel {
+  public:
+    explicit PrefabsPanel(std::shared_ptr<Levels::LevelEditor> editor) : editor_(std::move(editor)) {}
+    const PanelInfo &Info() const override;
+    void Draw(PanelContext &context) override;
+
+  private:
+    enum class Dialog { None, Save, Overwrite, Delete };
+
+    std::shared_ptr<Levels::LevelEditor> editor_;
+    std::string selected_; // el prefab marcado en la lista
+    Dialog dialog_ = Dialog::None;
+    bool openDialog_ = false;
+    std::string name_; // lo que se escribe en el diálogo
+    int object_ = 0; // el objeto que se guarda
+
+    void DrawDialog(PanelContext &context);
+  };
+
   // Vista de edición con nivel, rejilla, manipuladores y partida.
   class LevelViewPanel final : public EditorPanel {
   public:
@@ -108,9 +153,20 @@ namespace AeEditor {
     float scale_ = 1.f; // escala del último dibujo para las asas
     bool panning_ = false;
 
+    // Arrastre de esquina de la cámara primaria, en vivo.
+    struct CameraDrag {
+      int id = 0;
+      sf::FloatRect start; // el rectángulo al empezar, en el mundo
+      sf::Vector2f pressed; // píxel inicial, es clic hasta pasar el umbral
+      bool moved = false;
+    };
+    std::optional<CameraDrag> cameraDrag_;
+    sf::Vector2f canvasSize_{1.f, 1.f}; // el tamaño del lienzo en el último dibujo
+
     void DrawToolbar(PanelContext &context);
     void DrawCanvas(PanelContext &context);
     void DrawOverlay(ImDrawList &draw, ImVec2 origin, sf::Vector2f size, float scale);
+    void AcceptDrop(sf::Vector2f mouse, sf::Vector2f size); // textura de Contenido o prefab de Prefabs
     void Press(sf::Vector2f mouse, sf::Vector2f size, bool ctrl, bool shift, float scale);
     void Drag(sf::Vector2f mouse, bool snap);
     void Release(sf::Vector2f mouse, sf::Vector2f size);

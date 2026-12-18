@@ -396,4 +396,69 @@ namespace AeEditor::Levels {
     }
     return result;
   }
+
+  std::optional<sf::FloatRect> CameraRect(const DocumentWorld::Instance &instance) {
+    const auto *camera = instance.object.Find<SceneDocument::Camera>();
+    if (!camera) {
+      return std::nullopt;
+    }
+    const sf::Vector2f extent = ToFloat(camera->size);
+    return sf::FloatRect(instance.Position() - extent / 2.f, extent);
+  }
+
+  int CameraCornerAt(const sf::FloatRect &world, const ViewCamera &camera, sf::Vector2f size, sf::Vector2f pixel, float grab) {
+    const std::array<sf::Vector2f, 4> corners{world.position, sf::Vector2f(world.position.x + world.size.x, world.position.y), world.position + world.size,
+                                              sf::Vector2f(world.position.x, world.position.y + world.size.y)};
+    for (int i = 0; i < 4; ++i) {
+      const sf::Vector2f at = camera.ToScreen(corners[static_cast<std::size_t>(i)], size);
+      if (std::fabs(pixel.x - at.x) <= grab && std::fabs(pixel.y - at.y) <= grab) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  SceneDocument::Vector CameraSizeAt(const sf::FloatRect &start, sf::Vector2f world, bool snap, SceneDocument::Size grid) {
+    const double width = start.size.x;
+    const double height = start.size.y;
+    if (width <= 0 || height <= 0) {
+      return {width, height};
+    }
+    // Manda la esquina más lejana y se conserva la proporción.
+    const sf::Vector2f center = start.getCenter();
+    const double factor = std::max(std::fabs(world.x - center.x) / (width / 2), std::fabs(world.y - center.y) / (height / 2));
+    double resized = width * factor;
+    if (snap && grid[0] > 0) {
+      resized = Snap(resized, 2.0 * grid[0]);
+    }
+    resized = std::clamp(resized, MIN_CAMERA_SIZE, SceneDocument::MAX_COORDINATE);
+    return {Clean(resized), Clean(std::min(resized * height / width, SceneDocument::MAX_COORDINATE))};
+  }
+
+  std::vector<Outline> OutlinesOf(const DocumentWorld::Instance &instance) {
+    std::vector<Outline> outlines;
+    if (const auto *collider = instance.object.Find<SceneDocument::Collider>()) {
+      outlines.push_back({collider->trigger ? Outline::Kind::Trigger : Outline::Kind::Solid, BoxCorners(instance, collider->box), {}});
+    }
+    if (const auto *marker = instance.object.Find<SceneDocument::Marker>()) {
+      Outline outline;
+      outline.label = marker->kind;
+      if (marker->box) {
+        outline.kind = Outline::Kind::MarkerBox;
+        outline.corners = BoxCorners(instance, *marker->box);
+      } else {
+        outline.kind = Outline::Kind::MarkerPoint;
+        outline.corners.fill(instance.Position());
+      }
+      outlines.push_back(std::move(outline));
+    }
+    if (const std::optional<sf::FloatRect> rect = CameraRect(instance)) {
+      const bool primary = instance.object.Find<SceneDocument::Camera>()->primary;
+      outlines.push_back({primary ? Outline::Kind::PrimaryCamera : Outline::Kind::Camera,
+                          {rect->position, sf::Vector2f(rect->position.x + rect->size.x, rect->position.y), rect->position + rect->size,
+                           sf::Vector2f(rect->position.x, rect->position.y + rect->size.y)},
+                          {}});
+    }
+    return outlines;
+  }
 } // namespace AeEditor::Levels

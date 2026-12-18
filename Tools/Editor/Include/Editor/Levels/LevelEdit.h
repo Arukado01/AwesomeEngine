@@ -63,7 +63,8 @@ namespace AeEditor::Levels {
     std::vector<int> SelectedRoots() const; // elegidos sin antepasado elegido, en orden de documento
 
     // Cada orden es una entrada del historial.
-    Outcome Create(std::string name, std::string layer, std::optional<int> parent, SceneDocument::Vector worldPosition, int *created = nullptr);
+    Outcome Create(std::string name, std::string layer, std::optional<int> parent, SceneDocument::Vector worldPosition, int *created = nullptr,
+                   std::vector<SceneDocument::Component> components = {});
     Outcome Rename(int id, std::string name);
     Outcome Delete(const std::vector<int> &ids); // con todos sus descendientes
     Outcome Duplicate(const std::vector<int> &ids); // raíces con hijos e ID nuevos, quedan elegidas
@@ -79,6 +80,22 @@ namespace AeEditor::Levels {
     bool Copy(const std::vector<int> &ids, std::string project);
     bool CanPaste(const std::string &project) const { return !clipboard_.empty() && clipboardProject_ == project; }
     Outcome Paste(const std::string &project, std::optional<int> parent); // con ID nuevos, quedan elegidos
+
+    // Prefab con sus hijos como documento aparte.
+    std::optional<SceneDocument> MakePrefab(int id, const std::string &name) const; // raíz en el origen con giro y escala del mundo
+    // Coloca el prefab en worldPosition con ID nuevos.
+    Outcome PlacePrefab(const SceneDocument &prefab, SceneDocument::Vector worldPosition, const std::string &layer, int *created = nullptr);
+
+    // Órdenes de capas, que se dibujan de menor a mayor.
+    Outcome AddLayer(std::string id); // delante de todas
+    Outcome RenameLayer(const std::string &id, std::string name); // y la de sus objetos
+    Outcome RemoveLayer(const std::string &id); // solo vacía y nunca la última
+    Outcome MoveLayer(const std::string &id, int steps); // positivo la dibuja después, delante
+    Outcome SetLayerVisible(const std::string &id, bool visible);
+    Outcome SetLayerLocked(const std::string &id, bool locked);
+    std::vector<std::string> LayersInDrawOrder() const; // de la de atrás a la de delante
+
+    Outcome MakePrimaryCamera(int id); // su cámara pasa a primaria y las demás no
 
     static std::vector<int> Subtree(const SceneDocument &document, int id); // el objeto y sus descendientes, en orden de documento
 

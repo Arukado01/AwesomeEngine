@@ -170,6 +170,17 @@ namespace {
     Write(scenes / "Silent.json", level("Silent", R"({"id": 1, "name": "X", "layer": "mundo", "components": [{"type": "audio", "sound": "Isla/Nada.wav"}]})"));
     Write(scenes / "Mismatch.json", level("Main", R"({"id": 1, "name": "X", "layer": "mundo"})"));
     Write(scenes / "Broken.json", "{\"schemaVersion\": 1, \"name\": ");
+    // Prefabs válidos e inválidos para la prueba.
+    const auto prefab = [](const std::string &name, const std::string &objects, int next) {
+      return R"({"schemaVersion": 1, "name": ")" + name + R"(", "nextId": )" + std::to_string(next) +
+             R"(, "layers": [{"id": "mundo", "order": 0}], "objects": [)" + objects + "]}";
+    };
+    const std::string tree = R"({"id": 1, "name": "Arbol", "layer": "mundo"}, {"id": 2, "name": "Copa", "parent": 1, "layer": "mundo",
+      "transform": {"position": [0, -20]}, "components": [{"type": "sprite", "texture": "Isla/Rojo.png"}]})";
+    Write(scenes / "Prefabs" / "Arbol.json", prefab("Arbol", tree, 3));
+    Write(scenes / "Prefabs" / "Seco.json", prefab("Seco", R"({"id": 1, "name": "Seco", "layer": "mundo", "components": [{"type": "sprite", "texture": "Isla/Falta.png"}]})", 2));
+    Write(scenes / "Prefabs" / "Otro.json", prefab("Arbol", R"({"id": 1, "name": "X", "layer": "mundo"})", 2));
+    Write(scenes / "Prefabs" / "Dos.json", prefab("Dos", R"({"id": 1, "name": "A", "layer": "mundo"}, {"id": 2, "name": "B", "layer": "mundo"})", 3));
     // Nivel inicial de la plantilla tal como se publica.
     std::ifstream in(AE_TEST_TEMPLATE_LEVEL, std::ios::binary);
     Write(content / "Scenes" / "Plantilla" / "Main.json", std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
@@ -378,6 +389,41 @@ namespace {
     Leave(ctx, game);
   }
 
+  // Crea prefabs desde archivo y avisa de los rotos.
+  void TestPrefabs(EngineContext &ctx) {
+    std::printf("prefabs from files\n");
+    Game game(ctx, "Isla", "Second");
+    game.Start();
+    EXPECT_TRUE(!game.Failed() && game.PrefabFile("Arbol") == "Content/Scenes/Isla/Prefabs/Arbol.json");
+    EXPECT_TRUE(game.SpawnPrefab("Arbol", {50, 60}) == 2 && game.PrefabProblems().empty());
+    const DocumentWorld::Instance *crown = game.World().Find(3);
+    EXPECT_TRUE(crown && crown->object.name == "Copa" && crown->object.parent == std::optional<int>(2));
+    EXPECT_TRUE(crown && crown->Position() == sf::Vector2f(50, 40));
+    EXPECT_TRUE(game.SpawnPrefab("Arbol", {80, 60}) == 4 && game.World().Find(5)); // otra instancia, con ID nuevos
+    EXPECT_TRUE(game.SpawnPrefab("Nada", {0, 0}) == 0 && Has(game.PrefabProblems(), "missing-file", ""));
+    EXPECT_TRUE(game.SpawnPrefab("mal nombre", {0, 0}) == 0 && Has(game.PrefabProblems(), "invalid-name", ""));
+    EXPECT_TRUE(game.SpawnPrefab("Seco", {0, 0}) == 0 && Has(game.PrefabProblems(), "missing-asset", "objects[0].components[0].texture"));
+    EXPECT_TRUE(game.SpawnPrefab("Otro", {0, 0}) == 0 && Has(game.PrefabProblems(), "name-mismatch", "name"));
+    EXPECT_TRUE(game.SpawnPrefab("Dos", {0, 0}) == 0 && Has(game.PrefabProblems(), "prefab-roots", "objects"));
+    EXPECT_TRUE(game.World().Instances().size() == 5); // lo que falló no dejó nada
+    // El prefab se lee una vez por nivel.
+    const fs::path file = fs::path("Content") / "Scenes" / "Isla" / "Prefabs" / "Arbol.json";
+    std::ifstream in(file, std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    const std::string original = text;
+    text.replace(text.find("Copa"), 4, "Rama");
+    Write(file, text);
+    const int cached = game.SpawnPrefab("Arbol", {0, 0});
+    EXPECT_TRUE(cached != 0 && game.World().Find(cached + 1) && game.World().Find(cached + 1)->object.name == "Copa");
+    game.ChangeLevel("Second");
+    game.Update();
+    const int fresh = game.SpawnPrefab("Arbol", {0, 0});
+    EXPECT_TRUE(fresh == 2 && game.World().Find(3) && game.World().Find(3)->object.name == "Rama");
+    Write(file, original);
+    Leave(ctx, game);
+  }
+
   // El nivel inicial de scene-doc@1 carga y se dibuja.
   void TestTemplateLevel(EngineContext &ctx) {
     std::printf("template level\n");
@@ -426,6 +472,7 @@ int main() {
     TestTemplateLevel(ctx);
     TestSharedDrawing(ctx);
     TestSnapshot(ctx);
+    TestPrefabs(ctx);
   }
   return TestSupport::Result();
 }

@@ -47,6 +47,11 @@ public:
   void ChangeLevel(std::string name); // cambia de nivel al final del Update
   bool PlaySound(int id); // reproduce el sonido del objeto
 
+  // Crea un prefab con sus hijos.
+  int SpawnPrefab(std::string_view name, sf::Vector2f position, std::optional<int> parent = std::nullopt); // ID de su raíz, o 0
+  const SceneDocument::Problems &PrefabProblems() const { return prefabProblems_; } // los de la última SpawnPrefab
+  std::string PrefabFile(std::string_view name) const; // "Content/Scenes/<proyecto>/Prefabs/<prefab>.json"
+
   // Juega la copia del editor en lugar del archivo.
   void PlaySnapshot(SceneDocument document);
   void ClearSnapshot(); // vuelve a leer los niveles del disco
@@ -83,6 +88,8 @@ private:
   std::unordered_map<int, Presentation> presentation_; // por ID de instancia
   std::optional<AudioGroup> audio_; // uno por nivel, libera sus fuentes al soltarlo
   SceneDocument::Problems problems_;
+  std::unordered_map<std::string, SceneDocument> prefabs_; // prefabs cargados
+  SceneDocument::Problems prefabProblems_;
   bool failed_ = false;
   std::vector<sf::Text> failure_; // la pantalla del diagnóstico, ya maquetada
   std::vector<std::string> failureText_; // el mismo texto, línea a línea
@@ -90,6 +97,7 @@ private:
   bool LoadLevel(const std::string &name); // carga un nivel, false si no es válido
   SceneDocument::ReadResult ReadLevel(const std::string &name, const std::string &file) const; // de la copia del editor o del disco
   void CheckAssets(const SceneDocument &document, const std::string &file, SceneDocument::Problems &problems);
+  const SceneDocument *ReadPrefab(const std::string &name, bool &fresh); // nullptr con la causa en prefabProblems_
   void Present(DocumentWorld::Instance &instance);
   void Release(DocumentWorld::Instance &instance);
   void Unload(); // suelta el nivel, sus animadores y sus sonidos

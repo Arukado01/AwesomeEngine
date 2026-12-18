@@ -4,11 +4,13 @@
 #include "ProjectGenerator/Diagnostics.h"
 #include "ProjectGenerator/Files.h"
 #include "ProjectGenerator/Text.h"
+#include "Scene/Document/DocumentWorld.h"
 
 #include <algorithm>
 #include <chrono>
 #include <exception>
 #include <format>
+#include <functional>
 #include <system_error>
 
 namespace AeEditor::Levels {
@@ -42,14 +44,14 @@ namespace AeEditor::Levels {
     }
 
     // Archivo nuevo por temporal y renombrado, sin sobrescribir.
-    FileResult Publish(const fs::path &target, const std::string &bytes, const std::string &shown) {
+    FileResult Publish(const fs::path &target, const std::string &bytes, const std::string &shown, const std::string &what = "level") {
       const fs::path temporary = fs::path(target).concat(".new");
       try {
         AeProject::Files::Write(temporary, bytes);
         if (!AeProject::Files::PublishNew(temporary, target)) {
           std::error_code ec;
           fs::remove(temporary, ec); // solo se quita el temporal, el existente no
-          return Result(FileStatus::Exists, shown + ": a level with that name already exists");
+          return Result(FileStatus::Exists, shown + ": a " + what + " with that name already exists");
         }
         return {};
       } catch (const AeProject::Failure &failure) {
@@ -60,9 +62,8 @@ namespace AeEditor::Levels {
     }
 
     // Documento válido como lo leería la escena.
-    FileResult Read(const fs::path &root, const std::string &project, const std::string &level, SceneDocument &document) {
-      const std::string shown = LevelName(project, level);
-      SceneDocument::ReadResult read = SceneDocument::Load(LevelPath(root, project, level), shown);
+    FileResult ReadDocument(const fs::path &path, const std::string &shown, const std::string &name, const std::string &what, SceneDocument &document) {
+      SceneDocument::ReadResult read = SceneDocument::Load(path, shown);
       switch (read.status) {
       case SceneDocument::Status::Missing:
         return Result(FileStatus::Missing, shown + ": the file does not exist");
@@ -71,17 +72,86 @@ namespace AeEditor::Levels {
       case SceneDocument::Status::FutureVersion:
         return Result(FileStatus::Unreadable, shown + ": a newer engine wrote it; it is not opened, so it stays as it is", std::move(read.problems));
       case SceneDocument::Status::Invalid:
-        return Result(FileStatus::Unreadable, shown + ": it is not a valid level", std::move(read.problems));
+        return Result(FileStatus::Unreadable, shown + ": it is not a valid " + what, std::move(read.problems));
       case SceneDocument::Status::Ok:
         break;
       }
-      if (read.document->name != level) {
+      if (read.document->name != name) {
         return Result(FileStatus::Unreadable, shown + ": its name is '" + read.document->name + "', not the name of its file");
       }
       document = std::move(*read.document);
       FileResult result;
       result.problems = std::move(read.problems); // solo avisos
       return result;
+    }
+
+    FileResult Read(const fs::path &root, const std::string &project, const std::string &level, SceneDocument &document) {
+      return ReadDocument(LevelPath(root, project, level), LevelName(project, level), level, "level", document);
+    }
+
+    // Documentos válidos ordenados sin mayúsculas y luego por bytes.
+    std::vector<std::string> ListDocuments(const fs::path &folder) {
+      std::vector<std::string> names;
+      std::error_code ec;
+      for (fs::directory_iterator it(folder, ec), last; !ec && it != last; it.increment(ec)) {
+        if (!it->is_regular_file(ec) || it->path().extension() != ".json") {
+          continue;
+        }
+        const std::string name = AeProject::Text::PathToUtf8(it->path().stem());
+        if (SceneDocument::IsLevelName(name)) {
+          names.push_back(name);
+        }
+      }
+      std::ranges::sort(names, [](const std::string &a, const std::string &b) {
+        const std::string left = AeProject::Text::Lower(a);
+        const std::string right = AeProject::Text::Lower(b);
+        return left != right ? left < right : a < b;
+      });
+      return names;
+    }
+
+    // Aparta el archivo a la papelera con la hora UTC.
+    FileResult MoveToTrash(const fs::path &file, const fs::path &trash, const std::string &name, const std::string &shown) {
+      std::error_code ec;
+      if (!fs::is_regular_file(file, ec)) {
+        return Result(FileStatus::Missing, shown + ": the file does not exist");
+      }
+      try {
+        fs::create_directories(trash);
+        const std::string stamp = std::format("{:%Y%m%dT%H%M%S}Z", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+        for (int copy = 1; copy <= MAX_TRASH_COPIES; ++copy) {
+          const std::string suffix = copy == 1 ? std::string() : "-" + std::to_string(copy);
+          const fs::path target = trash / AeProject::Text::PathFromUtf8(name + "-" + stamp + suffix + ".json");
+          if (AeProject::Files::PublishNew(file, target)) {
+            FileResult result;
+            result.message = shown + ": moved to " + LEVEL_TRASH + "/" + AeProject::Text::PathToUtf8(target.filename());
+            return result;
+          }
+        }
+        return Result(FileStatus::Failed, shown + ": the trash already has too many copies with this time stamp");
+      } catch (const AeProject::Failure &failure) {
+        return Result(FileStatus::Failed, Describe(failure));
+      } catch (const std::exception &cause) {
+        return Result(FileStatus::Failed, shown + ": " + cause.what());
+      }
+    }
+
+    // Pone al día el archivo en cada copia de ejecución.
+    std::vector<std::string> RefreshRunFile(const std::vector<fs::path> &runFolders, const std::function<fs::path(const fs::path &)> &pathIn,
+                                            const std::string &bytes) {
+      std::vector<std::string> failures;
+      for (const fs::path &folder : runFolders) {
+        std::error_code ec;
+        if (!fs::is_directory(folder / "Content", ec)) {
+          continue; // sin configurar, el build lo copiará de la raíz
+        }
+        const fs::path target = pathIn(folder);
+        fs::create_directories(target.parent_path(), ec);
+        if (std::string error = Storage::Replace(target, bytes); !error.empty()) {
+          failures.push_back(std::move(error));
+        }
+      }
+      return failures;
     }
   } // namespace
 
@@ -97,26 +167,7 @@ namespace AeEditor::Levels {
     return std::string(SCENES_FOLDER) + "/" + project + "/" + level + ".json";
   }
 
-  std::vector<std::string> ListLevels(const fs::path &root, const std::string &project) {
-    std::vector<std::string> levels;
-    std::error_code ec;
-    for (fs::directory_iterator it(LevelsFolder(root, project), ec), last; !ec && it != last; it.increment(ec)) {
-      if (!it->is_regular_file(ec) || it->path().extension() != ".json") {
-        continue;
-      }
-      const std::string name = AeProject::Text::PathToUtf8(it->path().stem());
-      if (SceneDocument::IsLevelName(name)) {
-        levels.push_back(name);
-      }
-    }
-    // Documentos válidos ordenados sin mayúsculas y luego por bytes.
-    std::ranges::sort(levels, [](const std::string &a, const std::string &b) {
-      const std::string left = AeProject::Text::Lower(a);
-      const std::string right = AeProject::Text::Lower(b);
-      return left != right ? left < right : a < b;
-    });
-    return levels;
-  }
+  std::vector<std::string> ListLevels(const fs::path &root, const std::string &project) { return ListDocuments(LevelsFolder(root, project)); }
 
   SceneDocument NewLevel(const std::string &name, SceneDocument::Vector designSize) {
     SceneDocument document;
@@ -178,46 +229,76 @@ namespace AeEditor::Levels {
   }
 
   FileResult DeleteLevel(const fs::path &root, const std::string &project, const std::string &name) {
-    const fs::path file = LevelPath(root, project, name);
-    const std::string shown = LevelName(project, name);
-    std::error_code ec;
-    if (!fs::is_regular_file(file, ec)) {
-      return Result(FileStatus::Missing, shown + ": the file does not exist");
-    }
-    try {
-      const fs::path trash = LevelsFolder(root, project) / LEVEL_TRASH;
-      fs::create_directories(trash);
-      const std::string stamp = std::format("{:%Y%m%dT%H%M%S}Z", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
-      for (int copy = 1; copy <= MAX_TRASH_COPIES; ++copy) {
-        const std::string suffix = copy == 1 ? std::string() : "-" + std::to_string(copy);
-        const fs::path target = trash / AeProject::Text::PathFromUtf8(name + "-" + stamp + suffix + ".json");
-        if (AeProject::Files::PublishNew(file, target)) {
-          FileResult result;
-          result.message = shown + ": moved to " + LEVEL_TRASH + "/" + AeProject::Text::PathToUtf8(target.filename());
-          return result;
-        }
-      }
-      return Result(FileStatus::Failed, shown + ": the trash already has too many copies with this time stamp");
-    } catch (const AeProject::Failure &failure) {
-      return Result(FileStatus::Failed, Describe(failure));
-    } catch (const std::exception &cause) {
-      return Result(FileStatus::Failed, shown + ": " + cause.what());
-    }
+    return MoveToTrash(LevelPath(root, project, name), LevelsFolder(root, project) / LEVEL_TRASH, name, LevelName(project, name));
   }
 
   std::vector<std::string> RefreshRunCopies(const std::vector<fs::path> &runFolders, const std::string &project, const std::string &level,
                                             const std::string &bytes) {
-    std::vector<std::string> failures;
-    for (const fs::path &folder : runFolders) {
-      std::error_code ec;
-      if (!fs::is_directory(folder / "Content", ec)) {
-        continue; // sin configurar, el build lo copiará de la raíz
+    return RefreshRunFile(runFolders, [&](const fs::path &folder) { return LevelPath(folder, project, level); }, bytes);
+  }
+
+  fs::path PrefabsFolder(const fs::path &root, const std::string &project) { return LevelsFolder(root, project) / PREFABS_FOLDER; }
+
+  fs::path PrefabPath(const fs::path &root, const std::string &project, const std::string &prefab) {
+    return PrefabsFolder(root, project) / AeProject::Text::PathFromUtf8(prefab + ".json");
+  }
+
+  std::string PrefabName(const std::string &project, const std::string &prefab) {
+    return std::string(SCENES_FOLDER) + "/" + project + "/" + PREFABS_FOLDER + "/" + prefab + ".json";
+  }
+
+  std::vector<std::string> ListPrefabs(const fs::path &root, const std::string &project) { return ListDocuments(PrefabsFolder(root, project)); }
+
+  FileResult ReadPrefab(const fs::path &root, const std::string &project, const std::string &prefab, SceneDocument &document) {
+    const std::string shown = PrefabName(project, prefab);
+    SceneDocument read;
+    FileResult result = ReadDocument(PrefabPath(root, project, prefab), shown, prefab, "prefab", read);
+    if (!result) {
+      return result;
+    }
+    if (SceneDocument::Problems rules = DocumentWorld::CheckPrefab(read, shown); SceneDocument::HasErrors(rules)) {
+      return Result(FileStatus::Unreadable, shown + ": it is not a valid prefab", std::move(rules));
+    }
+    document = std::move(read);
+    return result;
+  }
+
+  FileResult SavePrefab(const fs::path &root, const std::string &project, const SceneDocument &prefab, bool overwrite,
+                        const std::vector<fs::path> &runFolders) {
+    if (FileResult check = CheckName(prefab.name); !check) {
+      return check;
+    }
+    const std::string shown = PrefabName(project, prefab.name);
+    SceneDocument::Problems problems = prefab.Validate(shown);
+    SceneDocument::Problems rules = DocumentWorld::CheckPrefab(prefab, shown);
+    problems.insert(problems.end(), rules.begin(), rules.end());
+    if (SceneDocument::HasErrors(problems)) {
+      return Result(FileStatus::Unreadable, shown + ": it would not be a valid prefab", std::move(problems));
+    }
+    const fs::path file = PrefabPath(root, project, prefab.name);
+    const std::string bytes = prefab.ToText();
+    std::error_code ec;
+    FileResult result;
+    if (fs::exists(file, ec)) {
+      if (!overwrite) {
+        return Result(FileStatus::Exists, shown + ": a prefab with that name already exists");
       }
-      if (std::string error = Storage::Replace(LevelPath(folder, project, level), bytes); !error.empty()) {
-        failures.push_back(std::move(error));
+      if (std::string error = Storage::Replace(file, bytes); !error.empty()) {
+        return Result(FileStatus::Failed, std::move(error));
+      }
+    } else {
+      fs::create_directories(file.parent_path(), ec);
+      if (FileResult published = Publish(file, bytes, shown, "prefab"); !published) {
+        return published;
       }
     }
-    return failures;
+    result.message = shown + ": saved";
+    result.warnings = RefreshRunFile(runFolders, [&](const fs::path &folder) { return PrefabPath(folder, project, prefab.name); }, bytes);
+    return result;
+  }
+
+  FileResult DeletePrefab(const fs::path &root, const std::string &project, const std::string &prefab) {
+    return MoveToTrash(PrefabPath(root, project, prefab), PrefabsFolder(root, project) / LEVEL_TRASH, prefab, PrefabName(project, prefab));
   }
 
   FileResult LevelSession::Open(const fs::path &root, const std::string &project, const std::string &level) {

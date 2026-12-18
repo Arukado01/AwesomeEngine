@@ -11,8 +11,11 @@
 #include <imgui-SFML.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
+#include <optional>
+#include <string_view>
 
 namespace AeEditor {
   namespace {
@@ -34,7 +37,10 @@ namespace AeEditor {
     constexpr ImU32 POINT_COLOR = IM_COL32(220, 220, 235, 200);
     constexpr ImU32 SELECTED_COLOR = IM_COL32(255, 205, 80, 230);
     constexpr ImU32 PRIMARY_COLOR = IM_COL32(255, 150, 40, 255);
-    constexpr ImU32 COLLIDER_COLOR = IM_COL32(120, 230, 140, 200);
+    constexpr ImU32 COLLIDER_COLOR = IM_COL32(120, 230, 140, 200); // caja sólida
+    constexpr ImU32 TRIGGER_COLOR = IM_COL32(255, 90, 90, 235); // disparadora en rojo con relleno, no bloquea
+    constexpr ImU32 TRIGGER_FILL = IM_COL32(255, 90, 90, 45);
+    constexpr ImU32 MARKER_COLOR = IM_COL32(235, 110, 235, 235); // marcador con punto o caja y su tipo al lado
     constexpr ImU32 X_COLOR = IM_COL32(235, 85, 80, 255);
     constexpr ImU32 Y_COLOR = IM_COL32(110, 210, 95, 255);
     constexpr ImU32 RING_COLOR = IM_COL32(95, 155, 245, 255);
@@ -57,15 +63,34 @@ namespace AeEditor {
       draw.AddTriangleFilled(to, ImVec2(to.x - unit.x * head - unit.y * head * 0.5f, to.y - unit.y * head + unit.x * head * 0.5f),
                              ImVec2(to.x - unit.x * head + unit.y * head * 0.5f, to.y - unit.y * head - unit.x * head * 0.5f), color);
     }
+
+    // Cámara primaria si su capa es visible y no bloqueada.
+    std::optional<sf::FloatRect> EditableCamera(Levels::LevelEditor &editor) {
+      const DocumentWorld &still = editor.Still();
+      const DocumentWorld::Instance *camera = still.PrimaryCamera();
+      if (!camera) {
+        return std::nullopt;
+      }
+      const SceneDocument::Layer *layer = still.Document().FindLayer(camera->object.layer);
+      if (!layer || !layer->visible || layer->locked) {
+        return std::nullopt;
+      }
+      return Levels::CameraRect(*camera);
+    }
   } // namespace
 
   void DrawLevelImage(Levels::LevelEditor &editor, sf::RenderTarget &target, const sf::View &view) {
     // Dibujo del motor como el juego, sin nada del editor.
     target.clear(BACKGROUND);
     target.setView(view);
+    // Una textura ausente muestra su sustituto y sale en Problemas.
     const auto texture = [&editor](const DocumentWorld::Instance &instance) -> const sf::Texture * {
       const auto *sprite = instance.object.Find<SceneDocument::Sprite>();
-      return sprite ? editor.Texture(sprite->texture) : nullptr;
+      if (!sprite) {
+        return nullptr;
+      }
+      const sf::Texture *image = editor.Texture(sprite->texture);
+      return image ? image : &editor.Placeholder(sprite->texture);
     };
     DocumentScene::DrawWorld(editor.Still(), texture, nullptr, target);
   }
@@ -220,6 +245,11 @@ namespace AeEditor {
     const ImGuiIO &io = ImGui::GetIO();
     const sf::Vector2f mouse(io.MousePos.x - origin.x, io.MousePos.y - origin.y);
     mouse_ = mouse;
+    canvasSize_ = size;
+    if (ImGui::BeginDragDropTarget()) {
+      AcceptDrop(mouse, size);
+      ImGui::EndDragDropTarget();
+    }
     if (hovered && io.MouseWheel != 0.f) {
       editor.camera.ZoomAt(mouse, size, std::pow(WHEEL_STEP, io.MouseWheel));
     }
@@ -236,7 +266,7 @@ namespace AeEditor {
     if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
       Press(mouse, size, io.KeyCtrl, io.KeyShift, context.scale);
     }
-    if (manipulation_ || boxing_) {
+    if (manipulation_ || boxing_ || cameraDrag_) {
       if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         Drag(mouse, editor.snap != io.KeyAlt); // Alt invierte el ajuste mientras se arrastra
       } else {
@@ -262,12 +292,13 @@ namespace AeEditor {
           editor.FrameAgain();
         }
         if (ImGui::Shortcut(ImGuiKey_Escape)) {
-          if (manipulation_ && dragging_) {
+          if ((manipulation_ && dragging_) || (cameraDrag_ && cameraDrag_->moved)) {
             edit.CancelPreview(); // el arrastre a medias vuelve atrás
           } else {
             edit.ClearSelection();
           }
           manipulation_.reset();
+          cameraDrag_.reset();
           dragging_ = false;
           boxing_ = false;
         }
@@ -280,6 +311,24 @@ namespace AeEditor {
     draw.PopClipRect();
   }
 
+  void LevelViewPanel::AcceptDrop(sf::Vector2f mouse, sf::Vector2f size) {
+    Levels::LevelEditor &editor = *editor_;
+    const sf::Vector2f world = editor.camera.ToWorld(mouse, size);
+    // Se aplica tras el dibujo, como en los demás paneles.
+    if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload(TEXTURE_PAYLOAD)) {
+      const std::string asset(static_cast<const char *>(payload->Data), static_cast<std::size_t>(payload->DataSize));
+      constexpr std::string_view FOLDER = "Textures/"; // la ruta de imagen es relativa a esta carpeta
+      if (asset.starts_with(FOLDER)) {
+        const std::string texture = asset.substr(FOLDER.size());
+        editor.App().Defer([&editor, texture, world] { (void)editor.DropTexture(texture, {world.x, world.y}); });
+      }
+    }
+    if (const ImGuiPayload *payload = ImGui::AcceptDragDropPayload(PREFAB_PAYLOAD)) {
+      const std::string name(static_cast<const char *>(payload->Data), static_cast<std::size_t>(payload->DataSize));
+      editor.App().Defer([&editor, name, world] { (void)editor.PlacePrefab(name, {world.x, world.y}); });
+    }
+  }
+
   void LevelViewPanel::Press(sf::Vector2f mouse, sf::Vector2f size, bool ctrl, bool shift, float scale) {
     Levels::LevelEditor &editor = *editor_;
     Levels::LevelEdit &edit = editor.Session().Edit();
@@ -290,6 +339,13 @@ namespace AeEditor {
       if (const Handle handle = Levels::HandleAt(editor.tool, gizmo, mouse, GRAB * scale); handle != Handle::None) {
         manipulation_.emplace(document, edit.SelectedRoots(), edit.Primary(), editor.tool, handle, editor.camera, size, mouse);
         dragging_ = false;
+        return;
+      }
+    }
+    // Luego las esquinas de la cámara primaria.
+    if (const std::optional<sf::FloatRect> rect = EditableCamera(editor)) {
+      if (Levels::CameraCornerAt(*rect, editor.camera, size, mouse, GRAB * scale) >= 0) {
+        cameraDrag_ = CameraDrag{editor.Still().PrimaryCamera()->Id(), *rect, mouse, false};
         return;
       }
     }
@@ -315,10 +371,33 @@ namespace AeEditor {
   }
 
   void LevelViewPanel::Drag(sf::Vector2f mouse, bool snap) {
+    Levels::LevelEdit &edit = editor_->Session().Edit();
+    if (cameraDrag_) {
+      if (!cameraDrag_->moved) {
+        const sf::Vector2f moved = mouse - cameraDrag_->pressed;
+        if (std::sqrt(moved.x * moved.x + moved.y * moved.y) < Levels::DRAG_THRESHOLD) {
+          return;
+        }
+        edit.BeginPreview();
+        cameraDrag_->moved = true;
+      }
+      const SceneDocument::Vector resized =
+          Levels::CameraSizeAt(cameraDrag_->start, editor_->camera.ToWorld(mouse, canvasSize_), snap, edit.Document().grid);
+      const int id = cameraDrag_->id;
+      (void)edit.Preview([id, resized](SceneDocument &document, std::string &) {
+        SceneDocument::Object *object = document.Find(id);
+        SceneDocument::Camera *camera = object ? object->Find<SceneDocument::Camera>() : nullptr;
+        if (!camera) {
+          return false;
+        }
+        camera->size = resized;
+        return true;
+      });
+      return;
+    }
     if (boxing_ || !manipulation_) {
       return; // el recuadro usa el ratón de este frame
     }
-    Levels::LevelEdit &edit = editor_->Session().Edit();
     if (!dragging_) {
       if (!manipulation_->Dragged(mouse)) {
         return; // todavía es un clic
@@ -340,6 +419,13 @@ namespace AeEditor {
   void LevelViewPanel::Release(sf::Vector2f mouse, sf::Vector2f size) {
     Levels::LevelEditor &editor = *editor_;
     Levels::LevelEdit &edit = editor.Session().Edit();
+    if (cameraDrag_) {
+      if (cameraDrag_->moved) {
+        editor.Report(edit.CommitPreview("Resize camera"));
+      }
+      cameraDrag_.reset();
+      return;
+    }
     if (boxing_) {
       boxing_ = false;
       const sf::Vector2f extent = mouse - boxStart_;
@@ -400,13 +486,39 @@ namespace AeEditor {
     const DocumentWorld &still = editor.Still();
     const Levels::TextureSize sizes = editor.Sizes();
     for (const DocumentWorld::Instance *instance : still.DrawOrder()) {
-      // Marco de cada cámara con lo que verá el juego.
-      if (const auto *data = instance->object.Find<SceneDocument::Camera>()) {
-        const sf::Vector2f extent(static_cast<float>(data->size[0]), static_cast<float>(data->size[1]));
-        const ImVec2 low = screen(instance->Position() - extent / 2.f);
-        const ImVec2 high = screen(instance->Position() + extent / 2.f);
-        draw.AddRect(low, high, data->primary ? CAMERA_COLOR : CAMERA_DIM, 0.f, 0, 1.5f);
-        draw.AddText(ImVec2(low.x + 4.f, low.y + 2.f), data->primary ? CAMERA_COLOR : CAMERA_DIM, Strings::VIEW_CAMERA);
+      // Cajas, marcadores y cámaras de las capas visibles.
+      for (const Levels::Outline &outline : Levels::OutlinesOf(*instance)) {
+        const ImVec2 a = screen(outline.corners[0]);
+        const ImVec2 b = screen(outline.corners[1]);
+        const ImVec2 c = screen(outline.corners[2]);
+        const ImVec2 d = screen(outline.corners[3]);
+        switch (outline.kind) {
+        case Levels::Outline::Kind::Solid:
+          draw.AddQuad(a, b, c, d, COLLIDER_COLOR, 1.f);
+          break;
+        case Levels::Outline::Kind::Trigger:
+          draw.AddQuadFilled(a, b, c, d, TRIGGER_FILL);
+          draw.AddQuad(a, b, c, d, TRIGGER_COLOR, 1.5f);
+          break;
+        case Levels::Outline::Kind::MarkerBox:
+          draw.AddQuad(a, b, c, d, MARKER_COLOR, 1.5f);
+          draw.AddText(ImVec2(a.x + 3.f, a.y + 2.f), MARKER_COLOR, outline.label.c_str());
+          break;
+        case Levels::Outline::Kind::MarkerPoint: {
+          const float arm = HANDLE * scale + 3.f;
+          draw.AddLine(ImVec2(a.x - arm, a.y), ImVec2(a.x + arm, a.y), MARKER_COLOR, 1.5f);
+          draw.AddLine(ImVec2(a.x, a.y - arm), ImVec2(a.x, a.y + arm), MARKER_COLOR, 1.5f);
+          draw.AddText(ImVec2(a.x + arm + 2.f, a.y - arm - 2.f), MARKER_COLOR, outline.label.c_str());
+          break;
+        }
+        case Levels::Outline::Kind::Camera:
+        case Levels::Outline::Kind::PrimaryCamera: {
+          const ImU32 color = outline.kind == Levels::Outline::Kind::PrimaryCamera ? CAMERA_COLOR : CAMERA_DIM;
+          draw.AddQuad(a, b, c, d, color, 1.5f);
+          draw.AddText(ImVec2(a.x + 4.f, a.y + 2.f), color, Strings::VIEW_CAMERA);
+          break;
+        }
+        }
       }
       // Sin imagen ni caja se ve y elige un rombo.
       const Levels::Shape shape = Levels::ShapeOf(*instance, sizes);
@@ -431,9 +543,18 @@ namespace AeEditor {
         const float half = HANDLE * scale + 2.f;
         draw.AddRect(ImVec2(at.x - half, at.y - half), ImVec2(at.x + half, at.y + half), color, 0.f, 0, 2.f);
       }
-      // Caja real del collider, que no gira con el objeto.
-      if (const std::optional<sf::FloatRect> box = instance->Box()) {
-        draw.AddRect(screen(box->position), screen(box->position + box->size), COLLIDER_COLOR, 0.f, 0, 1.f);
+    }
+
+    // Arrastrar las esquinas cambia lo que verá el juego.
+    if (const std::optional<sf::FloatRect> rect = EditableCamera(editor)) {
+      const int hot = cameraDrag_ ? -2 : Levels::CameraCornerAt(*rect, camera, size, mouse_, GRAB * scale);
+      const std::array<sf::Vector2f, 4> corners{rect->position, sf::Vector2f(rect->position.x + rect->size.x, rect->position.y), rect->position + rect->size,
+                                                sf::Vector2f(rect->position.x, rect->position.y + rect->size.y)};
+      const float half = GRAB * scale * 0.8f;
+      for (std::size_t i = 0; i < corners.size(); ++i) {
+        const ImVec2 at = screen(corners[i]);
+        const ImU32 color = cameraDrag_ || hot == static_cast<int>(i) ? HOT_COLOR : CAMERA_COLOR;
+        draw.AddRectFilled(ImVec2(at.x - half, at.y - half), ImVec2(at.x + half, at.y + half), color);
       }
     }
 

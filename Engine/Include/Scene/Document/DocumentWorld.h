@@ -104,7 +104,13 @@ public:
 
   // Dentro de Update, los cambios esperan al final.
   int Spawn(SceneDocument::Object prototype, SceneDocument::Problems &problems); // el ID nuevo, o 0 si no se puede crear
+  // Crea un prefab entero con IDs nuevos.
+  int SpawnPrefab(const SceneDocument &prefab, const std::string &file, SceneDocument::Vector position, std::optional<int> parent,
+                  SceneDocument::Problems &problems); // ID de su raíz, o 0
   void Destroy(int id); // el objeto y sus descendientes
+
+  // Un prefab tiene un solo objeto raíz y ninguna cámara primaria.
+  static SceneDocument::Problems CheckPrefab(const SceneDocument &prefab, const std::string &file);
   void ChangeLevel(std::string name); // lo recoge la escena con TakeLevelChange
   std::optional<std::string> TakeLevelChange();
 

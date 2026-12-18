@@ -4,6 +4,11 @@
 
 using namespace Isla;
 
+namespace {
+  constexpr const char *SPAWN_MARKER = "aparicion"; // este marcador pide el prefab de su nombre
+  constexpr const char *EXIT_NAME = "Salida"; // el objeto que el juego busca por su nombre
+} // namespace
+
 // El constructor registra comportamientos y ayuda, el nivel va en Start.
 Game::Game(EngineContext &context) : DocumentScene(context, "Isla", FIRST_LEVEL) {
   RegisterBehavior<PlayerController>("PlayerController",
@@ -46,9 +51,23 @@ void Game::BindInputs() {
   ctx.input.Bind(MoveDown, Input::Axis{sf::Joystick::Axis::Y, STICK_THRESHOLD});
 }
 
+// Al empezar crea los prefabs de cada «aparicion» y busca la salida.
+void Game::OnLevelStart() {
+  spawned = 0;
+  entries = 0;
+  exit.reset();
+  for (const DocumentWorld::Instance *marker : World().FindByMarker(SPAWN_MARKER)) {
+    spawned += SpawnPrefab(marker->object.name, marker->Position()) != 0 ? 1 : 0;
+  }
+  if (const DocumentWorld::Instance *found = World().FindByName(EXIT_NAME)) {
+    exit = found->Position();
+  }
+}
+
 // Reglas del nivel, aquí el sonido de la meta.
 void Game::OnLevelUpdate() {
   for (const DocumentWorld::TriggerEvent &event : World().TriggerEvents()) {
+    entries += event.entered ? 1 : 0;
     const DocumentWorld::Instance *trigger = World().Find(event.trigger);
     const auto *marker = trigger ? trigger->object.Find<SceneDocument::Marker>() : nullptr;
     if (event.entered && marker && marker->kind == "goal") {
