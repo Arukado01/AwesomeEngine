@@ -82,6 +82,14 @@ int main() {
       EXPECT_TRUE(demos->source.commit == "d0c52fcdcc363bf131b563c6ed1ec093c7bf3f73" && demos->project == "demos");
       EXPECT_TRUE(demos->bytes > 6'000'000 && demos->bytes < 7'000'000);
     }
+    // Y la muestra del editor de niveles, detrás de las demos: la tarjeta de bienvenida sigue ofreciendo la primera.
+    const AeEditor::SampleInfo *levels = manifest ? manifest->Find("luciernagas") : nullptr;
+    EXPECT_TRUE(levels != nullptr && levels->source.type == AeEditor::SampleSource::Type::Git && manifest->samples.front().id == "demos");
+    if (levels != nullptr) {
+      EXPECT_TRUE(levels->source.url == "https://github.com/Arukado01/AwesomeLevels.git" && levels->source.ref == "v1.0.0");
+      EXPECT_TRUE(levels->source.commit == "d91a666904cc909a03270ac33d85d3c397afa0ae" && levels->project == "luciernagas");
+      EXPECT_TRUE(levels->bytes > 200'000 && levels->bytes < 1'000'000);
+    }
   }
 
   // 2. Lo que el manifiesto no acepta: cada muestra mala se descarta con su campo y las buenas siguen.
@@ -236,6 +244,16 @@ int main() {
     EXPECT_TRUE(listed != nullptr && listed->entry.sample && listed->report.games.size() == 9 && visible == 8);
     std::printf("demos desde GitHub: %lld s; %zu juegos, %d en el menú; %s\n", static_cast<long long>(seconds), listed ? listed->report.games.size() : 0,
                 visible, installer.State() == SampleState::Installed ? "instaladas" : installer.Detail().c_str());
+
+    // Luciérnagas: la misma etiqueta y su commit fijado, con un solo juego, el de los niveles.
+    EXPECT_TRUE(manifest && installer.Start(*manifest->Find("luciernagas"), online, settings, AeEditor::HooksFor(fresh)));
+    Finish(installer, 900);
+    const fs::path levels = online / "Samples" / "luciernagas";
+    EXPECT_TRUE(installer.State() == SampleState::Installed);
+    EXPECT_TRUE(RootFixture::Read(levels / ".git" / "HEAD").starts_with("d91a666904cc909a03270ac33d85d3c397afa0ae"));
+    const AeEditor::ManagedRoot *game = fresh.Find(levels);
+    EXPECT_TRUE(game != nullptr && game->entry.sample && game->report.games.size() == 1 && game->report.games.front().id == "Luciernagas");
+    std::printf("Luciérnagas desde GitHub: %s\n", installer.State() == SampleState::Installed ? "instalada" : installer.Detail().c_str());
   } else {
     std::printf("sin AE_TEST_NETWORK=1: solo remotos locales\n");
   }
