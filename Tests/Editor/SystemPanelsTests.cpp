@@ -104,12 +104,32 @@ int main() {
     for (const char *panel : SYSTEM_PANELS) {
       EXPECT_FALSE(app.IsPanelOpen(panel));
     }
-    EXPECT_TRUE(session.Click("menu.window") && session.Click("menu.window.workspace") && session.Click("menu.window.workspace.debug"));
+    EXPECT_TRUE(session.Click("menu.window") && session.Click("menu.window.workspace.debug"));
     session.Frames(4);
     for (const char *panel : SYSTEM_PANELS) {
       EXPECT_TRUE(app.IsPanelOpen(panel));
     }
     EXPECT_TRUE(app.IsPanelOpen("game") && app.IsPanelOpen("details") && Visible(session, "game.view"));
+    // Columna derecha con un recuadro por panel mientras quepan.
+    {
+      const char *column[] = {"details", "time", "input", "audio", "animation", "particles", "probe.counters"};
+      constexpr int count = static_cast<int>(std::size(column));
+      float minimum = 0.f;
+      session.Run([&minimum] { minimum = AeEditor::DockLayout::StackedMinHeight(); }, 1);
+      const Placement center = session.Where("game"); // el centro tiene el alto de las columnas
+      const int boxes = std::clamp(minimum > 0.f ? static_cast<int>((center.max.y - center.min.y) / minimum) : 1, 1, count);
+      for (int k = 0; k + 1 < count; ++k) {
+        const Placement upper = session.Where(column[k]), lower = session.Where(column[k + 1]);
+        EXPECT_TRUE(upper.docked && lower.docked && Near(upper.min.x, lower.min.x) && Near(upper.max.x, lower.max.x)); // la misma columna
+        EXPECT_TRUE(boxes == 1 || upper.max.y - upper.min.y >= minimum - 1.f); // partida, ningún recuadro queda por debajo del mínimo
+        if (k * boxes / count == (k + 1) * boxes / count) {
+          EXPECT_TRUE(upper.node == lower.node);
+        } else {
+          EXPECT_TRUE(upper.node != lower.node && upper.max.y <= lower.min.y + 1.5f);
+        }
+      }
+      std::fprintf(stderr, "Depuración: la columna derecha en %d recuadros\n", boxes);
+    }
 
     // El reloj de juego se para con Pausa.
     Show(session, "time");

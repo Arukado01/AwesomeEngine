@@ -24,6 +24,7 @@
 
 #include <imgui.h>
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -103,6 +104,9 @@ namespace AeEditor {
     float scale_ = 0.f; // escala del texto aplicada, 0 si ninguna
     std::optional<CursorImage> cursorImage_; // la imagen del motor entregada al sistema como cursor
     std::optional<sf::Cursor> cursor_;
+    std::array<std::optional<sf::Cursor>, 5> sizeCursors_; // flechas de redimensionar, creadas al primer uso
+    int cursorShape_ = -1; // flecha de las ventanas, -1 es el cursor del motor
+    bool titleBarPainted_ = false; // el sistema aceptó los colores de la barra de título
 
     // Peticiones que se aplican entre dos frames.
     bool resetLayout_ = false;
@@ -207,6 +211,7 @@ namespace AeEditor {
     LayoutStore &Layouts() { return layouts_; }
     const UiProbe &Probe() const { return probe_; }
     const CursorImage *Cursor() const { return cursorImage_ ? &*cursorImage_ : nullptr; } // nullptr deja el cursor del sistema
+    bool TitleBarPainted() const { return titleBarPainted_; } // barra con colores del editor, si no oscura
     ImGuiID DockSpace() const { return dockspace_; }
     std::string PanelWindow(std::string_view id) const; // ventana de ImGui del panel, vacío si no existe
     const std::filesystem::path &Home() const { return options_.home; }
@@ -270,6 +275,8 @@ namespace AeEditor {
     void ApplyScale(float scale); // estilo, fuentes y cursor a esa escala
     void LoadFonts(float scale);
     void BuildCursor(float scale);
+    void UpdateCursorShape(); // flecha del sistema al redimensionar, si no el del motor
+    void DressTitleBars(); // barras de título con colores del editor y su cursor
     void OpenWorkspacePanels(); // abre los paneles del espacio y cierra el resto
 
     void PumpEvents();
@@ -277,6 +284,7 @@ namespace AeEditor {
     void ApplyPending(); // preferencias cambiadas y distribuciones por cargar, antes de NewFrame
     void BuildInterface();
     void DrawMenuBar();
+    void DrawWindowMenu(); // menú Ventana con espacios, paneles y distribución
     float DrawPlayBar(); // barra con Jugar, Pausa, Paso y Detener, devuelve su alto
     void DrawViewMenu(); // menú de render, captura y diagnóstico en la barra
     void CopyText(const std::string &text); // al portapapeles del motor, o a la prueba

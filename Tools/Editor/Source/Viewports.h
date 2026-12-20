@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Editor/CursorImage.h"
 #include "Editor/MonitorLayout.h"
 
 #include <SFML/Graphics/Image.hpp>
@@ -56,6 +57,8 @@ namespace AeEditor::Viewports {
   void RenderSecondary(); // tras la principal, crea, mueve y presenta los paneles
 
   void SetCursor(const sf::Cursor *cursor); // el cursor del motor en las ventanas de los paneles
+  // Barra de título de los paneles con colores, cursor y logo.
+  void SetTitleBar(std::uint32_t background, std::uint32_t text, const CursorImage *cursor, const sf::Image *icon);
   void SetCursorVisible(std::uintptr_t window, bool visible); // en un panel, como la vista de juego suelta
   bool AppFocused(); // alguna ventana del editor está en primer plano
   std::vector<MonitorArea> Monitors(); // conectados con su nombre, vacío si inactivo

@@ -102,6 +102,8 @@ int main() {
       EXPECT_TRUE((style & WS_CAPTION) == WS_CAPTION && (exStyle & WS_EX_APPWINDOW) != 0 && (exStyle & WS_EX_TOOLWINDOW) == 0);
       EXPECT_TRUE(GetWindow(manager, GW_OWNER) == nullptr);
       EXPECT_TRUE(Title(manager) == L"Awesome Engine · Proyectos");
+      EXPECT_TRUE(EngineOnTitleBar(manager, app.Cursor())); // su barra de título con el cursor del motor
+      EXPECT_TRUE(EngineLogo(manager, main)); // y con el logo del motor
       EXPECT_TRUE(AeEditor::Viewports::GetStats().activationChanges == 0);
       session.CapturePanel(window, "01-gestor-vacio");
     } else {

@@ -150,12 +150,15 @@ namespace AeEditor::Levels {
     bool playing_ = false;
     bool playReached_ = false; // el motor ya llegó al juego, salir termina la partida
     int playFrames_ = 0; // frames desde Play esperando el cambio de escena
+    bool gameInFront_ = false; // Jugar trajo la Vista de juego, al acabar vuelve el nivel
     std::string status_;
     bool statusError_ = false;
 
     void SyncRoot();
     void Proceed(); // hace lo que esperaba la pregunta contestada
     void OpenNow(const std::string &level);
+    void RefreshGame(); // reinicia la Vista de juego con lo guardado
+    void Ended(); // partida acabada, vuelve la edición
     std::vector<std::filesystem::path> RunFolders() const;
     void ForgetRunTexture(const std::string &path); // quita una textura que la raíz ya no tiene
   };

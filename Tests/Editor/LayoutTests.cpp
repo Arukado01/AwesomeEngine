@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
@@ -58,6 +59,7 @@ namespace {
     DockSlot slot;
     bool open = true;
     bool undock = false; // lo suelta en el próximo frame
+    float contentTop = 0.f; // inicio del contenido la última vez
   };
 
   class HeadlessEditor {
@@ -110,13 +112,13 @@ namespace {
         if (reset || !AeEditor::DockLayout::Exists(dockspace)) {
           std::vector<AeEditor::DockLayout::Assignment> assignments;
           for (const Panel &panel : panels) {
-            assignments.push_back({panel.window, panel.slot});
+            assignments.push_back({panel.window, panel.slot, panel.open});
           }
           AeEditor::DockLayout::BuildDefault(dockspace, hostSize, assignments);
           reset = false;
           ++defaultsBuilt;
         }
-        ImGui::DockSpace(dockspace);
+        AeEditor::DockLayout::DrawDockSpace(dockspace);
         ImGui::End();
         for (Panel &panel : panels) {
           if (!panel.open) {
@@ -127,9 +129,13 @@ namespace {
           if (std::exchange(panel.undock, false)) {
             ImGui::SetNextWindowDockID(0, ImGuiCond_Always);
           }
-          ImGui::Begin(panel.window);
-          ImGui::TextUnformatted("contenido");
+          bool open = true; // con su X, como los paneles del editor
+          if (ImGui::Begin(panel.window, &open)) {
+            panel.contentTop = ImGui::GetCursorScreenPos().y;
+            ImGui::TextUnformatted("contenido");
+          }
           ImGui::End();
+          panel.open = open;
         }
         if (afterPanels) {
           std::exchange(afterPanels, nullptr)();
@@ -139,6 +145,34 @@ namespace {
     }
 
     Placement Where(const char *id) { return AeEditor::DockLayout::Describe(Find(id).window); }
+
+    // Ratón falso con un cambio por frame.
+    void Mouse(ImVec2 at, bool down) {
+      ImGui::GetIO().AddMousePosEvent(at.x, at.y);
+      Frames(1);
+      ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down);
+      Frames(1);
+    }
+
+    void Click(ImVec2 at) {
+      Mouse(at, false);
+      Mouse(at, true);
+      Mouse(at, false);
+      Frames(2);
+    }
+
+    // Arrastra en diez pasos de from a to.
+    void Drag(ImVec2 from, ImVec2 to) {
+      Mouse(from, false);
+      Mouse(from, true);
+      for (int step = 1; step <= 10; ++step) {
+        const float t = static_cast<float>(step) / 10.f;
+        ImGui::GetIO().AddMousePosEvent(std::round(from.x + (to.x - from.x) * t), std::round(from.y + (to.y - from.y) * t));
+        Frames(1);
+      }
+      Mouse(to, false);
+      Frames(3);
+    }
 
     std::string Settings() {
       std::size_t size = 0;
@@ -155,6 +189,16 @@ namespace {
   // Dos rectángulos se pisan si comparten área.
   bool Overlap(const Placement &a, const Placement &b) {
     return a.min.x < b.max.x - 1.f && b.min.x < a.max.x - 1.f && a.min.y < b.max.y - 1.f && b.min.y < a.max.y - 1.f;
+  }
+
+  ImVec2 Middle(ImVec2 min, ImVec2 max) { return ImVec2(std::round((min.x + max.x) * 0.5f), std::round((min.y + max.y) * 0.5f)); }
+
+  bool Inside(ImVec2 point, ImVec2 min, ImVec2 max) { return point.x >= min.x - 0.5f && point.x <= max.x + 0.5f && point.y >= min.y - 0.5f && point.y <= max.y + 0.5f; }
+
+  // La pestaña de un panel sigue en el mismo sitio.
+  bool SameHandle(const Placement &a, const Placement &b) {
+    const auto near = [](ImVec2 p, ImVec2 q) { return std::fabs(p.x - q.x) <= 0.5f && std::fabs(p.y - q.y) <= 0.5f; };
+    return near(a.handleMin, b.handleMin) && near(a.handleMax, b.handleMax);
   }
 } // namespace
 
@@ -374,13 +418,14 @@ int main() {
     EXPECT_TRUE(session.window.width == 0 && session.window.height == 0 && !session.window.maximized);
   }
 
-  // Distribución por defecto con la franja inferior a lo ancho.
+  // Distribución predeterminada con tiras laterales.
   std::string savedSettings;
   Placement savedConsole, savedExplorer, savedDetails, savedView;
   {
     HeadlessEditor editor;
     editor.Frames(4);
-    EXPECT_TRUE(editor.defaultsBuilt == 1);
+    const float strip = AeEditor::DockLayout::SideTabsWidth();
+    EXPECT_TRUE(editor.defaultsBuilt == 1 && strip > 10.f);
     const Placement console = editor.Where("console"), explorer = editor.Where("explorer"), details = editor.Where("details");
     const Placement view = editor.Where("view"), loose = editor.Where("loose");
     for (const Placement &docked : {console, explorer, details, view}) {
@@ -388,14 +433,15 @@ int main() {
       EXPECT_TRUE(docked.handleMax.x > docked.handleMin.x && docked.handleMin.y >= docked.min.y - 1.f && docked.handleMax.y <= docked.max.y); // tiene pestaña por donde agarrarlo
     }
     EXPECT_TRUE(loose.known && loose.shown && !loose.docked && !loose.inDockSpace);
-    EXPECT_NEAR(console.min.x, 0.f, 1.f);
-    EXPECT_NEAR(console.max.x, editor.hostSize.x, 1.f);
+    EXPECT_NEAR(console.min.x, strip, 1.f);
+    EXPECT_NEAR(console.max.x, editor.hostSize.x - strip, 1.f);
     EXPECT_NEAR(console.max.y, editor.hostSize.y, 1.f);
     EXPECT_NEAR(console.max.y - console.min.y, editor.hostSize.y * 0.28f, 4.f);
-    EXPECT_NEAR(explorer.min.x, 0.f, 1.f);
+    EXPECT_NEAR(explorer.min.x, strip, 1.f);
     EXPECT_NEAR(explorer.min.y, 0.f, 1.f);
-    EXPECT_NEAR(explorer.max.x - explorer.min.x, editor.hostSize.x * 0.20f, 4.f);
-    EXPECT_NEAR(details.max.x, editor.hostSize.x, 1.f);
+    EXPECT_NEAR(explorer.max.x - explorer.min.x, (editor.hostSize.x - strip * 2.f) * 0.20f, 4.f); // la proporción se toma entre las dos tiras
+    EXPECT_NEAR(details.max.x, editor.hostSize.x - strip, 1.f);
+    EXPECT_TRUE(explorer.sideTab && details.sideTab && !console.sideTab && !view.sideTab);
     EXPECT_TRUE(explorer.max.x <= view.min.x + 1.f && view.max.x <= details.min.x + 1.f); // izquierda, centro, derecha
     EXPECT_TRUE(view.max.y <= console.min.y + 1.f && explorer.max.y <= console.min.y + 1.f && details.max.y <= console.min.y + 1.f);
     EXPECT_FALSE(Overlap(console, explorer) || Overlap(console, details) || Overlap(console, view) || Overlap(explorer, view) || Overlap(details, view));
@@ -408,7 +454,7 @@ int main() {
     editor.Find("details").open = false;
     editor.Frames(4);
     EXPECT_FALSE(editor.Where("details").shown);
-    EXPECT_NEAR(editor.Where("view").max.x, editor.hostSize.x, 1.f);
+    EXPECT_NEAR(editor.Where("view").max.x, editor.hostSize.x, 1.f); // sin paneles a la derecha tampoco queda su tira
     editor.Find("details").open = true;
     editor.Frames(4);
     EXPECT_TRUE(Same(editor.Where("details"), details) && editor.Where("details").node == details.node);
@@ -497,15 +543,151 @@ int main() {
   // Pone un panel delante aunque otro tenga el foco.
   {
     HeadlessEditor editor;
-    editor.panels.push_back({"Tiempo###time", DockSlot::Right});
+    editor.panels.push_back({"Tiempo###time", DockSlot::Bottom}); // abajo los paneles comparten pestañas
     editor.Frames(4);
-    EXPECT_TRUE(editor.Where("time").node == editor.Where("details").node && editor.Where("details").node != 0);
-    editor.afterPanels = [] { ImGui::SetWindowFocus("Detalles###details"); }; // un clic dentro de Detalles
+    EXPECT_TRUE(editor.Where("time").node == editor.Where("console").node && editor.Where("console").node != 0);
+    editor.afterPanels = [] { ImGui::SetWindowFocus("Consola###console"); }; // un clic dentro de la Consola
     editor.Frames(3);
-    EXPECT_TRUE(AeEditor::DockLayout::TabSelected("Detalles###details"));
+    EXPECT_TRUE(AeEditor::DockLayout::TabSelected("Consola###console"));
     editor.afterPanels = [] { AeEditor::DockLayout::SelectTab("Tiempo###time"); };
     editor.Frames(3);
-    EXPECT_TRUE(AeEditor::DockLayout::TabSelected("Tiempo###time") && !AeEditor::DockLayout::TabSelected("Detalles###details"));
+    EXPECT_TRUE(AeEditor::DockLayout::TabSelected("Tiempo###time") && !AeEditor::DockLayout::TabSelected("Consola###console"));
+  }
+
+  // En una columna alta cada panel tiene su recuadro.
+  {
+    HeadlessEditor editor(ImVec2(1280.f, 1500.f));
+    editor.panels.push_back({"Tiempo###time", DockSlot::Right});
+    editor.panels.push_back({"Entrada###input", DockSlot::Right});
+    editor.panels.push_back({"Audio###audio", DockSlot::Right, false});
+    editor.panels.push_back({"Guardado###save", DockSlot::Bottom});
+    float minimum = 0.f;
+    editor.afterPanels = [&minimum] { minimum = AeEditor::DockLayout::StackedMinHeight(); };
+    editor.Frames(4);
+    const Placement details = editor.Where("details"), time = editor.Where("time"), input = editor.Where("input"), view = editor.Where("view");
+    EXPECT_TRUE(minimum > 0.f && (view.max.y - view.min.y) / minimum >= 3.f); // la columna da para los tres recuadros
+    EXPECT_TRUE(details.docked && time.docked && input.docked && details.tabs == 1 && time.tabs == 1 && input.tabs == 1);
+    EXPECT_TRUE(details.node != time.node && time.node != input.node && details.node != input.node);
+    const auto near = [](float a, float b) { return std::fabs(a - b) <= 1.f; };
+    EXPECT_TRUE(near(details.min.x, time.min.x) && near(time.min.x, input.min.x) && near(details.max.x, time.max.x) && near(time.max.x, input.max.x));
+    EXPECT_TRUE(details.max.y <= time.min.y + 1.f && time.max.y <= input.min.y + 1.f); // Detalles arriba, después Tiempo y Entrada
+    EXPECT_TRUE(near(details.min.y, view.min.y) && near(input.max.y, view.max.y)); // entre los tres ocupan la columna entera
+    const float heights[] = {details.max.y - details.min.y, time.max.y - time.min.y, input.max.y - input.min.y};
+    EXPECT_TRUE(*std::max_element(std::begin(heights), std::end(heights)) - *std::min_element(std::begin(heights), std::end(heights)) <= 4.f);
+    EXPECT_TRUE(editor.Where("save").node == editor.Where("console").node && editor.Where("console").tabs == 2);
+    editor.Find("audio").open = true;
+    editor.Frames(3);
+    EXPECT_TRUE(editor.Where("audio").docked && editor.Where("audio").node == details.node && editor.Where("details").tabs == 2);
+    EXPECT_TRUE(editor.Where("audio").tabSelected && !editor.Where("details").tabSelected); // el que se abre sale delante
+  }
+
+  // Sin alto suficiente los paneles comparten recuadro.
+  for (const float height : {1100.f, 720.f}) {
+    HeadlessEditor editor(ImVec2(1280.f, height));
+    editor.panels.push_back({"Tiempo###time", DockSlot::Right});
+    editor.panels.push_back({"Entrada###input", DockSlot::Right});
+    float minimum = 0.f;
+    editor.afterPanels = [&minimum] { minimum = AeEditor::DockLayout::StackedMinHeight(); };
+    editor.Frames(4);
+    const Placement details = editor.Where("details"), time = editor.Where("time"), input = editor.Where("input"), view = editor.Where("view");
+    const int fit = minimum > 0.f ? static_cast<int>((view.max.y - view.min.y) / minimum) : 0;
+    if (height > 1000.f) {
+      EXPECT_TRUE(fit == 2); // en este alto caben dos recuadros, no tres
+      EXPECT_TRUE(details.node == time.node && details.tabs == 2 && input.node != details.node && input.tabs == 1);
+      EXPECT_TRUE(details.max.y <= input.min.y + 1.f); // el recuadro compartido arriba, Entrada debajo
+    } else {
+      EXPECT_TRUE(fit == 1);
+      EXPECT_TRUE(details.node == time.node && time.node == input.node && details.tabs == 3);
+    }
+  }
+
+  // Pestañas en tira junto al borde, de arriba abajo.
+  {
+    HeadlessEditor editor;
+    editor.panels.insert(editor.panels.begin() + 3, {"Tiempo###time", DockSlot::Right}); // antes del suelto para que no reciba el foco
+    editor.panels.push_back({"Guardado###save", DockSlot::Bottom});
+    editor.Frames(4);
+    const float strip = AeEditor::DockLayout::SideTabsWidth();
+    const Placement explorer = editor.Where("explorer"), details = editor.Where("details"), time = editor.Where("time"), console = editor.Where("console");
+    EXPECT_TRUE(explorer.sideTab && details.sideTab && time.sideTab && !console.sideTab);
+    EXPECT_TRUE(explorer.handleMin.x >= explorer.min.x - strip - 0.5f && explorer.handleMax.x <= explorer.min.x + 0.5f); // en la tira izquierda
+    EXPECT_NEAR(explorer.handleMin.y, explorer.min.y, 1.f); // la primera pestaña empieza arriba del recuadro
+    EXPECT_TRUE(explorer.handleMax.y - explorer.handleMin.y > explorer.handleMax.x - explorer.handleMin.x); // más alta que ancha, nombre girado
+    EXPECT_TRUE(details.node == time.node && details.tabs == 2 && details.tabSelected && !time.tabSelected);
+    EXPECT_TRUE(details.handleMin.x >= details.max.x - 0.5f && details.handleMax.x <= details.max.x + strip + 0.5f); // en la tira derecha
+    EXPECT_TRUE(details.handleMax.y <= time.handleMin.y && time.handleMax.y <= time.max.y); // Detalles arriba y Tiempo debajo, junto al recuadro
+    EXPECT_TRUE(console.handleMax.x - console.handleMin.x > console.handleMax.y - console.handleMin.y && console.handleMin.y >= console.min.y - 1.f);
+    // Sin barra arriba el contenido empieza más arriba.
+    EXPECT_TRUE(editor.Find("explorer").contentTop - explorer.min.y + 5.f < editor.Find("console").contentTop - console.min.y);
+
+    // Los clics en pestañas no las mueven.
+    editor.Click(Middle(time.handleMin, time.handleMax));
+    EXPECT_TRUE(editor.Where("time").tabSelected && !editor.Where("details").tabSelected);
+    EXPECT_TRUE(SameHandle(editor.Where("time"), time) && SameHandle(editor.Where("details"), details));
+    editor.Click(Middle(details.handleMin, details.handleMax));
+    EXPECT_TRUE(editor.Where("details").tabSelected && !editor.Where("time").tabSelected);
+
+    // Ponerlo delante por código también lo enseña.
+    editor.afterPanels = [] { ImGui::SetWindowFocus("Consola###console"); };
+    editor.Frames(2);
+    editor.afterPanels = [] { AeEditor::DockLayout::SelectTab("Tiempo###time"); };
+    editor.Frames(2);
+    EXPECT_TRUE(editor.Where("time").tabSelected && !editor.Where("details").tabSelected && AeEditor::DockLayout::TabSelected("Tiempo###time"));
+    editor.Click(Middle(details.handleMin, details.handleMax));
+    EXPECT_TRUE(editor.Where("details").tabSelected);
+
+    // La X de la pestaña cierra el panel.
+    const Placement shown = editor.Where("details");
+    EXPECT_TRUE(shown.closeMax.x > shown.closeMin.x && shown.closeMax.y > shown.closeMin.y && Inside(shown.closeMin, shown.handleMin, shown.handleMax) && Inside(shown.closeMax, shown.handleMin, shown.handleMax));
+    editor.Click(Middle(shown.closeMin, shown.closeMax));
+    EXPECT_FALSE(editor.Find("details").open);
+    EXPECT_TRUE(editor.Where("time").tabSelected && editor.Where("time").tabs == 1);
+
+    // Arrastrar la pestaña fuera suelta el panel.
+    const ImVec2 drop(400.f, 150.f); // sobre el centro pero lejos de sus casillas de acoplamiento
+    editor.Drag(Middle(editor.Where("time").handleMin, editor.Where("time").handleMax), drop);
+    const Placement floating = editor.Where("time");
+    EXPECT_TRUE(floating.shown && !floating.docked && !floating.sideTab && Inside(drop, floating.handleMin, floating.handleMax));
+    EXPECT_NEAR(editor.Where("view").max.x, editor.hostSize.x, 1.f);
+    EXPECT_NEAR(editor.Where("console").max.x, editor.hostSize.x, 1.f);
+  }
+
+  // Recuerda qué panel estaba delante.
+  {
+    std::string saved;
+    {
+      HeadlessEditor editor;
+      editor.panels.insert(editor.panels.begin() + 3, {"Tiempo###time", DockSlot::Right});
+      editor.Frames(4);
+      EXPECT_TRUE(editor.Where("details").tabSelected);
+      editor.Click(Middle(editor.Where("time").handleMin, editor.Where("time").handleMax));
+      EXPECT_TRUE(editor.Where("time").tabSelected);
+      saved = editor.Settings();
+    }
+    HeadlessEditor editor;
+    editor.panels.insert(editor.panels.begin() + 3, {"Tiempo###time", DockSlot::Right});
+    ImGui::LoadIniSettingsFromMemory(saved.c_str(), saved.size());
+    editor.Frames(4);
+    EXPECT_TRUE(editor.defaultsBuilt == 0 && editor.Where("time").sideTab && editor.Where("time").tabSelected && !editor.Where("details").tabSelected);
+  }
+
+  // Un recuadro central sin barra se recupera.
+  {
+    HeadlessEditor editor;
+    editor.Frames(4);
+    std::string settings = editor.Settings();
+    char id[32];
+    std::snprintf(id, sizeof(id), " ID=0x%08X", editor.Where("console").node);
+    const std::size_t at = settings.find(id);
+    EXPECT_TRUE(at != std::string::npos);
+    if (at != std::string::npos) {
+      const std::size_t end = settings.find('\n', at), selected = settings.find(" Selected=", at);
+      settings.insert(selected < end ? selected : end, " NoTabBar=1"); // va antes de Selected por el orden de lectura
+      ImGui::LoadIniSettingsFromMemory(settings.c_str(), settings.size());
+      editor.Frames(4);
+      const Placement console = editor.Where("console");
+      EXPECT_TRUE(console.docked && !console.sideTab && console.handleMax.y - console.handleMin.y >= 10.f && console.handleMax.x - console.handleMin.x > console.handleMax.y - console.handleMin.y);
+    }
   }
 
   // Una ventana desconocida no tiene sitio.

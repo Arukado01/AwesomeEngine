@@ -160,6 +160,46 @@ namespace EditorTest {
     return probe;
   }
 
+  // El cursor sobre la barra de título es el del motor.
+  inline bool EngineOnTitleBar(HWND window, const AeEditor::CursorImage *image) {
+    const CursorProbe title = ProbeCursor(window, HTCAPTION);
+    return image != nullptr && title.handle != nullptr && !title.arrow && title.width == static_cast<int>(image->size.x) &&
+           title.height == static_cast<int>(image->size.y) && title.hotspotX == static_cast<int>(image->hotspot.x) &&
+           title.hotspotY == static_cast<int>(image->hotspot.y);
+  }
+
+  // Tamaño del icono pequeño o grande de una ventana.
+  inline POINT WindowIconSize(HWND window, WPARAM which) {
+    POINT size{0, 0};
+    const auto icon = reinterpret_cast<HICON>(SendMessageW(window, WM_GETICON, which, 0));
+    ICONINFO info{};
+    if (icon != nullptr && GetIconInfo(icon, &info)) {
+      BITMAP bitmap{};
+      const HBITMAP source = info.hbmColor != nullptr ? info.hbmColor : info.hbmMask;
+      if (source != nullptr && GetObjectW(source, sizeof(bitmap), &bitmap) != 0) {
+        size = {bitmap.bmWidth, info.hbmColor != nullptr ? bitmap.bmHeight : bitmap.bmHeight / 2};
+      }
+      if (info.hbmColor != nullptr) {
+        DeleteObject(info.hbmColor);
+      }
+      if (info.hbmMask != nullptr) {
+        DeleteObject(info.hbmMask);
+      }
+    }
+    return size;
+  }
+
+  // La ventana lleva el logo del motor.
+  inline bool EngineLogo(HWND window, HWND main) {
+    for (const WPARAM which : {static_cast<WPARAM>(ICON_SMALL), static_cast<WPARAM>(ICON_BIG)}) {
+      const POINT own = WindowIconSize(window, which), reference = WindowIconSize(main, which);
+      if (own.x <= 0 || own.x != reference.x || own.y != reference.y) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   struct SessionOptions {
     fs::path home; // carpeta del editor, vacía no guarda nada
     fs::path captures; // carpeta de capturas, vacía no guarda

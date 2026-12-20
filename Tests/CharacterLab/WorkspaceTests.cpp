@@ -8,6 +8,7 @@
 #include "CharacterLab/Workbench.h"
 #include "CharacterLab/Workspace.h"
 #include "Editor/EditorApp.h"
+#include "Editor/Panels/LevelPanels.h"
 #include "EditorSession.h"
 #include "ProjectGenerator/Text.h"
 #include "RootFixture.h"
@@ -37,7 +38,7 @@ namespace {
 
   // Cambia de espacio de trabajo con clics.
   bool ToWorkspace(Session &session, const std::string &id) {
-    return session.Click("menu.window") && session.Click("menu.window.workspace") && session.Click("menu.window.workspace." + id);
+    return session.Click("menu.window") && session.Click("menu.window.workspace." + id);
   }
 
   // Compara solo el color, sin el alfa.
@@ -199,6 +200,7 @@ int main() {
   options.panels = [&bench](AeEditor::EditorApp &app) {
     AeEditor::AddBuiltinPanels(app);
     bench = AeCharacterLab::AddPanels(app); // como el runner del editor
+    (void)AeEditor::AddLevelPanels(app); // también los de Niveles, con dos «Capas»
   };
   Session session(options);
   EXPECT_TRUE(session.Start());
@@ -209,6 +211,36 @@ int main() {
   if (!app.View().IsOpen() || bench == nullptr) {
     return TestSupport::Result();
   }
+
+  // El menú Ventana no repite IDs.
+  const auto clean = [&](const std::string &probe) {
+    const std::optional<AeEditor::UiRect> rect = app.Probe().Find(probe);
+    if (!rect) {
+      std::fprintf(stderr, "no está en el menú Ventana: %s\n", probe.c_str());
+      return false;
+    }
+    session.Move(rect->Center(), 3);
+    if (GImGui->DebugDrawIdConflicts != 0) {
+      const ImGuiWindow *window = GImGui->HoveredWindow;
+      std::fprintf(stderr, "ID repetido 0x%08X con el ratón en %s (ventana %s)\n", GImGui->DebugDrawIdConflicts, probe.c_str(), window ? window->Name : "ninguna");
+    }
+    return GImGui->DebugDrawIdConflicts == 0;
+  };
+  EXPECT_TRUE(session.Click("menu.window"));
+  // El panel Niveles va dentro de su grupo.
+  EXPECT_FALSE(app.Probe().Find("menu.window.panel.levels").has_value() || app.Probe().Find("menu.window.panel.layers").has_value());
+  for (const char *probe : {"menu.window.workspace.general", "menu.window.workspace.debug", "menu.window.workspace.characters", "menu.window.workspace.levels",
+                            "menu.window.panel.console", "menu.window.group.game", "menu.window.group.characters", "menu.window.group.levels",
+                            "menu.window.group.other", "menu.window.save", "menu.window.load", "menu.window.reset"}) {
+    EXPECT_TRUE(clean(probe));
+  }
+  EXPECT_FALSE(app.Probe().Find("menu.window.group.debug").has_value()); // sin juego no sale el grupo Depuración
+  EXPECT_TRUE(session.Click("menu.window.group.characters") && clean("menu.window.panel." + std::string(AeCharacterLab::LAYERS_PANEL)));
+  EXPECT_FALSE(app.Probe().Find("menu.window.panel.layers").has_value()); // las Capas de Niveles no están entre las de Personajes
+  EXPECT_TRUE(session.Click("menu.window.group.levels") && clean("menu.window.panel.layers") && clean("menu.window.panel.levels"));
+  // Abre un panel de otro grupo sin cambiar de espacio.
+  EXPECT_TRUE(session.Click("menu.window.panel.prefabs") && app.IsPanelOpen("prefabs") && app.CurrentWorkspace() == Workspace::General);
+  session.Run([&] { app.SetPanelOpen("prefabs", false); }, 2);
 
   // Ventana > Personajes abre sus paneles y la Consola.
   EXPECT_TRUE(ToWorkspace(session, "characters") && app.CurrentWorkspace() == Workspace::Characters);

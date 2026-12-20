@@ -1,5 +1,7 @@
 #include "Viewports.h"
 
+#include "Platform.h"
+
 #ifndef NOMINMAX
 #define NOMINMAX // evita macros min/max que rompen std::min y std::max
 #endif
@@ -49,6 +51,9 @@ namespace AeEditor::Viewports {
       int frame = 0;
       std::optional<sf::Cursor> arrow; // flecha de Windows hasta tener cursor del motor
       const sf::Cursor *cursor = nullptr;
+      std::optional<std::pair<std::uint32_t, std::uint32_t>> titleColors; // fondo y texto de la barra de título
+      std::optional<CursorImage> titleCursor; // el cursor del motor sobre esa barra
+      std::optional<sf::Image> titleIcon; // logo del motor en esa barra y en la de tareas
       ImGuiID captureViewport = 0;
       std::function<void(sf::Image)> captureSink;
       void (*previousIme)(ImGuiContext *, ImGuiViewport *, ImGuiPlatformImeData *) = nullptr; // se devuelve al apagar
@@ -107,6 +112,22 @@ namespace AeEditor::Viewports {
       }
     }
 
+    // Panel con marco con la barra de título del editor.
+    void DressTitleBar(const ViewportData &data) {
+      if ((data.style & WS_CAPTION) != WS_CAPTION) {
+        return;
+      }
+      if (backend->titleColors) {
+        (void)Platform::PaintTitleBar(data.hwnd, backend->titleColors->first, backend->titleColors->second);
+      }
+      if (backend->titleIcon && data.window) {
+        data.window->setIcon(backend->titleIcon->getSize(), backend->titleIcon->getPixelsPtr()); // SFML hace el icono y lo suelta con la ventana
+      }
+      if (const std::optional<CursorImage> &image = backend->titleCursor) {
+        (void)Platform::SetTitleBarCursor(data.hwnd, image->pixels.data(), image->size.x, image->size.y, image->hotspot.x, image->hotspot.y);
+      }
+    }
+
     // --- Ventanas ---
     void PlatformCreate(ImGuiViewport *viewport) {
       const auto start = Clock::now();
@@ -130,6 +151,7 @@ namespace AeEditor::Viewports {
       data->window->setVerticalSyncEnabled(false); // solo la principal espera a la pantalla
       data->window->setKeyRepeatEnabled(true); // los campos de texto repiten al mantener una tecla
       ApplyCursor(*data->window);
+      DressTitleBar(*data); // tras adoptarla SFML, para quedar encima
       if (data->owner != nullptr) {
         SetWindowLongPtrW(data->hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(data->owner));
       }
@@ -155,6 +177,7 @@ namespace AeEditor::Viewports {
             SetCapture(backend->mainHwnd);
             ++backend->stats.captureTransfers;
           }
+          (void)Platform::SetTitleBarCursor(data->hwnd, nullptr, 0, 0, 0, 0); // antes que SFML, el de la barra va encima
           data->window.reset(); // SFML suelta el contexto y devuelve el procedimiento de ventana
           DestroyWindow(data->hwnd);
           std::erase(backend->panels, viewport);
@@ -197,6 +220,7 @@ namespace AeEditor::Viewports {
         const RECT rect = OuterRect(viewport, style, exStyle);
         SetWindowPos(data->hwnd, insertAfter, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
                      (topMostChanged ? 0u : SWP_NOZORDER) | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        DressTitleBar(*data); // con marco, lleva la barra del editor
         ShowWindow(data->hwnd, SW_SHOWNA);
         viewport->PlatformRequestMove = viewport->PlatformRequestResize = true;
       }
@@ -686,6 +710,20 @@ namespace AeEditor::Viewports {
     for (ImGuiViewport *viewport : backend->panels) {
       if (ViewportData *data = Data(viewport); data != nullptr && data->window) {
         ApplyCursor(*data->window);
+      }
+    }
+  }
+
+  void SetTitleBar(std::uint32_t background, std::uint32_t text, const CursorImage *cursor, const sf::Image *icon) {
+    if (backend == nullptr) {
+      return;
+    }
+    backend->titleColors = std::make_pair(background, text);
+    backend->titleCursor = cursor != nullptr ? std::optional<CursorImage>(*cursor) : std::nullopt; // copia, la del editor cambia con la escala
+    backend->titleIcon = icon != nullptr ? std::optional<sf::Image>(*icon) : std::nullopt;
+    for (ImGuiViewport *viewport : backend->panels) {
+      if (const ViewportData *data = Data(viewport); data != nullptr && data->owned && data->window) {
+        DressTitleBar(*data);
       }
     }
   }

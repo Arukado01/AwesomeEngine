@@ -19,6 +19,7 @@ namespace AeEditor {
     using Levels::LevelEdit;
     constexpr double MAX_ROTATION = 360; // el intervalo de giro del formato
     constexpr double MAX_VOLUME = 100;
+    constexpr ImGuiSliderFlags IN_RANGE = ImGuiSliderFlags_AlwaysClamp; // lo escrito a mano respeta los límites del arrastre
 
     // Cambio en vivo que deja una sola orden al soltar.
     void Live(Levels::LevelEditor &editor, bool changed, const std::function<void(SceneDocument &)> &apply, const char *label) {
@@ -169,8 +170,8 @@ namespace AeEditor {
     context.probe.MarkLastItem("level.inspector.position");
     const double lowest = -MAX_ROTATION;
     const double highest = MAX_ROTATION;
-    Live(editor, ImGui::DragScalar(Strings::INSPECTOR_ROTATION, ImGuiDataType_Double, &transform.rotation, 1.f, &lowest, &highest, "%.3f"), setTransform,
-         "Rotate");
+    Live(editor, ImGui::DragScalar(Strings::INSPECTOR_ROTATION, ImGuiDataType_Double, &transform.rotation, 1.f, &lowest, &highest, "%.3f", IN_RANGE),
+         setTransform, "Rotate");
     context.probe.MarkLastItem("level.inspector.rotation");
     Live(editor, ImGui::DragScalarN(Strings::INSPECTOR_SCALE, ImGuiDataType_Double, transform.scale.data(), 2, 0.01f, nullptr, nullptr, "%.3f"),
          setTransform, "Scale");
@@ -323,7 +324,8 @@ namespace AeEditor {
           editor.Report(edit.SetComponent(id, index, component, "Sound"));
         }
         const double silent = 0;
-        Live(editor, ImGui::DragScalar(Strings::FIELD_VOLUME, ImGuiDataType_Double, &audio->volume, 0.5f, &silent, &MAX_VOLUME, "%.1f"), put, "Sound");
+        Live(editor, ImGui::DragScalar(Strings::FIELD_VOLUME, ImGuiDataType_Double, &audio->volume, 0.5f, &silent, &MAX_VOLUME, "%.1f", IN_RANGE), put, "Sound");
+        context.probe.MarkLastItem(probe + "volume");
         Live(editor, ImGui::Checkbox(Strings::FIELD_LOOP, &audio->loop), put, "Sound");
         Live(editor, ImGui::Checkbox(Strings::FIELD_AUTOPLAY, &audio->autoplay), put, "Sound");
       } else if (auto *camera = std::get_if<SceneDocument::Camera>(&component)) {
@@ -382,7 +384,7 @@ namespace AeEditor {
           switch (parameter.type) {
           case DocumentWorld::ParameterType::Number: {
             double number = std::holds_alternative<double>(value) ? std::get<double>(value) : 0.0;
-            changed = ImGui::DragScalar(parameter.name.c_str(), ImGuiDataType_Double, &number, 0.5f, &parameter.minimum, &parameter.maximum, "%.3f");
+            changed = ImGui::DragScalar(parameter.name.c_str(), ImGuiDataType_Double, &number, 0.5f, &parameter.minimum, &parameter.maximum, "%.3f", IN_RANGE);
             value = number;
             break;
           }

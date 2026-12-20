@@ -18,6 +18,7 @@ namespace AeEditor::Platform {
   // El HWND en Windows, sin efecto en otros sistemas.
   bool IsMaximized(void *nativeWindow);
   bool IsMinimized(void *nativeWindow); // en la barra de tareas, SFML no lo dice
+  void HoldMouse(void *nativeWindow); // captura el ratón si está libre, aunque salga
   ScreenRect ClientArea(void *nativeWindow); // área cliente en pantalla, vacía si no se sabe
   void ConfineCursor(const std::optional<ScreenRect> &area); // encierra el ratón ahí, sin valor lo suelta
   std::filesystem::path DocumentsFolder(); // Documentos del usuario, vacía si el sistema no la da
@@ -41,6 +42,10 @@ namespace AeEditor::Platform {
   // Diálogo modal para elegir una carpeta, vacío si se cancela.
   std::optional<std::filesystem::path> PickFolder(void *owner, const std::string &title, const std::filesystem::path &start);
   void Maximize(void *nativeWindow);
+  // Pinta la barra de título con fondo y texto 0xRRGGBB.
+  bool PaintTitleBar(void *nativeWindow, std::uint32_t background, std::uint32_t text);
+  // Pone ese cursor en la barra de título y sus botones.
+  bool SetTitleBarCursor(void *nativeWindow, const std::uint8_t *rgba, unsigned width, unsigned height, unsigned hotspotX, unsigned hotspotY);
   // Duerme hasta la próxima composición, false si no hay.
   bool WaitForPresent();
   unsigned long CurrentProcessId();

@@ -20,6 +20,15 @@
   X(WORKSPACE_GENERAL, "General")                                                                     \
   X(WORKSPACE_DEBUG, "Depuración")                                                                    \
   X(WORKSPACE_CHARACTERS, "Personajes")                                                               \
+  X(WORKSPACE_GENERAL_HINT, "El juego de la raíz: su vista, el Explorador, Contenido, Detalles y Compilación.") \
+  X(WORKSPACE_DEBUG_HINT, "El juego con sus paneles de diagnóstico: tiempo, entrada, audio, guardado y rendimiento.") \
+  X(WORKSPACE_CHARACTERS_HINT, "Character Lab: los personajes, sus capas y colores, la importación y la vista previa.") \
+  X(WORKSPACE_LEVELS_HINT, "El editor de niveles: la vista del nivel, la Jerarquía, el Inspector, las capas y los prefabs.") \
+  X(WORKSPACE_RESETS, "Al cambiar, sus paneles se abren en su distribución predeterminada.")          \
+  X(WINDOW_PANELS, "Paneles")                                                                         \
+  X(PANELS_GAME, "Juego")                                                                             \
+  X(PANELS_OTHER, "Otros")                                                                            \
+  X(WINDOW_LAYOUT, "Distribución")                                                                    \
   X(LAYOUT_DAMAGED, "%s (dañada)")                                                                    \
   X(MENU_PROJECT, "Proyecto")                                                                         \
   X(PROJECT_SHOW_IN_FOLDER, "Mostrar en carpeta")                                                     \

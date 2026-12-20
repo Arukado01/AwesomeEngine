@@ -94,6 +94,12 @@ namespace AeEditor {
       return ImVec4(value, value, value, alpha);
     }
 
+    // Color como 0xRRGGBB sin alfa para la barra del sistema.
+    std::uint32_t Rgb(const ImVec4 &color) {
+      const auto channel = [](float value) { return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255.f)); };
+      return channel(color.x) << 16 | channel(color.y) << 8 | channel(color.z);
+    }
+
     // Tema oscuro con los grises del motor y acento lila.
     ImGuiStyle BaseStyle() {
       ImGuiStyle style;
@@ -347,6 +353,7 @@ namespace AeEditor {
       UpdateGameCursor();
       UpdateMouseConfinement();
     }
+    UpdateCursorShape(); // con la interfaz hecha, ImGui sabe qué forma pide
     probe_.EndFrame();
 
     if (minimized) {
@@ -533,7 +540,7 @@ namespace AeEditor {
     io.IniFilename = nullptr; // distribución en la carpeta del editor, sin imgui.ini
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
-    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange; // el cursor es siempre el del motor, sin cambiar de forma
+    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange; // el editor pone el cursor del motor o la flecha
     io.ConfigWindowsMoveFromTitleBarOnly = true; // solo se mueve por su título o pestaña
     // ImGui-SFML cree tener foco, el real lo decide el editor.
     ImGui::SFML::ProcessEvent(window_, sf::Event::FocusGained{});
@@ -550,7 +557,22 @@ namespace AeEditor {
         LOG_WARNING("Editor panels cannot leave the main window: the window class could not be registered");
       }
     }
+    DressTitleBars();
+    LOG_INFO("Title bar: {}", titleBarPainted_ ? "in the editor colours" : "dark, as this Windows does not let the editor choose its colour");
     return true;
+  }
+
+  void EditorApp::DressTitleBars() {
+    // La barra de título copia los colores del menú.
+    const std::uint32_t background = Rgb(baseStyle_.Colors[ImGuiCol_MenuBarBg]);
+    const std::uint32_t text = Rgb(baseStyle_.Colors[ImGuiCol_Text]);
+    titleBarPainted_ = Platform::PaintTitleBar(Native(window_), background, text);
+    if (const CursorImage *image = Cursor()) {
+      (void)Platform::SetTitleBarCursor(Native(window_), image->pixels.data(), image->size.x, image->size.y, image->hotspot.x, image->hotspot.y);
+    }
+    sf::Image icon; // logo de la principal también en ventanas con marco
+    const bool logo = icon.loadFromFile(RunPath(ENGINE_ICON));
+    Viewports::SetTitleBar(background, text, Cursor(), logo ? &icon : nullptr);
   }
 
   void EditorApp::ApplyScale(float scale) {
@@ -615,6 +637,37 @@ namespace AeEditor {
     cursorImage_ = std::move(image);
     window_.setMouseCursor(*cursor_);
     Viewports::SetCursor(&*cursor_); // también para las ventanas de panel que se creen después
+    cursorShape_ = -1; // todas las ventanas tienen ya el cursor del motor
+    DressTitleBars(); // barras de título con el cursor nuevo
+  }
+
+  void EditorApp::UpdateCursorShape() {
+    // Solo flechas de redimensionar, si no el cursor del motor.
+    constexpr std::array<std::pair<ImGuiMouseCursor, sf::Cursor::Type>, 5> SIZES{{
+        {ImGuiMouseCursor_ResizeEW, sf::Cursor::Type::SizeHorizontal},
+        {ImGuiMouseCursor_ResizeNS, sf::Cursor::Type::SizeVertical},
+        {ImGuiMouseCursor_ResizeNWSE, sf::Cursor::Type::SizeTopLeftBottomRight},
+        {ImGuiMouseCursor_ResizeNESW, sf::Cursor::Type::SizeBottomLeftTopRight},
+        {ImGuiMouseCursor_ResizeAll, sf::Cursor::Type::SizeAll},
+    }};
+    const ImGuiMouseCursor wanted = ImGui::GetMouseCursor();
+    int shape = -1;
+    for (std::size_t i = 0; i < SIZES.size(); ++i) {
+      shape = SIZES[i].first == wanted ? static_cast<int>(i) : shape;
+    }
+    if (shape == cursorShape_) {
+      return;
+    }
+    if (shape >= 0 && !sizeCursors_[static_cast<std::size_t>(shape)]) {
+      sizeCursors_[static_cast<std::size_t>(shape)] = sf::Cursor::createFromSystem(SIZES[static_cast<std::size_t>(shape)].second);
+    }
+    const std::optional<sf::Cursor> &chosen = shape >= 0 ? sizeCursors_[static_cast<std::size_t>(shape)] : cursor_;
+    if (!chosen) {
+      return; // sin esa flecha o cursor, se queda el actual
+    }
+    window_.setMouseCursor(*chosen);
+    Viewports::SetCursor(&*chosen);
+    cursorShape_ = shape;
   }
 
   void EditorApp::OpenWorkspacePanels() {
@@ -651,6 +704,10 @@ namespace AeEditor {
   void EditorApp::HandleEvent(std::uintptr_t window, const sf::Event &event) {
     if (options_.acceptEvent && !options_.acceptEvent(window, event)) {
       return; // en pruebas, el ratón y teclado reales no cuentan
+    }
+    // Pulsar en la principal captura el ratón, como los paneles.
+    if (event.is<sf::Event::MouseButtonPressed>() && window == Viewports::WindowId(window_)) {
+      Platform::HoldMouse(Native(window_));
     }
     if (game_ && !RouteToGame(window, event)) {
       return; // solo para el juego o para nadie
@@ -1087,6 +1144,134 @@ namespace AeEditor {
     return ImGui::BeginMenu(label);
   }
 
+  void EditorApp::DrawWindowMenu() {
+    // Marca el título del submenú antes de abrirlo.
+    const auto submenu = [this](const char *label, const std::string &probe, bool enabled) {
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      probe_.Mark(probe, at, ImVec2(at.x + ImGui::CalcTextSize(label, nullptr, true).x, at.y + ImGui::GetTextLineHeight()));
+      return ImGui::BeginMenu(label, enabled);
+    };
+
+    // Cambiar de espacio cambia todos los paneles a la vez.
+    const bool distinct = std::ranges::any_of(panels_, [](const PanelState &state) {
+      const unsigned workspaces = state.panel->Info().workspaces;
+      return workspaces != NO_WORKSPACE && workspaces != EVERY_WORKSPACE;
+    });
+    // Niveles solo existe en el editor de una raíz.
+    const bool levels = std::ranges::any_of(panels_, [](const PanelState &state) {
+      const unsigned workspaces = state.panel->Info().workspaces;
+      return workspaces != EVERY_WORKSPACE && (workspaces & WorkspaceBit(Workspace::Levels)) != 0;
+    });
+    if (distinct) {
+      ImGui::SeparatorText(Strings::WINDOW_WORKSPACE);
+      ImGui::PushID("workspace"); // ámbito de IDs propio porque los nombres se repiten
+      const auto workspace = [this](Workspace which, const char *label, const char *hint, const char *probe) {
+        if (ImGui::MenuItem(label, nullptr, workspace_ == which)) {
+          SetWorkspace(which);
+        }
+        ImGui::SetItemTooltip("%s\n%s", hint, Strings::WORKSPACE_RESETS);
+        probe_.MarkLastItem(probe);
+      };
+      workspace(Workspace::General, Strings::WORKSPACE_GENERAL, Strings::WORKSPACE_GENERAL_HINT, "menu.window.workspace.general");
+      workspace(Workspace::Debug, Strings::WORKSPACE_DEBUG, Strings::WORKSPACE_DEBUG_HINT, "menu.window.workspace.debug");
+      workspace(Workspace::Characters, Strings::WORKSPACE_CHARACTERS, Strings::WORKSPACE_CHARACTERS_HINT, "menu.window.workspace.characters");
+      if (levels) {
+        workspace(Workspace::Levels, Strings::WORKSPACE_LEVELS, Strings::WORKSPACE_LEVELS_HINT, "menu.window.workspace.levels");
+      }
+      ImGui::PopID();
+    }
+
+    // Cada panel en el grupo de la tarea de su espacio.
+    ImGui::SeparatorText(Strings::WINDOW_PANELS);
+    ImGui::PushID("panels");
+    const auto item = [this](PanelState &state) {
+      const PanelInfo &info = state.panel->Info();
+      ImGui::PushID(info.id); // dos paneles pueden llamarse igual, como las Capas
+      if (ImGui::MenuItem(info.title, nullptr, state.open)) {
+        SetPanelOpen(info.id, !state.open);
+      }
+      probe_.MarkLastItem(std::string("menu.window.panel.") + info.id);
+      ImGui::PopID();
+    };
+    // Grupo del panel por su primer espacio, o Otros.
+    constexpr int EVERYWHERE = -1;
+    constexpr int ON_DEMAND = static_cast<int>(Workspace::Levels) + 1;
+    const auto group = [](const PanelState &state) {
+      const unsigned workspaces = state.panel->Info().workspaces;
+      if (workspaces == EVERY_WORKSPACE) {
+        return EVERYWHERE;
+      }
+      for (int which = 0; which < ON_DEMAND; ++which) {
+        if ((workspaces & WorkspaceBit(static_cast<Workspace>(which))) != 0) {
+          return which;
+        }
+      }
+      return ON_DEMAND;
+    };
+    for (PanelState &state : panels_) {
+      if (group(state) == EVERYWHERE) {
+        item(state);
+      }
+    }
+    struct Group {
+      int id;
+      const char *label;
+      const char *probe;
+    };
+    const Group groups[] = {{static_cast<int>(Workspace::General), Strings::PANELS_GAME, "menu.window.group.game"},
+                            {static_cast<int>(Workspace::Debug), Strings::WORKSPACE_DEBUG, "menu.window.group.debug"},
+                            {static_cast<int>(Workspace::Characters), Strings::WORKSPACE_CHARACTERS, "menu.window.group.characters"},
+                            {static_cast<int>(Workspace::Levels), Strings::WORKSPACE_LEVELS, "menu.window.group.levels"},
+                            {ON_DEMAND, Strings::PANELS_OTHER, "menu.window.group.other"}};
+    for (const Group &entry : groups) {
+      if (std::ranges::none_of(panels_, [&](const PanelState &state) { return group(state) == entry.id; })) {
+        continue; // un grupo vacío no se ofrece
+      }
+      if (submenu(entry.label, entry.probe, true)) {
+        for (PanelState &state : panels_) {
+          if (group(state) == entry.id) {
+            item(state);
+          }
+        }
+        ImGui::EndMenu();
+      }
+    }
+    ImGui::PopID();
+
+    // Guardar, cargar o restablecer la distribución.
+    ImGui::SeparatorText(Strings::WINDOW_LAYOUT);
+    if (ImGui::MenuItem(Strings::WINDOW_SAVE_LAYOUT, nullptr, false, persistent_)) {
+      openSaveLayout_ = true;
+    }
+    probe_.MarkLastItem("menu.window.save");
+    if (submenu(Strings::WINDOW_LOAD_LAYOUT, "menu.window.load", persistent_)) {
+      if (ImGui::IsWindowAppearing()) {
+        RefreshLayouts(); // lee el disco al abrir el submenú
+      }
+      if (layoutEntries_.empty()) {
+        ImGui::MenuItem(Strings::WINDOW_NO_LAYOUTS, nullptr, false, false);
+      }
+      for (const LayoutEntry &entry : layoutEntries_) {
+        if (entry.status == DocumentStatus::Ok) {
+          if (ImGui::MenuItem(entry.name.c_str())) {
+            LoadLayout(entry.name);
+          }
+          probe_.MarkLastItem("menu.window.load." + entry.name);
+        } else {
+          // Distribución ilegible visible, sin cargar ni sobrescribir.
+          char label[160];
+          std::snprintf(label, sizeof(label), Strings::LAYOUT_DAMAGED, Utf8(entry.file.filename()).c_str());
+          ImGui::MenuItem(label, nullptr, false, false);
+        }
+      }
+      ImGui::EndMenu();
+    }
+    if (ImGui::MenuItem(Strings::WINDOW_RESET_LAYOUT)) {
+      ResetLayout();
+    }
+    probe_.MarkLastItem("menu.window.reset");
+  }
+
   void EditorApp::DrawMenuBar() {
     menuBarHeight_ = 0.f;
     if (!ImGui::BeginMainMenuBar()) {
@@ -1130,83 +1315,7 @@ namespace AeEditor {
     }
 
     if (BeginMenu(Strings::MENU_WINDOW, "menu.window")) {
-      for (PanelState &state : panels_) {
-        const PanelInfo &info = state.panel->Info();
-        if (ImGui::MenuItem(info.title, nullptr, state.open)) {
-          SetPanelOpen(info.id, !state.open);
-        }
-        probe_.MarkLastItem(std::string("menu.window.panel.") + info.id);
-      }
-      ImGui::Separator();
-      if (ImGui::MenuItem(Strings::WINDOW_SAVE_LAYOUT, nullptr, false, persistent_)) {
-        openSaveLayout_ = true;
-      }
-      probe_.MarkLastItem("menu.window.save");
-      const ImVec2 loadPosition = ImGui::GetCursorScreenPos();
-      probe_.Mark("menu.window.load", loadPosition, ImVec2(loadPosition.x + ImGui::CalcTextSize(Strings::WINDOW_LOAD_LAYOUT).x, loadPosition.y + ImGui::GetTextLineHeight()));
-      if (ImGui::BeginMenu(Strings::WINDOW_LOAD_LAYOUT, persistent_)) {
-        if (ImGui::IsWindowAppearing()) {
-          RefreshLayouts(); // lee el disco al abrir el submenú
-        }
-        if (layoutEntries_.empty()) {
-          ImGui::MenuItem(Strings::WINDOW_NO_LAYOUTS, nullptr, false, false);
-        }
-        for (const LayoutEntry &entry : layoutEntries_) {
-          if (entry.status == DocumentStatus::Ok) {
-            if (ImGui::MenuItem(entry.name.c_str())) {
-              LoadLayout(entry.name);
-            }
-            probe_.MarkLastItem("menu.window.load." + entry.name);
-          } else {
-            // Distribución ilegible visible, sin cargar ni sobrescribir.
-            char label[160];
-            std::snprintf(label, sizeof(label), Strings::LAYOUT_DAMAGED, Utf8(entry.file.filename()).c_str());
-            ImGui::MenuItem(label, nullptr, false, false);
-          }
-        }
-        ImGui::EndMenu();
-      }
-      if (ImGui::MenuItem(Strings::WINDOW_RESET_LAYOUT)) {
-        ResetLayout();
-      }
-      probe_.MarkLastItem("menu.window.reset");
-      // Solo ofrece espacios de trabajo si algún panel los distingue.
-      const bool distinct = std::ranges::any_of(panels_, [](const PanelState &state) {
-        const unsigned workspaces = state.panel->Info().workspaces;
-        return workspaces != NO_WORKSPACE && workspaces != EVERY_WORKSPACE;
-      });
-      if (distinct) {
-        ImGui::Separator();
-        const ImVec2 workspacePosition = ImGui::GetCursorScreenPos();
-        probe_.Mark("menu.window.workspace", workspacePosition,
-                    ImVec2(workspacePosition.x + ImGui::CalcTextSize(Strings::WINDOW_WORKSPACE).x, workspacePosition.y + ImGui::GetTextLineHeight()));
-        if (ImGui::BeginMenu(Strings::WINDOW_WORKSPACE)) {
-          if (ImGui::MenuItem(Strings::WORKSPACE_GENERAL, nullptr, workspace_ == Workspace::General)) {
-            SetWorkspace(Workspace::General);
-          }
-          probe_.MarkLastItem("menu.window.workspace.general");
-          if (ImGui::MenuItem(Strings::WORKSPACE_DEBUG, nullptr, workspace_ == Workspace::Debug)) {
-            SetWorkspace(Workspace::Debug);
-          }
-          probe_.MarkLastItem("menu.window.workspace.debug");
-          if (ImGui::MenuItem(Strings::WORKSPACE_CHARACTERS, nullptr, workspace_ == Workspace::Characters)) {
-            SetWorkspace(Workspace::Characters);
-          }
-          probe_.MarkLastItem("menu.window.workspace.characters");
-          // Niveles solo existe en el editor de una raíz.
-          const bool levels = std::ranges::any_of(panels_, [](const PanelState &state) {
-            const unsigned workspaces = state.panel->Info().workspaces;
-            return workspaces != EVERY_WORKSPACE && (workspaces & WorkspaceBit(Workspace::Levels)) != 0;
-          });
-          if (levels) {
-            if (ImGui::MenuItem(Strings::WORKSPACE_LEVELS, nullptr, workspace_ == Workspace::Levels)) {
-              SetWorkspace(Workspace::Levels);
-            }
-            probe_.MarkLastItem("menu.window.workspace.levels");
-          }
-          ImGui::EndMenu();
-        }
-      }
+      DrawWindowMenu();
       ImGui::EndMenu();
     }
 
@@ -1291,13 +1400,13 @@ namespace AeEditor {
       std::vector<DockLayout::Assignment> assignments;
       for (PanelState &state : panels_) {
         const DockSlot slot = state.panel->Info().slot;
-        assignments.push_back({state.window.c_str(), slot});
+        assignments.push_back({state.window.c_str(), slot, state.open});
         state.place = slot == DockSlot::Floating;
       }
       DockLayout::BuildDefault(dockspace_, size, assignments);
       resetLayout_ = false;
     }
-    ImGui::DockSpace(dockspace_, ImVec2(0.f, 0.f), ImGuiDockNodeFlags_None);
+    DockLayout::DrawDockSpace(dockspace_); // con las pestañas laterales en una tira junto al borde
     // El centro vacío avisa del sitio de la vista de juego.
     ImGui::PushFont(contentFont_);
     if (currentRoot_ && !game_) {

@@ -59,6 +59,12 @@ namespace AeEditor::Platform {
 
   bool IsMinimized(void *nativeWindow) { return nativeWindow != nullptr && IsIconic(static_cast<HWND>(nativeWindow)) != 0; }
 
+  void HoldMouse(void *nativeWindow) {
+    if (nativeWindow != nullptr && GetCapture() == nullptr) {
+      SetCapture(static_cast<HWND>(nativeWindow)); // SFML la suelta en el primer movimiento sin botones
+    }
+  }
+
   ScreenRect ClientArea(void *nativeWindow) {
     RECT client{};
     POINT origin{0, 0};
@@ -252,6 +258,157 @@ namespace AeEditor::Platform {
     if (nativeWindow != nullptr) {
       ShowWindow(static_cast<HWND>(nativeWindow), SW_MAXIMIZE);
     }
+  }
+
+  namespace {
+    // DwmSetWindowAttribute se busca una vez en dwmapi.dll, sin enlazarla.
+    HRESULT SetWindowAttribute(HWND window, DWORD attribute, const void *value, DWORD size) {
+      using Set = HRESULT(WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
+      static const Set set = [] {
+        const HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+        return dwm != nullptr ? reinterpret_cast<Set>(reinterpret_cast<void *>(GetProcAddress(dwm, "DwmSetWindowAttribute"))) : nullptr;
+      }();
+      return set != nullptr ? set(window, attribute, value, size) : E_NOTIMPL;
+    }
+
+    COLORREF ToColorref(std::uint32_t rgb) { return RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF); }
+
+    constexpr DWORD DARK_MODE = 20; // DWMWA_USE_IMMERSIVE_DARK_MODE, desde Windows 10 2004
+    constexpr DWORD DARK_MODE_BEFORE_2004 = 19; // el mismo atributo en las versiones anteriores que lo tenían
+    constexpr DWORD BORDER_COLOR = 34; // DWMWA_BORDER_COLOR, desde Windows 11
+    constexpr DWORD CAPTION_COLOR = 35; // DWMWA_CAPTION_COLOR, desde Windows 11
+    constexpr DWORD CAPTION_TEXT_COLOR = 36; // DWMWA_TEXT_COLOR, desde Windows 11
+    constexpr const wchar_t *TITLE_PROC = L"AwesomeEditor.TitleBarProc"; // propiedad con el procedimiento anterior de la ventana
+    constexpr const wchar_t *TITLE_CURSOR = L"AwesomeEditor.TitleBarCursor"; // propiedad con el cursor de la barra de título
+
+    // Cursor propio sobre la barra de título y sus botones.
+    LRESULT CALLBACK TitleBarProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+      const auto previous = reinterpret_cast<WNDPROC>(GetPropW(window, TITLE_PROC));
+      if (message == WM_SETCURSOR && reinterpret_cast<HWND>(wParam) == window) {
+        switch (LOWORD(lParam)) {
+        case HTCAPTION:
+        case HTSYSMENU:
+        case HTMINBUTTON:
+        case HTMAXBUTTON:
+        case HTCLOSE:
+        case HTHELP:
+          if (const auto cursor = static_cast<HCURSOR>(GetPropW(window, TITLE_CURSOR))) {
+            SetCursor(cursor);
+            return TRUE;
+          }
+          break;
+        default:
+          break;
+        }
+      } else if (message == WM_NCDESTROY) {
+        // Al irse, recupera su procedimiento y suelta el cursor.
+        SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(previous));
+        RemovePropW(window, TITLE_PROC);
+        if (const auto cursor = static_cast<HCURSOR>(RemovePropW(window, TITLE_CURSOR))) {
+          DestroyIcon(cursor);
+        }
+      }
+      return previous != nullptr ? CallWindowProcW(previous, window, message, wParam, lParam) : DefWindowProcW(window, message, wParam, lParam);
+    }
+
+    // Cursor del sistema con esos píxeles RGBA, como SFML.
+    HCURSOR CursorFromPixels(const std::uint8_t *rgba, unsigned width, unsigned height, unsigned hotspotX, unsigned hotspotY) {
+      BITMAPV5HEADER header{};
+      header.bV5Size = sizeof(header);
+      header.bV5Width = static_cast<LONG>(width);
+      header.bV5Height = -static_cast<LONG>(height); // negativo, de arriba abajo como los píxeles
+      header.bV5Planes = 1;
+      header.bV5BitCount = 32;
+      header.bV5Compression = BI_BITFIELDS;
+      header.bV5RedMask = 0x00FF0000;
+      header.bV5GreenMask = 0x0000FF00;
+      header.bV5BlueMask = 0x000000FF;
+      header.bV5AlphaMask = 0xFF000000;
+      void *bits = nullptr;
+      const HDC screen = GetDC(nullptr);
+      const HBITMAP color = CreateDIBSection(screen, reinterpret_cast<const BITMAPINFO *>(&header), DIB_RGB_COLORS, &bits, nullptr, 0);
+      ReleaseDC(nullptr, screen);
+      if (color == nullptr || bits == nullptr) {
+        if (color != nullptr) {
+          DeleteObject(color);
+        }
+        return nullptr;
+      }
+      auto *bgra = static_cast<std::uint8_t *>(bits);
+      for (std::size_t i = 0; i < static_cast<std::size_t>(width) * height; ++i) {
+        bgra[i * 4 + 0] = rgba[i * 4 + 2];
+        bgra[i * 4 + 1] = rgba[i * 4 + 1];
+        bgra[i * 4 + 2] = rgba[i * 4 + 0];
+        bgra[i * 4 + 3] = rgba[i * 4 + 3];
+      }
+      const std::vector<std::uint8_t> empty(static_cast<std::size_t>((width + 15) / 16 * 2) * height, 0); // filas de 16 bits, todo opaco
+      const HBITMAP mask = CreateBitmap(static_cast<int>(width), static_cast<int>(height), 1, 1, empty.data());
+      ICONINFO info{};
+      info.fIcon = FALSE;
+      info.xHotspot = hotspotX;
+      info.yHotspot = hotspotY;
+      info.hbmMask = mask;
+      info.hbmColor = color;
+      const HCURSOR cursor = mask != nullptr ? CreateIconIndirect(&info) : nullptr;
+      DeleteObject(color);
+      if (mask != nullptr) {
+        DeleteObject(mask);
+      }
+      return cursor;
+    }
+  } // namespace
+
+  bool PaintTitleBar(void *nativeWindow, std::uint32_t background, std::uint32_t text) {
+    const auto window = static_cast<HWND>(nativeWindow);
+    if (window == nullptr) {
+      return false;
+    }
+    const BOOL dark = TRUE;
+    if (FAILED(SetWindowAttribute(window, DARK_MODE, &dark, sizeof(dark)))) {
+      (void)SetWindowAttribute(window, DARK_MODE_BEFORE_2004, &dark, sizeof(dark));
+    }
+    const COLORREF caption = ToColorref(background);
+    const COLORREF words = ToColorref(text);
+    if (FAILED(SetWindowAttribute(window, CAPTION_COLOR, &caption, sizeof(caption)))) {
+      return false; // antes de Windows 11 queda la barra oscura
+    }
+    (void)SetWindowAttribute(window, CAPTION_TEXT_COLOR, &words, sizeof(words));
+    (void)SetWindowAttribute(window, BORDER_COLOR, &caption, sizeof(caption)); // sin el color de acento de Windows alrededor
+    return true;
+  }
+
+  bool SetTitleBarCursor(void *nativeWindow, const std::uint8_t *rgba, unsigned width, unsigned height, unsigned hotspotX, unsigned hotspotY) {
+    const auto window = static_cast<HWND>(nativeWindow);
+    if (window == nullptr) {
+      return false;
+    }
+    const bool hooked = GetPropW(window, TITLE_PROC) != nullptr;
+    if (rgba == nullptr || width == 0 || height == 0) {
+      // Solo se quita si nadie se puso encima después.
+      if (hooked && GetWindowLongPtrW(window, GWLP_WNDPROC) == reinterpret_cast<LONG_PTR>(&TitleBarProc)) {
+        SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(GetPropW(window, TITLE_PROC)));
+        RemovePropW(window, TITLE_PROC);
+      }
+      if (const auto old = static_cast<HCURSOR>(RemovePropW(window, TITLE_CURSOR))) {
+        DestroyIcon(old);
+      }
+      return true;
+    }
+    const HCURSOR cursor = CursorFromPixels(rgba, width, height, hotspotX, hotspotY);
+    if (cursor == nullptr) {
+      return false;
+    }
+    const auto old = static_cast<HCURSOR>(GetPropW(window, TITLE_CURSOR));
+    SetPropW(window, TITLE_CURSOR, cursor);
+    if (old != nullptr) {
+      DestroyIcon(old);
+    }
+    if (!hooked) {
+      // Primero la propiedad, para que ningún mensaje se pierda.
+      SetPropW(window, TITLE_PROC, reinterpret_cast<HANDLE>(GetWindowLongPtrW(window, GWLP_WNDPROC)));
+      SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&TitleBarProc));
+    }
+    return true;
   }
 
   // Esperar al compositor bloquea sin gastar procesador.
@@ -474,6 +631,8 @@ namespace AeEditor::Platform {
 
   bool IsMinimized(void *) { return false; }
 
+  void HoldMouse(void *) {}
+
   ScreenRect ClientArea(void *) { return {}; }
 
   void ConfineCursor(const std::optional<ScreenRect> &) {}
@@ -516,6 +675,10 @@ namespace AeEditor::Platform {
   std::optional<std::filesystem::path> PickFile(void *, const std::string &) { return std::nullopt; }
 
   void Maximize(void *) {}
+
+  bool PaintTitleBar(void *, std::uint32_t, std::uint32_t) { return false; } // la barra la dibuja el gestor de ventanas del sistema
+
+  bool SetTitleBarCursor(void *, const std::uint8_t *, unsigned, unsigned, unsigned, unsigned) { return false; }
 
   bool WaitForPresent() { return false; } // sin compositor, espera la sincronía del controlador
 

@@ -14,6 +14,20 @@
         "commit": "674690195a6dc1ec69720016727dc02ecc0edbb4"
       },
       "engine": "3d7c8a026ee73e4921f7d89aace01a4bfbf012bf"
+    },
+    {
+      "id": "luciernagas",
+      "title": "Luciérnagas",
+      "summary": "Un juego pequeño hecho con el editor de niveles: tres niveles con prefabs, capas, marcadores y disparadores, listos para abrir y retocar",
+      "project": "luciernagas",
+      "bytes": 264085,
+      "source": {
+        "type": "git",
+        "url": "https://github.com/Arukado01/AwesomeLevels.git",
+        "ref": "v1.0.0",
+        "commit": "85c0f5c8034db5dc95577eeb887b9a626a366585"
+      },
+      "engine": "41042ab4aa5d81c6b45c06343ee4b492d009f81c"
     }
   ]
 }

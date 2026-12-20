@@ -4,6 +4,7 @@
 #include "Core/EngineContext.h"
 #include "Editor/EditorApp.h"
 #include "Editor/GameView.h"
+#include "Editor/Panels/GamePanel.h"
 #include "Editor/Panels/LevelPanels.h"
 #include "Editor/Strings.h"
 #include "ProjectGenerator/Text.h"
@@ -88,6 +89,7 @@ namespace AeEditor::Levels {
           scene->ClearSnapshot();
         }
         playing_ = false;
+        Ended();
         Note(Strings::LEVELS_STATUS_STOPPED);
         LOG_INFO("Level editor: the game left the level; back to editing");
       }
@@ -197,7 +199,21 @@ namespace AeEditor::Levels {
       refresh_ = true;
     }
     Report(result);
+    if (result.status == FileStatus::Ok) {
+      RefreshGame();
+    }
     return result.status == FileStatus::Ok || result.status == FileStatus::Unchanged;
+  }
+
+  void LevelEditor::RefreshGame() {
+    // Solo con una escena de este proyecto leída del disco.
+    GameView *game = app_.Game();
+    const std::string project = session_.IsOpen() ? session_.Project() : project_;
+    if (playing_ || !game || project.empty() || game->Scene() != project) {
+      return;
+    }
+    game->Context().scenes.RestartCurrentScene();
+    LOG_INFO("Level editor: the game view starts {} again with what was just saved", project);
   }
 
   void LevelEditor::Reload() {
@@ -541,6 +557,7 @@ namespace AeEditor::Levels {
     refresh_ = true;
     LOG_INFO("Level editor: {}", result.message);
     Note(Format(Strings::PREFABS_STATUS_SAVED, name));
+    RefreshGame(); // los niveles que lo crean ya ven los cambios
     return true;
   }
 
@@ -610,6 +627,11 @@ namespace AeEditor::Levels {
     playing_ = true;
     playReached_ = false;
     playFrames_ = 0;
+    // Con la Vista de juego abierta, la partida va delante.
+    gameInFront_ = app_.IsPanelOpen(GAME_PANEL);
+    if (gameInFront_) {
+      app_.ShowPanel(GAME_PANEL);
+    }
     LOG_INFO("Level editor: playing a copy of {}", LevelName(session_.Project(), session_.Level()));
     Note(Format(Strings::LEVELS_STATUS_PLAYING, session_.Level()));
     return true;
@@ -624,8 +646,16 @@ namespace AeEditor::Levels {
     }
     if (playing_) {
       playing_ = false;
+      Ended();
       LOG_INFO("Level editor: play stopped; the level is as it was");
       Note(Strings::LEVELS_STATUS_STOPPED);
+    }
+  }
+
+  void LevelEditor::Ended() {
+    // La vista del nivel vuelve solo si Jugar la tapó.
+    if (std::exchange(gameInFront_, false) && app_.IsPanelOpen(LEVEL_VIEW_PANEL)) {
+      app_.ShowPanel(LEVEL_VIEW_PANEL);
     }
   }
 

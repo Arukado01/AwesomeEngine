@@ -12,12 +12,18 @@ namespace AeEditor::DockLayout {
   struct Assignment {
     const char *window;
     DockSlot slot;
+    bool open = true; // abierto cuenta al partir su columna, cerrado espera
   };
 
   bool Exists(ImGuiID dockspace); // false al primer arranque o si la distribución no la trae
+  float StackedMinHeight(); // alto mínimo de un recuadro apilado en un lado
+  float SideTabsWidth(); // ancho de la tira lateral, alto de una barra de pestañas
 
-  // Rehace la distribución por defecto antes del DockSpace del frame.
+  // Rehace el reparto por defecto, con el juego al centro.
   void BuildDefault(ImGuiID dockspace, ImVec2 size, std::span<const Assignment> assignments);
+
+  // Área de acoplamiento con tiras de pestañas en los lados.
+  void DrawDockSpace(ImGuiID dockspace);
 
   // Dónde está un panel tras dibujarlo.
   struct Placement {
@@ -30,6 +36,8 @@ namespace AeEditor::DockLayout {
     int tabs = 0; // paneles que comparten ese nodo, contándolo a él
     ImVec2 min, max; // rectángulo que ocupa, el de su nodo si se acopla
     ImVec2 handleMin, handleMax; // pestaña o barra de título para moverlo
+    bool sideTab = false; // pestaña en la tira lateral, con el nombre girado
+    ImVec2 closeMin, closeMax; // la X de su pestaña, vacía si no se ve
     bool inMainViewport = true; // false cuando vive en una ventana del sistema propia
     ImGuiID viewport = 0; // viewport donde se dibuja, 0 si aún no tiene
   };

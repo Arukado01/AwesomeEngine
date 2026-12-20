@@ -27,6 +27,7 @@ namespace AeEditor::Viewports {
   void NewFrame(const ImVec2 *) {}
   void RenderSecondary() {}
   void SetCursor(const sf::Cursor *) {}
+  void SetTitleBar(std::uint32_t, std::uint32_t, const CursorImage *, const sf::Image *) {}
   void SetCursorVisible(std::uintptr_t, bool) {}
   bool AppFocused() { return false; }
   std::vector<MonitorArea> Monitors() { return {}; }

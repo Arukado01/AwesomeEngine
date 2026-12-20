@@ -2,6 +2,7 @@
 
 #include "LevelEditorSupport.h"
 
+#include "Editor/Panels/GamePanel.h"
 #include "Isla.h"
 #include "TempWorkspace.h"
 #include "TestSupport.h"
@@ -217,7 +218,13 @@ int main() {
 
   // Las capas deciden orden, visibilidad y selección.
   session->Run([&] { session->App().ShowPanel(AeEditor::LAYERS_PANEL); }, 4);
-  EXPECT_TRUE(session->Click("layers.row.frente") && session->Click("layers.backward") && session->Click("layers.backward"));
+  // Pulsa el nombre para no caer en el candado.
+  const std::optional<AeEditor::UiRect> row = session->App().Probe().Find("layers.row.frente");
+  EXPECT_TRUE(row.has_value());
+  if (row) {
+    session->Click(ImVec2(row->min.x + (row->max.y - row->min.y) * 0.5f, row->Center().y)); // a media altura de fila del borde izquierdo
+  }
+  EXPECT_TRUE(!Doc(*levels).FindLayer("frente")->locked && session->Click("layers.backward") && session->Click("layers.backward"));
   session->Frames(3);
   EXPECT_TRUE(edit.LayersInDrawOrder().front() == "frente" && levels->Still().DrawOrder().front()->object.layer == "frente");
   EXPECT_TRUE(session->Click("layers.forward") && session->Click("layers.forward"));
@@ -389,8 +396,88 @@ int main() {
   session->Frames(3);
   EXPECT_TRUE(!fs::exists(Levels::LevelPath(root, PROJECT, "Nivel2")) && inRun(level("Nivel2")) == none && inRun(level("Nivel1")) == both);
 
-  // Guardar y cerrar.
+  // Un número tecleado respeta los límites del arrastre.
+  session->Run([&] { session->App().ShowPanel(AeEditor::HIERARCHY_PANEL); }, 4);
+  const int runner = Create(*session, *levels, L"Corredor");
+  session->Run([&] { session->App().ShowPanel(AeEditor::INSPECTOR_PANEL); }, 4);
+  EXPECT_TRUE(Add(*session, "behavior")); // PlayerController, el único de Isla
+  // Doble clic para escribir el número e Intro para aplicar.
+  const auto typeNumber = [&session](const std::string &probe, const std::wstring &text, const std::function<bool()> &done) {
+    for (int attempt = 0; attempt < 3 && !done(); ++attempt) {
+      if (session->DoubleClick(probe)) {
+        session->Type(text);
+        session->PressEnter();
+        session->Frames(3);
+      }
+    }
+    return done();
+  };
+  const auto speedIs = [&](double wanted) {
+    const SceneDocument::Object *object = Doc(*levels).Find(runner);
+    const auto *behavior = object ? object->Find<SceneDocument::Behavior>() : nullptr;
+    return behavior && behavior->params.contains("speed") && behavior->params.at("speed") == SceneDocument::Value(wanted);
+  };
+  EXPECT_TRUE(typeNumber("level.inspector.0.param.speed", L"5000", [&] { return speedIs(Isla::PLAYER_MAX_SPEED); }));
+  EXPECT_TRUE(typeNumber("level.inspector.rotation", L"500", [&] {
+    const SceneDocument::Object *object = Doc(*levels).Find(runner);
+    return object && object->transform.rotation == 360;
+  }));
+  EXPECT_TRUE(Add(*session, "audio")); // segundo componente, volumen de 0 a 100
+  const auto volumeIs = [&](double wanted) {
+    const SceneDocument::Object *object = Doc(*levels).Find(runner);
+    const auto *audio = object ? object->Find<SceneDocument::Audio>() : nullptr;
+    return audio && audio->volume == wanted;
+  };
+  EXPECT_TRUE(typeNumber("level.inspector.1.volume", L"40", [&] { return volumeIs(40); })); // otro valor antes, el 100 no es el inicial
+  EXPECT_TRUE(typeNumber("level.inspector.1.volume", L"500", [&] { return volumeIs(100); }));
+  Apply(*session, *levels, [&](Levels::LevelEdit &target) { return target.Delete({runner}); });
+
+  // Guardar.
+  session->Run([&] { session->App().ShowPanel(AeEditor::LEVELS_PANEL); }, 4);
   EXPECT_TRUE(session->Click("level.save") && !levels->Session().Dirty());
+
+  // La Vista de juego en Niveles sigue a Guardar, Jugar y Detener.
+  session->Run([&] { session->App().ShowPanel(AeEditor::GAME_PANEL); }, 4);
+  session->Run([&] { session->App().ShowPanel(AeEditor::LEVEL_VIEW_PANEL); }, 4);
+  session->Run([&] { levels->RequestOpen("Main"); }, 30);
+  EXPECT_TRUE(levels->Session().IsOpen() && levels->Session().Level() == "Main");
+  session->Run([&] { session->App().ChooseScene(PROJECT); game->Play(); }, 4);
+  EXPECT_TRUE(game && WaitFor(*session, [&] { return game->Scene() == PROJECT; }));
+  DocumentScene *shown = levels->GameScene();
+  const auto playerInGame = [&shown] {
+    const SceneDocument::Object *player = shown && shown->World().Loaded() ? shown->World().Document().Find(4) : nullptr;
+    return player ? player->transform.position : SceneDocument::Vector{};
+  };
+  EXPECT_TRUE(playerInGame() == (SceneDocument::Vector{200, 400})); // el juego enseña Main como está en el disco
+  Pose(*session, *levels, 4, {320, 400}, {0.18, 0.18});
+  EXPECT_TRUE(playerInGame() == (SceneDocument::Vector{200, 400})); // sin guardar, el juego no cambia
+  session->Run([&] { session->App().ShowPanel(AeEditor::LEVELS_PANEL); }, 4);
+  EXPECT_TRUE(session->Click("level.save"));
+  EXPECT_TRUE(WaitFor(*session, [&] { return playerInGame() == SceneDocument::Vector{320, 400}; }, 60));
+  EXPECT_TRUE(CanvasOf(*session).has_value()); // la vista del nivel sigue delante
+  // Guardar un prefab reinicia el juego y el jugador vuelve.
+  const auto playerAt = [&shown](SceneDocument::Vector wanted) {
+    const DocumentWorld::Instance *player = shown ? shown->World().Find(4) : nullptr;
+    return player && player->object.transform.position == wanted;
+  };
+  session->Run([&] {
+    if (DocumentWorld::Instance *player = shown ? shown->World().Find(4) : nullptr) {
+      player->object.transform.position = {111, 111};
+    }
+  });
+  EXPECT_TRUE(playerAt({111, 111}));
+  session->Run([&] { EXPECT_TRUE(levels->SavePrefab(4, "Corredor", false)); }, 2);
+  EXPECT_TRUE(WaitFor(*session, [&] { return playerAt({320, 400}); }, 60));
+  EXPECT_TRUE(session->Click("level.play"));
+  EXPECT_TRUE(WaitFor(*session, [&] { return game->Scene() == PROJECT && levels->Playing(); }));
+  session->Frames(4);
+  EXPECT_TRUE(session->App().Probe().Find("game.view").has_value()); // imagen del juego en la vista delantera
+  session->Capture("niveles-vista-de-juego");
+  EXPECT_TRUE(session->Click("play.stop"));
+  session->Frames(6);
+  EXPECT_TRUE(!levels->Playing() && CanvasOf(*session).has_value());
+
+  // Cerrar.
   EXPECT_TRUE(session->Close());
   return TestSupport::Result();
 }

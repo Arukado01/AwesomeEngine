@@ -18,6 +18,15 @@ namespace {
     return placement.inMainViewport && placement.min.x >= origin.x - 1.5f && placement.min.y >= origin.y - 1.5f && placement.max.x <= origin.x + display.x + 1.5f &&
            placement.max.y <= origin.y + display.y + 1.5f;
   }
+
+  // El color de la barra solo se elige desde Windows 11.
+  bool PaintableTitleBars() {
+    using GetVersion = LONG(WINAPI *)(OSVERSIONINFOW *);
+    const auto get = reinterpret_cast<GetVersion>(reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion")));
+    OSVERSIONINFOW info{};
+    info.dwOSVersionInfoSize = sizeof(info);
+    return get != nullptr && get(&info) == 0 && info.dwBuildNumber >= 22000;
+  }
 } // namespace
 
 int main(int argc, char **argv) {
@@ -47,6 +56,7 @@ int main(int argc, char **argv) {
 
   // Primer arranque con distribución predeterminada.
   Placement defaultConsole, defaultAlpha, defaultBeta; // la predeterminada, para compararla al restablecer
+  Placement closedConsole; // Consola al cerrar, para comparar después
   {
     Session session(Options(home));
     EXPECT_TRUE(session.Start());
@@ -60,9 +70,11 @@ int main(int argc, char **argv) {
     defaultConsole = console;
     defaultAlpha = alpha;
     defaultBeta = beta;
-    EXPECT_TRUE(console.shown && console.docked && console.inDockSpace && Near(console.min.x, origin.x) && Near(console.max.x, origin.x + display.x));
-    EXPECT_TRUE(alpha.shown && alpha.docked && Near(alpha.min.x, origin.x) && alpha.max.y <= console.min.y + 1.5f);
-    EXPECT_TRUE(beta.shown && beta.docked && Near(beta.max.x, origin.x + display.x) && beta.max.y <= console.min.y + 1.5f);
+    // Pestañas laterales en tiras y la Consola entre ellas.
+    const float strip = AeEditor::DockLayout::SideTabsWidth();
+    EXPECT_TRUE(console.shown && console.docked && console.inDockSpace && !console.sideTab && Near(console.min.x, origin.x + strip) && Near(console.max.x, origin.x + display.x - strip));
+    EXPECT_TRUE(alpha.shown && alpha.docked && alpha.sideTab && Near(alpha.min.x, origin.x + strip) && alpha.max.y <= console.min.y + 1.5f);
+    EXPECT_TRUE(beta.shown && beta.docked && beta.sideTab && Near(beta.max.x, origin.x + display.x - strip) && beta.max.y <= console.min.y + 1.5f);
     EXPECT_FALSE(session.App().IsPanelOpen("preferences")); // se abre a petición, no por defecto
     const AeEditor::DockLayout::Central central = AeEditor::DockLayout::DescribeCentral(session.App().DockSpace());
     EXPECT_TRUE(central.exists && central.empty && central.min.x >= alpha.max.x - 1.5f && central.max.x <= beta.min.x + 1.5f);
@@ -79,20 +91,32 @@ int main(int argc, char **argv) {
     }
     EXPECT_FALSE(ImGui::GetIO().MouseDrawCursor); // el editor no dibuja ninguno más
 
-    // Ratón por panel, divisor y borde sin cambiar el cursor.
-    const ImVec2 divider(alpha.max.x + 1.f, (alpha.min.y + alpha.max.y) * 0.5f);
-    for (const ImVec2 point : {Center(console), divider, ImVec2(origin.x, origin.y + display.y * 0.5f), ImVec2(origin.x + display.x - 1.f, origin.y + display.y - 1.f)}) {
+    // El ratón llega traducido con el cursor del motor.
+    for (const ImVec2 point : {Center(console), ImVec2(origin.x, origin.y + display.y * 0.5f), ImVec2(origin.x + display.x - 1.f, origin.y + display.y - 1.f)}) {
       session.Move(point, 3);
       const ImVec2 seen = ImGui::GetIO().MousePos;
       EXPECT_TRUE(Near(seen.x, std::round(point.x), 0.5f) && Near(seen.y, std::round(point.y), 0.5f));
       EXPECT_TRUE(ProbeCursor(session.Window()).handle == own.handle);
     }
-    session.Move(divider, 10); // sobre un divisor sale la flecha del sistema
-    EXPECT_TRUE(ImGui::GetMouseCursor() == ImGuiMouseCursor_ResizeEW); // el editor no pone la flecha de redimensionar
-    EXPECT_TRUE(ProbeCursor(session.Window()).handle == own.handle);
-    // Fuera del área cliente, Windows pone su flecha de redimensionar.
+    // Sobre un divisor sale la flecha del sistema.
+    const HCURSOR sideways = LoadCursorW(nullptr, MAKEINTRESOURCEW(32644)); // IDC_SIZEWE
+    const HCURSOR upright = LoadCursorW(nullptr, MAKEINTRESOURCEW(32645)); // IDC_SIZENS
+    const ImVec2 divider(alpha.max.x + 1.f, (alpha.min.y + alpha.max.y) * 0.5f);
+    session.Move(divider, 10);
+    EXPECT_TRUE(Near(ImGui::GetIO().MousePos.x, std::round(divider.x), 0.5f) && ImGui::GetMouseCursor() == ImGuiMouseCursor_ResizeEW);
+    EXPECT_TRUE(ProbeCursor(session.Window()).handle == sideways);
+    const ImVec2 shelf((alpha.min.x + alpha.max.x) * 0.5f, alpha.max.y + 1.f); // entre los paneles de arriba y la Consola
+    session.Move(shelf, 10);
+    EXPECT_TRUE(ImGui::GetMouseCursor() == ImGuiMouseCursor_ResizeNS && ProbeCursor(session.Window()).handle == upright);
+    session.Move(Center(console), 3);
+    EXPECT_TRUE(ProbeCursor(session.Window()).handle == own.handle); // fuera del divisor, otra vez el del motor
+    // En el borde manda la flecha de Windows.
     EXPECT_TRUE(ProbeCursor(session.Window(), HTLEFT).handle != own.handle);
     EXPECT_TRUE(ProbeCursor(session.Window()).handle == own.handle);
+    // Barra de título con los colores del editor.
+    EXPECT_TRUE(session.App().TitleBarPainted() == PaintableTitleBars());
+    EXPECT_TRUE(EngineOnTitleBar(session.Window(), image));
+    EXPECT_TRUE(ProbeCursor(session.Window(), HTTOPLEFT).handle != own.handle && !ProbeCursor(session.Window(), HTTOPLEFT).arrow); // la esquina sigue siendo de Windows
 
     // Acopla un panel en las cinco zonas de otro.
     const auto besideBeta = [&session](ImGuiDir side) { return [&session, side] { return DropPoint(session.Where("beta"), side); }; };
@@ -106,7 +130,8 @@ int main(int argc, char **argv) {
     session.Drag(Handle(session.Where("alpha")), besideBeta(ImGuiDir_Right));
     {
       const Placement moved = session.Where("alpha"), target = session.Where("beta");
-      EXPECT_TRUE(moved.docked && moved.min.x >= target.max.x - 3.f && Near(moved.max.x, origin.x + display.x) && Near(moved.min.y, target.min.y));
+      EXPECT_TRUE(moved.docked && moved.min.x >= target.max.x - 3.f && Near(moved.max.x, origin.x + display.x - strip) && Near(moved.min.y, target.min.y));
+      EXPECT_TRUE(moved.sideTab && !target.sideTab); // al tocar el borde su pestaña pasa a la tira
     }
     session.Drag(Handle(session.Where("alpha")), besideBeta(ImGuiDir_Up));
     {
@@ -170,6 +195,7 @@ int main(int argc, char **argv) {
     EXPECT_TRUE(fs::is_regular_file(home / "layouts" / "sin-panel-derecho.json"));
     session.App().SetPanelOpen("beta", true);
     session.Frames(4);
+    closedConsole = session.Where("console");
   }
 
   // Estado al cerrar con la distribución «Depuración».
@@ -182,7 +208,7 @@ int main(int argc, char **argv) {
     savedBeta = session.Where("beta");
     // Al reabrir la sesión se recupera sola.
     EXPECT_TRUE(savedAlpha.docked && savedAlpha.node == savedConsole.node && savedConsole.tabs == 2);
-    EXPECT_TRUE(SameRect(savedConsole, defaultConsole) && SameRect(savedBeta, defaultBeta));
+    EXPECT_TRUE(SameRect(savedConsole, closedConsole) && SameRect(savedBeta, defaultBeta)); // sin nada a la izquierda llega al borde
     session.Capture("07-sesion-recuperada");
 
     // Restablecer devuelve la predeterminada.
@@ -201,12 +227,12 @@ int main(int argc, char **argv) {
 
     // Depuración abre su panel propio en pestaña.
     EXPECT_FALSE(session.App().IsPanelOpen("gamma"));
-    EXPECT_TRUE(session.Click("menu.window") && session.Click("menu.window.workspace") && session.Click("menu.window.workspace.debug"));
+    EXPECT_TRUE(session.Click("menu.window") && session.Click("menu.window.workspace.debug"));
     EXPECT_TRUE(session.App().CurrentWorkspace() == AeEditor::Workspace::Debug && session.App().IsPanelOpen("gamma"));
     EXPECT_TRUE(session.Where("gamma").docked && session.Where("gamma").node == session.Where("alpha").node && session.Where("alpha").tabs == 2);
     EXPECT_TRUE(SameRect(session.Where("console"), defaultConsole) && SameRect(session.Where("beta"), defaultBeta));
     session.Capture("09b-espacio-de-trabajo-depuracion");
-    EXPECT_TRUE(session.Click("menu.window") && session.Click("menu.window.workspace") && session.Click("menu.window.workspace.general"));
+    EXPECT_TRUE(session.Click("menu.window") && session.Click("menu.window.workspace.general"));
     EXPECT_TRUE(session.App().CurrentWorkspace() == AeEditor::Workspace::General && !session.App().IsPanelOpen("gamma") && session.Where("alpha").tabs == 1);
 
     // La otra distribución guardada recordaba un panel cerrado.
@@ -237,7 +263,8 @@ int main(int argc, char **argv) {
     display = session.Display();
     const ImVec2 origin = session.Origin();
     EXPECT_TRUE(largest.x > smallest.x && largest.y > smallest.y && Near(display.x, static_cast<float>(largest.x)) && Near(display.y, static_cast<float>(largest.y)));
-    EXPECT_TRUE(Near(session.Where("console").max.x, origin.x + display.x) && Near(session.Where("beta").max.x, origin.x + display.x));
+    const float strip = AeEditor::DockLayout::SideTabsWidth(); // Beta sigue a la derecha, con su tira
+    EXPECT_TRUE(Near(session.Where("console").max.x, origin.x + display.x - strip) && Near(session.Where("beta").max.x, origin.x + display.x - strip));
     EXPECT_TRUE(Reachable(session, session.Where("alpha")));
     session.Capture("11-maximizada");
 
@@ -275,6 +302,7 @@ int main(int argc, char **argv) {
     EXPECT_TRUE(bigger != nullptr && bigger->size.x > cursorBefore.x && bigger->size.y > cursorBefore.y); // el cursor crece con el texto
     const CursorProbe probe = ProbeCursor(window);
     EXPECT_TRUE(bigger != nullptr && !probe.arrow && probe.width == static_cast<int>(bigger->size.x) && probe.hotspotX == static_cast<int>(bigger->hotspot.x));
+    EXPECT_TRUE(EngineOnTitleBar(window, bigger)); // el de la barra de título crece con él
     session.Capture("12-escala-del-texto");
     const nlohmann::json written = nlohmann::json::parse(ReadBytes(home / "preferences.json"), nullptr, false);
     EXPECT_TRUE(written.is_object() && Near(written.value("textScale", 0.f), scaled, 0.001f)); // se guardó al aplicarla
