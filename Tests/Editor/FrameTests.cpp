@@ -332,8 +332,11 @@ int main(int argc, char **argv) {
   WriteBytes(home / "session.json", brokenSession);
   WriteBytes(home / "layouts" / "rota.json", brokenLayout);
   WriteBytes(home / "preferences.json", brokenPreferences);
+  std::vector<std::string> steps; // lo que la sesión anota de cada pulsación
   {
-    Session session(Options(home));
+    SessionOptions noted = Options(home);
+    noted.onStep = [&steps](const std::string &line) { steps.push_back(line); };
+    Session session(noted);
     EXPECT_TRUE(session.Start());
     EXPECT_TRUE(IsZoomed(session.Window()) == 0); // sin sesión legible no se maximiza
     EXPECT_TRUE(SameRect(session.Where("console"), defaultConsole) && SameRect(session.Where("alpha"), defaultAlpha) && SameRect(session.Where("beta"), defaultBeta));
@@ -358,6 +361,22 @@ int main(int argc, char **argv) {
     EXPECT_NEAR(session.App().Scale(), 1.25f, 0.0001);
     EXPECT_TRUE(ReadBytes(home / "preferences.damaged-1.json") == brokenPreferences);
     EXPECT_TRUE(session.Close());
+  }
+  // La sesión anotó sus pulsaciones en orden.
+  {
+    const std::vector<std::string> pressed = {"menu.window", "menu.window.load", "menu.window"};
+    EXPECT_TRUE(steps.size() == pressed.size());
+    double lastSeconds = 0.0;
+    long lastFrame = 0;
+    for (std::size_t index = 0; index < steps.size() && index < pressed.size(); ++index) {
+      double seconds = -1.0;
+      long frame = -1;
+      char control[64] = "";
+      EXPECT_TRUE(std::sscanf(steps[index].c_str(), "[paso] %lf s, frame %ld: %63s", &seconds, &frame, control) == 3);
+      EXPECT_TRUE(pressed[index] == control && seconds >= lastSeconds && frame > lastFrame);
+      lastSeconds = seconds;
+      lastFrame = frame;
+    }
   }
   // Guarda la sesión y aparta la ilegible.
   EXPECT_TRUE(ReadBytes(home / "session.damaged-1.json") == brokenSession);

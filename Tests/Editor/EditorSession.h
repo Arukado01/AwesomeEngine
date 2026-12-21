@@ -22,6 +22,7 @@
 #include <psapi.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -219,6 +220,7 @@ namespace EditorTest {
     std::function<void(AeEditor::SampleSettings &)> adjustSamples; // retoca cada descarga de muestras
     std::function<void(AeEditor::EditorApp &)> panels; // paneles de la prueba, o los del editor
     std::function<void(const std::string &)> copyText; // portapapeles falso, el del usuario no se toca
+    std::function<void(const std::string &)> onStep; // recoge lo anotado de cada pulsación
   };
 
   // Sesión del editor manejada por la prueba.
@@ -242,6 +244,21 @@ namespace EditorTest {
     int confineCalls_ = 0; // veces que el editor encerró o soltó el ratón
     HWND userWindow_ = nullptr; // ventana con el foco antes del editor
     HHOOK realMouse_ = nullptr; // gancho que ignora el ratón real
+    std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now(); // cuándo empezó la sesión
+    long frames_ = 0; // frames que la sesión ha dejado correr
+
+    // Anota cada pulsación con su tiempo y frame.
+    void Note(const std::string &step) const {
+      const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count();
+      char when[64];
+      std::snprintf(when, sizeof(when), "[paso] %.3f s, frame %ld: ", seconds, frames_);
+      const std::string line = when + step;
+      if (options_.onStep) {
+        options_.onStep(line);
+      } else {
+        std::fprintf(stderr, "%s\n", line.c_str());
+      }
+    }
 
     static std::uintptr_t Id(HWND window) { return reinterpret_cast<std::uintptr_t>(window); }
 
@@ -398,9 +415,20 @@ namespace EditorTest {
         if (!app_->Frame()) {
           return false;
         }
+        ++frames_;
         ReturnFocus();
       }
       return true;
+    }
+
+    // Corre frames hasta cumplirse, como mucho limit.
+    bool Until(const std::function<bool()> &done, int limit = 60) {
+      for (int i = 0; i < limit && !done(); ++i) {
+        if (!Frames(1)) {
+          return false;
+        }
+      }
+      return done();
     }
 
     // Ejecuta algo en el próximo frame.
@@ -437,6 +465,7 @@ namespace EditorTest {
 
     // Pulsa un control visible del editor.
     bool Click(const std::string &probe) {
+      Note(probe);
       const std::optional<AeEditor::UiRect> rect = app_->Probe().Find(probe);
       if (!rect) {
         std::fprintf(stderr, "control no visible: %s\n", probe.c_str());
@@ -448,6 +477,7 @@ namespace EditorTest {
 
     // Doble clic dentro del intervalo de 0,3 s.
     bool DoubleClick(const std::string &probe) {
+      Note(probe);
       const std::optional<AeEditor::UiRect> rect = app_->Probe().Find(probe);
       if (!rect) {
         std::fprintf(stderr, "control no visible: %s\n", probe.c_str());

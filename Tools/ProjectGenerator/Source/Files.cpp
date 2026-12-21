@@ -29,7 +29,39 @@ namespace AeProject::Files {
   namespace {
     using namespace std::chrono_literals;
 
-    [[noreturn]] void ThrowIo(const std::filesystem::path &path, std::string cause) {
+#ifdef _WIN32
+    constexpr std::size_t FILE_PATH_LIMIT = 259; // límite de Windows para la ruta de un archivo
+    constexpr std::size_t FOLDER_PATH_LIMIT = 247; // límite de una carpeta, con sitio para un nombre corto
+
+    // Ruta completa desde la unidad.
+    std::filesystem::path FullPath(const std::filesystem::path &path) {
+      std::error_code ec;
+      std::filesystem::path full = std::filesystem::absolute(path, ec);
+      return ec ? path : full;
+    }
+#endif
+
+    // Por qué una ruta no cabe y qué hacer.
+    std::string LengthNote(const std::filesystem::path &path, bool folder) {
+#ifdef _WIN32
+      const std::size_t length = FullPath(path).native().size();
+      const std::size_t limit = folder ? FOLDER_PATH_LIMIT : FILE_PATH_LIMIT;
+      if (length > limit) {
+        return "its path has " + std::to_string(length) + " characters and Windows allows " + std::to_string(limit) + (folder ? " for a folder" : "") +
+               "; the project needs a shorter folder";
+      }
+#else
+      (void)path;
+      (void)folder;
+#endif
+      return {};
+    }
+
+    // Añade longitud y límite cuando la ruta no cabe.
+    [[noreturn]] void ThrowIo(const std::filesystem::path &path, std::string cause, bool folder = false) {
+      if (const std::string note = LengthNote(path, folder); !note.empty()) {
+        cause += ": " + note;
+      }
       throw Failure(FailureKind::Io, {{Text::PathToUtf8(path), "", std::move(cause)}});
     }
 
@@ -40,7 +72,7 @@ namespace AeProject::Files {
       std::error_code ec;
       std::filesystem::create_directories(path.parent_path(), ec);
       if (ec) {
-        ThrowIo(path.parent_path(), "cannot create the folder (" + ec.message() + ")");
+        ThrowIo(path.parent_path(), "cannot create the folder (" + ec.message() + ")", true);
       }
     }
 
@@ -194,7 +226,7 @@ namespace AeProject::Files {
       const DWORD code = GetLastError();
       // Reintenta mientras otro proceso retenga un archivo de la carpeta.
       if (!IsTransient(code) || attempt == FOLDER_ATTEMPTS) {
-        ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (Windows error " + std::to_string(code) + ")");
+        ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (Windows error " + std::to_string(code) + ")", true);
       }
       std::this_thread::sleep_for(25ms);
     }
@@ -202,9 +234,58 @@ namespace AeProject::Files {
     std::error_code ec;
     std::filesystem::rename(from, to, ec);
     if (ec) {
-      ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (" + ec.message() + ")");
+      ThrowIo(to, "cannot receive the folder " + Text::PathToUtf8(from) + " (" + ec.message() + ")", true);
     }
 #endif
+  }
+
+  void CopyTree(const std::filesystem::path &from, const std::filesystem::path &to) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+#ifdef _WIN32
+    // Mide antes de escribir para no copiar a medias.
+    const fs::path target = FullPath(to);
+    fs::path worst;
+    bool worstIsFolder = false;
+    std::size_t excess = 0;
+    const auto measure = [&](const fs::path &path, bool folder) {
+      const std::size_t length = path.native().size();
+      const std::size_t limit = folder ? FOLDER_PATH_LIMIT : FILE_PATH_LIMIT;
+      if (length > limit && length - limit > excess) {
+        excess = length - limit;
+        worst = path;
+        worstIsFolder = folder;
+      }
+    };
+    measure(target, true);
+    for (fs::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+      std::error_code kind;
+      measure(target / it->path().lexically_relative(from), it->is_directory(kind));
+    }
+    if (ec) {
+      ThrowIo(from, "cannot be listed (" + ec.message() + ")", true);
+    }
+    if (excess > 0) {
+      ThrowIo(worst, "cannot be created", worstIsFolder); // el que más se pasa dice cuánto acortar
+    }
+#endif
+    fs::create_directories(to, ec);
+    if (ec) {
+      ThrowIo(to, "cannot create the folder (" + ec.message() + ")", true);
+    }
+    // No copia enlaces para que nada apunte al origen.
+    fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::skip_symlinks, ec);
+    if (ec) {
+      ThrowIo(to, "cannot receive a copy of " + Text::PathToUtf8(from) + " (" + ec.message() + ")", true);
+    }
+  }
+
+  void CopyNew(const std::filesystem::path &from, const std::filesystem::path &to) {
+    CreateParent(to);
+    std::error_code ec;
+    if (!std::filesystem::copy_file(from, to, ec)) {
+      ThrowIo(to, "cannot receive a copy of " + Text::PathToUtf8(from) + " (" + ec.message() + ")");
+    }
   }
 
   bool ExistsExactCase(const std::filesystem::path &root, std::string_view relative) {

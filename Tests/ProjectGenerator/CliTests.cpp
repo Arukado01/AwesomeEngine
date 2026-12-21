@@ -80,8 +80,8 @@ int main() {
   EXPECT_TRUE(Run(log, "plan --root " + Quote(root) + " --id IslaDemo --profile minimal@1 --order dos") == EXIT_INVALID);
 
   // Un corte tras Types deja diario y sin bloqueo.
-  EXPECT_TRUE(Run(log, create, "4") == 99);
-  EXPECT_TRUE(Contains(log, "simulated interruption after step 4"));
+  EXPECT_TRUE(Run(log, create, "5") == 99);
+  EXPECT_TRUE(Contains(log, "simulated interruption after step 5"));
   EXPECT_TRUE(fs::exists(root / "Games/Include/Types/IslaDemoTypes.h") && !fs::exists(root / "Games/Projects/IslaDemo.json"));
   EXPECT_TRUE(fs::exists(root / "Games/Projects/.ae-journal/IslaDemo.create.json"));
   EXPECT_TRUE(LockIsFree(root)); // el sistema soltó el bloqueo al morir el proceso

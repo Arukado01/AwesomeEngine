@@ -17,7 +17,7 @@ namespace {
     if (host.Window() != nullptr) {
       return nullptr;
     }
-    return std::make_unique<sf::RenderWindow>(sf::VideoMode(sf::Vector2u(gConfig.windowSize)), gConfig.windowTitle);
+    return std::make_unique<sf::RenderWindow>(sf::VideoMode(sf::Vector2u(gConfig.windowSize)), gConfig.Title());
   }
 } // namespace
 
@@ -777,7 +777,7 @@ void Engine::ApplyDisplayMode(DisplayMode mode) {
       }
     }
     if (!display_.fullscreen || before != video.size) {
-      window_.create(video, gConfig.windowTitle, sf::State::Fullscreen);
+      window_.create(video, gConfig.Title(), sf::State::Fullscreen);
       recreated = true;
       LOG_INFO("Fullscreen enabled: {}x{}", window_.getSize().x, window_.getSize().y);
     }
@@ -785,7 +785,7 @@ void Engine::ApplyDisplayMode(DisplayMode mode) {
     // Ventana sin marco del tamaño del escritorio.
     const sf::Vector2u desktop = sf::VideoMode::getDesktopMode().size;
     if (!display_.borderless || before != desktop) {
-      window_.create(sf::VideoMode(desktop), gConfig.windowTitle, sf::Style::None);
+      window_.create(sf::VideoMode(desktop), gConfig.Title(), sf::Style::None);
       recreated = true;
       LOG_INFO("Borderless window enabled: {}x{}", desktop.x, desktop.y);
     }
@@ -794,7 +794,7 @@ void Engine::ApplyDisplayMode(DisplayMode mode) {
     // Vuelve a la ventana con marco.
     const sf::Vector2u remembered = display_.windowedSize != none ? display_.windowedSize : sf::Vector2u(gConfig.windowSize);
     const sf::Vector2u size = mode.windowedSize != none ? mode.windowedSize : remembered;
-    window_.create(sf::VideoMode(size), gConfig.windowTitle, sf::Style::Default);
+    window_.create(sf::VideoMode(size), gConfig.Title(), sf::Style::Default);
     recreated = true;
     LOG_INFO("{} disabled: {}x{}", display_.fullscreen ? "Fullscreen" : "Borderless window", size.x, size.y);
   } else if (!mode.maximized && mode.windowedSize != none && mode.windowedSize != before) {

@@ -14,6 +14,10 @@ namespace AeProject {
     constexpr std::array<std::string_view, 8> ROLES = {"projectCMake", "projectConfig", "config",     "types",
                                                        "header",       "source",        "partHeader", "partSource"};
 
+    // Evita que Git para Windows pase los JSON a CRLF.
+    constexpr std::string_view GIT_ATTRIBUTES = "# Los JSON del proyecto van con finales de línea LF, como los escribe el editor.\n"
+                                                "*.json text eol=lf\n";
+
     using Values = std::vector<std::pair<std::string_view, std::string_view>>;
 
     // Sustituye marcadores y rechaza cualquier @NOMBRE@ sin valor.
@@ -166,6 +170,7 @@ namespace AeProject {
     std::vector<PlannedFile> files = {
         {"CMakeLists.txt", fill("projectCMake"), FileRole::Root},
         {"Content/Config.json", fill("projectConfig"), FileRole::Root},
+        {".gitattributes", std::string(GIT_ATTRIBUTES), FileRole::Root},
         {paths.config, fill("config"), FileRole::Header},
         {paths.types, fill("types"), FileRole::Header},
         {paths.header, fill("header"), FileRole::Header},

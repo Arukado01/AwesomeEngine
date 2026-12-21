@@ -141,7 +141,7 @@ int main() {
   const CliRun cliPlan = Cli(IslaArguments("plan", wizardRoot));
   EXPECT_TRUE(cliPlan.code == AeProject::EXIT_OK);
   if (plan) {
-    EXPECT_TRUE(plan->files.size() >= 8); // raíz (2), cuatro fuentes, el par (2) y el descriptor
+    EXPECT_TRUE(plan->files.size() >= 10); // raíz (3), cuatro fuentes, el par (2) y el descriptor
     for (const AeProject::FilePlan &file : plan->files) {
       EXPECT_TRUE(PlanLists(cliPlan.out, AeProject::FileStatusLabel(file.status), file.file.path));
       EXPECT_TRUE(file.status == AeProject::FileStatus::New);
@@ -155,8 +155,8 @@ int main() {
   EXPECT_TRUE(wizard.Report().has_value() && wizard.Report()->outcome == AeProject::Outcome::Created);
   EXPECT_TRUE(Cli(IslaArguments("create", cliRoot)).code == AeProject::EXIT_OK);
   const std::map<std::string, std::string> fromWizard = Tree(wizardRoot), fromCli = Tree(cliRoot);
-  EXPECT_TRUE(fromWizard.size() >= 8 && fromWizard == fromCli);
-  for (const char *file : {"CMakeLists.txt", "Content/Config.json", "Games/Projects/Isla.json", "Games/Include/Config/IslaConfig.h", "Games/Include/Types/IslaTypes.h",
+  EXPECT_TRUE(fromWizard.size() >= 10 && fromWizard == fromCli);
+  for (const char *file : {"CMakeLists.txt", "Content/Config.json", ".gitattributes", "Games/Projects/Isla.json", "Games/Include/Config/IslaConfig.h", "Games/Include/Types/IslaTypes.h",
                            "Games/Include/Isla.h", "Games/Source/Isla.cpp", "Games/Include/Isla/Rules.h", "Games/Source/Isla/Rules.cpp"}) {
     EXPECT_TRUE(fromWizard.count(file) == 1);
   }

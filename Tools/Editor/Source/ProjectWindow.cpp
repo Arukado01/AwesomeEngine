@@ -239,7 +239,11 @@ namespace AeEditor {
     if (ImGui::Begin(name.c_str(), &open, flags)) {
       ImGui::PushFont(content);
       const ImGuiStyle &style = ImGui::GetStyle();
-      const float footer = ImGui::GetFrameHeightWithSpacing() + style.ItemSpacing.y;
+      // El pie se parte en líneas para no empujar el botón.
+      const float openEmptyWidth = ImGui::CalcTextSize(Strings::PROJECTS_OPEN_EMPTY).x + style.FramePadding.x * 2.f;
+      const float messageWidth = std::max(1.f, ImGui::GetContentRegionAvail().x - openEmptyWidth - style.ItemSpacing.x);
+      const float messageHeight = message_.empty() ? 0.f : ImGui::CalcTextSize(message_.c_str(), nullptr, false, messageWidth).y;
+      const float footer = std::max(ImGui::GetFrameHeight(), messageHeight + style.FramePadding.y * 2.f) + style.ItemSpacing.y * 2.f;
 
       ImGui::BeginChild("##sections", ImVec2(200.f * scale, -footer), ImGuiChildFlags_Borders);
       const auto section = [&](ProjectTab tab, const char *label, const char *probeId) {
@@ -289,11 +293,12 @@ namespace AeEditor {
 
       // Pie con el último resultado y el editor sin proyecto.
       ImGui::Separator();
-      const float openEmptyWidth = ImGui::CalcTextSize(Strings::PROJECTS_OPEN_EMPTY).x + style.FramePadding.x * 2.f;
       if (!message_.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, messageIsError_ ? ImVec4(1.f, 0.45f, 0.42f, 1.f) : ImVec4(0.55f, 0.85f, 0.55f, 1.f));
         ImGui::AlignTextToFramePadding();
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + messageWidth);
         ImGui::TextUnformatted(message_.c_str());
+        ImGui::PopTextWrapPos();
         ImGui::PopStyleColor();
         ImGui::SameLine();
       }

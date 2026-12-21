@@ -149,7 +149,7 @@ int main() {
     session.Frames(2);
     EXPECT_TRUE(Visible(session, "input.neutral.no") && !engine.input.IsPaused());
     session.Key(VK_F1, sf::Keyboard::Scan::F1, true); // Mayús+F1 devuelve el foco al editor
-    EXPECT_TRUE(!app.GameFocused() && Visible(session, "input.neutral.yes"));
+    EXPECT_TRUE(session.Until([&] { return !app.GameFocused() && Visible(session, "input.neutral.yes"); }));
 
     // Audio cambia los volúmenes por la API pública.
     Show(session, "audio");

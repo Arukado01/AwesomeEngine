@@ -104,6 +104,14 @@ int main() {
     EXPECT_TRUE(same.games.size() == 2 && same.configuredGames == 2);
     EXPECT_TRUE(same.firstScene == "B" && same.minimumWindowSize == sf::Vector2u(640, 480));
 
+    // El título se decodifica como UTF-8.
+    const EngineConfig accents = EngineConfig::Parse(std::string("{\"windowTitle\": \"Luci\xC3\xA9rnagas \xC2\xB7 noche\", ") +
+                                                     R"("windowSize": [640, 480], "disableSfmlLogs": true, "maximumDeltaTime": 0.03,
+      "globalVolume": 50, "backgroundColor": [1, 2, 3], "cursorSpeed": 800, "joystickDeadzone": 0.1})");
+    EXPECT_TRUE(accents.issues.empty() && accents.windowTitle == "Luci\xC3\xA9rnagas \xC2\xB7 noche"); // el texto guardado sigue en UTF-8
+    EXPECT_TRUE(accents.Title() == sf::String(U"Luciérnagas · noche") && accents.Title().getSize() == 19);
+    EXPECT_TRUE(gConfig.Title() == sf::String("Fixture")); // en ASCII no cambia nada
+
     // Una escena inicial mal escrita deja el menú.
     const std::string base = R"("windowTitle": "Otro", "windowSize": [640, 480], "disableSfmlLogs": true, "maximumDeltaTime": 0.03,
       "globalVolume": 50, "backgroundColor": [1, 2, 3], "cursorSpeed": 800, "joystickDeadzone": 0.1)";

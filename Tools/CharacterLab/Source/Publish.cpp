@@ -127,12 +127,6 @@ namespace AeCharacterLab {
       return file;
     }
 
-    // Copia una carpeta sin seguir enlaces hacia el Content/ de la raíz.
-    void CopyTree(const fs::path &from, const fs::path &to) {
-      fs::create_directories(to);
-      fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::skip_symlinks);
-    }
-
     // Archivos de una carpeta en orden.
     std::vector<std::string> ListFiles(const fs::path &folder) {
       std::vector<std::string> files;
@@ -458,11 +452,12 @@ namespace AeCharacterLab {
         return AeProject::Text::PathToUtf8(stage) + ": the previous attempt could not be removed";
       }
       const fs::path staged = stage / "Content";
-      CopyTree(root / "Content" / "Characters", staged / "Characters");
+      // Copias propias, nada va a Content hasta instalar.
+      AeProject::Files::CopyTree(root / "Content" / "Characters", staged / "Characters");
       for (const fs::directory_entry &entry : fs::directory_iterator(root / "Content" / "Characters")) {
         const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
         if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
-          CopyTree(textures, staged / "Textures" / entry.path().filename());
+          AeProject::Files::CopyTree(textures, staged / "Textures" / entry.path().filename());
         }
       }
       // Escribe las dos carpetas de la versión desde el plan.
@@ -474,9 +469,7 @@ namespace AeCharacterLab {
       fs::create_directories(Under(staged, charactersFolder));
       fs::create_directories(Under(staged, texturesFolder));
       for (const std::string &copied : plan.copied) {
-        const fs::path target = Under(staged, copied);
-        fs::create_directories(target.parent_path());
-        fs::copy_file(Under(staged, SourceOf(plan, copied)), target);
+        AeProject::Files::CopyNew(Under(staged, SourceOf(plan, copied)), Under(staged, copied));
       }
       for (const NewFile &created : NewFiles(plan)) {
         AeProject::Files::Write(Under(staged, created.path), *created.bytes);

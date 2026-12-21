@@ -312,6 +312,14 @@ namespace {
     std::vector<std::string> problems;
     EXPECT_FALSE(bench.PlanRigPublish(problems).has_value() || !AnyContains(problems, "does not validate"));
     EXPECT_TRUE(bench.Rig()->Undo() && bench.CheckRig());
+#ifdef _WIN32
+    // Con una ruta demasiado larga avisa sin escribir.
+    const fs::path shallow = root / "Games" / "Projects" / ".ae-characterlab" / std::string(100, 'x');
+    const RigCheck tooDeep = AeCharacterLab::CheckRig(root, FIXTURE_A, bench.Rig()->Rig(), shallow / std::string(100, 'y'));
+    Print(tooDeep.problems, "deep");
+    EXPECT_TRUE(!tooDeep.catalog && AnyContains(tooDeep.problems, "the candidate could not be written") && AnyContains(tooDeep.problems, "characters and Windows allows"));
+    EXPECT_TRUE(!fs::exists(shallow));
+#endif
 
     // Publicar un rig nuevo es MINOR y deja intacta la anterior.
     problems.clear();

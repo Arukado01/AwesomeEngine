@@ -148,12 +148,15 @@ namespace {
       sample.id = "IslaSigilo";
       sample.profile = "tactical-stealth@1";
       const std::vector<PlannedFile> files = RenderProject(stealthTemplate, sample, "Archipielago");
-      EXPECT_TRUE(files.size() == 6 && files.back().path == "Games/Source/IslaSigilo.cpp" && files.back().role == FileRole::Source);
+      EXPECT_TRUE(files.size() == 7 && files.back().path == "Games/Source/IslaSigilo.cpp" && files.back().role == FileRole::Source);
       for (const PlannedFile &file : files) {
         EXPECT_TRUE(file.bytes.find("@ID@") == std::string::npos && file.bytes.find("@TEMPLATE@") == std::string::npos);
       }
-      EXPECT_TRUE(files.size() == 6 && files.back().bytes.find("using namespace IslaSigilo;") != std::string::npos);
-      EXPECT_TRUE(files.size() == 6 && files[4].bytes.find("la plantilla stealth-demo@1") != std::string::npos);
+      EXPECT_TRUE(files.size() == 7 && files.back().bytes.find("using namespace IslaSigilo;") != std::string::npos);
+      EXPECT_TRUE(files.size() == 7 && files[5].bytes.find("la plantilla stealth-demo@1") != std::string::npos);
+      // La raíz trae .gitattributes para mantener LF.
+      EXPECT_TRUE(files.size() == 7 && files[2].path == ".gitattributes" && files[2].role == FileRole::Root &&
+                  files[2].bytes.ends_with("\n*.json text eol=lf\n"));
     }
     // La muestra hexagonal se rellena sin marcadores.
     {
@@ -163,12 +166,12 @@ namespace {
       sample.id = "IslaHex";
       sample.profile = "tactical-hex@1";
       const std::vector<PlannedFile> files = RenderProject(hexTemplate, sample, "Archipielago");
-      EXPECT_TRUE(files.size() == 6 && files.back().path == "Games/Source/IslaHex.cpp" && files.back().role == FileRole::Source);
+      EXPECT_TRUE(files.size() == 7 && files.back().path == "Games/Source/IslaHex.cpp" && files.back().role == FileRole::Source);
       for (const PlannedFile &file : files) {
         EXPECT_TRUE(file.bytes.find("@ID@") == std::string::npos && file.bytes.find("@TEMPLATE@") == std::string::npos);
       }
-      EXPECT_TRUE(files.size() == 6 && files.back().bytes.find("using namespace IslaHex;") != std::string::npos);
-      EXPECT_TRUE(files.size() == 6 && files[4].bytes.find("la plantilla hex-demo@1") != std::string::npos);
+      EXPECT_TRUE(files.size() == 7 && files.back().bytes.find("using namespace IslaHex;") != std::string::npos);
+      EXPECT_TRUE(files.size() == 7 && files[5].bytes.find("la plantilla hex-demo@1") != std::string::npos);
     }
     for (const char *key : {"tactical-hex@1", "tactical-stealth@1"}) {
       const Profile *tactical = catalog.FindProfile(key);

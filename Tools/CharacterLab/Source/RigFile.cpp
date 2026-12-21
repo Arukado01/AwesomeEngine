@@ -24,12 +24,6 @@ namespace AeCharacterLab {
       return lower;
     }
 
-    // Copia una carpeta sin seguir enlaces hacia el catálogo activo.
-    void CopyTree(const fs::path &from, const fs::path &to) {
-      fs::create_directories(to);
-      fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::skip_symlinks);
-    }
-
     fs::path Under(const fs::path &base, const std::string &relative) { return base / AeProject::Text::PathFromUtf8(relative); }
 
     // Carpeta de la versión de un manifiesto.
@@ -368,11 +362,12 @@ namespace AeCharacterLab {
         check.problems.push_back(AeProject::Text::PathToUtf8(characters) + ": does not exist");
         return check;
       }
-      CopyTree(characters, content / "Characters");
+      // Copias propias para no escribir en el catálogo activo.
+      AeProject::Files::CopyTree(characters, content / "Characters");
       for (const fs::directory_entry &entry : fs::directory_iterator(characters)) {
         const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
         if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
-          CopyTree(textures, content / "Textures" / entry.path().filename());
+          AeProject::Files::CopyTree(textures, content / "Textures" / entry.path().filename());
         }
       }
       // El rig sustituye al publicado o se añade.

@@ -100,6 +100,17 @@ namespace {
     return done();
   }
 
+  // Espera el arranque y dice por qué no empezó.
+  bool Began(Session &session, const std::function<bool()> &started) {
+    if (WaitFor(session, started, 10)) {
+      return true;
+    }
+    const AeEditor::BuildRunner &runner = session.App().Build();
+    std::printf("la compilacion no empezo: estado %d, rechazo %d, %.300s\n", static_cast<int>(runner.State()), static_cast<int>(runner.Refusal()),
+                runner.Detail().c_str());
+    return false;
+  }
+
   // Archivo y línea que se rompen en el recorrido.
   struct Walk {
     fs::path root;
@@ -114,8 +125,8 @@ namespace {
     AeEditor::EditorApp &app = session.App();
     AeEditor::BuildRunner &runner = app.Build();
 
-    // Sin caché se configura antes.
-    EXPECT_TRUE(session.Click("build.build") && runner.Busy());
+    // Compilar sin caché configura antes.
+    EXPECT_TRUE(session.Click("build.build") && Began(session, [&runner] { return runner.State() != BuildState::Idle; }));
     EXPECT_TRUE(Ends(session, BuildState::Succeeded, walk.timeout));
     EXPECT_TRUE(HasLine(runner.Output(), "Configuring done") || HasLine(runner.Output(), "Build files have been written"));
     const fs::path executable = AeEditor::GameExecutable(walk.root);
@@ -157,7 +168,7 @@ namespace {
 
     // Una compilación larga no bloquea y se cancela limpia.
     makeSlow();
-    EXPECT_TRUE(session.Click("build.build") && runner.Busy());
+    EXPECT_TRUE(session.Click("build.build") && Began(session, [&runner] { return runner.Busy(); }));
     EXPECT_TRUE(WaitFor(session, [&runner] { return runner.Progress() && runner.Progress()->first >= 1; }, walk.timeout));
     // La salida sigue bajando con líneas largas.
     EXPECT_TRUE(WaitFor(session, [&runner] { return runner.Output().size() >= 15; }, walk.timeout));

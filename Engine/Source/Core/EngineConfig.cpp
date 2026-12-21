@@ -147,6 +147,9 @@ EngineConfig EngineConfig::Parse(std::string_view text) {
   return config;
 }
 
+// Decodifica el título como UTF-8.
+sf::String EngineConfig::Title() const { return sf::String::fromUtf8(windowTitle.begin(), windowTitle.end()); }
+
 void EngineConfig::ReadFile() {
   std::ifstream file{std::string(CONFIG_PATH)};
   if (!file) {

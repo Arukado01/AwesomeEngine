@@ -30,6 +30,11 @@ ae_declare_dependency(tgui https://github.com/texus/TGUI.git v1.13.0 f3c3fafd9c2
 ae_declare_dependency(magic_enum https://github.com/Neargye/magic_enum.git v0.9.8 1384769c66bd16ec9bb1353f45fe8ec8ccc12dbd)
 ae_make_available(sfml json logs tgui magic_enum)
 
+# Declara que FreeType usa HarfBuzz para que el enlace salga bien.
+if(TARGET freetype AND TARGET harfbuzz)
+  target_link_libraries(freetype PRIVATE harfbuzz)
+endif()
+
 # Bloqueo de archivos compartido por el motor y las herramientas.
 add_library(ae_file_lock STATIC Engine/Source/Utils/FileLock.cpp)
 target_include_directories(ae_file_lock PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Include")
@@ -99,11 +104,6 @@ foreach(target ae_file_lock ae_sha256 awesome_engine awesome_engine_runner aweso
     target_compile_options(${target} PRIVATE -Wall -Wextra)
   endif()
 endforeach()
-
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND WIN32)
-  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--start-group")
-  set(CMAKE_CXX_STANDARD_LIBRARIES "${CMAKE_CXX_STANDARD_LIBRARIES} -Wl,--end-group")
-endif()
 
 add_subdirectory(Tools/ProjectGenerator)
 # Servidor de salas por internet, solo con la red.

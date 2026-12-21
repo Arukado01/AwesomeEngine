@@ -168,10 +168,11 @@ int main() {
       EXPECT_TRUE(AeEditor::SaveEditable(save));
       EXPECT_TRUE(AeEditor::ApplySaveChange(save, {"Tetris:High Score", nlohmann::json(5200)}));
       EXPECT_FALSE(save.HasPendingChanges());
-      EXPECT_TRUE(nlohmann::json::parse(Read(workspace.Content() / "Save.json")) ==
+      // Un Save.json ilegible falla sin tumbar la prueba.
+      EXPECT_TRUE(nlohmann::json::parse(Read(workspace.Content() / "Save.json"), nullptr, false) ==
                   nlohmann::json({{"Runner:High Distance", 164}, {"Tetris:High Score", 5200}}));
       EXPECT_TRUE(AeEditor::ApplySaveChange(save, {"Runner:High Distance", std::nullopt}));
-      EXPECT_TRUE(nlohmann::json::parse(Read(workspace.Content() / "Save.json")) == nlohmann::json({{"Tetris:High Score", 5200}}));
+      EXPECT_TRUE(nlohmann::json::parse(Read(workspace.Content() / "Save.json"), nullptr, false) == nlohmann::json({{"Tetris:High Score", 5200}}));
     }
     Write(workspace.Content() / "Save.json", "{ dañado");
     {

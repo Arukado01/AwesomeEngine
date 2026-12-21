@@ -1,5 +1,6 @@
 #pragma once
 #include <SFML/Graphics/Color.hpp>
+#include <SFML/System/String.hpp>
 #include <SFML/System/Time.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <cstddef>
@@ -36,6 +37,8 @@ struct EngineConfig {
   EngineConfig(); // nunca lanza
   // Lee un Config.json sin tocar gConfig.
   static EngineConfig Parse(std::string_view text);
+  // Título de la ventana en UTF-8.
+  sf::String Title() const;
 
 private:
   struct Unread {}; // solo los valores por defecto, sin leer nada

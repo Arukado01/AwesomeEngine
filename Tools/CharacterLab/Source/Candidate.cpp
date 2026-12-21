@@ -38,12 +38,6 @@ namespace AeCharacterLab {
       return parts;
     }
 
-    // Copia una carpeta sin seguir enlaces hacia el catálogo activo.
-    void CopyTree(const fs::path &from, const fs::path &to) {
-      fs::create_directories(to);
-      fs::copy(from, to, fs::copy_options::recursive | fs::copy_options::skip_symlinks);
-    }
-
     void Fail(CandidateCheck &check, std::string problem) { check.problems.push_back(std::move(problem)); }
 
     // Rutas del manifiesto y sus páginas.
@@ -72,11 +66,12 @@ namespace AeCharacterLab {
       if (!fs::is_directory(characters)) {
         return AeProject::Text::PathToUtf8(characters) + ": does not exist";
       }
-      CopyTree(characters, content / "Characters");
+      // Copias propias para no escribir en el catálogo activo.
+      AeProject::Files::CopyTree(characters, content / "Characters");
       for (const fs::directory_entry &entry : fs::directory_iterator(characters)) {
         const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
         if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
-          CopyTree(textures, content / "Textures" / entry.path().filename());
+          AeProject::Files::CopyTree(textures, content / "Textures" / entry.path().filename());
         }
       }
 
@@ -131,8 +126,7 @@ namespace AeCharacterLab {
 
       AeProject::Files::Write(partFile, part.bytes);
       AeProject::Files::Write(definitionFile, definition.dump(2) + "\n");
-      fs::create_directories(pageFile.parent_path());
-      fs::copy_file(png, pageFile); // bytes del PNG importado
+      AeProject::Files::CopyNew(png, pageFile); // bytes del PNG importado
       AeProject::Files::Write(manifestFile, manifest.dump(2) + "\n");
       return {};
     }

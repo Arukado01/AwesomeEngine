@@ -209,7 +209,7 @@ int main() {
     {
       const int keys = Probe::counters.keys;
       session.Key(VK_F1, sf::Keyboard::Scan::F1, true);
-      EXPECT_FALSE(app.GameFocused());
+      EXPECT_TRUE(session.Until([&app] { return !app.GameFocused(); }));
       session.Key('A', sf::Keyboard::Scan::A);
       EXPECT_TRUE(Probe::counters.keys == keys);
       EXPECT_FALSE(CursorHidden(session));
@@ -296,7 +296,7 @@ int main() {
         EXPECT_FALSE(session.Confined().has_value());
         // Mayús+F1 devuelve foco y cursor en el panel.
         session.Key(VK_F1, sf::Keyboard::Scan::F1, true);
-        EXPECT_FALSE(app.GameFocused());
+        EXPECT_TRUE(session.Until([&app] { return !app.GameFocused(); }));
         EXPECT_TRUE(ProbeCursor(panel).handle != nullptr);
         floating = session.Where("game");
       }

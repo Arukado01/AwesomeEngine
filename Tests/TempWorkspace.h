@@ -6,7 +6,22 @@
 #include <string>
 #include <system_error>
 
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
 namespace TestSupport {
+  // PID para que dos pruebas no compartan carpeta.
+  inline long long ProcessId() {
+#ifdef _WIN32
+    return static_cast<long long>(_getpid());
+#else
+    return static_cast<long long>(getpid());
+#endif
+  }
+
   // Carpeta temporal de trabajo que se borra al salir.
   class TempWorkspace {
   private:
@@ -15,10 +30,11 @@ namespace TestSupport {
 
   public:
     explicit TempWorkspace(const std::string &prefix) : original_(std::filesystem::current_path()) {
-      static std::uint64_t counter = 0; // desempata dos sandboxes creados en el mismo instante
-      const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count(); // sello monotónico
-      root_ = std::filesystem::temp_directory_path() /
-              (prefix + "_" + std::to_string(stamp) + "_" + std::to_string(++counter)); // ruta única bajo %TEMP%
+      static std::uint64_t counter = 0; // desempata dos sandboxes del mismo proceso
+      const std::filesystem::path base = std::filesystem::temp_directory_path();
+      do {
+        root_ = base / (prefix + "_" + std::to_string(ProcessId()) + "_" + std::to_string(++counter)); // ruta única bajo %TEMP%
+      } while (!std::filesystem::create_directory(root_)); // si ya existe se prueba otro nombre
       std::filesystem::create_directories(root_ / "Content"); // imita la raíz que espera el motor
       std::filesystem::current_path(root_); // el proceso trabaja dentro del sandbox
     }

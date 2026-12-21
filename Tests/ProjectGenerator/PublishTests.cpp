@@ -19,8 +19,8 @@ namespace {
   const Options OFF = {{"AE_ENABLE_LAN", false}}; // configuración por defecto del motor
 
   // Rutas que publica create, el descriptor al final.
-  constexpr int DESCRIPTOR_STEP = 9;
-  constexpr int LAST_CREATE_STEP = 10;
+  constexpr int DESCRIPTOR_STEP = 10;
+  constexpr int LAST_CREATE_STEP = 11;
 
   bool Exists(const fs::path &path) { return fs::exists(path); }
 
@@ -70,8 +70,9 @@ namespace {
     const fs::path root = workspace.Root() / "isla";
 
     const PublishReport created = Create(catalog, IslaRequest(root, catalog));
-    EXPECT_TRUE(created.outcome == Outcome::Created && created.published.size() == 9);
+    EXPECT_TRUE(created.outcome == Outcome::Created && created.published.size() == 10);
     EXPECT_TRUE(ReadText(root / "Games/Projects/IslaDemo.json") == ISLA_DESCRIPTOR); // bytes del ejemplo
+    EXPECT_TRUE(ReadText(root / ".gitattributes").ends_with("\n*.json text eol=lf\n")); // la raíz nueva fija los JSON en LF
     EXPECT_TRUE(Clean(root) && LockIsFree(root));
     EXPECT_TRUE(CompleteProjects(catalog, root) == 1);
 
@@ -100,9 +101,11 @@ namespace {
     // Conserva el CMakeLists.txt y .gitattributes propios.
     const fs::path existing = workspace.Root() / "raiz";
     WriteText(existing / "CMakeLists.txt", "# del autor\n");
+    WriteText(existing / ".gitattributes", "* text=auto\n");
     const PublishReport kept = Create(catalog, IslaRequest(existing, catalog));
     EXPECT_TRUE(kept.outcome == Outcome::Created && ReadText(existing / "CMakeLists.txt") == "# del autor\n");
     EXPECT_TRUE(std::ranges::find(kept.kept, "CMakeLists.txt") != kept.kept.end());
+    EXPECT_TRUE(ReadText(existing / ".gitattributes") == "* text=auto\n" && std::ranges::find(kept.kept, ".gitattributes") != kept.kept.end());
   }
 
   // --project nombra el proyecto y --order fija el menú.
@@ -204,7 +207,7 @@ namespace {
     // El reintento conserva lo editado tras un corte.
     const fs::path edited = workspace.Root() / "editado";
     try {
-      Create(catalog, IslaRequest(edited, catalog), InterruptAfter(5));
+      Create(catalog, IslaRequest(edited, catalog), InterruptAfter(6));
     } catch (const Interrupted &) {
     }
     AppendText(edited / "Games/Include/IslaDemo.h", "// el autor ya empezó\n");

@@ -260,6 +260,67 @@ namespace {
     holder.join();
     EXPECT_TRUE(removed && !Exists(base / "publish"));
   }
+
+#ifdef _WIN32
+  // Carpeta cuya ruta mide length caracteres.
+  fs::path FolderOfLength(const fs::path &base, std::size_t length) {
+    fs::path folder = fs::absolute(base);
+    while (folder.native().size() + 2 <= length) {
+      const std::size_t room = length - folder.native().size() - 1; // lo que cabe tras el separador
+      std::size_t take = std::min<std::size_t>(room, 100);
+      if (room - take == 1) {
+        --take; // un carácter no basta para otro nivel
+      }
+      folder /= std::string(take, 'x');
+    }
+    return folder;
+  }
+#endif
+
+  // Copias que respetan el límite de rutas de Windows.
+  void TestCopies() {
+    TestSupport::TempWorkspace workspace("ae_project_copies");
+    const fs::path base = workspace.Root();
+    WriteText(base / "origen/catalog.json", "{}\n");
+    WriteText(base / "origen/parts/linen01.json", "[]\n");
+    fs::create_directories(base / "origen/vacia");
+    Files::CopyTree(base / "origen", base / "copia");
+    EXPECT_TRUE(ReadText(base / "copia/catalog.json") == "{}\n" && ReadText(base / "copia/parts/linen01.json") == "[]\n" && fs::is_directory(base / "copia/vacia"));
+    Files::CopyNew(base / "origen/catalog.json", base / "sueltos/a/catalog.json");
+    EXPECT_TRUE(ReadText(base / "sueltos/a/catalog.json") == "{}\n");
+    // Un destino que ya existe no se pisa.
+    WriteText(base / "sueltos/b.json", "mio\n");
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Files::CopyNew(base / "origen/catalog.json", base / "sueltos/b.json"); }), {"sueltos/b.json: cannot receive a copy"}));
+    EXPECT_TRUE(ReadText(base / "sueltos/b.json") == "mio\n");
+#ifdef _WIN32
+    // Hasta 259 caracteres la copia es exacta.
+    const fs::path fits = FolderOfLength(base / "cabe", 240);
+    Files::CopyTree(base / "origen", fits);
+    EXPECT_TRUE((fits / "parts" / "linen01.json").native().size() == 259 && ReadText(fits / "parts" / "linen01.json") == "[]\n" && fs::is_directory(fits / "vacia"));
+    // Con un carácter más no cabe y se señala.
+    const fs::path tooLong = FolderOfLength(base / "largo", 241);
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Files::CopyTree(base / "origen", tooLong); }),
+                           {"parts/linen01.json: cannot be created", "260 characters", "Windows allows 259;", "needs a shorter folder"}));
+    EXPECT_TRUE(!Exists(base / "largo"));
+    // Una carpeta cabe hasta los 247.
+    fs::create_directories(base / "carpetas/vacia");
+    const fs::path folderFits = FolderOfLength(base / "carpeta-cabe", 241);
+    Files::CopyTree(base / "carpetas", folderFits);
+    EXPECT_TRUE((folderFits / "vacia").native().size() == 247 && fs::is_directory(folderFits / "vacia"));
+    const fs::path folderTooLong = FolderOfLength(base / "carpeta-larga", 242);
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Files::CopyTree(base / "carpetas", folderTooLong); }),
+                           {"vacia: cannot be created", "248 characters", "Windows allows 247 for a folder"}));
+    EXPECT_TRUE(!Exists(base / "carpeta-larga"));
+    // Fuera del límite explica el largo, no «no existe».
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Files::Write(tooLong / "parts" / "linen01.json", "[]\n"); }),
+                           {"cannot be opened for writing", "260 characters", "Windows allows 259;"}));
+    EXPECT_TRUE(HasProblem(ProblemsOf([&] { Files::Write(folderTooLong / "vacia" / "a.json", "{}\n"); }),
+                           {"cannot create the folder", "248 characters", "Windows allows 247 for a folder"}));
+    // Lo que queda al borde del límite se borra entero.
+    EXPECT_TRUE(Files::RemoveTree(base / "cabe") && Files::RemoveTree(base / "largo") && Files::RemoveTree(base / "carpeta-cabe") &&
+                Files::RemoveTree(base / "carpeta-larga"));
+#endif
+  }
 } // namespace
 
 int main() {
@@ -270,5 +331,6 @@ int main() {
   TestInterruptions();
   TestRefusals();
   TestBriefLocks();
+  TestCopies();
   return TestSupport::Result();
 }

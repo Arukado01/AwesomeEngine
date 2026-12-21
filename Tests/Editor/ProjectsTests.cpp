@@ -122,6 +122,11 @@ int main() {
     const AeEditor::ManagedRoot *failed = app.Projects()->Find(broken);
     EXPECT_TRUE(failed != nullptr && failed->report.state == AeEditor::RootState::Errors && failed->report.diagnostic.find("menu.visible") != std::string::npos);
     EXPECT_TRUE(app.Projects()->Roots().size() == 2 && Tree(port) == portBefore && Tree(broken) == brokenBefore);
+    // El error se parte en líneas sin salir del gestor.
+    session.Frames(2);
+    const std::optional<AeEditor::UiRect> openEmpty = app.Probe().Find("projects.open_empty");
+    const Placement footer = session.Projects();
+    EXPECT_TRUE(openEmpty && footer.known && openEmpty->min.x >= footer.min.x && openEmpty->max.x <= footer.max.x && openEmpty->max.y <= footer.max.y);
     // La inválida tiene el botón desactivado.
     const std::vector<AeEditor::ManagedRoot> &roots = app.Projects()->Roots();
     const int brokenRow = AeEditor::SameRoot(roots[0].entry.path, broken) ? 0 : 1;
