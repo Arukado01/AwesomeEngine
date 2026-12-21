@@ -181,6 +181,11 @@ namespace {
     Write(scenes / "Prefabs" / "Seco.json", prefab("Seco", R"({"id": 1, "name": "Seco", "layer": "mundo", "components": [{"type": "sprite", "texture": "Isla/Falta.png"}]})", 2));
     Write(scenes / "Prefabs" / "Otro.json", prefab("Arbol", R"({"id": 1, "name": "X", "layer": "mundo"})", 2));
     Write(scenes / "Prefabs" / "Dos.json", prefab("Dos", R"({"id": 1, "name": "A", "layer": "mundo"}, {"id": 2, "name": "B", "layer": "mundo"})", 3));
+    // Prefab con sonido en la raíz y música en el hijo.
+    const std::string bell = R"({"id": 1, "name": "Campana", "layer": "mundo", "components": [{"type": "audio", "sound": "Isla/Pitido.wav"}]},
+      {"id": 2, "name": "Eco", "parent": 1, "layer": "mundo",
+       "components": [{"type": "audio", "sound": "Isla/Tema.wav", "channel": "music", "loop": true, "autoplay": true}]})";
+    Write(scenes / "Prefabs" / "Campana.json", prefab("Campana", bell, 3));
     // Nivel inicial de la plantilla tal como se publica.
     std::ifstream in(AE_TEST_TEMPLATE_LEVEL, std::ios::binary);
     Write(content / "Scenes" / "Plantilla" / "Main.json", std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
@@ -424,6 +429,26 @@ namespace {
     Leave(ctx, game);
   }
 
+  // Las fuentes de un prefab se van con él.
+  void TestSpawnedSounds(EngineContext &ctx) {
+    std::printf("sounds of spawned objects\n");
+    Game game(ctx, "Isla", "Second");
+    game.Start();
+    const std::size_t sources = ctx.audio.Stats().sources;
+    bool counted = !game.Failed();
+    for (int round = 0; round < 20; ++round) {
+      const int bell = game.SpawnPrefab("Campana", {10, 10});
+      counted = counted && bell != 0 && game.PlaySound(bell) && ctx.audio.Stats().sources == sources + 2;
+      game.World().Destroy(bell); // la raíz y su hijo, al final de la actualización
+      game.Update();
+      counted = counted && game.World().Find(bell) == nullptr && ctx.audio.Stats().sources == sources;
+    }
+    EXPECT_TRUE(counted);
+    std::printf("  after 20 rounds: sources %zu (start %zu)\n", ctx.audio.Stats().sources, sources);
+    Leave(ctx, game);
+    EXPECT_TRUE(ctx.audio.Stats().sources == 0);
+  }
+
   // El nivel inicial de scene-doc@1 carga y se dibuja.
   void TestTemplateLevel(EngineContext &ctx) {
     std::printf("template level\n");
@@ -473,6 +498,7 @@ int main() {
     TestSharedDrawing(ctx);
     TestSnapshot(ctx);
     TestPrefabs(ctx);
+    TestSpawnedSounds(ctx);
   }
   return TestSupport::Result();
 }

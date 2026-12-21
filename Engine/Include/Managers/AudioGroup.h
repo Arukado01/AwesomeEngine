@@ -49,6 +49,7 @@ public:
   void SetSourceVolume(sf::SoundSource &source, float volume);
   void Play(sf::SoundSource &source, bool restart = false);
   void Stop(sf::SoundSource &source);
+  void Remove(sf::SoundSource &source); // la detiene y la saca del grupo
   void Stop(AudioChannel channel);
   void StopAll();
   void SetPaused(bool paused);

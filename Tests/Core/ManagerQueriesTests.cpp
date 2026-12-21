@@ -83,6 +83,29 @@ int main() {
       EXPECT_TRUE(audio.Stats().groups == 1); // consultar no retira ni añade nada
     }
     EXPECT_TRUE(audio.Stats().groups == 0 && audio.Stats().sources == 0);
+    // Una fuente retirada se detiene y se libera.
+    {
+      AudioGroup group = audio.CreateGroup();
+      const std::shared_ptr<sf::Sound> kept = group.AddSound(buffer, 0.f);
+      std::shared_ptr<sf::Sound> gone = group.AddSound(buffer, 0.f, true);
+      EXPECT_TRUE(kept != nullptr && gone != nullptr && audio.Stats().sources == 2);
+      if (kept != nullptr && gone != nullptr) {
+        const std::weak_ptr<sf::Sound> watched = gone;
+        group.Play(*gone);
+        group.Remove(*gone);
+        AudioStats stats = audio.Stats();
+        EXPECT_TRUE(stats.sources == 1 && stats.playing == 0 && gone->getStatus() == sf::SoundSource::Status::Stopped);
+        group.Remove(*gone); // repetir la retirada no quita otra
+        group.Play(*gone); // ni el grupo la hace sonar
+        EXPECT_TRUE(audio.Stats().sources == 1 && gone->getStatus() == sf::SoundSource::Status::Stopped);
+        gone.reset();
+        EXPECT_TRUE(watched.expired());
+        group.Play(*kept);
+        stats = audio.Stats();
+        EXPECT_TRUE(stats.sources == 1 && stats.playing == (kept->getStatus() == sf::SoundSource::Status::Playing ? 1u : 0u));
+      }
+    }
+    EXPECT_TRUE(audio.Stats().groups == 0 && audio.Stats().sources == 0);
   }
 
   // Estado de cada animador vivo.

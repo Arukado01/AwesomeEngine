@@ -363,7 +363,7 @@ void DocumentScene::Present(DocumentWorld::Instance &instance) {
 void DocumentScene::Release(DocumentWorld::Instance &instance) {
   if (const auto found = presentation_.find(instance.Id()); found != presentation_.end()) {
     if (found->second.sound && audio_) {
-      audio_->Stop(*found->second.sound);
+      audio_->Remove(*found->second.sound); // la saca del grupo de audio
     }
     presentation_.erase(found);
   }

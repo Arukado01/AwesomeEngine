@@ -87,6 +87,18 @@ void AudioGroup::Stop(sf::SoundSource &source) {
   }
 }
 
+/* Detiene una fuente y la saca del grupo, que deja de contarla y de guardarla. */
+void AudioGroup::Remove(sf::SoundSource &source) {
+  const auto found = std::ranges::find_if(group_->sources, [&](const Entry &entry) { return entry.source.get() == &source; });
+  if (found != group_->sources.end()) {
+    // La detiene antes de soltarla.
+    if (source.getStatus() != sf::SoundSource::Status::Stopped) {
+      source.stop();
+    }
+    group_->sources.erase(found); // se libera si era el último que la guardaba
+  }
+}
+
 /* Detiene solo las fuentes de la categoría indicada. */
 void AudioGroup::Stop(AudioChannel channel) {
   for (auto &entry : group_->sources) {

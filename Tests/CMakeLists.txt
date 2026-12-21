@@ -965,6 +965,43 @@ endif()
 
 ##################################################################################################
 
+# Ciclos de escena repetidos sin que nada crezca.
+if(WIN32)
+    add_executable(ae_scene_cycles_tests Core/SceneCyclesTests.cpp)
+    target_include_directories(ae_scene_cycles_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ae_scene_cycles_tests PRIVATE cxx_std_20)
+    # La fábrica se enlaza a mano.
+    target_link_libraries(ae_scene_cycles_tests PRIVATE awesome_engine_project_factory awesome_engine psapi)
+
+    if(MSVC)
+        target_compile_options(ae_scene_cycles_tests PRIVATE /W4)
+    else()
+        target_compile_options(ae_scene_cycles_tests PRIVATE -Wall -Wextra)
+    endif()
+
+    # Content/ base sin escena inicial, en silencio.
+    set(AE_CYCLES_RUN "${CMAKE_CURRENT_BINARY_DIR}/CyclesRun")
+    _ae_copy_content("${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Cycles" "${AE_CYCLES_RUN}")
+    add_test(NAME core.scene_cycles COMMAND ae_scene_cycles_tests)
+    set_tests_properties(core.scene_cycles PROPERTIES
+        WORKING_DIRECTORY "${AE_CYCLES_RUN}"
+        LABELS "core;integration;host;audio"
+        RUN_SERIAL TRUE
+    )
+
+    # Prueba negativa que debe detectar la fuga.
+    add_test(NAME core.scene_cycles.detects_failure COMMAND ae_scene_cycles_tests)
+    set_tests_properties(core.scene_cycles.detects_failure PROPERTIES
+        WORKING_DIRECTORY "${AE_CYCLES_RUN}"
+        ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+        WILL_FAIL TRUE
+        LABELS "core;integration;negative"
+        RUN_SERIAL TRUE
+    )
+endif()
+
+##################################################################################################
+
 # Red opcional con AE_ENABLE_LAN, todo en 127.0.0.1.
 if(AE_ENABLE_LAN)
     set(AE_NETWORK_SOURCE ${PROJECT_SOURCE_DIR}/Engine/Source/Network)
