@@ -1,5 +1,8 @@
 include_guard(GLOBAL)
 
+# Las sondas de rendimiento solo se compilan si se piden.
+option(AE_PERFORMANCE_PROBES "Build the performance probes: programs that measure a scenario and write its trace, not CTest cases (Windows only)" OFF)
+
 # Los mismos avisos que el motor.
 function(_ae_warnings target)
   target_compile_features(${target} PRIVATE cxx_std_20)
@@ -232,4 +235,23 @@ function(ae_add_project_test name)
   _ae_warnings(${executable})
   add_test(NAME ${name} COMMAND ${executable} WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   set_tests_properties(${name} PROPERTIES LABELS "${AE_LABELS}")
+endfunction()
+
+# Sonda de rendimiento de un proyecto, junto a su ejecutable.
+function(ae_add_project_probe name)
+  cmake_parse_arguments(PARSE_ARGV 1 AE "" "PROJECT" "SOURCES")
+  if(AE_UNPARSED_ARGUMENTS OR NOT AE_PROJECT OR NOT AE_SOURCES)
+    message(FATAL_ERROR "ae_add_project_probe(${name}): usage is ae_add_project_probe(<target> PROJECT <project> SOURCES <cpp>...)")
+  endif()
+  if(NOT TARGET ${AE_PROJECT}_scenes)
+    message(FATAL_ERROR "ae_add_project_probe(${name}): call ae_add_project(${AE_PROJECT}) first")
+  endif()
+  if(NOT WIN32)
+    message(FATAL_ERROR "ae_add_project_probe(${name}): the probes count what Windows keeps for the process; build them on Windows only")
+  endif()
+  get_filename_component(engine "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
+  add_executable(${name} ${AE_SOURCES})
+  target_link_libraries(${name} PRIVATE ${AE_PROJECT}_scenes awesome_engine_project_factory awesome_engine opengl32 psapi)
+  target_include_directories(${name} PRIVATE "${engine}/Tests") # Performance/PerfProbe.h, SceneCycles.h, TestSupport.h y TempWorkspace.h del motor
+  _ae_warnings(${name})
 endfunction()

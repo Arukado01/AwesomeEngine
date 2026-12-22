@@ -2004,3 +2004,10 @@ if(AE_BUILD_EDITOR)
         )
     endif()
 endif()
+
+##################################################################################################
+
+# Sondas de rendimiento, fuera de CTest.
+if(AE_PERFORMANCE_PROBES)
+    add_subdirectory(Performance)
+endif()
