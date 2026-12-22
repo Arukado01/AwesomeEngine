@@ -6,28 +6,28 @@
       "title": "Demos de Awesome Engine",
       "summary": "Clicker, Memory Card, Tic-Tac-Toe, Minesweeper, Runner, Tetris, Pong, Breakout y Bounce",
       "project": "demos",
-      "bytes": 6509191,
+      "bytes": 6534215,
       "source": {
         "type": "git",
         "url": "https://github.com/Arukado01/AwesomeDemos.git",
-        "ref": "v1.0.0",
-        "commit": "674690195a6dc1ec69720016727dc02ecc0edbb4"
+        "ref": "v1.0.1",
+        "commit": "e8431ff7aeb19d1d3319bf333ba8f82db69a8cce"
       },
-      "engine": "3d7c8a026ee73e4921f7d89aace01a4bfbf012bf"
+      "engine": "97f4be7c160160f51e8ba6ff79d25d23015124b5"
     },
     {
       "id": "luciernagas",
       "title": "Luciérnagas",
       "summary": "Un juego pequeño hecho con el editor de niveles: tres niveles con prefabs, capas, marcadores y disparadores, listos para abrir y retocar",
       "project": "luciernagas",
-      "bytes": 264085,
+      "bytes": 264230,
       "source": {
         "type": "git",
         "url": "https://github.com/Arukado01/AwesomeLevels.git",
-        "ref": "v1.0.0",
-        "commit": "85c0f5c8034db5dc95577eeb887b9a626a366585"
+        "ref": "v1.0.1",
+        "commit": "456c86ec02e5d217bcb4357eb8cd239410f18100"
       },
-      "engine": "41042ab4aa5d81c6b45c06343ee4b492d009f81c"
+      "engine": "97f4be7c160160f51e8ba6ff79d25d23015124b5"
     }
   ]
 }

@@ -78,16 +78,16 @@ int main() {
     const AeEditor::SampleInfo *demos = manifest ? manifest->Find("demos") : nullptr;
     EXPECT_TRUE(demos != nullptr && demos->source.type == AeEditor::SampleSource::Type::Git);
     if (demos != nullptr) {
-      EXPECT_TRUE(demos->source.url == "https://github.com/Arukado01/AwesomeDemos.git" && demos->source.ref == "v1.0.0");
-      EXPECT_TRUE(demos->source.commit == "674690195a6dc1ec69720016727dc02ecc0edbb4" && demos->project == "demos");
+      EXPECT_TRUE(demos->source.url == "https://github.com/Arukado01/AwesomeDemos.git" && demos->source.ref == "v1.0.1");
+      EXPECT_TRUE(demos->source.commit == "e8431ff7aeb19d1d3319bf333ba8f82db69a8cce" && demos->project == "demos");
       EXPECT_TRUE(demos->bytes > 6'000'000 && demos->bytes < 7'000'000);
     }
     // La muestra de niveles va tras las demos.
     const AeEditor::SampleInfo *levels = manifest ? manifest->Find("luciernagas") : nullptr;
     EXPECT_TRUE(levels != nullptr && levels->source.type == AeEditor::SampleSource::Type::Git && manifest->samples.front().id == "demos");
     if (levels != nullptr) {
-      EXPECT_TRUE(levels->source.url == "https://github.com/Arukado01/AwesomeLevels.git" && levels->source.ref == "v1.0.0");
-      EXPECT_TRUE(levels->source.commit == "85c0f5c8034db5dc95577eeb887b9a626a366585" && levels->project == "luciernagas");
+      EXPECT_TRUE(levels->source.url == "https://github.com/Arukado01/AwesomeLevels.git" && levels->source.ref == "v1.0.1");
+      EXPECT_TRUE(levels->source.commit == "456c86ec02e5d217bcb4357eb8cd239410f18100" && levels->project == "luciernagas");
       EXPECT_TRUE(levels->bytes > 200'000 && levels->bytes < 1'000'000);
     }
   }
@@ -232,7 +232,7 @@ int main() {
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started).count();
     const fs::path demos = online / "Samples" / "demos";
     EXPECT_TRUE(installer.State() == SampleState::Installed);
-    EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("674690195a6dc1ec69720016727dc02ecc0edbb4"));
+    EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("e8431ff7aeb19d1d3319bf333ba8f82db69a8cce"));
     const AeEditor::ManagedRoot *listed = fresh.Find(demos);
     int visible = 0;
     if (listed != nullptr) {
@@ -249,7 +249,7 @@ int main() {
     Finish(installer, 900);
     const fs::path levels = online / "Samples" / "luciernagas";
     EXPECT_TRUE(installer.State() == SampleState::Installed);
-    EXPECT_TRUE(RootFixture::Read(levels / ".git" / "HEAD").starts_with("85c0f5c8034db5dc95577eeb887b9a626a366585"));
+    EXPECT_TRUE(RootFixture::Read(levels / ".git" / "HEAD").starts_with("456c86ec02e5d217bcb4357eb8cd239410f18100"));
     const AeEditor::ManagedRoot *game = fresh.Find(levels);
     EXPECT_TRUE(game != nullptr && game->entry.sample && game->report.games.size() == 1 && game->report.games.front().id == "Luciernagas");
     std::printf("Luciérnagas desde GitHub: %s\n", installer.State() == SampleState::Installed ? "instalada" : installer.Detail().c_str());

@@ -239,7 +239,7 @@ int main() {
     const auto downloaded = std::chrono::steady_clock::now();
     const fs::path demos = online / "Samples" / "demos";
     EXPECT_TRUE(app.Samples().State() == SampleState::Installed);
-    EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("674690195a6dc1ec69720016727dc02ecc0edbb4"));
+    EXPECT_TRUE(RootFixture::Read(demos / ".git" / "HEAD").starts_with("e8431ff7aeb19d1d3319bf333ba8f82db69a8cce"));
     session.Frames(3);
     depsArguments = CopyDeps(AeProject::Text::PathFromUtf8(deps), demos / "Build" / "_deps");
     // «Compilar» del gestor abre la raíz y compila el juego.
