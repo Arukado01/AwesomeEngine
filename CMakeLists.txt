@@ -127,3 +127,9 @@ if(PROJECT_IS_TOP_LEVEL)
     add_subdirectory(Tests)
   endif()
 endif()
+
+# Dependencias del editor sin depuración, para que pese menos.
+option(AE_DEPENDENCY_DEBUG_INFO "Keep the debug information of SFML, spdlog, TGUI and ImGui-SFML when a project builds the engine with its editor" OFF)
+if(NOT PROJECT_IS_TOP_LEVEL AND AE_BUILD_EDITOR AND NOT AE_DEPENDENCY_DEBUG_INFO)
+  ae_strip_dependency_debug_info(sfml logs tgui imgui-sfml)
+endif()
