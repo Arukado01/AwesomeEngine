@@ -176,7 +176,7 @@ Se pasan al configurar, como `-DAE_ENABLE_LAN=ON`:
 | `AE_BUILD_EDITOR` | `ON` en el motor; `OFF` en una raíz | Compila el editor, CharacterLab y sus herramientas, y baja Dear ImGui e ImGui-SFML. |
 | `AE_ENABLE_LAN` | `OFF` | Compila el transporte de red opcional (SFML Network) y sus pruebas. |
 | `AE_PERFORMANCE_PROBES` | `OFF` | Compila las sondas de rendimiento de `Tests/Performance/`: programas que miden un escenario y escriben su traza (`perf.csv`), no pruebas de CTest. Un proyecto añade las suyas con `ae_add_project_probe`. Solo en Windows. |
-| `AE_DEPENDENCY_DEBUG_INFO` | `OFF` | En una raíz que compila el motor con su editor, conserva la información de depuración de SFML, spdlog, TGUI e ImGui-SFML. Sin ella, con GCC o Clang, el editor de la raíz enlaza antes y pesa menos; el código del motor y del proyecto la conserva siempre. |
+| `AE_DEPENDENCY_DEBUG_INFO` | `OFF` | En una raíz que compila el motor con su editor, conserva la información de depuración de SFML, spdlog, TGUI e ImGui-SFML. Sin ella, con GCC o Clang, el editor de la raíz pesa menos; el código del motor y del proyecto la conserva siempre. |
 
 ### Plataformas
 
