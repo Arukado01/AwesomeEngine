@@ -602,6 +602,45 @@ set_tests_properties(characters.appearance PROPERTIES
 
 ##################################################################################################
 
+# Otra representación que solo enlaza JSON.
+add_executable(ae_characters_representation_tests
+    Characters/RepresentationTests.cpp
+    ${PROJECT_SOURCE_DIR}/Engine/Source/Graphics/Characters/CharacterAppearance.cpp
+)
+
+target_include_directories(ae_characters_representation_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/Engine/Include
+)
+
+target_compile_features(ae_characters_representation_tests PRIVATE cxx_std_20)
+target_compile_definitions(ae_characters_representation_tests PRIVATE
+    AE_TEST_CHARACTER_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/Fixtures/Characters"
+)
+target_link_libraries(ae_characters_representation_tests PRIVATE
+    nlohmann_json::nlohmann_json
+)
+
+if(MSVC)
+    target_compile_options(ae_characters_representation_tests PRIVATE /W4)
+else()
+    target_compile_options(ae_characters_representation_tests PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME characters.representation COMMAND ae_characters_representation_tests)
+set_tests_properties(characters.representation PROPERTIES
+    LABELS "characters;headless"
+)
+
+add_test(NAME characters.representation.detects_failure COMMAND ae_characters_representation_tests)
+set_tests_properties(characters.representation.detects_failure PROPERTIES
+    ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+    WILL_FAIL TRUE
+    LABELS "characters;headless;negative"
+)
+
+##################################################################################################
+
 # Catálogo 2D sin SFML sobre los catálogos de prueba.
 add_executable(ae_characters_catalog_tests
     Characters/CatalogTests.cpp
