@@ -1,4 +1,5 @@
 #include "CharacterLab/RigFile.h"
+#include "CharacterLab/CatalogCopy.h"
 #include "CharacterLab/DrawingFile.h"
 
 #include "ProjectGenerator/Files.h"
@@ -362,14 +363,8 @@ namespace AeCharacterLab {
         check.problems.push_back(AeProject::Text::PathToUtf8(characters) + ": does not exist");
         return check;
       }
-      // Copias propias para no escribir en el catálogo activo.
-      AeProject::Files::CopyTree(characters, content / "Characters");
-      for (const fs::directory_entry &entry : fs::directory_iterator(characters)) {
-        const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
-        if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
-          AeProject::Files::CopyTree(textures, content / "Textures" / entry.path().filename());
-        }
-      }
+      // Copias propias, nunca el catálogo activo.
+      CopyCatalogs(root, {reference.manifest}, content);
       // El rig sustituye al publicado o se añade.
       const fs::path manifestFile = Under(content, reference.manifest);
       const std::optional<std::string> manifestBytes = AeProject::Files::Read(manifestFile);

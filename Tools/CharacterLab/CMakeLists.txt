@@ -6,6 +6,7 @@ add_library(awesome_engine_characterlab_core STATIC
     Source/Base64.cpp
     Source/Bitmap.cpp
     Source/Candidate.cpp
+    Source/CatalogCopy.cpp
     Source/ClipTemplate.cpp
     Source/DrawingDocument.cpp
     Source/DrawingFile.cpp

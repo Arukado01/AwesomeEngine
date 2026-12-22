@@ -1,5 +1,6 @@
 #include "CharacterLab/Candidate.h"
 #include "CharacterLab/Appearance.h"
+#include "CharacterLab/CatalogCopy.h"
 
 #include "ProjectGenerator/Files.h"
 #include "ProjectGenerator/Text.h"
@@ -66,14 +67,8 @@ namespace AeCharacterLab {
       if (!fs::is_directory(characters)) {
         return AeProject::Text::PathToUtf8(characters) + ": does not exist";
       }
-      // Copias propias para no escribir en el catálogo activo.
-      AeProject::Files::CopyTree(characters, content / "Characters");
-      for (const fs::directory_entry &entry : fs::directory_iterator(characters)) {
-        const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
-        if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
-          AeProject::Files::CopyTree(textures, content / "Textures" / entry.path().filename());
-        }
-      }
+      // Copias propias, nunca el catálogo activo.
+      CopyCatalogs(root, {reference.manifest}, content);
 
       // Manifiesto del candidato con la pieza al final.
       const fs::path manifestFile = content / AeProject::Text::PathFromUtf8(reference.manifest);

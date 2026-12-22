@@ -1,4 +1,5 @@
 // Publicar piezas en una versión nueva del catálogo.
+#include "CharacterLab/CatalogCopy.h"
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/ImportFile.h"
 #include "CharacterLab/Publish.h"
@@ -154,6 +155,36 @@ namespace {
     std::optional<PublishPlan> plan = bench.PlanSheetPublish(problems);
     Print(problems, "plan");
     return plan;
+  }
+
+  // Archivos de una carpeta en orden.
+  std::vector<std::string> FilesIn(const fs::path &folder) {
+    std::vector<std::string> files;
+    for (const auto &[file, bytes] : RootFixture::Snapshot(folder)) {
+      std::string relative = file;
+      std::ranges::replace(relative, '\\', '/');
+      files.push_back(std::move(relative));
+    }
+    std::ranges::sort(files);
+    return files;
+  }
+
+  // Carpetas de versión de una copia de Content/.
+  std::vector<std::string> VersionFolders(const fs::path &content) {
+    std::vector<std::string> folders;
+    for (const char *kind : {"Characters", "Textures"}) {
+      std::error_code error;
+      for (const fs::directory_entry &owner : fs::directory_iterator(content / kind, error)) {
+        std::error_code inner;
+        for (const fs::directory_entry &version : fs::directory_iterator(owner.path(), inner)) {
+          if (version.is_directory()) {
+            folders.push_back(std::string(kind) + "/" + AeProject::Text::PathToUtf8(owner.path().filename()) + "/" + AeProject::Text::PathToUtf8(version.path().filename()));
+          }
+        }
+      }
+    }
+    std::ranges::sort(folders);
+    return folders;
   }
 } // namespace
 
@@ -317,11 +348,17 @@ int main() {
     return bytes;
   };
   std::string concurrent;
+  std::vector<std::string> staged;
   const PublishResult afterInstall = bench.PublishSheet(generator, *plan, [&](PublishStep step) {
+    if (step == PublishStep::Staged) {
+      staged = VersionFolders(PublishFolder(root, "Plaza") / "Content");
+    }
     if (step == PublishStep::Installed) {
       concurrent = retitle("Plaza nueva");
     }
   });
+  // La preparación copia la versión de partida y crea la nueva.
+  EXPECT_TRUE(staged == (std::vector<std::string>{"Characters/Tiles/1.1.0", "Characters/Tiles/1.2.0", "Textures/Tiles/1.1.0", "Textures/Tiles/1.2.0"}));
   EXPECT_TRUE(!afterInstall.ok && afterInstall.retry && afterInstall.installed && Contains(afterInstall.message, "changed since the publication was prepared"));
   EXPECT_TRUE(RootFixture::Read(descriptor) == concurrent && fs::exists(content / "Characters/Tiles/1.2.0/catalog.json"));
   const PublishResult stale = bench.PublishSheet(generator, *plan); // el plan tomó la huella de antes del cambio
@@ -451,5 +488,36 @@ int main() {
     EXPECT_TRUE(atlas && atlas->At(0, 0) == GREEN && atlas->At(1, 0) == ORANGE && atlas->At(5, 11) == ORANGE && atlas->At(6, 0).a == 0);
   }
   EXPECT_TRUE(RootFixture::Read(content / "Characters/Tiles/1.3.0/otro.json") == "{}\n"); // la versión ajena sigue intacta
+
+  // La copia de trabajo lleva la versión y sus importaciones.
+  {
+    const fs::path source = workspace.Root() / "Copias";
+    const auto manifest = [](const std::string &imports) { return R"({"schemaVersion": 1, "imports": [)" + imports + "]}\n"; };
+    const auto import = [](const std::string &path) { return R"({"catalogId": "x", "catalogVersion": "1.0.0", "manifest": ")" + path + R"("})"; };
+    RootFixture::Write(source / "Content/Characters/Heroes/2.0.0/catalog.json",
+                       manifest(import("Characters/Kit/1.0.0/catalog.json") + ", " + import("Characters/../Villains/1.0.0/catalog.json")));
+    RootFixture::Write(source / "Content/Characters/Kit/1.0.0/catalog.json",
+                       manifest(import("Characters/Heroes/2.0.0/catalog.json") + ", " + import("Characters/Studio/Hats/1.0.0/catalog.json")));
+    RootFixture::Write(source / "Content/Characters/Studio/Hats/1.0.0/catalog.json", "no es JSON"); // la copia sigue y la carga avisará
+    RootFixture::Write(source / "Content/Characters/Heroes/1.0.0/catalog.json", manifest("")); // la versión anterior, que ya no se usa
+    RootFixture::Write(source / "Content/Characters/Villains/1.0.0/catalog.json", manifest("")); // otro catálogo del juego
+    RootFixture::Write(source / "Content/Textures/Heroes/2.0.0/heroes.png", "png");
+    RootFixture::Write(source / "Content/Textures/Heroes/1.0.0/heroes.png", "png");
+    RootFixture::Write(source / "Content/Textures/Studio/Hats/1.0.0/hats.png", "png");
+    RootFixture::Write(source / "Content/Textures/Villains/1.0.0/villains.png", "png");
+    const fs::path copy = workspace.Root() / "Copia" / "Content";
+    CopyCatalogs(source, {"Characters/Heroes/2.0.0/catalog.json"}, copy);
+    EXPECT_TRUE(FilesIn(copy) == (std::vector<std::string>{"Characters/Heroes/2.0.0/catalog.json", "Characters/Kit/1.0.0/catalog.json",
+                                                           "Characters/Studio/Hats/1.0.0/catalog.json", "Textures/Heroes/2.0.0/heroes.png",
+                                                           "Textures/Studio/Hats/1.0.0/hats.png"}));
+    if (FilesIn(copy).size() != 5) {
+      for (const std::string &file : FilesIn(copy)) {
+        std::fprintf(stderr, "copied: %s\n", file.c_str());
+      }
+    }
+    EXPECT_TRUE(ImportedManifests(R"([{"manifest": "Characters/Kit/1.0.0/catalog.json"}, {"catalogId": "sin manifiesto"}, 3])") ==
+                (std::vector<std::string>{"Characters/Kit/1.0.0/catalog.json"}));
+    EXPECT_TRUE(ImportedManifests("").empty() && ImportedManifests("no es JSON").empty() && ImportedManifests(R"({"manifest": "x"})").empty());
+  }
   return TestSupport::Result();
 }

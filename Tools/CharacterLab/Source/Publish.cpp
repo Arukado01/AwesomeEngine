@@ -1,4 +1,5 @@
 #include "CharacterLab/Publish.h"
+#include "CharacterLab/CatalogCopy.h"
 #include "CharacterLab/ClipTemplate.h"
 #include "CharacterLab/DrawingFile.h"
 #include "CharacterLab/RigFile.h"
@@ -453,13 +454,9 @@ namespace AeCharacterLab {
       }
       const fs::path staged = stage / "Content";
       // Copias propias, nada va a Content hasta instalar.
-      AeProject::Files::CopyTree(root / "Content" / "Characters", staged / "Characters");
-      for (const fs::directory_entry &entry : fs::directory_iterator(root / "Content" / "Characters")) {
-        const fs::path textures = root / "Content" / "Textures" / entry.path().filename();
-        if (entry.is_directory() && !AeProject::Files::IsLink(entry.path()) && fs::is_directory(textures) && !AeProject::Files::IsLink(textures)) {
-          AeProject::Files::CopyTree(textures, staged / "Textures" / entry.path().filename());
-        }
-      }
+      std::vector<std::string> manifests = ImportedManifests(plan.imports);
+      manifests.insert(manifests.begin(), plan.from.manifest);
+      CopyCatalogs(root, manifests, staged);
       // Escribe las dos carpetas de la versión desde el plan.
       const std::string charactersFolder = VersionFolder("Characters", plan.owner, plan.to.catalogVersion);
       const std::string texturesFolder = VersionFolder("Textures", plan.owner, plan.to.catalogVersion);

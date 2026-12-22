@@ -143,6 +143,15 @@ sf::Vector2f InputManager::PointerDirection() const {
   return direction.length() > preferences_.deadzone ? direction * preferences_.sensitivity : sf::Vector2f{};
 }
 
+float InputManager::GamepadAxis(unsigned int pad, sf::Joystick::Axis axis) const {
+  if (paused_) {
+    return 0.f;
+  }
+  // Eje entre -1 y 1 con zona muerta.
+  const float value = std::clamp(device_->JoystickAxis(pad, axis) / 100, -1.f, 1.f);
+  return std::abs(value) > preferences_.deadzone ? value : 0.f;
+}
+
 sf::Vector2i InputManager::NavigationDirection() const {
   const auto axis = [this](sf::Joystick::Axis which) { return device_->JoystickAxis(activePad_, which) / 100; };
   const auto sign = [](float value, float threshold) { return value > threshold ? 1 : (value < -threshold ? -1 : 0); };

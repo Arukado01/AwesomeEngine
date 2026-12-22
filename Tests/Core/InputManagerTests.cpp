@@ -743,6 +743,39 @@ int main() {
     EXPECT_TRUE((input.PointerDirection() - sf::Vector2f(-0.7f, 0.f)).length() < 0.0001f);
   }
 
+  // Eje de un mando con zona muerta y neutro en pausa.
+  {
+    FakeDevice device;
+    InputManager input(device);
+    EXPECT_TRUE(input.GamepadAxis(0, sf::Joystick::Axis::X) == 0.f); // en reposo, y también sin ese mando
+    device.axes[{0, sf::Joystick::Axis::X}] = 8.f; // 0,08 con la zona muerta de 0,1
+    EXPECT_TRUE(input.GamepadAxis(0, sf::Joystick::Axis::X) == 0.f);
+    device.axes[{0, sf::Joystick::Axis::X}] = -50.f;
+    device.axes[{1, sf::Joystick::Axis::Y}] = 100.f;
+    EXPECT_NEAR(input.GamepadAxis(0, sf::Joystick::Axis::X), -0.5, 0.0001);
+    EXPECT_NEAR(input.GamepadAxis(1, sf::Joystick::Axis::Y), 1.0, 0.0001); // cada mando por su número
+    EXPECT_TRUE(input.GamepadAxis(0, sf::Joystick::Axis::Y) == 0.f && input.GamepadAxis(1, sf::Joystick::Axis::X) == 0.f);
+    device.axes[{0, sf::Joystick::Axis::X}] = -130.f; // un eje desbordado no baja de -1
+    EXPECT_NEAR(input.GamepadAxis(0, sf::Joystick::Axis::X), -1.0, 0.0001);
+
+    // Solo la zona muerta afecta al eje.
+    Input::GamepadPreferences preferences;
+    preferences.sensitivity = 2.f;
+    preferences.invertX = true;
+    preferences.invertY = true;
+    preferences.deadzone = 0.6f;
+    input.SetGamepadPreferences(preferences);
+    device.axes[{0, sf::Joystick::Axis::X}] = -50.f;
+    EXPECT_TRUE(input.GamepadAxis(0, sf::Joystick::Axis::X) == 0.f);
+    EXPECT_NEAR(input.GamepadAxis(1, sf::Joystick::Axis::Y), 1.0, 0.0001);
+
+    // En pausa o sin foco responde en neutro.
+    input.SetPaused(true);
+    EXPECT_TRUE(input.GamepadAxis(1, sf::Joystick::Axis::Y) == 0.f);
+    input.SetPaused(false);
+    EXPECT_NEAR(input.GamepadAxis(1, sf::Joystick::Axis::Y), 1.0, 0.0001);
+  }
+
   // Preferencias en Save.json de ida y vuelta.
   {
     Input::GamepadPreferences preferences;

@@ -72,6 +72,7 @@ public:
   std::optional<unsigned int> ActiveGamepad() const; // mando en uso o conectado
   sf::Vector2i NavigationPulse() const; // pulsos para moverse por un menú
   sf::Vector2f PointerDirection() const; // palanca izquierda ajustada, mueve el cursor
+  float GamepadAxis(unsigned int pad, sf::Joystick::Axis axis) const; // eje del mando entre -1 y 1, con zona muerta
 
   // Ciclo de cada frame, también paso a paso en las pruebas.
   void BeginFrame(); // descarta los flancos y la rueda del frame anterior
