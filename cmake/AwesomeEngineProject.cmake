@@ -234,7 +234,9 @@ function(ae_add_project_test name)
   target_include_directories(${executable} PRIVATE "${engine}/Tests") # TestSupport.h y TempWorkspace.h del motor
   _ae_warnings(${executable})
   add_test(NAME ${name} COMMAND ${executable} WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
-  set_tests_properties(${name} PROPERTIES LABELS "${AE_LABELS}")
+  # Separa las etiquetas aunque llegue escapado el punto y coma.
+  string(REPLACE "\\;" ";" labels "${AE_LABELS}")
+  set_tests_properties(${name} PROPERTIES LABELS "${labels}")
 endfunction()
 
 # Sonda de rendimiento de un proyecto, junto a su ejecutable.

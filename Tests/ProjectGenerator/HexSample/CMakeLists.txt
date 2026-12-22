@@ -19,6 +19,12 @@ configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Slots/hexsample.json" "${root}/Conte
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Save.fixture.json" "${root}/Content/Save.json" COPYONLY) # con otro nombre: el repositorio ignora los Save.json
 
 ae_add_project(ae_hex_sample ROOT "${root}")
-ae_add_project_test(tools.project_hex_sample PROJECT ae_hex_sample SOURCES HexSampleTests.cpp LABELS tools integration graphics)
+ae_add_project_test(tools.project_hex_sample PROJECT ae_hex_sample SOURCES HexSampleTests.cpp LABELS "tools;integration;graphics")
+# Las etiquetas entre comillas deben ser tres.
+get_test_property(tools.project_hex_sample LABELS labels)
+list(LENGTH labels count)
+if(NOT count EQUAL 3)
+  message(FATAL_ERROR "ae_add_project_test: LABELS \"tools;integration;graphics\" gave ${count} label(s): ${labels}")
+endif()
 target_compile_definitions(tools_project_hex_sample PRIVATE AE_TEST_HEX_ROOT="${root}")
 set_tests_properties(tools.project_hex_sample PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
