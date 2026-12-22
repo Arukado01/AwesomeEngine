@@ -167,6 +167,17 @@ El motor arranca siempre en la escena `Menu`. Cada proyecto añade sus escenas y
 
 **[Guía de instalación](https://awesomeengine.tech/docs/instalacion/)** · **[Solución de problemas](https://awesomeengine.tech/docs/problemas/)**
 
+### Opciones de compilación
+
+Se pasan al configurar, como `-DAE_ENABLE_LAN=ON`:
+
+| Opción | Por defecto | Qué hace |
+| --- | --- | --- |
+| `AE_BUILD_EDITOR` | `ON` en el motor; `OFF` en una raíz | Compila el editor, CharacterLab y sus herramientas, y baja Dear ImGui e ImGui-SFML. |
+| `AE_ENABLE_LAN` | `OFF` | Compila el transporte de red opcional (SFML Network) y sus pruebas. |
+| `AE_PERFORMANCE_PROBES` | `OFF` | Compila las sondas de rendimiento de `Tests/Performance/`: programas que miden un escenario y escriben su traza (`perf.csv`), no pruebas de CTest. Un proyecto añade las suyas con `ae_add_project_probe`. Solo en Windows. |
+| `AE_DEPENDENCY_DEBUG_INFO` | `OFF` | En una raíz que compila el motor con su editor, conserva la información de depuración de SFML, spdlog, TGUI e ImGui-SFML. Sin ella, con GCC o Clang, el editor de la raíz enlaza antes y pesa menos; el código del motor y del proyecto la conserva siempre. |
+
 ### Plataformas
 
 | Plataforma | Estado verificado |
@@ -246,7 +257,7 @@ AwesomeEngine/
 │   ├── Editor/          Editor: marco de ventanas, paneles y sus recursos
 │   └── ProjectGenerator/  ae-project: catálogo, plantillas y generador de proyectos
 ├── cmake/               ae_add_project para los proyectos y la descarga fijada de dependencias
-├── Tests/               Pruebas CTest del motor y del generador
+├── Tests/               Pruebas CTest del motor y del generador, y sondas de rendimiento (Performance/)
 ├── Content/             Base del motor: configuración, fuente, tema, shaders, icono, fondo y audio del menú
 │   └── Media/           Portada y capturas reales de este README
 ├── CMakeLists.txt       Compilación y dependencias

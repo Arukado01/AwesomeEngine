@@ -13,7 +13,12 @@ configure_file("${plate}/Scene.cpp.in" "${root}/Games/Source/${ID}.cpp" @ONLY NE
 configure_file("${plate}/Config.json.in" "${root}/Content/Config.json" @ONLY NEWLINE_STYLE LF)
 # Descriptor igual al que escribe ae-project create.
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/${ID}.json" "${root}/Games/Projects/${ID}.json" COPYONLY)
+# Content del autor con una apariencia y archivos del jugador.
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Slots/character-hexsample-guardia.json" "${root}/Content/Slots/character-hexsample-guardia.json" COPYONLY)
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Slots/hexsample.json" "${root}/Content/Slots/hexsample.json" COPYONLY)
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Save.fixture.json" "${root}/Content/Save.json" COPYONLY) # con otro nombre: el repositorio ignora los Save.json
 
 ae_add_project(ae_hex_sample ROOT "${root}")
 ae_add_project_test(tools.project_hex_sample PROJECT ae_hex_sample SOURCES HexSampleTests.cpp LABELS tools integration graphics)
+target_compile_definitions(tools_project_hex_sample PRIVATE AE_TEST_HEX_ROOT="${root}")
 set_tests_properties(tools.project_hex_sample PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)

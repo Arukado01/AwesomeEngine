@@ -1,0 +1,10 @@
+{
+  "data": {
+    "catalogId": "hexsample",
+    "catalogVersion": "1.0.0",
+    "definitionId": "guardia",
+    "schemaVersion": 1,
+    "slots": {}
+  },
+  "schemaVersion": 1
+}

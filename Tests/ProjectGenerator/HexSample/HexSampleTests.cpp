@@ -5,8 +5,12 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <optional>
+#include <string>
 #include <vector>
 
 // Muestra de tactical-hex@1 con selección y rutas.
@@ -327,6 +331,29 @@ namespace {
     EXPECT_TRUE(game.Zoom() == HexSample::ZOOM_MIN);
     Leave(ctx, game);
   }
+
+  // Bytes de un archivo, vacío si no abre.
+  std::optional<std::string> Bytes(const std::filesystem::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+      return std::nullopt;
+    }
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+
+  // El build copia la apariencia pero no lo del jugador.
+  void TestContent() {
+    std::printf("content\n");
+    const std::filesystem::path root = std::filesystem::path(AE_TEST_HEX_ROOT) / "Content";
+    const auto copied = [&](const std::string &file) {
+      const std::optional<std::string> source = Bytes(root / file);
+      const std::optional<std::string> run = Bytes(std::filesystem::path("Content") / file);
+      return source && run && *source == *run;
+    };
+    EXPECT_TRUE(copied("Slots/character-hexsample-guardia.json"));
+    EXPECT_FALSE(copied("Save.json"));
+    EXPECT_FALSE(copied("Slots/hexsample.json"));
+  }
 } // namespace
 
 int main() {
@@ -335,6 +362,7 @@ int main() {
   }
   const Board board = ReadBoard();
   TestCapabilities();
+  TestContent();
   {
     // Ventana oculta, sin foco ni ratón.
     sf::RenderWindow window(sf::VideoMode({320, 240}), "tools.project_hex_sample", sf::Style::None);

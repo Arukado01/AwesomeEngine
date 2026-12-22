@@ -93,10 +93,10 @@ function(_ae_copy_content engine root run)
   # Cursor con el logo del motor salvo que haya Cursor.png.
   configure_file("${engine}/Content/Textures/Icon.png" "${run}/Content/Textures/Cursor.png" COPYONLY)
 
-  # Save.json, capturas y slots viven solo en ejecución.
+  # Copia el contenido propio sin los datos del jugador.
   file(GLOB_RECURSE own LIST_DIRECTORIES false RELATIVE "${root}/Content" CONFIGURE_DEPENDS "${root}/Content/*")
   foreach(item IN LISTS own)
-    if(item MATCHES "^(Save\\.json|Screenshots/|Slots/)")
+    if(item MATCHES "^(Save\\.json|Screenshots/|Slots/)" AND NOT item MATCHES "^Slots/character-[^/]+\\.json$")
       continue()
     endif()
     configure_file("${root}/Content/${item}" "${run}/Content/${item}" COPYONLY)
