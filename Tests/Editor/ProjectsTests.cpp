@@ -4,7 +4,10 @@
 #include "TempWorkspace.h"
 #include "TestSupport.h"
 
+#include <imgui_internal.h>
+
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <sstream>
 
@@ -85,6 +88,31 @@ int main() {
   const fs::path child = AeProject::Text::PathFromUtf8(AE_TEST_CHILD_EXE);
   options.adjustBuild = [&child](AeEditor::BuildSettings &settings) { settings.cmake = L"\"" + child.wstring() + L"\" cmake"; };
   const bool own = AeEditor::Viewports::Supported(); // con varias ventanas, el gestor es una ventana propia
+
+  // Primer arranque con dos «Examinar...» de ID distinto.
+  {
+    SessionOptions first = options;
+    first.home = workspace.Root() / "editor-home-primer-arranque";
+    fs::create_directories(first.home); // sin preferences.json, primer arranque
+    Session session(first);
+    EXPECT_TRUE(session.Start());
+    AeEditor::EditorApp &app = session.App();
+    session.Frames(3);
+    for (const char *probe : {"projects.folder.path", "projects.folder.browse", "projects.folder.keep", "projects.add.path", "projects.browse", "projects.refresh"}) {
+      const std::optional<AeEditor::UiRect> rect = app.Probe().Find(probe);
+      EXPECT_TRUE(rect.has_value());
+      if (!rect) {
+        std::fprintf(stderr, "no está en el primer arranque del gestor: %s\n", probe);
+        continue;
+      }
+      session.Move(rect->Center(), 3);
+      if (GImGui->DebugDrawIdConflicts != 0) {
+        std::fprintf(stderr, "ID repetido 0x%08X con el ratón en %s\n", GImGui->DebugDrawIdConflicts, probe);
+      }
+      EXPECT_TRUE(GImGui->DebugDrawIdConflicts == 0);
+    }
+  }
+
   {
     Session session(options);
     EXPECT_TRUE(session.Start());

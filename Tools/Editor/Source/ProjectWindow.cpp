@@ -400,12 +400,15 @@ namespace AeEditor {
     Widgets::InputString("##projects-folder", folderText_);
     probe.MarkLastItem("projects.folder.path");
     ImGui::SameLine();
+    ImGui::PushID("projects-folder"); // ID propio para no chocar con el otro «Examinar...»
     if (ImGui::Button(Strings::PROJECTS_BROWSE)) {
       if (const auto picked = Platform::PickFolder(ImGui::GetWindowViewport()->PlatformHandle, Strings::PROJECTS_FOLDER_LABEL,
                                                    AeProject::Text::PathFromUtf8(folderText_))) {
         folderText_ = Utf8(*picked);
       }
     }
+    ImGui::PopID();
+    probe.MarkLastItem("projects.folder.browse");
     ImGui::SameLine();
     ImGui::BeginDisabled(folderText_.empty());
     if (ImGui::Button(Strings::PROJECTS_FOLDER_KEEP)) {
@@ -424,12 +427,14 @@ namespace AeEditor {
     const bool submitted = Widgets::InputString("##add-path", addPath_, ImGuiInputTextFlags_EnterReturnsTrue, Strings::PROJECTS_ADD_FOLDER_HINT);
     probe.MarkLastItem("projects.add.path");
     ImGui::SameLine();
+    ImGui::PushID("add-existing"); // ID propio frente al otro «Examinar...»
     if (ImGui::Button(Strings::PROJECTS_BROWSE)) {
       if (const auto picked = Platform::PickFolder(ImGui::GetWindowViewport()->PlatformHandle, Strings::PROJECTS_ADD_EXISTING,
                                                    AeProject::Text::PathFromUtf8(addPath_))) {
         addPath_ = Utf8(*picked);
       }
     }
+    ImGui::PopID();
     probe.MarkLastItem("projects.browse");
     ImGui::SameLine();
     ImGui::BeginDisabled(addPath_.empty() || !manager.Ready());
