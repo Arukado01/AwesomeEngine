@@ -1702,6 +1702,25 @@ if(AE_BUILD_EDITOR)
 
         ##################################################################################################
 
+        # Con GCC, la raíz de prueba firma su enlazador.
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            ae_editor_test(fast_linker FastLinkerTests.cpp LABELS headless)
+            target_compile_definitions(ae_editor_fast_linker_tests PRIVATE
+                AE_TEST_ROOT_GAME="$<TARGET_FILE:ae_game_root>"
+                AE_TEST_ROOT_EDITOR="$<TARGET_FILE:ae_game_root_editor>"
+                AE_TEST_LINKER="$<TARGET_PROPERTY:ae_game_root_editor,AE_LINKER>"
+            )
+            add_dependencies(ae_editor_fast_linker_tests ae_game_root ae_game_root_editor)
+            add_test(NAME editor.fast_linker.detects_failure COMMAND ae_editor_fast_linker_tests)
+            set_tests_properties(editor.fast_linker.detects_failure PROPERTIES
+                ENVIRONMENT "AE_TEST_FORCE_FAIL=1"
+                WILL_FAIL TRUE
+                LABELS "editor;headless;negative"
+            )
+        endif()
+
+        ##################################################################################################
+
         # Vista de juego con el motor en un panel.
         ae_editor_test(game_view GameViewTests.cpp
             LIBS awesome_engine_editor ae_game_root_scenes ae_game_root_editor_panels awesome_engine_project_factory psapi

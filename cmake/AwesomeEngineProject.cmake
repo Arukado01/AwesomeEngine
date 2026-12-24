@@ -3,6 +3,35 @@ include_guard(GLOBAL)
 # Las sondas de rendimiento solo se compilan si se piden.
 option(AE_PERFORMANCE_PROBES "Build the performance probes: programs that measure a scenario and write its trace, not CTest cases (Windows only)" OFF)
 
+# Enlaza con lld, mucho más rápido que ld.
+option(AE_FAST_LINKER "Link the game, the editor and the tests of a project with LLVM's lld when the engine builds its editor and lld is installed (GCC on Windows)" ON)
+
+# Enlaza con lld si está instalado.
+function(_ae_fast_linker target)
+  if(NOT AE_FAST_LINKER OR NOT TARGET awesome_engine_editor_runner OR NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    return()
+  endif()
+  if(AE_LLD_LINKER AND NOT EXISTS "${AE_LLD_LINKER}")
+    unset(AE_LLD_LINKER CACHE) # LLVM se desinstaló o se movió desde la última configuración: se busca de nuevo
+  endif()
+  file(TO_CMAKE_PATH "$ENV{ProgramFiles}/LLVM/bin" llvm)
+  find_program(AE_LLD_LINKER NAMES ld.lld PATHS "${llvm}" DOC "LLVM's ld.lld, for the executables of a project that builds its editor")
+  if(NOT AE_LLD_LINKER)
+    return()
+  endif()
+  get_property(said GLOBAL PROPERTY _AE_FAST_LINKER_SAID)
+  if(NOT said)
+    message(STATUS "AE_FAST_LINKER: the project's executables link with ${AE_LLD_LINKER}")
+    set_property(GLOBAL PROPERTY _AE_FAST_LINKER_SAID TRUE)
+  endif()
+  # Pone la carpeta de LLVM delante del PATH solo al enlazar.
+  get_filename_component(directory "${AE_LLD_LINKER}" DIRECTORY)
+  file(TO_NATIVE_PATH "${directory}" directory)
+  set_property(TARGET ${target} PROPERTY CXX_LINKER_LAUNCHER "${CMAKE_COMMAND}" -E env --modify "PATH=path_list_prepend:${directory}" --)
+  target_link_options(${target} PRIVATE -fuse-ld=lld)
+  set_property(TARGET ${target} PROPERTY AE_LINKER lld) # editor.fast_linker lo compara con la firma del ejecutable
+endfunction()
+
 # Los mismos avisos que el motor.
 function(_ae_warnings target)
   target_compile_features(${target} PRIVATE cxx_std_20)
@@ -176,6 +205,7 @@ function(ae_add_project target)
   # Une el runner, la fábrica del motor y las escenas.
   add_executable(${target})
   target_link_libraries(${target} PRIVATE ${target}_scenes awesome_engine_project_factory awesome_engine_runner awesome_engine)
+  _ae_fast_linker(${target})
 
   if(NOT AE_NO_CONTENT)
     # El ejecutable corre desde su carpeta, junto a su Content/.
@@ -204,6 +234,7 @@ function(ae_add_project target)
     add_executable(${target}_editor)
     target_link_libraries(${target}_editor PRIVATE ${target}_scenes ${target}_editor_panels awesome_engine_project_factory awesome_engine_editor_runner
                                                    awesome_engine_editor awesome_engine)
+    _ae_fast_linker(${target}_editor)
     # El editor tiene su propia carpeta y su propio Save.json.
     set_target_properties(${target}_editor PROPERTIES
       RUNTIME_OUTPUT_DIRECTORY "${editor}"
@@ -233,6 +264,7 @@ function(ae_add_project_test name)
   target_link_libraries(${executable} PRIVATE ${AE_PROJECT}_scenes)
   target_include_directories(${executable} PRIVATE "${engine}/Tests") # TestSupport.h y TempWorkspace.h del motor
   _ae_warnings(${executable})
+  _ae_fast_linker(${executable})
   add_test(NAME ${name} COMMAND ${executable} WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
   # Separa las etiquetas aunque llegue escapado el punto y coma.
   string(REPLACE "\\;" ";" labels "${AE_LABELS}")

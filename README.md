@@ -127,6 +127,7 @@ Las nueve demos forman el proyecto **[AwesomeDemos](https://github.com/Arukado01
 - **Ninja** si utilizas los comandos siguientes.
 - En Windows, una terminal con el compilador y sus herramientas disponibles en `PATH`. La configuración de `.vscode` usa MinGW/GCC y GDB; CMake también contempla MSVC.
 - Para compilar desde el editor, esas herramientas tienen que estar en el `PATH` de Windows, no solo en el de una terminal: el editor las lanza él mismo.
+- Opcional, con GCC: **LLVM**. Su `ld.lld` enlaza el editor de cada raíz mucho antes que el enlazador de GCC (`AE_FAST_LINKER`, en las opciones de compilación); en `C:\Program Files\LLVM\bin` no hace falta ponerlo en el `PATH`.
 
 Desde una terminal:
 
@@ -177,6 +178,7 @@ Se pasan al configurar, como `-DAE_ENABLE_LAN=ON`:
 | `AE_ENABLE_LAN` | `OFF` | Compila el transporte de red opcional (SFML Network) y sus pruebas. |
 | `AE_PERFORMANCE_PROBES` | `OFF` | Compila las sondas de rendimiento de `Tests/Performance/`: programas que miden un escenario y escriben su traza (`perf.csv`), no pruebas de CTest. Un proyecto añade las suyas con `ae_add_project_probe`. Solo en Windows. |
 | `AE_DEPENDENCY_DEBUG_INFO` | `OFF` | En una raíz que compila el motor con su editor, conserva la información de depuración de SFML, spdlog, TGUI e ImGui-SFML. Sin ella, con GCC o Clang, el editor de la raíz pesa menos; el código del motor y del proyecto la conserva siempre. |
+| `AE_FAST_LINKER` | `ON` | Con GCC en Windows y el motor compilado con su editor, enlaza con `ld.lld`, de LLVM, el juego, el editor y las pruebas (`ae_add_project_test`) de cada proyecto, si lo encuentra en el `PATH` o en `C:\Program Files\LLVM\bin`. Tras un cambio del motor, el editor de una raíz se enlaza unas quince veces antes (en Luciérnagas, en 1 s en lugar de en unos 17 s). Sin LLVM, o con `OFF`, enlaza el de GCC, como siempre; también los demás ejecutables de la raíz y las sondas de rendimiento. |
 
 ### Plataformas
 
