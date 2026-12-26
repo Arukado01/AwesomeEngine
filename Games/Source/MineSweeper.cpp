@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "MineSweeper.h"
 
 using namespace MineSweeper;

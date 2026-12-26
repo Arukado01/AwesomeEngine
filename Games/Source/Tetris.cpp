@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Tetris.h"
 
 using namespace Tetris;

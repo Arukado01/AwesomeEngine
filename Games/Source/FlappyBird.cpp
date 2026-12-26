@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "FlappyBird.h"
 
 #include <numeric>

@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Core/Overlay.h"
 
 #include <magic_enum/magic_enum.hpp>

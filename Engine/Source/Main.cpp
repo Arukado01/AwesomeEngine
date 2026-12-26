@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include <SFML/GpuPreference.hpp>
 #include <SFML/System/Sleep.hpp>
 

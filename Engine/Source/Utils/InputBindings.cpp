@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Utils/InputBindings.h"
 #include "SFML/Window/Joystick.hpp"
 #include <array>

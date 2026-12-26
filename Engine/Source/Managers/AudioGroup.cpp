@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Managers/AudioGroup.h"
 
 #include <SFML/Audio/SoundBuffer.hpp>

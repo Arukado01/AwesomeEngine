@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Managers/GuiManager.h"
 
 #include "Utils/InputBindings.h"

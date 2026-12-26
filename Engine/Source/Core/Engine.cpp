@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Core/Engine.h"
 #include "Core/EngineConfig.h"
 #include "Core/Overlay.h"

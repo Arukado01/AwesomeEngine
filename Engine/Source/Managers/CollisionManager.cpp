@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Managers/CollisionManager.h"
 
 /* Devuelve el área que comparten dos cajas, si existe. */

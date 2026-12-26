@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #pragma once
 #include <SFML/Audio/Music.hpp>
 #include <SFML/Audio/SoundBuffer.hpp>

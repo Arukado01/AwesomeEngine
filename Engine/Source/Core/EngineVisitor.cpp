@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Core/EngineVisitor.h"
 #include "Core/Engine.h"
 #include "Utils/InputBindings.h"

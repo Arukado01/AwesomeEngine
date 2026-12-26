@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Graphics/Effects/EffectBloom.h"
 
 #include <SFML/Graphics/Sprite.hpp>

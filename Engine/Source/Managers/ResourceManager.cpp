@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Managers/ResourceManager.h"
 #include "Utils/Log.h"
 

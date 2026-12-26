@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #pragma once
 #include <SFML/Graphics/CircleShape.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>

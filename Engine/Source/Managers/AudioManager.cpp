@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Managers/AudioManager.h"
 #include <SFML/Audio/Listener.hpp>
 #include <algorithm>

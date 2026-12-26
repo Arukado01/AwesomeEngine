@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Managers/TimeManager.h"
 #include "Core/EngineConfig.h"
 #include <algorithm>

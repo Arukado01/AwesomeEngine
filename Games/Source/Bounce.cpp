@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Bounce.h"
 #include "Config/BounceConfig.h"
 #include "SFML/Window/Joystick.hpp"

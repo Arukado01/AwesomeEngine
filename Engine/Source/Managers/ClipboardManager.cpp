@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Managers/ClipboardManager.h"
 #include <SFML/Window/Clipboard.hpp>
 

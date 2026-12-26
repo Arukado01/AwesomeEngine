@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Scene/SceneFactory.h"
 
 #include "Bounce.h"

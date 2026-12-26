@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #pragma once
 #include <nlohmann/json.hpp>
 #include <string_view>
