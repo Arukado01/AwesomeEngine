@@ -1,4 +1,5 @@
 CompileFlags:
+  CompilationDatabase: Build
   Remove:
     - -fmodules-ts
     - -fmodule-mapper=*

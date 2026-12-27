@@ -12,7 +12,7 @@
 #include "Utils/Verify.h"
 
 RenderManager::RenderManager()
-    : target_(sf::Vector2u(gConfig.windowSize)),
+    : target_(sf::Vector2u(gConfig.windowSize), {24, 8, 4, 4, 6}),
       backgroundTexture_("Content/Textures/Background.png"),
       background_(gConfig.windowSize) {
   target_.setSmooth(true);
