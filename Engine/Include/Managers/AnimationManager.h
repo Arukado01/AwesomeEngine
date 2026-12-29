@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Graphics/SpriteAnimator/SpriteAnimator.h"
+#include "Graphics/2D/SpriteAnimator/SpriteAnimator.h"
 
 #include <cstddef>
 #include <cstdint>

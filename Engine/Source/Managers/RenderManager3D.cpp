@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Carlos Cortina
+
 #include "Managers/RenderManager3D.h"
 
 #define GLAD_GL_IMPLEMENTATION

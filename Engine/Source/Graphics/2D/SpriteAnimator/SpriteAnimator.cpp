@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Carlos Cortina
 
-#include "Graphics/SpriteAnimator/SpriteAnimator.h"
+#include "Graphics/2D/SpriteAnimator/SpriteAnimator.h"
 
 #include <algorithm>
 #include <cmath>
@@ -79,7 +79,7 @@ int SpriteAnimator::Advance(float deltaTime, int frameCount, float framesPerSeco
       }
       // El callback observa el cuadro que acaba de alcanzarse, incluso si pausa el ciclo.
       position_ = mode_ == SpritePlaybackMode::Once ? static_cast<double>(crossed)
-                                                     : static_cast<double>(crossed % frameCount);
+                                                    : static_cast<double>(crossed % frameCount);
       onFrame(static_cast<int>(crossed % frameCount));
       if (revision_ != revision) {
         // Una orden recibida durante el evento reemplaza el resto del avance anterior.
