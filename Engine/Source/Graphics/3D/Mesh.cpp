@@ -31,4 +31,7 @@ Mesh::Mesh(std::span<const Vertex> vertices)
 
   // Suelta el VAO, lo anotado queda guardado
   glBindVertexArray(0);
+
+  // Suelta el VBO, si queda activo SFML deja de dibujar
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
 }

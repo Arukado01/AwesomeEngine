@@ -2,8 +2,8 @@
 
 #include "Graphics/3D/Model.h"
 
-#include <tiny_obj_c.h> // Librería que lee archivos .obj
-#include <glm/gtc/type_ptr.hpp> // Trae make_vec2 y make_vec3
+#include <tiny_obj_c.h>
+#include <glm/gtc/type_ptr.hpp>
 
 #include <filesystem>
 #include <span>
@@ -14,16 +14,23 @@
 static Vertex BuildVertex(const tobj_attrib_f &attrib, const tobj_index &index) {
   Vertex vertex{};
 
-  // attrib tiene las listas de números del archivo, index dice cuáles tomar
-  vertex.position = glm::make_vec3(&attrib.vertices.ptr[3 * index.vertex_index]); // Van de 3 en 3 (x, y, z)
+  // attrib guarda los números del archivo en filas, sin separar un vértice de otro
+  // index dice cuál tomar, no en qué casilla empieza
+  // Ej. un plano de 4 vértices son 12 números [-1, -1, 0,   1, -1, 0,   1, 1, 0,   -1, 1, 0]
+  // Cada posición ocupa 3 casillas (x, y, z), así que el tercer vértice (índice 2) empieza en la 3 * 2 = 6
+  vertex.position = glm::make_vec3(&attrib.vertices.ptr[3 * index.vertex_index]);
 
-  // Si el índice es -1, el archivo no trae ese dato
+  // Si el índice es -1, el archivo no trae normal
   if (index.normal_index >= 0) {
-    vertex.normal = glm::make_vec3(&attrib.normals.ptr[3 * index.normal_index]); // De 3 en 3 (x, y, z)
+    vertex.normal = glm::make_vec3(&attrib.normals.ptr[3 * index.normal_index]); // Cada normal también ocupa 3 (x, y, z)
   }
+
+  // La textura solo tiene 2 números (u, v): se multiplica por 2 y se usa make_vec2
   if (index.texcoord_index >= 0) {
-    vertex.texCoords = glm::make_vec2(&attrib.texcoords.ptr[2 * index.texcoord_index]); // De 2 en 2 (u, v)
+    vertex.texCoords = glm::make_vec2(&attrib.texcoords.ptr[2 * index.texcoord_index]);
+    vertex.texCoords.y = 1 - vertex.texCoords.y; // En el .obj el 0 está abajo, en SFML está arriba
   }
+
   return vertex;
 }
 
@@ -87,6 +94,7 @@ bool ModelLoader::Load(Model &model, const std::string &filename) {
   tobj_diag diag{}; // Aquí quedan los avisos y errores
   const tobj_load_config config = tobj_default_config(); // Convierte las caras en triángulos
 
+  // La librería lee el .obj y su .mtl. Llena scene
   const tobj_result result = tobj_load_obj_from_file_f(&scene, filename.c_str(), &config, &diag);
 
   // Si falla, lo escribe en el log y no carga nada

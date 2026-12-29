@@ -7,6 +7,7 @@ sf::Texture *ResourceManager::FetchTexture(const std::string &filename) {
   if (!textures_.contains(filename)) {
     if (!textures_[filename].loadFromFile("Content/Textures/" + filename)) {
       LOG_ERROR("Failed to load texture: {}", filename);
+      textures_.erase(filename); // Quita la textura vacía
       return nullptr;
     }
   }
@@ -35,6 +36,7 @@ sf::Font *ResourceManager::FetchFont(const std::string &filename) {
   if (!fonts_.contains(filename)) {
     if (!fonts_[filename].openFromFile("Content/Fonts/" + filename)) {
       LOG_ERROR("Failed to load font: {}", filename);
+      fonts_.erase(filename); // Quita la fuente vacía
       return nullptr;
     }
   }
@@ -45,7 +47,8 @@ sf::Font *ResourceManager::FetchFont(const std::string &filename) {
 Model *ResourceManager::FetchModel(const std::string &filename) {
   if (!models_.contains(filename)) {
     if (!ModelLoader::Load(models_[filename], "Content/Models/" + filename)) {
-      LOG_ERROR("Falided to laod model: {}", filename);
+      LOG_ERROR("Failed to load model: {}", filename);
+      models_.erase(filename); // Quita el modelo vacío
       return nullptr;
     }
   }
