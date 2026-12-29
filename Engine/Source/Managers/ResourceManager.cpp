@@ -42,6 +42,17 @@ sf::Font *ResourceManager::FetchFont(const std::string &filename) {
   return &fonts_.at(filename);
 }
 
+Model *ResourceManager::FetchModel(const std::string &filename) {
+  if (!models_.contains(filename)) {
+    if (!ModelLoader::Load(models_[filename], "Content/Models/" + filename)) {
+      LOG_ERROR("Falided to laod model: {}", filename);
+      return nullptr;
+    }
+  }
+
+  return &models_.at(filename);
+}
+
 std::optional<sf::Music>
 ResourceManager::FetchMusic(const std::string &filename) const {
   sf::Music music;
