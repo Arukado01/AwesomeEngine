@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Carlos Cortina
 
 #include "Managers/RenderManager3D.h"
+#include "Graphics/3D/Light.h"
 
 // GLAD pone aquí todo su código, por eso va en un solo .cpp
 #define GLAD_GL_IMPLEMENTATION
@@ -29,11 +30,20 @@ RenderManager3D::RenderManager3D() {
   // Conecta el buffer y el shader al mismo número, el 0
   glBindBufferBase(GL_UNIFORM_BUFFER, 0, cameraBuffer_);
   glUniformBlockBinding(modelProgram, glGetUniformBlockIndex(modelProgram, "Camera"), 0);
+
+  // Crea el buffer para la cantidad y hasta 8 luces
+  glGenBuffers(1, &lightsBuffer_);
+  glBindBuffer(GL_UNIFORM_BUFFER, lightsBuffer_);
+  glBufferData(GL_UNIFORM_BUFFER, alignof(Light) + gMaxLights * sizeof(Light), nullptr, GL_DYNAMIC_DRAW);
+  // Usa el número 1, el 0 es de la cámara
+  glBindBufferBase(GL_UNIFORM_BUFFER, 1, lightsBuffer_);
+  glUniformBlockBinding(modelProgram, glGetUniformBlockIndex(modelProgram, "Lights"), 1);
 }
 
 // Prepara la GPU para dibujar en 3D
-void RenderManager3D::Begin3D(const Camera &camera) {
+void RenderManager3D::Begin3D(const Camera &camera, std::span<const Light> lights) {
   SetCamera(camera);
+  SetLights(lights);
 
   glGetIntegerv(GL_TEXTURE_BINDING_2D, &lastTexture_); // Guarda la textura del 2D
   glEnable(GL_DEPTH_TEST); // Lo que está cerca tapa lo que está lejos
@@ -48,6 +58,18 @@ void RenderManager3D::SetCamera(const Camera &camera) {
   glBindBuffer(GL_UNIFORM_BUFFER, cameraBuffer_);
   glBufferSubData(GL_UNIFORM_BUFFER, 0, size, glm::value_ptr(camera.GetViewMatrix())); // uView, desde el byte 0
   glBufferSubData(GL_UNIFORM_BUFFER, size, size, glm::value_ptr(camera.GetProjectionMatrix())); // uProjection, después de uView
+
+  // Model.frag necesita la posición para calcular el brillo
+  const glm::vec3 position = camera.transform.position;
+  modelShader_.setUniform("uViewPosition", sf::Glsl::Vec3(position.x, position.y, position.z));
+}
+
+// Copia las luces a la GPU
+void RenderManager3D::SetLights(std::span<const Light> lights) {
+  const int count = std::min((int)lights.size(), gMaxLights); // De la novena en adelante no se usan
+  glBindBuffer(GL_UNIFORM_BUFFER, lightsBuffer_);
+  glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(int), &count); // uLightCount, desde el byte 0
+  glBufferSubData(GL_UNIFORM_BUFFER, alignof(Light), count * sizeof(Light), lights.data()); // uLights, desde el byte 16
 }
 
 // Dibuja un modelo donde diga su Transform
