@@ -31,6 +31,10 @@ static Vertex BuildVertex(const tobj_attrib_f &attrib, const tobj_index &index) 
     vertex.texCoords.y = 1 - vertex.texCoords.y; // En el .obj el 0 está abajo, en SFML está arriba
   }
 
+  // Voltea la X para que el modelo no salga en espejo
+  vertex.position.x *= -1;
+  vertex.normal.x *= -1;
+
   return vertex;
 }
 
