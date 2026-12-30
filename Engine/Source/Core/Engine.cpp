@@ -176,6 +176,7 @@ void Engine::EventSceneMenuReturn() {
   context_.scenes.ChangeScene("Menu");
 
   // Restaura el cursor del juego para navegar el menú
+  context_.cursor.SetGrabbed(false);
   context_.cursor.SetVisible(true);
   context_.cursor.SetSpeed(gConfig.cursorSpeed); // Restablece su velocidad por defecto
 }
