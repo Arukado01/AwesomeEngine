@@ -16,6 +16,7 @@ private:
 
   std::vector<std::unique_ptr<Effect>> effects_;
   sf::RenderTexture effectsTarget_;
+  bool bloom_ = true;
 
 public:
   RenderManager();
@@ -23,6 +24,7 @@ public:
 
   void SetView(const sf::View &view);
   void ResetView();
+  void SetBloom(bool enabled); // Las escenas 3D lo apagan en Start
 
 private:
   friend class Engine;

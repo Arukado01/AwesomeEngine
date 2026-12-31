@@ -16,20 +16,24 @@
 RenderManager3D::RenderManager3D() {
   VERIFY(gladLoadGL(sf::Context::getFunction)); // Carga las funciones de OpenGL
 
-  // Compila los dos shaders y los une
+  // Compila los shaders de los modelos y del cielo
   VERIFY(modelShader_.loadFromFile("Content/Shaders/Model.vert", "Content/Shaders/Model.frag"));
+  VERIFY(skyboxShader_.loadFromFile("Content/Shaders/Skybox.vert", "Content/Shaders/Skybox.frag"));
 
   modelShader_.setUniform("uDiffuse", 0); // La imagen estará en la ranura 0
+  skyboxShader_.setUniform("uSkybox", 0); // El cielo también
 
   const GLuint modelProgram = modelShader_.getNativeHandle(); // Su número en OpenGL
+  const GLuint skyboxProgram = skyboxShader_.getNativeHandle();
 
   // Crea el buffer de la cámara, con espacio para dos matrices
   glGenBuffers(1, &cameraBuffer_);
   glBindBuffer(GL_UNIFORM_BUFFER, cameraBuffer_);
   glBufferData(GL_UNIFORM_BUFFER, 2 * sizeof(glm::mat4), nullptr, GL_DYNAMIC_DRAW);
-  // Conecta el buffer y el shader al mismo número, el 0
+  // Conecta el buffer y los dos shaders al mismo número, el 0
   glBindBufferBase(GL_UNIFORM_BUFFER, 0, cameraBuffer_);
   glUniformBlockBinding(modelProgram, glGetUniformBlockIndex(modelProgram, "Camera"), 0);
+  glUniformBlockBinding(skyboxProgram, glGetUniformBlockIndex(skyboxProgram, "Camera"), 0);
 
   // Crea el buffer para la cantidad y hasta 8 luces
   glGenBuffers(1, &lightsBuffer_);
@@ -41,15 +45,16 @@ RenderManager3D::RenderManager3D() {
 }
 
 // Prepara la GPU para dibujar en 3D
-void RenderManager3D::Begin3D(const Camera &camera, std::span<const Light> lights) {
+void RenderManager3D::Begin3D(const Camera &camera, const Skybox &skybox, std::span<const Light> lights) {
   SetCamera(camera);
+  SetSkybox(skybox); // Va primero para quedar detrás de todo
   SetLights(lights);
 
   glGetIntegerv(GL_TEXTURE_BINDING_2D, &lastTexture_); // Guarda la textura del 2D
   glEnable(GL_DEPTH_TEST); // Lo que está cerca tapa lo que está lejos
   glClear(GL_DEPTH_BUFFER_BIT); // Borra las distancias del frame anterior
 
-  glUseProgram(modelShader_.getNativeHandle()); // Desde aquí usa los dos shaders
+  glUseProgram(modelShader_.getNativeHandle()); // Desde aquí usa el shader de los modelos
 }
 
 // Copia las dos matrices de la cámara a la GPU
@@ -62,6 +67,14 @@ void RenderManager3D::SetCamera(const Camera &camera) {
   // Model.frag necesita la posición para calcular el brillo
   const glm::vec3 position = camera.transform.position;
   modelShader_.setUniform("uViewPosition", sf::Glsl::Vec3(position.x, position.y, position.z));
+}
+
+// Dibuja el cielo en toda la ventana
+void RenderManager3D::SetSkybox(const Skybox &skybox) {
+  glUseProgram(skyboxShader_.getNativeHandle());
+  glBindTexture(GL_TEXTURE_CUBE_MAP, skybox.cubemap);
+  glBindVertexArray(skybox.vao);
+  glDrawArrays(GL_TRIANGLES, 0, 3); // Un solo triángulo
 }
 
 // Copia las luces a la GPU

@@ -38,6 +38,8 @@ void RenderManager::SetView(const sf::View &view) { target_.setView(view); }
 
 void RenderManager::ResetView() { SetView(target_.getDefaultView()); }
 
+void RenderManager::SetBloom(bool enabled) { bloom_ = enabled; }
+
 void RenderManager::BeginDrawing() {
   target_.clear();
   Draw(background_);
@@ -50,6 +52,11 @@ const sf::Texture &RenderManager::FinishDrawing() {
   sf::RenderTexture *output = &effectsTarget_;
 
   for (auto &effect : effects_) {
+    // Si la escena apagó el Bloom, se lo salta
+    if (!bloom_ && dynamic_cast<EffectBloom *>(effect.get())) {
+      continue;
+    }
+
     output->clear();
     effect->Apply(input->getTexture(), *output);
     output->display();

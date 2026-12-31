@@ -155,6 +155,7 @@ void Engine::EventSceneChange(const std::string &name) {
   context_.particles.Clear(); // La escena nueva no hereda las partículas de la anterior.
   context_.animations.Clear(); // Invalida las animaciones de la escena anterior.
   context_.input.Clear(); // Reinicia el estado de entrada para que la nueva escena empiece limpia
+  context_.renderer.SetBloom(true); // Vuelve a encender el Bloom por si la escena anterior lo apagó
 
   currentScene_ = nextScene; // Cambia a la nueva escena e inicializa su estado
   context_.time.SetPaused(overlay_.IsVisible() || !window_.hasFocus());

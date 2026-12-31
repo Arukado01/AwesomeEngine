@@ -56,6 +56,18 @@ Model *ResourceManager::FetchModel(const std::string &filename) {
   return &models_.at(filename);
 }
 
+Skybox *ResourceManager::FetchSkybox(const std::string &folder) {
+  if (!skyboxes_.contains(folder)) {
+    if (!SkyboxLoader::Load(skyboxes_[folder], "Content/Skyboxes/" + folder)) {
+      LOG_ERROR("Failed to load skybox: {}", folder);
+      skyboxes_.erase(folder); // Quita el skybox vacío
+      return nullptr;
+    }
+  }
+
+  return &skyboxes_.at(folder);
+}
+
 std::optional<sf::Music>
 ResourceManager::FetchMusic(const std::string &filename) const {
   sf::Music music;
