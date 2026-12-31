@@ -9,7 +9,7 @@ namespace Menu {
       {
           "Clicker", "MemoryCard", "TicTacToe", "MineSweeper",
           "Runner", "Tetris", "Pong", "Breakout",
-          "FlappyBird", "SpaceInvaders", "MineStorm", "Bounce"};
+          "FlappyBird", "SpaceInvaders", "Bounce", "SpaceFighter"};
 
   const int BUTTONS_PER_ROW = 4;
   const float BUTTONS_PADDING_RATIO = 0.5f;
@@ -69,12 +69,17 @@ namespace Menu {
             Move: Left / Right / A / D / Stick X
             Shoot: Space / Gamepad South)",
 
-          R"(Puzzle
-            Keyboard: Arrow Keys
-            Gamepad: D-Pad / Stick
-            Each press shifts tiles)",
-
           R"(Bounce
             Move: W / S / Stick Y)",
+
+          R"(SpaceFighter
+            Look: Mouse / Right Stick
+            Move: W / A / S / D / Left Stick
+            Up: Space / Gamepad South
+            Down: Left Ctrl / Gamepad East
+            Roll: Q / E / Gamepad L1 / R1
+            Boost: Left Shift / Gamepad L2
+            Shoot: Mouse Left / Gamepad R2
+            Camera: C / Gamepad L3)",
   };
 } // namespace Menu
