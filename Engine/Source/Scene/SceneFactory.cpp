@@ -15,6 +15,7 @@
 #include "SpaceInvaders.h"
 #include "Menu.h"
 #include "SpaceFighter.h"
+#include "Invaders3D.h"
 
 namespace SceneFactory {
   Scenes CreateScenes(EngineContext &context) {
@@ -33,6 +34,7 @@ namespace SceneFactory {
     scenes.emplace("SpaceInvaders", std::make_unique<SpaceInvaders::Game>(context));
     scenes.emplace("Menu", std::make_unique<Menu::Game>(context));
     scenes.emplace("SpaceFighter", std::make_unique<SpaceFighter::Game>(context));
+    scenes.emplace("Invaders3D", std::make_unique<Invaders3D::Game>(context));
 
     return scenes;
   }

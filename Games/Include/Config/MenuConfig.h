@@ -9,7 +9,7 @@ namespace Menu {
       {
           "Clicker", "MemoryCard", "TicTacToe", "MineSweeper",
           "Runner", "Tetris", "Pong", "Breakout",
-          "FlappyBird", "SpaceInvaders", "Bounce", "SpaceFighter"};
+          "FlappyBird", "SpaceInvaders", "Bounce", "SpaceFighter", "Invaders3D"};
 
   const int BUTTONS_PER_ROW = 4;
   const float BUTTONS_PADDING_RATIO = 0.5f;
@@ -81,5 +81,9 @@ namespace Menu {
             Boost: Left Shift / Gamepad L2
             Shoot: Mouse Left / Gamepad R2
             Camera: C / Gamepad L3)",
+
+          R"(Invaders3D
+            Move: A / D
+            Shoot: Space)",
   };
 } // namespace Menu
